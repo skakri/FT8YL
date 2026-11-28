@@ -277,6 +277,11 @@ public class FT8TransmitSignal {
     //发射信号
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void doTransmit() {
+        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+            setActivated(false);
+            ToastMessage.show("Digibrig transmit is not available yet");
+            return;
+        }
         //if (!activated) { 如果已經發送中則不要重複執行，避免記憶體OOM
 		
 		mutableSequential.postValue(sequential);//通知发射时序改变
@@ -1897,6 +1902,10 @@ public class FT8TransmitSignal {
     }
 
     public void setActivated(boolean activated) {
+        if (activated && GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+            ToastMessage.show("Digibrig transmit is not available yet");
+            activated = false;
+        }
         this.activated = activated;
         if (!this.activated) {//强制关闭发射
             setTransmitting(false);

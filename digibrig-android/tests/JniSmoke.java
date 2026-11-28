@@ -1,12 +1,37 @@
 import com.bg7yoz.ft8cn.digibrig.DigibrigNative;
+import com.bg7yoz.ft8cn.digibrig.PairingMaterial;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Arrays;
 
 public class JniSmoke {
     public static void main(String[] args) throws Exception {
+        try {
+            DigibrigNative.discover(0);
+            throw new AssertionError("Invalid discovery timeout accepted");
+        } catch (java.io.IOException expected) { }
         byte[] cert = Files.readAllBytes(Paths.get(args[1]));
-        long session = DigibrigNative.connect(args[0], cert, "0123456789abcdef0123456789abcdef");
+        String token = "0123456789abcdef0123456789abcdef";
+        PairingMaterial pairing = PairingMaterial.read(new ByteArrayInputStream(cert),
+                new ByteArrayInputStream((token + "\n").getBytes(StandardCharsets.UTF_8)));
+        if (!pairing.token().equals(token) || !Arrays.equals(pairing.certificateDer(), cert))
+            throw new AssertionError("Pairing import mismatch");
+        try {
+            PairingMaterial.read(new ByteArrayInputStream(cert), new ByteArrayInputStream(new byte[]{1}));
+            throw new AssertionError("Short token accepted");
+        } catch (java.io.IOException expected) { }
+        try {
+            PairingMaterial.read(new ByteArrayInputStream(new byte[]{1, 2}),
+                    new ByteArrayInputStream(token.getBytes(StandardCharsets.UTF_8)));
+            throw new AssertionError("Invalid certificate accepted");
+        } catch (java.io.IOException expected) { }
+        try {
+            PairingMaterial.read(new ByteArrayInputStream(cert), new ByteArrayInputStream(new byte[4097]));
+            throw new AssertionError("Oversized token accepted");
+        } catch (java.io.IOException expected) { }
+        long session = DigibrigNative.connect(args[0], pairing.certificateDer(), pairing.token());
         try {
             DigibrigNative.setBaud(session, 19200);
             DigibrigNative.sendSerial(session, new byte[]{1, 2, 3});

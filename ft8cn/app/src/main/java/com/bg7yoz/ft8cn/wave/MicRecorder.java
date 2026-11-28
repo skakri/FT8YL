@@ -37,7 +37,7 @@ public class MicRecorder {
 	//private static final int audioFormat = AudioFormat.ENCODING_PCM_16BIT; //量化位数
 
     private AudioRecord audioRecord = null;//AudioRecord对象
-    private boolean isRunning = false;//是否处于录音的状态。
+    private volatile boolean isRunning = false;//是否处于录音的状态。
     private OnDataListener onDataListener;
 	
 	

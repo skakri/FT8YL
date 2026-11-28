@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Digibrig CAT and PCM transport. Audio still needs playout and sample-rate conversion. */
 public final class DigibrigConnector extends BaseRigConnector {
+    private static final String TAG = "Digibrig";
     public interface AudioListener {
         /** One 10 ms block of 12 kHz mono float audio for the FT8 decoder. */
         void onAudioFrame(float[] pcm);
@@ -24,6 +25,7 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final String token;
     private final int baud;
     private final AudioListener audioListener;
+    private final Runnable onAuthenticated;
     private final AtomicBoolean active = new AtomicBoolean();
     private final AtomicBoolean started = new AtomicBoolean();
     private final ThreadPoolExecutor sender = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
@@ -34,13 +36,14 @@ public final class DigibrigConnector extends BaseRigConnector {
     private volatile long handle;
 
     public DigibrigConnector(int controlMode, String address, byte[] certificate, String token,
-                              int baud, AudioListener audioListener) {
+                              int baud, AudioListener audioListener, Runnable onAuthenticated) {
         super(controlMode);
         this.address = address;
         this.certificate = certificate.clone();
         this.token = token;
         this.baud = baud;
         this.audioListener = audioListener;
+        this.onAuthenticated = onAuthenticated;
     }
 
     @Override public void connect() {
@@ -57,8 +60,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                     handle = opened;
                 }
                 DigibrigNative.setBaud(opened, baud);
+                if (active.get() && onAuthenticated != null) onAuthenticated.run();
                 synchronized (this) {
                     if (!active.get()) return;
+                    android.util.Log.i(TAG, "Authenticated Digibrig session established");
                     getOnConnectorStateChanged().onConnected();
                 }
                 startReader("digibrig-cat", () -> readSerial(opened));
@@ -89,7 +94,14 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     private void readAudio(long session) {
         try {
-            while (active.get()) DigibrigNative.bufferAudio(session);
+            boolean first = true;
+            while (active.get()) {
+                DigibrigNative.bufferAudio(session);
+                if (first) {
+                    android.util.Log.i(TAG, "Receiving Digibrig audio datagrams");
+                    first = false;
+                }
+            }
         } catch (IOException | RuntimeException error) {
             fail(error);
         }
@@ -131,7 +143,10 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     @Override public void disconnect() { stop(null); }
 
-    private void fail(Exception error) { stop(error); }
+    private void fail(Exception error) {
+        if (active.get()) android.util.Log.w(TAG, "Digibrig session failed: " + error.getMessage());
+        stop(error);
+    }
 
     private void stop(Exception error) {
         if (!active.compareAndSet(true, false)) return;

@@ -38,13 +38,13 @@ and rig-name changes still require verification. The vendored NanoHTTPD source
 is from commit `efb2ebf85a2b06f7c508aba9eaad5377e3a01e81`, with its license
 alongside the source. Other bundled libraries originate in the FT8CN project.
 
-The debug APK was built, installed, and opened in an Android 35 x86_64 emulator
-with ARM translation. The main screen and Settings screen opened without a
-reported Java crash. This is a startup smoke test only: FT8 decoding, encoding,
-CAT, transmit, network services, and operation on a physical device have not
-been validated. Digibrig is not integrated into the Android app yet.
-
-The Android build now compiles and packages the Digibrig Rust library using
+The Android build compiles and packages the Digibrig Rust library using
 `scripts/build-digibrig-android.sh`. Set `ANDROID_NDK_HOME` to use a different
-compatible NDK. The library and connector are development work and are not
-yet connected to the app's radio selection, pairing UI, or transmit path.
+compatible NDK. Native libraries and APK entries are aligned to 16 KB; actual
+operation on a device using 16 KB memory pages still needs testing.
+
+The Digibrig receive path has been exercised on an Android phone with a G90:
+CAT connected, radio audio was received, and the user confirmed FT8 decoding.
+The phone's microphone was inactive while Digibrig was connected. Transmit is
+not yet implemented and is disabled for Digibrig. Other app features and
+radio configurations need separate validation.

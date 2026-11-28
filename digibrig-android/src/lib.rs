@@ -19,7 +19,7 @@ use ft8yl_digibrig_transport::{
 use jni::{
     JNIEnv,
     objects::{JByteArray, JClass, JString},
-    sys::{jbyteArray, jfloatArray, jint, jlong},
+    sys::{jbyteArray, jfloatArray, jint, jlong, jobjectArray},
 };
 use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::runtime::Runtime;
@@ -302,6 +302,43 @@ pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_renderAudio
     })();
     match result {
         Ok(value) => value,
+        Err(error) => {
+            throw(&mut env, error);
+            ptr::null_mut()
+        }
+    }
+}
+
+/// Discovery returns candidate endpoints only; authentication happens at connect.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_discover(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    timeout_ms: jint,
+) -> jobjectArray {
+    let result = (|| -> Result<jobjectArray> {
+        if !(1..=10_000).contains(&timeout_ms) {
+            bail!("invalid discovery timeout");
+        }
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        let addresses = runtime.block_on(protocol::discovery::discover(
+            std::time::Duration::from_millis(timeout_ms as u64),
+        ))?;
+        let array = env.new_object_array(
+            addresses.len() as i32,
+            "java/lang/String",
+            jni::objects::JObject::null(),
+        )?;
+        for (index, address) in addresses.into_iter().enumerate() {
+            let text = env.new_string(address.to_string())?;
+            env.set_object_array_element(&array, index as i32, text)?;
+        }
+        Ok(array.into_raw())
+    })();
+    match result {
+        Ok(array) => array,
         Err(error) => {
             throw(&mut env, error);
             ptr::null_mut()

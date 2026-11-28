@@ -10,6 +10,9 @@ public final class DigibrigNative {
 
     private DigibrigNative() {}
 
+    /** Discover candidate IP:port endpoints. Results are not authenticated. */
+    public static native String[] discover(int timeoutMillis) throws IOException;
+
     /** Address is a numeric IP and port; certificate contains DER-encoded X.509. */
     public static native long connect(String address, byte[] certificate, String token)
             throws IOException;

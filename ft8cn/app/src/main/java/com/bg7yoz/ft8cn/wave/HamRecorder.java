@@ -39,12 +39,12 @@ public class HamRecorder {
     private static final int audioFormat = AudioFormat.ENCODING_PCM_FLOAT; //量化位数
 
     //private AudioRecord audioRecord = null;//AudioRecord对象
-    private boolean isRunning = false;//是否处于录音的状态。
+    private volatile boolean isRunning = false;//是否处于录音的状态。
 
     private final ArrayList<VoiceDataMonitor> voiceDataMonitorList = new ArrayList<>();//监听回调列表，在监听回调中获取数据。
     private OnVoiceMonitorChanged onVoiceMonitorChanged=null;
 
-    private boolean isMicRecord=true;
+    private volatile boolean isMicRecord=true;
     private MicRecorder micRecorder=new MicRecorder();
 	
 	// 循環錄音 (JS8)
@@ -61,11 +61,11 @@ public class HamRecorder {
     }
 
 
-    public void setDataFromMic(){
+    public synchronized void setDataFromMic(){
         isMicRecord=true;
         startRecord();
     }
-    public void setDataFromLan(){
+    public synchronized void setDataFromLan(){
         isMicRecord=false;
         micRecorder.stopRecord();
     }
@@ -75,7 +75,7 @@ public class HamRecorder {
      * @param bufferLen 数据的长度
      * @param buffer 数据缓冲区
      */
-    public void doOnWaveDataReceived(int bufferLen,float[] buffer){
+    public synchronized void doOnWaveDataReceived(int bufferLen,float[] buffer){
         if (!isRunning) return;
 
 		MemoryWatch.check(); // <-- 每筆音訊進來先檢查記憶體
@@ -93,11 +93,9 @@ public class HamRecorder {
 		
 		
 		
-        for (int i = 0; i < voiceDataMonitorList.size(); i++) {
-            //逐个监听器调用回调，把数据提供给回调函数
-            if (voiceDataMonitorList.get(i)!=null) {
-                voiceDataMonitorList.get(i).onHamRecord.OnReceiveData(buffer, bufferLen);
-            }
+        // A monitor may remove itself when its buffer fills.
+        for (VoiceDataMonitor monitor : new ArrayList<>(voiceDataMonitorList)) {
+            if (monitor != null) monitor.onHamRecord.OnReceiveData(buffer, bufferLen);
         }
 
         //doDataMonitorChanged();
@@ -150,7 +148,9 @@ public class HamRecorder {
             micRecorder.setOnDataListener(new MicRecorder.OnDataListener() {
                 @Override
                 public void onDataReceived(float[] data, int len) {
-                    doOnWaveDataReceived(len,data);
+                    synchronized (HamRecorder.this) {
+                        if (isMicRecord && len > 0) doOnWaveDataReceived(len, data);
+                    }
                 }
             });
         }
@@ -167,7 +167,7 @@ public class HamRecorder {
      * 删除数据监听器
      * @param monitor 数据监听器
      */
-    public void deleteVoiceDataMonitor(VoiceDataMonitor monitor) {
+    public synchronized void deleteVoiceDataMonitor(VoiceDataMonitor monitor) {
         voiceDataMonitorList.remove(monitor);
         doDataMonitorChanged();
     }
@@ -210,7 +210,7 @@ public class HamRecorder {
      * @param afterDoneRemove  获取录音后是否删除监听器，false：循环获取录音数据。
      * @param getVoiceDataDone 当录音数据达到指定的时长后，触发此回调
      */
-    public VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove, OnGetVoiceDataDone getVoiceDataDone) {
+    public synchronized VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove, OnGetVoiceDataDone getVoiceDataDone) {
 		Log.d(TAG, "---------------------getVoiceData() 被呼叫, afterDoneRemove=" + afterDoneRemove);
         if (isRunning) {
             VoiceDataMonitor dataMonitor = new VoiceDataMonitor(duration, this

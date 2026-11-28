@@ -14,6 +14,11 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
             .arg("-d")
             .arg(&dir)
             .arg(java_source)
+            .arg(
+                project.join(
+                    "../ft8cn/app/src/main/java/com/bg7yoz/ft8cn/digibrig/PairingMaterial.java"
+                )
+            )
             .arg(project.join("tests/JniSmoke.java"))
             .status()
             .unwrap()

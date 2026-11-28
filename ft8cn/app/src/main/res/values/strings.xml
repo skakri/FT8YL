@@ -818,4 +818,5 @@ TX volume:%7$d%%"</string>
     <string name="xiegu_name_label">XIEGU</string>
     <string name="xiegu_ping_value">Ping: %d ms</string>
     <string name="xiegu_start_atu">Start ATU</string>
+    <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
 </resources>

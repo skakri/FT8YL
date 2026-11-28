@@ -293,6 +293,16 @@ public class CallingListFragment extends Fragment {
         mainViewModel.mutableIsRecording.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
             @Override
             public void onChanged(Boolean aBoolean) {
+                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+                    binding.timerImageButton.setImageResource(R.drawable.ic_digibrig_audio_36);
+                    binding.timerImageButton.setContentDescription(getString(R.string.digibrig_audio_toggle));
+                    if (Boolean.TRUE.equals(aBoolean)) {
+                        binding.timerImageButton.setAnimation(AnimationUtils.loadAnimation(getContext(), R.anim.view_blink));
+                    } else {
+                        binding.timerImageButton.setAnimation(null);
+                    }
+                    return;
+                }
 				//Log.d(TAG, "controlMode:" + String.valueOf(GeneralVariables.controlMode)	);
 				//Log.d(TAG, "connectMode:" + String.valueOf(GeneralVariables.connectMode)	);
 				//Log.d(TAG, "BtListen:" + String.valueOf(GeneralVariables.btListen)	);

@@ -88,10 +88,11 @@ import com.getkeepsafe.taptargetview.TapTargetView;
  * A simple {@link Fragment} subclass.
  * create an instance of this fragment.
  */
-public class ConfigFragment extends Fragment {
+public class ConfigFragment extends Fragment implements com.bg7yoz.ft8cn.digibrig.DigibrigPairingDialog.Listener {
     private static final String TAG = "ConfigFragment";
     private MainViewModel mainViewModel;
     private FragmentConfigBinding binding;
+    private RadioButton digibrigRadioButton;
     private BandsSpinnerAdapter bandsSpinnerAdapter;
     private BauRateSpinnerAdapter bauRateSpinnerAdapter;
     private SerialDataBitsSpinnerAdapter dataBitsSpinnerAdapter;
@@ -2047,7 +2048,28 @@ public class ConfigFragment extends Fragment {
     /**
      * 设置连线的方式，可以是USB，也可以是BLUE_TOOTH
      */
+    @Override public void onDigibrigPairing(String address,
+            com.bg7yoz.ft8cn.digibrig.PairingMaterial pairing) {
+        boolean started = mainViewModel.connectDigibrig(address, pairing);
+        if (started) {
+            writeConfig("connectMode", String.valueOf(ConnectMode.DIGIBRIG));
+            GeneralVariables.mutableconnectMode.postValue(ConnectMode.DIGIBRIG);
+        }
+        setConnectMode();
+    }
+
+    @Override public void onDigibrigPairingCancelled() {
+        if (binding != null) setConnectMode();
+    }
+
     private void setConnectMode() {
+        if (digibrigRadioButton == null) {
+            digibrigRadioButton = new RadioButton(requireContext());
+            digibrigRadioButton.setId(View.generateViewId());
+            digibrigRadioButton.setText("Digibrig (RX)");
+            digibrigRadioButton.setTextSize(12);
+            binding.connectModeRadioGroup.addView(digibrigRadioButton);
+        }
         if ((GeneralVariables.controlMode == ControlMode.CAT)
                 //&& BluetoothConstants.checkBluetoothIsOpen()
             ) {
@@ -2069,11 +2091,20 @@ public class ConfigFragment extends Fragment {
             case ConnectMode.NETWORK:
                 binding.networkConnectRadioButton.setChecked(true);
                 break;
+            case ConnectMode.DIGIBRIG:
+                digibrigRadioButton.setChecked(true);
+                break;
         }
         View.OnClickListener listener = new View.OnClickListener() {
             @Override
             public void onClick(View view) { // CABLE/BULETOOTH/NETWORK 選項被按下
                 int buttonId = binding.connectModeRadioGroup.getCheckedRadioButtonId();
+                int previousMode = GeneralVariables.connectMode;
+                if (buttonId == digibrigRadioButton.getId()) {
+                    new com.bg7yoz.ft8cn.digibrig.DigibrigPairingDialog()
+                            .show(getChildFragmentManager(), "digibrig-pairing");
+                    return;
+                }
                 if (buttonId == binding.cableConnectRadioButton.getId()) {
                     GeneralVariables.connectMode = ConnectMode.USB_CABLE;
 					
@@ -2086,6 +2117,10 @@ public class ConfigFragment extends Fragment {
                     GeneralVariables.connectMode=ConnectMode.NETWORK;
                 }
 				
+                if (previousMode == ConnectMode.DIGIBRIG
+                        && GeneralVariables.connectMode != ConnectMode.DIGIBRIG
+                        && mainViewModel != null) mainViewModel.disconnectRig();
+
 				/* 寫入 Connect Mode */
                 writeConfig("connectMode", String.valueOf(GeneralVariables.connectMode));
 				
@@ -2154,6 +2189,7 @@ public class ConfigFragment extends Fragment {
         binding.cableConnectRadioButton.setOnClickListener(listener);
         binding.bluetoothConnectRadioButton.setOnClickListener(listener);
         binding.networkConnectRadioButton.setOnClickListener(listener);
+        digibrigRadioButton.setOnClickListener(listener);
 
         //cloublog帮助
 		/*
@@ -2726,6 +2762,7 @@ public class ConfigFragment extends Fragment {
         scrollHandler.removeCallbacks(scrollUpdater);
 		
 		// 4) 最後釋放 binding
+        digibrigRadioButton = null;
 		binding = null; // 釋放 view 相關記憶體，防止記憶體洩漏
 	}
 

@@ -363,7 +363,7 @@ public class MainViewModel extends AndroidViewModel {
 			
 			
 			baseRig.SSE_connect(TAG ); //"ℹ️與電台連線 "
-			GeneralVariables.btListen=true;
+			if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) GeneralVariables.btListen=true;
             ToastMessage.show(getStringFromResource(R.string.connected_rig));
 			
 			
@@ -519,8 +519,11 @@ public class MainViewModel extends AndroidViewModel {
 		GeneralVariables.hamRecorder = hamRecorder;
 		
         
-		// ✅ 一開始就啟動錄音（預設從 MIC，後面 connectRig() 會依需要切到 LAN）
+		// Select the configured source before starting the recorder.
         if (!hamRecorder.isRunning()) {
+            if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+                hamRecorder.setDataFromLan();
+            }
             hamRecorder.startRecord();
         }
 		
@@ -781,6 +784,7 @@ public class MainViewModel extends AndroidViewModel {
 
             @Override
             public void onBeforeTransmit(Ft8Message message, int functionOder) {
+                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) return;
                 if (GeneralVariables.controlMode == ControlMode.CAT
                         || GeneralVariables.controlMode == ControlMode.RTS
                         || GeneralVariables.controlMode == ControlMode.DTR) {
@@ -912,6 +916,26 @@ public class MainViewModel extends AndroidViewModel {
 		GeneralVariables.ft8TransmitSignal =ft8TransmitSignal;
 		
 		
+        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+            new Thread(() -> {
+                try {
+                    com.bg7yoz.ft8cn.digibrig.PairingStore.SavedPairing saved =
+                            new com.bg7yoz.ft8cn.digibrig.PairingStore(application).load();
+                    if (saved == null) {
+                        ToastMessage.show("Select Digibrig and pair to reconnect");
+                        return;
+                    }
+                    handler.post(() -> {
+                        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG && baseRig == null)
+                            connectDigibrig(saved.address, saved.material);
+                    });
+                } catch (java.io.IOException error) {
+                    LogExt.e(TAG, "Could not restore Digibrig pairing", error);
+                    ToastMessage.show("Could not restore Digibrig pairing; select it again");
+                }
+            }, "digibrig-restore").start();
+        }
+
 		coreInitialized.postValue(true);
 		LogExt.e("BOOT", "coreInitialized = true");
 		
@@ -1294,6 +1318,51 @@ public class MainViewModel extends AndroidViewModel {
      * 以网络方式连接到ICOM、协谷X6100系列电台
      * @param wifiRig ICom,XieGu Wifi模式的电台
      */
+    /** Attach the selected radio's CAT rig to Digibrig. Receive-only until TX is wired. */
+    public synchronized boolean connectDigibrig(String address,
+            com.bg7yoz.ft8cn.digibrig.PairingMaterial pairing) {
+        if (ft8TransmitSignal != null && ft8TransmitSignal.isTransmitting()) {
+            ToastMessage.show("Wait for transmission to end before connecting Digibrig");
+            return false;
+        }
+        if (GeneralVariables.instructionSet == InstructionSet.FLEX_NETWORK
+                || GeneralVariables.instructionSet == InstructionSet.XIEGU_6100_FT8CNS) {
+            ToastMessage.show("Select the radio's CAT model for Digibrig");
+            return false;
+        }
+        if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
+        int previousMode = GeneralVariables.connectMode;
+        disconnectRig();
+        GeneralVariables.connectMode = ConnectMode.DIGIBRIG;
+        GeneralVariables.controlMode = ControlMode.CAT;
+        connectRig();
+        if (baseRig == null) {
+            GeneralVariables.connectMode = previousMode;
+            hamRecorder.setDataFromMic();
+            ToastMessage.show("Select a supported radio before connecting Digibrig");
+            return false;
+        }
+        com.bg7yoz.ft8cn.digibrig.DigibrigConnector connector =
+                new com.bg7yoz.ft8cn.digibrig.DigibrigConnector(ControlMode.CAT,
+                        address, pairing.certificateDer(), pairing.token(),
+                        GeneralVariables.baudRate,
+                        samples -> hamRecorder.doOnWaveDataReceived(samples.length, samples),
+                        () -> {
+                            try {
+                                new com.bg7yoz.ft8cn.digibrig.PairingStore(application).save(address, pairing);
+                            } catch (java.io.IOException error) {
+                                LogExt.e(TAG, "Could not save Digibrig pairing", error);
+                                ToastMessage.show("Connected; Digibrig pairing could not be saved");
+                            }
+                        });
+        baseRig.setControlMode(ControlMode.CAT);
+        baseRig.setOnRigStateChanged(onRigStateChanged);
+        baseRig.setConnector(connector);
+        LogExt.i(TAG, "Starting Digibrig session (RX)");
+        connector.connect();
+        return true;
+    }
+
     public void connectWifiRig(WifiRig wifiRig) {
 		
 		// BV6LC 2025/5/30
@@ -1569,7 +1638,8 @@ public class MainViewModel extends AndroidViewModel {
 		}
 		
 
-        if ((GeneralVariables.instructionSet == InstructionSet.FLEX_NETWORK)
+        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG
+                || (GeneralVariables.instructionSet == InstructionSet.FLEX_NETWORK)
                 || ((GeneralVariables.instructionSet == InstructionSet.ICOM
                 || GeneralVariables.instructionSet==InstructionSet.XIEGU_6100
                 || GeneralVariables.instructionSet==InstructionSet.XIEGU_6100_FT8CNS)
