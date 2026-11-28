@@ -344,6 +344,8 @@ dependencies = [
  "digirig_bridge",
  "quinn",
  "rcgen",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

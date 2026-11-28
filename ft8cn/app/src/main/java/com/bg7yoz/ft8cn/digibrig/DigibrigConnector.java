@@ -127,6 +127,29 @@ public final class DigibrigConnector extends BaseRigConnector {
         enqueue(audioSender, () -> DigibrigNative.sendAudio(handle, copy));
     }
 
+    /** Send 48 kHz mono samples on a worker thread using guarded CAT PTT. */
+    public void transmitAudio(float[] samples, float gain, int pttDelayMillis,
+                              byte[] on, byte[] off) throws IOException {
+        final long session = handle;
+        if (!active.get() || session == 0) throw new IOException("Digibrig is not connected");
+        TransmitAudio.send(samples, gain, pttDelayMillis, on, off, new TransmitAudio.Sink() {
+            @Override public boolean hasWatchdog() throws IOException {
+                return active.get() && DigibrigNative.supportsCatPtt(session);
+            }
+            @Override public void key(byte[] key, byte[] release) throws IOException {
+                if (!active.get()) throw new IOException("Digibrig disconnected");
+                DigibrigNative.startCatPtt(session, key, release);
+            }
+            @Override public void send(byte[] pcm) throws IOException {
+                if (!active.get()) throw new IOException("Digibrig disconnected");
+                DigibrigNative.sendAudio(session, pcm);
+            }
+            @Override public void unkey() throws IOException {
+                DigibrigNative.stopCatPtt(session);
+            }
+        });
+    }
+
     private interface SendOperation { void run() throws IOException; }
 
     private void enqueue(ThreadPoolExecutor executor, SendOperation operation) {

@@ -1,0 +1,51 @@
+package com.bg7yoz.ft8cn.digibrig;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+public class TransmitAudioTest {
+    private static final class TestClock implements TransmitAudio.Clock {
+        long time;
+        long extra;
+        public long now() { return time; }
+        public void await(long deadline) { time = Math.max(time, deadline) + extra; }
+    }
+    private static final class TestSink implements TransmitAudio.Sink {
+        boolean watchdog = true;
+        boolean fail;
+        final List<String> events = new ArrayList<>();
+        final List<byte[]> frames = new ArrayList<>();
+        public boolean hasWatchdog() { return watchdog; }
+        public void key(byte[] on, byte[] off) { events.add("key"); }
+        public void send(byte[] pcm) throws IOException {
+            events.add("audio");
+            if (fail) throw new IOException("send failed");
+            frames.add(pcm);
+        }
+        public void unkey() { events.add("off"); }
+    }
+    public static void main(String[] args) throws Exception {
+        float[] samples = new float[481];
+        samples[0] = 1f; samples[1] = -1f; samples[480] = 0.5f;
+        TestSink sink = new TestSink();
+        TestClock clock = new TestClock();
+        TransmitAudio.send(samples, 1f, 100, new byte[]{1}, new byte[]{2}, sink, clock);
+        if (!sink.events.toString().equals("[key, audio, audio, off]")) throw new AssertionError(sink.events);
+        if (sink.frames.size() != 2 || sink.frames.get(0).length != 960) throw new AssertionError("frame count");
+        byte[] first = sink.frames.get(0), last = sink.frames.get(1);
+        if ((first[0] & 255) != 255 || (first[1] & 255) != 127 || first[2] != 0 || (first[3] & 255) != 128)
+            throw new AssertionError("PCM conversion");
+        if (last[0] != 0 || last[1] != 64 || last[2] != 0 || last[959] != 0) throw new AssertionError("tail padding");
+        if (clock.time != 370_000_000L) throw new AssertionError("incorrect send or drain timing: " + clock.time);
+        TestSink unsupported = new TestSink(); unsupported.watchdog = false;
+        try { TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, unsupported, new TestClock()); throw new AssertionError("unguarded PTT"); }
+        catch (IOException expected) { if (!unsupported.events.isEmpty()) throw new AssertionError("keyed without watchdog"); }
+        TestSink broken = new TestSink(); broken.fail = true;
+        try { TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, broken, new TestClock()); throw new AssertionError("send accepted"); }
+        catch (IOException expected) { if (!broken.events.toString().equals("[key, audio, off]")) throw new AssertionError(broken.events); }
+        TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 60_000_000L;
+        try { TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, late, lateClock); throw new AssertionError("late audio accepted"); }
+        catch (IOException expected) { if (!late.events.toString().equals("[key, off]")) throw new AssertionError(late.events); }
+    }
+}

@@ -8,7 +8,9 @@ publish = false
 anyhow = "1"
 digirig_bridge = { git = "https://github.com/skakri/digibrig.git", rev = "c929769196990d5c79cfb0b360c66edea097a589", default-features = false }
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
-tokio = { version = "1", features = ["time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["time", "io-util"] }
 
 [dev-dependencies]
 rcgen = "0.14"

@@ -18,6 +18,9 @@ public final class DigibrigNative {
             throws IOException;
     public static native void close(long handle) throws IOException;
     public static native void setBaud(long handle, int baud) throws IOException;
+    public static native boolean supportsCatPtt(long handle) throws IOException;
+    public static native void startCatPtt(long handle, byte[] on, byte[] off) throws IOException;
+    public static native void stopCatPtt(long handle) throws IOException;
     public static native void sendSerial(long handle, byte[] bytes) throws IOException;
     public static native byte[] readSerial(long handle) throws IOException;
     /** Receive one datagram into the adaptive jitter buffer; blocks. */

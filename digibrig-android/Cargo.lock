@@ -298,6 +298,7 @@ dependencies = [
  "jni",
  "quinn",
  "rcgen",
+ "serde_json",
  "tokio",
 ]
 
@@ -372,6 +373,8 @@ dependencies = [
  "anyhow",
  "digirig_bridge",
  "quinn",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

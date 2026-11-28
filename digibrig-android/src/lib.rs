@@ -6,20 +6,21 @@ use std::{
     net::SocketAddr,
     ptr,
     sync::{
-        Arc, Mutex, OnceLock,
+        Arc, Condvar, Mutex, OnceLock,
         atomic::{AtomicI64, Ordering},
     },
+    time::Duration,
 };
 
 use anyhow::{Context, Result, bail};
 use digirig_bridge::{self as protocol, Control};
 use ft8yl_digibrig_transport::{
-    self as transport, AudioReceiver, AudioSender, ControlReceiver, ControlSender,
+    self as transport, AudioReceiver, AudioSender, ControlEvent, ControlReceiver, ControlSender,
 };
 use jni::{
     JNIEnv,
     objects::{JByteArray, JClass, JString},
-    sys::{jbyteArray, jfloatArray, jint, jlong, jobjectArray},
+    sys::{JNI_FALSE, JNI_TRUE, jboolean, jbyteArray, jfloatArray, jint, jlong, jobjectArray},
 };
 use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::runtime::Runtime;
@@ -28,13 +29,25 @@ struct Client {
     runtime: Runtime,
     _endpoint: quinn::Endpoint,
     connection: quinn::Connection,
-    control_send: Mutex<ControlSender>,
+    control_send: Mutex<ControlState>,
     control_receive: Mutex<ControlReceiver>,
     audio_send: Mutex<AudioSender>,
     audio_receive: AudioReceiver,
     playout: Mutex<protocol::playout::Playout>,
     decimator: Mutex<receive_audio::Decimator>,
+    ptt_ack: Mutex<Option<bool>>,
+    ptt_ack_ready: Condvar,
 }
+
+struct ControlState {
+    sender: ControlSender,
+    ptt_active: bool,
+    generation: u64,
+}
+
+const PTT_REFRESH: Duration = Duration::from_millis(200);
+const CONTROL_TIMEOUT: Duration = Duration::from_millis(300);
+const PTT_ACK_TIMEOUT: Duration = Duration::from_millis(750);
 
 static CLIENTS: OnceLock<Mutex<HashMap<i64, Arc<Client>>>> = OnceLock::new();
 static NEXT_ID: AtomicI64 = AtomicI64::new(1);
@@ -50,6 +63,29 @@ fn client(id: i64) -> Result<Arc<Client>> {
         .cloned()
         .context("Digibrig session is closed")
 }
+fn reset_ptt_ack(client: &Client) -> Result<()> {
+    *client
+        .ptt_ack
+        .lock()
+        .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))? = None;
+    Ok(())
+}
+
+fn wait_ptt_ack(client: &Client, keyed: bool) -> Result<()> {
+    let ack = client
+        .ptt_ack
+        .lock()
+        .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))?;
+    let (ack, _) = client
+        .ptt_ack_ready
+        .wait_timeout_while(ack, PTT_ACK_TIMEOUT, |state| *state != Some(keyed))
+        .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))?;
+    if *ack != Some(keyed) {
+        bail!("router did not acknowledge CAT PTT");
+    }
+    Ok(())
+}
+
 fn throw(env: &mut JNIEnv<'_>, err: impl std::fmt::Display) {
     let _ = env.throw_new("java/io/IOException", format!("{err:#}"));
 }
@@ -82,12 +118,18 @@ pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_connect(
             runtime,
             _endpoint: parts.endpoint,
             connection: parts.connection,
-            control_send: Mutex::new(parts.control_send),
+            control_send: Mutex::new(ControlState {
+                sender: parts.control_send,
+                ptt_active: false,
+                generation: 0,
+            }),
             control_receive: Mutex::new(parts.control_receive),
             audio_send: Mutex::new(parts.audio_send),
             audio_receive: parts.audio_receive,
             playout: Mutex::new(protocol::playout::Playout::new(true)),
             decimator: Mutex::new(receive_audio::Decimator::default()),
+            ptt_ack: Mutex::new(None),
+            ptt_ack_ready: Condvar::new(),
         });
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         clients()
@@ -142,7 +184,7 @@ pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_sendSerial(
             .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
         client
             .runtime
-            .block_on(send.send(&Control::Serial { bytes }))
+            .block_on(send.sender.send(&Control::Serial { bytes }))
     })();
     if let Err(err) = result {
         throw(&mut env, err);
@@ -165,9 +207,190 @@ pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_setBaud(
             .control_send
             .lock()
             .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
-        client
-            .runtime
-            .block_on(send.send(&Control::SerialSettings { baud: baud as u32 }))
+        client.runtime.block_on(
+            send.sender
+                .send(&Control::SerialSettings { baud: baud as u32 }),
+        )
+    })();
+    if let Err(err) = result {
+        throw(&mut env, err);
+    }
+}
+
+/// CAT keying is available only if the router explicitly advertised its lease.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_supportsCatPtt(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    id: jlong,
+) -> jboolean {
+    let result = (|| -> Result<bool> {
+        let client = client(id)?;
+        let state = client
+            .control_send
+            .lock()
+            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+        Ok(state.sender.supports_cat_ptt())
+    })();
+    match result {
+        Ok(true) => JNI_TRUE,
+        Ok(false) => JNI_FALSE,
+        Err(err) => {
+            throw(&mut env, err);
+            JNI_FALSE
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_startCatPtt(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    id: jlong,
+    on: JByteArray<'_>,
+    off: JByteArray<'_>,
+) {
+    let result = (|| -> Result<()> {
+        let client = client(id)?;
+        let on = env.convert_byte_array(on)?;
+        let off = env.convert_byte_array(off)?;
+        if on.is_empty() || on.len() > 256 || off.is_empty() || off.len() > 256 {
+            bail!("invalid CAT PTT command length");
+        }
+        let generation;
+        {
+            let mut state = client
+                .control_send
+                .lock()
+                .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+            if !state.sender.supports_cat_ptt() {
+                bail!("router does not support the CAT PTT watchdog");
+            }
+            if state.ptt_active {
+                bail!("CAT PTT already active");
+            }
+            reset_ptt_ack(&client)?;
+            let sent = client.runtime.block_on(async {
+                tokio::time::timeout(CONTROL_TIMEOUT, state.sender.start_cat_ptt(&on, &off)).await
+            });
+            match sent {
+                Ok(Ok(())) => {
+                    state.generation = state.generation.wrapping_add(1);
+                    generation = state.generation;
+                    state.ptt_active = true;
+                }
+                Ok(Err(error)) => {
+                    client
+                        .connection
+                        .close(0_u32.into(), b"CAT PTT start failed");
+                    return Err(error);
+                }
+                Err(error) => {
+                    client
+                        .connection
+                        .close(0_u32.into(), b"CAT PTT start timed out");
+                    return Err(error.into());
+                }
+            }
+        }
+        let weak = Arc::downgrade(&client);
+        std::thread::Builder::new()
+            .name("digibrig-ptt-lease".into())
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(PTT_REFRESH);
+                    let Some(client) = weak.upgrade() else {
+                        break;
+                    };
+                    let Ok(mut state) = client.control_send.lock() else {
+                        client
+                            .connection
+                            .close(0_u32.into(), b"CAT PTT state unavailable");
+                        break;
+                    };
+                    if !state.ptt_active || state.generation != generation {
+                        break;
+                    }
+                    let refreshed = client.runtime.block_on(async {
+                        tokio::time::timeout(CONTROL_TIMEOUT, state.sender.refresh_cat_ptt()).await
+                    });
+                    if !matches!(refreshed, Ok(Ok(()))) {
+                        state.ptt_active = false;
+                        client
+                            .connection
+                            .close(0_u32.into(), b"CAT PTT refresh failed");
+                        break;
+                    }
+                }
+            })
+            .inspect_err(|_| {
+                // The router will unkey on close even if a refresh thread cannot be started.
+                client
+                    .connection
+                    .close(0_u32.into(), b"CAT PTT refresh unavailable");
+            })?;
+        if let Err(error) = wait_ptt_ack(&client, true) {
+            if let Ok(mut state) = client.control_send.lock() {
+                state.ptt_active = false;
+                state.generation = state.generation.wrapping_add(1);
+            }
+            client
+                .connection
+                .close(0_u32.into(), b"CAT PTT acknowledgment missing");
+            return Err(error);
+        }
+        Ok(())
+    })();
+    if let Err(err) = result {
+        throw(&mut env, err);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_stopCatPtt(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    id: jlong,
+) {
+    let result = (|| -> Result<()> {
+        let client = client(id)?;
+        {
+            let mut state = client
+                .control_send
+                .lock()
+                .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+            if !state.ptt_active {
+                return Ok(());
+            }
+            state.ptt_active = false;
+            state.generation = state.generation.wrapping_add(1);
+            reset_ptt_ack(&client)?;
+            let stopped = client.runtime.block_on(async {
+                tokio::time::timeout(CONTROL_TIMEOUT, state.sender.stop_cat_ptt()).await
+            });
+            match stopped {
+                Ok(Ok(())) => (),
+                Ok(Err(error)) => {
+                    client
+                        .connection
+                        .close(0_u32.into(), b"CAT PTT stop failed");
+                    return Err(error);
+                }
+                Err(error) => {
+                    client
+                        .connection
+                        .close(0_u32.into(), b"CAT PTT stop timed out");
+                    return Err(error.into());
+                }
+            }
+        }
+        if let Err(error) = wait_ptt_ack(&client, false) {
+            client
+                .connection
+                .close(0_u32.into(), b"CAT PTT release acknowledgment missing");
+            return Err(error);
+        }
+        Ok(())
     })();
     if let Err(err) = result {
         throw(&mut env, err);
@@ -186,10 +409,40 @@ pub extern "system" fn Java_com_bg7yoz_ft8cn_digibrig_DigibrigNative_readSerial(
             .control_receive
             .lock()
             .map_err(|_| anyhow::anyhow!("control receiver unavailable"))?;
-        match client.runtime.block_on(receive.read())? {
-            Control::Serial { bytes } => Ok(bytes),
-            Control::Error { message } => bail!("router: {message}"),
-            _ => bail!("unexpected control message"),
+        loop {
+            match client.runtime.block_on(receive.read_event())? {
+                ControlEvent::Message(Control::Serial { bytes }) => return Ok(bytes),
+                ControlEvent::Message(Control::Error { message }) => bail!("router: {message}"),
+                ControlEvent::CatPttState { keyed } => {
+                    let unexpected_release = if !keyed {
+                        let mut state = client
+                            .control_send
+                            .lock()
+                            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+                        let active = state.ptt_active;
+                        if active {
+                            state.ptt_active = false;
+                            state.generation = state.generation.wrapping_add(1);
+                        }
+                        active
+                    } else {
+                        false
+                    };
+                    *client
+                        .ptt_ack
+                        .lock()
+                        .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))? =
+                        Some(keyed);
+                    client.ptt_ack_ready.notify_all();
+                    if unexpected_release {
+                        client
+                            .connection
+                            .close(0_u32.into(), b"CAT PTT lease expired");
+                        bail!("router released CAT PTT unexpectedly");
+                    }
+                }
+                _ => bail!("unexpected control message"),
+            }
         }
     })();
     match result.and_then(|data| Ok(env.byte_array_from_slice(&data)?.into_raw())) {

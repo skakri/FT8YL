@@ -33,6 +33,11 @@ public class JniSmoke {
         } catch (java.io.IOException expected) { }
         long session = DigibrigNative.connect(args[0], pairing.certificateDer(), pairing.token());
         try {
+            if (DigibrigNative.supportsCatPtt(session)) throw new AssertionError("Legacy router advertised PTT");
+            try {
+                DigibrigNative.startCatPtt(session, new byte[]{1}, new byte[]{2});
+                throw new AssertionError("PTT accepted without router watchdog");
+            } catch (java.io.IOException expected) { }
             DigibrigNative.setBaud(session, 19200);
             DigibrigNative.sendSerial(session, new byte[]{1, 2, 3});
             if (!Arrays.equals(DigibrigNative.readSerial(session), new byte[]{4, 5}))
