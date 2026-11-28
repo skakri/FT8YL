@@ -1,0 +1,20 @@
+[package]
+name = "digibrig-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "1"
+digirig_bridge = { git = "https://github.com/skakri/digibrig.git", rev = "c929769196990d5c79cfb0b360c66edea097a589", default-features = false, features = ["clock-recovery-experiment"] }
+ft8yl-digibrig-transport = { path = "../digibrig-transport" }
+jni = "0.21"
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }
+
+[dev-dependencies]
+rcgen = "0.14"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

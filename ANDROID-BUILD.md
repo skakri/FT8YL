@@ -5,7 +5,9 @@ Run `./build-debug.sh` from the repository root. The debug APK is written to
 as a Gradle project in Android Studio.
 
 The verified environment used Java 21, Android SDK platform 35, Gradle 8.9,
-and Android Gradle Plugin 8.7.3. The script defaults to `~/Android/Sdk` and
+Android Gradle Plugin 8.7.3, Rust with the `aarch64-linux-android` target,
+and Android NDK 27.1.12297006. Install the Rust target with
+`rustup target add aarch64-linux-android`. The script defaults to `~/Android/Sdk` and
 `~/.cache/ft8yl-gradle`; set `ANDROID_HOME` and `FT8YL_GRADLE_HOME` to change
 those locations. Gradle and dependencies are downloaded on the first build.
 The debug app ID is `com.skakri.ft8yl`, allowing installation alongside the
@@ -41,3 +43,8 @@ with ARM translation. The main screen and Settings screen opened without a
 reported Java crash. This is a startup smoke test only: FT8 decoding, encoding,
 CAT, transmit, network services, and operation on a physical device have not
 been validated. Digibrig is not integrated into the Android app yet.
+
+The Android build now compiles and packages the Digibrig Rust library using
+`scripts/build-digibrig-android.sh`. Set `ANDROID_NDK_HOME` to use a different
+compatible NDK. The library and connector are development work and are not
+yet connected to the app's radio selection, pairing UI, or transmit path.

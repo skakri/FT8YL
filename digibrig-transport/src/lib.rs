@@ -53,6 +53,18 @@ impl Session {
         })
     }
 
+    /// Separate the streams so CAT and audio can be serviced concurrently.
+    pub fn split(self) -> SessionParts {
+        SessionParts {
+            endpoint: self._endpoint,
+            connection: self.connection,
+            control_send: self.control_send,
+            control_receive: self.control_receive,
+            audio_send: self.audio_send,
+            audio_receive: self.audio_receive,
+        }
+    }
+
     /// Closing a session is not a substitute for releasing CAT-controlled PTT.
     pub fn close(&self) {
         self.connection.close(0_u32.into(), b"client disconnect");
@@ -101,4 +113,14 @@ impl AudioReceiver {
         let packet = self.0.read_datagram().await?;
         Ok(protocol::decode_audio(&packet))
     }
+}
+
+/// Keep `endpoint` alive for as long as any stream is in use.
+pub struct SessionParts {
+    pub endpoint: quinn::Endpoint,
+    pub connection: quinn::Connection,
+    pub control_send: ControlSender,
+    pub control_receive: ControlReceiver,
+    pub audio_send: AudioSender,
+    pub audio_receive: AudioReceiver,
 }

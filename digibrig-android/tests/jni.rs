@@ -1,0 +1,105 @@
+use digirig_bridge::{self as protocol, Control};
+use quinn::rustls::pki_types::PrivatePkcs8KeyDer;
+use std::{fs, process::Command, time::Duration};
+
+#[tokio::test(flavor = "multi_thread")]
+async fn java_calls_carry_serial_and_audio_to_loopback_server() {
+    let dir = std::env::temp_dir().join(format!("digibrig-jni-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let java_source =
+        project.join("../ft8cn/app/src/main/java/com/bg7yoz/ft8cn/digibrig/DigibrigNative.java");
+    assert!(
+        Command::new("javac")
+            .arg("-d")
+            .arg(&dir)
+            .arg(java_source)
+            .arg(project.join("tests/JniSmoke.java"))
+            .status()
+            .unwrap()
+            .success()
+    );
+    let generated = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
+    let cert = dir.join("cert.der");
+    fs::write(&cert, generated.cert.der()).unwrap();
+    let key = PrivatePkcs8KeyDer::from(generated.signing_key.serialize_der());
+    let server = protocol::transport::server_endpoint(
+        "127.0.0.1:0".parse().unwrap(),
+        generated.cert.der().clone(),
+        key.into(),
+    )
+    .unwrap();
+    let address = server.local_addr().unwrap();
+    let native_dir = project.join("target/debug");
+    let child = tokio::task::spawn_blocking(move || {
+        Command::new("java")
+            .arg(format!("-Djava.library.path={}", native_dir.display()))
+            .arg("-cp")
+            .arg(&dir)
+            .arg("JniSmoke")
+            .arg(address.to_string())
+            .arg(cert)
+            .output()
+            .unwrap()
+    });
+    let run = async {
+        let connection = server.accept().await.unwrap().await.unwrap();
+        let (mut send, mut recv) = protocol::transport::authenticate_server(
+            &connection,
+            "0123456789abcdef0123456789abcdef",
+        )
+        .await
+        .unwrap();
+        protocol::write_control(
+            &mut send,
+            &Control::Ready {
+                version: protocol::PROTOCOL_VERSION,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            protocol::read_control(&mut recv).await.unwrap(),
+            Control::SerialSettings { baud: 19200 }
+        );
+        assert_eq!(
+            protocol::read_control(&mut recv).await.unwrap(),
+            Control::Serial {
+                bytes: vec![1, 2, 3]
+            }
+        );
+        protocol::write_control(&mut send, &Control::Serial { bytes: vec![4, 5] })
+            .await
+            .unwrap();
+        let data = connection.read_datagram().await.unwrap();
+        assert_eq!(
+            protocol::decode_audio(&data).unwrap(),
+            (0, [17; protocol::PCM_BYTES])
+        );
+        connection
+            .send_datagram(
+                protocol::encode_audio(7, &[42; protocol::PCM_BYTES])
+                    .unwrap()
+                    .into(),
+            )
+            .unwrap();
+        for sequence in 8..13 {
+            connection
+                .send_datagram(
+                    protocol::encode_audio(sequence, &[42; protocol::PCM_BYTES])
+                        .unwrap()
+                        .into(),
+                )
+                .unwrap();
+        }
+        let output = child.await.unwrap();
+        assert!(
+            output.status.success(),
+            "Java failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    tokio::time::timeout(Duration::from_secs(20), run)
+        .await
+        .expect("JNI test timed out");
+}
