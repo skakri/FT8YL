@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:tools="http://schemas.android.com/tools" tools:viewBindingIgnore="true" android:orientation="vertical" android:padding="16.0dp" android:fitsSystemWindows="true" android:layout_width="match_parent" android:layout_height="match_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:textSize="18.0sp" android:textColor="#ff0000" android:gravity="center" android:id="@id/errorTitle" android:padding="8.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:text="Debug Information" />
+    <ScrollView android:padding="16.0dp" android:layout_width="match_parent" android:layout_height="100.0dp" android:layout_weight="1.0">
+        <TextView android:textSize="14.0sp" android:textColor="#721c24" android:id="@id/errorTextView" android:background="#f8d7da" android:padding="8.0dp" android:scrollbars="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Error details will be displayed here." />
+    </ScrollView>
+    <Button android:id="@id/copyButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16.0dp" android:text="Copy Error Message" />
+    <Button android:id="@id/restartButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8.0dp" android:text="Restart App" />
+    <Button android:id="@id/ClearButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8.0dp" android:text="Clear Log" />
+    <Button android:id="@id/exitButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8.0dp" android:text="Exit App" />
+</LinearLayout>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="cq_filter_opt_str_array">
+        <item>所有</item>
+        <item>1 小時內</item>
+        <item>4 小時內</item>
+        <item>8 小時內</item>
+        <item>今天</item>
+        <item>30 天內</item>
+        <item>365 天內</item>
+    </string-array>
+    <string-array name="cq_order_opt_str_array">
+        <item>距離短、強度強優先</item>
+        <item>遠距優先</item>
+        <item>近距優先</item>
+        <item>區域最多優先(ITU/CQ/DX)</item>
+        <item>ITU 區域優先</item>
+        <item>CQ 區域優先</item>
+        <item>Dx 區域優先</item>
+    </string-array>
+</resources>
