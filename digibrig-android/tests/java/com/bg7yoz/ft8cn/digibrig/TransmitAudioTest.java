@@ -44,6 +44,29 @@ public class TransmitAudioTest {
         TestSink broken = new TestSink(); broken.fail = true;
         try { TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, broken, new TestClock()); throw new AssertionError("send accepted"); }
         catch (IOException expected) { if (!broken.events.toString().equals("[key, audio, off]")) throw new AssertionError(broken.events); }
+        TestSink interrupted = new TestSink();
+        Thread.currentThread().interrupt();
+        try { TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, interrupted); throw new AssertionError("interrupted send accepted"); }
+        catch (IOException expected) { if (!interrupted.events.isEmpty()) throw new AssertionError("keyed after cancellation"); }
+        finally { Thread.interrupted(); }
+        java.util.concurrent.CountDownLatch keyed = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+        TransmitAudio.Sink cancelSink = new TransmitAudio.Sink() {
+            public boolean hasWatchdog() { return true; }
+            public void key(byte[] on, byte[] off) { keyed.countDown(); }
+            public void send(byte[] pcm) { }
+            public void unkey() { released.countDown(); }
+        };
+        Thread worker = new Thread(() -> {
+            try { TransmitAudio.send(samples, 1, 5000, new byte[]{1}, new byte[]{2}, cancelSink); }
+            catch (IOException expected) { }
+        });
+        worker.start();
+        if (!keyed.await(2, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("not keyed");
+        worker.interrupt();
+        if (!released.await(2, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("not released after interruption");
+        worker.join(2000);
+        if (worker.isAlive()) throw new AssertionError("cancelled worker did not stop");
         TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 60_000_000L;
         try { TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, late, lateClock); throw new AssertionError("late audio accepted"); }
         catch (IOException expected) { if (!late.events.toString().equals("[key, off]")) throw new AssertionError(late.events); }

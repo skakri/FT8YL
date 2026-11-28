@@ -69,7 +69,7 @@ public class FT8TransmitSignal {
 
     private int functionOrder = 6;
     public MutableLiveData<Integer> mutableFunctionOrder = new MutableLiveData<>();//指令的顺序变化
-    private boolean activated = false;//是否处于可以发射的模式
+    private volatile boolean activated = false;//是否处于可以发射的模式
     public MutableLiveData<Boolean> mutableIsActivated = new MutableLiveData<>();
     public int sequential;//发射的时序
     public MutableLiveData<Integer> mutableSequential = new MutableLiveData<>();
@@ -79,7 +79,9 @@ public class FT8TransmitSignal {
 	
 	
 	
-    private boolean isTransmitting = false;
+    private volatile boolean isTransmitting = false;
+    private final Object digibrigTxLock = new Object();
+    private Thread digibrigTxThread;
     public MutableLiveData<Boolean> mutableIsTransmitting = new MutableLiveData<>();//是否处于发射状态
     public MutableLiveData<String> mutableTransmittingMessage = new MutableLiveData<>();//当前消息的内容
 
@@ -277,11 +279,6 @@ public class FT8TransmitSignal {
     //发射信号
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void doTransmit() {
-        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
-            setActivated(false);
-            ToastMessage.show("Digibrig transmit is not available yet");
-            return;
-        }
         //if (!activated) { 如果已經發送中則不要重複執行，避免記憶體OOM
 		
 		mutableSequential.postValue(sequential);//通知发射时序改变
@@ -308,7 +305,7 @@ public class FT8TransmitSignal {
         }
         
 		
-		if( (functionOrder==4 || functionOrder==5)  ) // 發送RR73或是73完成  本來是4,5 改成3,4加快
+		if( GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (functionOrder==4 || functionOrder==5)  ) // 發送RR73或是73完成  本來是4,5 改成3,4加快
 		{
 				
 				if( !saveQso){ // 稍後再來檢查，如果是人為選入4,5但是沒有收到任何訊息報告時要怎麼處理
@@ -569,6 +566,35 @@ public class FT8TransmitSignal {
 		else
 			LogExt.d(TAG, "--------------playFT8Signal-----------");
 		
+        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+            try {
+                if (onDoTransmitted == null) throw new java.io.IOException("Digibrig connection unavailable");
+                long txDial = onDoTransmitted.onPrepareDigibrigTransmit();
+                // Keep the RF tone at the selected receive dial + audio offset.
+                float txTone = currentTxFrequency + (GeneralVariables.band - txDial);
+                if (txTone < 200 || txTone > 3000)
+                    throw new java.io.IOException("Split offset puts the FT8 tone outside 200–3000 Hz");
+                float[] samples = Ft8DecodedMessage.generateFt8(msg, txTone, 48000, isFT4);
+                if (samples == null || samples.length == 0) throw new java.io.IOException("Could not generate transmit audio");
+                if (!activated || !isTransmitting || Thread.currentThread().isInterrupted())
+                    throw new java.io.IOException("Transmission cancelled");
+                onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, txDial);
+                onDoTransmitted.onBeforeTransmit(msg, functionOrder);
+                if ((functionOrder == 4 || functionOrder == 5) && !saveQso) doComplete();
+            } catch (java.io.IOException | RuntimeException error) {
+                if (Thread.currentThread().isInterrupted()) {
+                    Log.i(TAG, "Digibrig transmission cancelled");
+                } else {
+                    Log.e(TAG, "Digibrig transmission failed", error);
+                    ToastMessage.show("Digibrig TX failed: " + error.getMessage());
+                    setActivated(false);
+                }
+            } finally {
+                finishDigibrigTransmission();
+            }
+            return;
+        }
+
         if (GeneralVariables.connectMode == ConnectMode.NETWORK) {//网络方式就不播放音频了
             Log.d(TAG, "playFT8Signal: 进入网络发射程序，等待音频发送。");
 
@@ -810,6 +836,11 @@ public class FT8TransmitSignal {
     /**
      * 播放完声音后的处理动作。包括回调onAfterTransmit,用于关闭PTT
      */
+    private void finishDigibrigTransmission() {
+        isTransmitting = false;
+        mutableIsTransmitting.postValue(false);
+    }
+
     private void afterPlayAudio() {
         if (onDoTransmitted != null) {
             onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
@@ -1902,10 +1933,6 @@ public class FT8TransmitSignal {
     }
 
     public void setActivated(boolean activated) {
-        if (activated && GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
-            ToastMessage.show("Digibrig transmit is not available yet");
-            activated = false;
-        }
         this.activated = activated;
         if (!this.activated) {//强制关闭发射
             setTransmitting(false);
@@ -1928,6 +1955,10 @@ public class FT8TransmitSignal {
         }
 
         if (!transmitting) {//停止发射
+            synchronized (digibrigTxLock) {
+                if (digibrigTxThread != null && digibrigTxThread != Thread.currentThread())
+                    digibrigTxThread.interrupt();
+            }
             if (audioTrack != null) {
                 if (audioTrack.getState() != AudioTrack.STATE_UNINITIALIZED) {
                     audioTrack.pause();
@@ -2201,7 +2232,14 @@ public class FT8TransmitSignal {
 			
 			msg.band = GeneralVariables.band;
 
-            if (transmitSignal.onDoTransmitted != null) {
+            if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+                synchronized (digibrigTxLock) {
+                    if (!activated || digibrigTxThread != null) return;
+                    digibrigTxThread = Thread.currentThread();
+                }
+            }
+            try {
+            if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && transmitSignal.onDoTransmitted != null) {
                 //此处用于处理PTT等事件
                 transmitSignal.onDoTransmitted.onBeforeTransmit(msg, transmitSignal.functionOrder);
             }
@@ -2250,7 +2288,8 @@ public class FT8TransmitSignal {
 					
 			long delay = GeneralVariables.transmitDelay;		
 			//if (mainViewModel.isRigConnected()) {
-			delay += GeneralVariables.pttDelay;    // 電台連線：PTT + 延遲
+			if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG)
+                delay += GeneralVariables.pttDelay;    // Digibrig applies PTT delay after keying.
 			//}
 			if(delay<=500)
 				delay=500;
@@ -2260,12 +2299,20 @@ public class FT8TransmitSignal {
             try {//给电台一个100毫秒的响应时间
                 Thread.sleep(delay); //给PTT指令后，电台一个响应时间，默认100毫秒 (依照Config設定決定)
             } catch (InterruptedException e) {
-                e.printStackTrace();
+                Thread.currentThread().interrupt();
+                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+                    transmitSignal.finishDigibrigTransmission();
+                    return;
+                }
             }
 
-            
-			
-			transmitSignal.playFT8Signal(msg);
+            transmitSignal.playFT8Signal(msg);
+            } finally {
+                synchronized (digibrigTxLock) {
+                    if (digibrigTxThread == Thread.currentThread()) digibrigTxThread = null;
+                }
+                Thread.interrupted();
+            }
         }
     }
 	

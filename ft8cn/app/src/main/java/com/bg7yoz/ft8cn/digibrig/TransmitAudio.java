@@ -54,6 +54,7 @@ public final class TransmitAudio {
                 throw new IllegalArgumentException("Audio contains non-finite samples");
         }
         if (!sink.hasWatchdog()) throw new IOException("Router does not support the CAT PTT watchdog");
+        if (Thread.currentThread().isInterrupted()) throw new IOException("Transmission interrupted");
         boolean attemptedKey = false;
         Throwable failure = null;
         try {

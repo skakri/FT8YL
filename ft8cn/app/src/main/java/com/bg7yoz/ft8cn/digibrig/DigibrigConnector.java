@@ -34,6 +34,7 @@ public final class DigibrigConnector extends BaseRigConnector {
             new ArrayBlockingQueue<>(4), new ThreadPoolExecutor.AbortPolicy());
     private final ScheduledExecutorService playout = Executors.newSingleThreadScheduledExecutor();
     private volatile long handle;
+    private final CivTransmitGuard civGuard = new CivTransmitGuard();
 
     public DigibrigConnector(int controlMode, String address, byte[] certificate, String token,
                               int baud, AudioListener audioListener, Runnable onAuthenticated) {
@@ -84,6 +85,7 @@ public final class DigibrigConnector extends BaseRigConnector {
         try {
             while (active.get()) {
                 byte[] data = DigibrigNative.readSerial(session);
+                civGuard.receive(data);
                 OnConnectReceiveData receiver = getOnConnectReceiveData();
                 if (active.get() && receiver != null) receiver.onData(data);
             }
@@ -125,6 +127,15 @@ public final class DigibrigConnector extends BaseRigConnector {
     public void sendAudioFrame(byte[] pcm) {
         byte[] copy = pcm.clone();
         enqueue(audioSender, () -> DigibrigNative.sendAudio(handle, copy));
+    }
+
+    public long verifyTransmitFrequency(int address, long expectedHz) throws IOException {
+        final long session = handle;
+        if (!active.get() || session == 0) throw new IOException("Digibrig is not connected");
+        return civGuard.verify(bytes -> {
+            if (!active.get()) throw new IOException("Digibrig disconnected");
+            DigibrigNative.sendSerial(session, bytes);
+        }, address, expectedHz);
     }
 
     /** Send 48 kHz mono samples on a worker thread using guarded CAT PTT. */

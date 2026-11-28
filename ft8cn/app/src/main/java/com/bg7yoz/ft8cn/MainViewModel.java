@@ -784,10 +784,9 @@ public class MainViewModel extends AndroidViewModel {
 
             @Override
             public void onBeforeTransmit(Ft8Message message, int functionOder) {
-                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) return;
-                if (GeneralVariables.controlMode == ControlMode.CAT
+                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (GeneralVariables.controlMode == ControlMode.CAT
                         || GeneralVariables.controlMode == ControlMode.RTS
-                        || GeneralVariables.controlMode == ControlMode.DTR) {
+                        || GeneralVariables.controlMode == ControlMode.DTR)) {
                     if (baseRig != null) {
                         //if (GeneralVariables.connectMode != ConnectMode.NETWORK) stopSco();
                         // btListen=true 時保持 BT SCO 通道，讓音訊透過 BT 傳到無線電
@@ -819,6 +818,7 @@ public class MainViewModel extends AndroidViewModel {
 
             @Override
             public void onAfterTransmit(Ft8Message message, int functionOder) {
+                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) return;
                 if (GeneralVariables.controlMode == ControlMode.CAT
                         || GeneralVariables.controlMode == ControlMode.RTS
                         || GeneralVariables.controlMode == ControlMode.DTR) {
@@ -834,6 +834,30 @@ public class MainViewModel extends AndroidViewModel {
                         }
                     }
                 }
+            }
+
+            @Override
+            public long onPrepareDigibrigTransmit() throws java.io.IOException {
+                if (!(baseRig instanceof XieGuRig || baseRig instanceof XieGu6100Rig)
+                        || !(baseRig.getConnector() instanceof com.bg7yoz.ft8cn.digibrig.DigibrigConnector))
+                    throw new java.io.IOException("Digibrig transmit currently supports the Xiegu CAT radio profile");
+                return ((com.bg7yoz.ft8cn.digibrig.DigibrigConnector) baseRig.getConnector())
+                        .verifyTransmitFrequency(baseRig.getCivAddress(), GeneralVariables.band);
+            }
+
+            @Override
+            public void onTransmitDigibrig(float[] samples, int pttDelayMillis, long expectedTxDial) throws java.io.IOException {
+                if (!(baseRig instanceof XieGuRig || baseRig instanceof XieGu6100Rig)
+                        || !(baseRig.getConnector() instanceof com.bg7yoz.ft8cn.digibrig.DigibrigConnector))
+                    throw new java.io.IOException("Digibrig transmit currently supports the Xiegu CAT radio profile");
+                int address = baseRig.getCivAddress();
+                byte[] on = com.bg7yoz.ft8cn.rigs.IcomRigConstant.setPTTState(0xe0, address, 1);
+                byte[] off = com.bg7yoz.ft8cn.rigs.IcomRigConstant.setPTTState(0xe0, address, 0);
+                com.bg7yoz.ft8cn.digibrig.DigibrigConnector connector =
+                        (com.bg7yoz.ft8cn.digibrig.DigibrigConnector) baseRig.getConnector();
+                if (connector.verifyTransmitFrequency(address, GeneralVariables.band) != expectedTxDial)
+                    throw new java.io.IOException("Radio VFO changed while preparing transmission");
+                connector.transmitAudio(samples, GeneralVariables.volumePercent, pttDelayMillis, on, off);
             }
 
             @Override
@@ -1318,7 +1342,7 @@ public class MainViewModel extends AndroidViewModel {
      * 以网络方式连接到ICOM、协谷X6100系列电台
      * @param wifiRig ICom,XieGu Wifi模式的电台
      */
-    /** Attach the selected radio's CAT rig to Digibrig. Receive-only until TX is wired. */
+    /** Attach the selected radio's CAT rig to Digibrig. */
     public synchronized boolean connectDigibrig(String address,
             com.bg7yoz.ft8cn.digibrig.PairingMaterial pairing) {
         if (ft8TransmitSignal != null && ft8TransmitSignal.isTransmitting()) {
@@ -1358,7 +1382,7 @@ public class MainViewModel extends AndroidViewModel {
         baseRig.setControlMode(ControlMode.CAT);
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(connector);
-        LogExt.i(TAG, "Starting Digibrig session (RX)");
+        LogExt.i(TAG, "Starting Digibrig session");
         connector.connect();
         return true;
     }

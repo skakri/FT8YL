@@ -2066,7 +2066,7 @@ public class ConfigFragment extends Fragment implements com.bg7yoz.ft8cn.digibri
         if (digibrigRadioButton == null) {
             digibrigRadioButton = new RadioButton(requireContext());
             digibrigRadioButton.setId(View.generateViewId());
-            digibrigRadioButton.setText("Digibrig (RX)");
+            digibrigRadioButton.setText("Digibrig");
             digibrigRadioButton.setTextSize(12);
             binding.connectModeRadioGroup.addView(digibrigRadioButton);
         }
