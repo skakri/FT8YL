@@ -169,7 +169,12 @@ public final class DigibrigConnector extends BaseRigConnector {
                               byte[] on, byte[] off) throws IOException {
         final long session = handle;
         if (!active.get() || session == 0) throw new IOException("Digibrig is not connected");
-        TransmitAudio.send(samples, gain, pttDelayMillis, on, off, new TransmitAudio.Sink() {
+        // This worker paces a 10 ms audio stream; avoid normal background
+        // scheduling delays, especially while the activity is not visible.
+        int previousPriority = android.os.Process.getThreadPriority(android.os.Process.myTid());
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+            TransmitAudio.send(samples, gain, pttDelayMillis, on, off, new TransmitAudio.Sink() {
             @Override public boolean hasWatchdog() throws IOException {
                 return active.get() && DigibrigNative.supportsCatPtt(session);
             }
@@ -184,7 +189,10 @@ public final class DigibrigConnector extends BaseRigConnector {
             @Override public void unkey() throws IOException {
                 DigibrigNative.stopCatPtt(session);
             }
-        });
+            });
+        } finally {
+            android.os.Process.setThreadPriority(previousPriority);
+        }
     }
 
     private interface SendOperation { void run() throws IOException; }

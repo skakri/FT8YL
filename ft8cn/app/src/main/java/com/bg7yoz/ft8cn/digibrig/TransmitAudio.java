@@ -65,8 +65,10 @@ public final class TransmitAudio {
             long deadline = firstFrame;
             for (int offset = 0; offset < samples.length; offset += FRAME_SAMPLES) {
                 clock.await(deadline);
-                if (clock.now() - deadline > MAX_LATENESS_NANOS)
-                    throw new IOException("Transmit audio fell behind its clock");
+                long lateness = clock.now() - deadline;
+                if (lateness > MAX_LATENESS_NANOS)
+                    throw new IOException("Transmit audio fell behind its clock by "
+                            + (lateness / 1_000_000L) + " ms at frame " + (offset / FRAME_SAMPLES));
                 sink.send(frame(samples, offset, gain));
                 deadline += FRAME_NANOS;
             }

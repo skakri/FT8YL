@@ -69,6 +69,12 @@ public class TransmitAudioTest {
         if (worker.isAlive()) throw new AssertionError("cancelled worker did not stop");
         TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 60_000_000L;
         try { TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, late, lateClock); throw new AssertionError("late audio accepted"); }
-        catch (IOException expected) { if (!late.events.toString().equals("[key, off]")) throw new AssertionError(late.events); }
+        catch (IOException expected) {
+            if (!late.events.toString().equals("[key, off]")) throw new AssertionError(late.events);
+            if (!expected.getMessage().contains("60 ms at frame 0")) throw new AssertionError(expected);
+        }
+        TestSink retry = new TestSink();
+        TransmitAudio.send(samples, 1, 0, new byte[]{1}, new byte[]{2}, retry, new TestClock());
+        if (!retry.events.toString().equals("[key, audio, audio, off]")) throw new AssertionError(retry.events);
     }
 }
