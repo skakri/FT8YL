@@ -2123,8 +2123,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("noReplyLimit")) {//
                     GeneralVariables.noReplyLimit = result.equals("") ? 0 : Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("autoFollowCQ")) {// 自動回應CQ
-                    GeneralVariables.autoFollowCQ = (result.equals("") || result.equals("1"));
+                if (name.equalsIgnoreCase("callingAutoFollowCQ")) {// 自動回應CQ
+                    GeneralVariables.autoFollowCQ = result.equals("1");
                 }
                 
 				/*

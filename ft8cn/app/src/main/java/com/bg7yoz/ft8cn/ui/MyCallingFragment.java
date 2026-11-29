@@ -663,6 +663,13 @@ public class MyCallingFragment extends Fragment {
         });
 		
 
+        android.widget.ToggleButton autoFollow = binding.getRoot().findViewById(R.id.callingAutoFollowToggle);
+        autoFollow.setChecked(GeneralVariables.autoFollowCQ);
+        autoFollow.setOnCheckedChangeListener((button, checked) -> {
+            GeneralVariables.autoFollowCQ = checked;
+            mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", checked ? "1" : "0", null);
+        });
+
         //复位到CQ按键
         binding.resetToCQImageView.setOnClickListener(new View.OnClickListener() {
             //@RequiresApi(api = Build.VERSION_CODES.N)

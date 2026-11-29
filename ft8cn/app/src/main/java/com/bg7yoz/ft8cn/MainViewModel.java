@@ -622,11 +622,12 @@ public class MainViewModel extends AndroidViewModel {
 				
 				
 
-                currentMessages = messages;
+                // Keep display annotations out of the decoded reports list.
+                currentMessages = new ArrayList<>(messages);
 
                 // 發射模式中，把 TX 訊息加入瀑布圖顯示
                 if (ft8TransmitSignal != null
-                        && ft8TransmitSignal.isActivated()
+                        && ft8TransmitSignal.isTransmitting()
                         && ft8TransmitSignal.getCurrentMessage() != null) {
                     if (currentMessages == null) {
                         currentMessages = new ArrayList<>();
@@ -707,6 +708,7 @@ public class MainViewModel extends AndroidViewModel {
 					for (Ft8Message message : messages) {
 						// 獲取呼號和其他資訊
 						String fromCallsign = message.getCallsignFrom(); // 發送呼號 getCallsignTo
+                        if (GeneralVariables.checkIsMyCallsign(fromCallsign)) continue;
 						String toCallsign = message.getCallsignTo();     // 接收呼號
 						//System.out.println(" ------------------ msg_frq:"+message.freq_hz+ " Freq:" +" gred:"+message.maidenGrid +" Band:" +message.band);
 						
@@ -1378,6 +1380,8 @@ public class MainViewModel extends AndroidViewModel {
                                 LogExt.e(TAG, "Could not save Digibrig pairing", error);
                                 ToastMessage.show("Connected; Digibrig pairing could not be saved");
                             }
+                        }, () -> {
+                            if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
                         });
         baseRig.setControlMode(ControlMode.CAT);
         baseRig.setOnRigStateChanged(onRigStateChanged);

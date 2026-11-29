@@ -26,6 +26,7 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final int baud;
     private final AudioListener audioListener;
     private final Runnable onAuthenticated;
+    private final Runnable onSessionLost;
     private final AtomicBoolean active = new AtomicBoolean();
     private final AtomicBoolean started = new AtomicBoolean();
     private final ThreadPoolExecutor sender = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
@@ -37,7 +38,7 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final CivTransmitGuard civGuard = new CivTransmitGuard();
 
     public DigibrigConnector(int controlMode, String address, byte[] certificate, String token,
-                              int baud, AudioListener audioListener, Runnable onAuthenticated) {
+                              int baud, AudioListener audioListener, Runnable onAuthenticated, Runnable onSessionLost) {
         super(controlMode);
         this.address = address;
         this.certificate = certificate.clone();
@@ -45,36 +46,55 @@ public final class DigibrigConnector extends BaseRigConnector {
         this.baud = baud;
         this.audioListener = audioListener;
         this.onAuthenticated = onAuthenticated;
+        this.onSessionLost = onSessionLost;
     }
 
     @Override public void connect() {
         if (!started.compareAndSet(false, true)) return;
         active.set(true);
-        Thread thread = new Thread(() -> {
+        playout.scheduleAtFixedRate(() -> {
+            long session = handle;
+            if (session != 0) renderAudio(session);
+        }, 0, 10, TimeUnit.MILLISECONDS);
+        new Thread(this::connectLoop, "digibrig-connect").start();
+    }
+
+    private void connectLoop() {
+        long retryMillis = 1000;
+        while (active.get()) {
+            long opened = 0;
             try {
-                long opened = DigibrigNative.connect(address, certificate, token);
+                opened = DigibrigNative.connect(address, certificate, token);
                 synchronized (this) {
-                    if (!active.get()) {
-                        DigibrigNative.close(opened);
-                        return;
-                    }
+                    if (!active.get()) { DigibrigNative.close(opened); return; }
                     handle = opened;
                 }
                 DigibrigNative.setBaud(opened, baud);
                 if (active.get() && onAuthenticated != null) onAuthenticated.run();
+                final long session = opened;
                 synchronized (this) {
-                    if (!active.get()) return;
+                    if (!active.get() || handle != session) continue;
+                    startReader("digibrig-cat", () -> readSerial(session));
+                    startReader("digibrig-audio", () -> readAudio(session));
                     android.util.Log.i(TAG, "Authenticated Digibrig session established");
                     getOnConnectorStateChanged().onConnected();
+                    retryMillis = 1000;
+                    while (active.get() && handle == session) wait();
                 }
-                startReader("digibrig-cat", () -> readSerial(opened));
-                startReader("digibrig-audio", () -> readAudio(opened));
-                playout.scheduleAtFixedRate(() -> renderAudio(opened), 0, 10, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
             } catch (IOException | RuntimeException error) {
-                fail(error);
+                if (opened != 0) failSession(opened, error);
+                else if (active.get()) android.util.Log.w(TAG, "Digibrig reconnect failed: " + error.getMessage());
             }
-        }, "digibrig-connect");
-        thread.start();
+            synchronized (this) {
+                if (!active.get()) break;
+                try { wait(retryMillis); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return; }
+            }
+            retryMillis = Math.min(retryMillis * 2, 30000);
+        }
     }
 
     private void startReader(String name, Runnable work) {
@@ -83,21 +103,21 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     private void readSerial(long session) {
         try {
-            while (active.get()) {
+            while (active.get() && handle == session) {
                 byte[] data = DigibrigNative.readSerial(session);
                 civGuard.receive(data);
                 OnConnectReceiveData receiver = getOnConnectReceiveData();
-                if (active.get() && receiver != null) receiver.onData(data);
+                if (active.get() && handle == session && receiver != null) receiver.onData(data);
             }
         } catch (IOException | RuntimeException error) {
-            fail(error);
+            failSession(session, error);
         }
     }
 
     private void readAudio(long session) {
         try {
             boolean first = true;
-            while (active.get()) {
+            while (active.get() && handle == session) {
                 DigibrigNative.bufferAudio(session);
                 if (first) {
                     android.util.Log.i(TAG, "Receiving Digibrig audio datagrams");
@@ -105,28 +125,34 @@ public final class DigibrigConnector extends BaseRigConnector {
                 }
             }
         } catch (IOException | RuntimeException error) {
-            fail(error);
+            failSession(session, error);
         }
     }
 
     private void renderAudio(long session) {
-        if (!active.get()) return;
+        if (!active.get() || handle != session) return;
         try {
             float[] samples = DigibrigNative.renderAudio(session);
-            if (active.get() && audioListener != null) audioListener.onAudioFrame(samples);
+            // Keep decoder timing continuous without feeding it TX leakage.
+            if (com.bg7yoz.ft8cn.GeneralVariables.ft8TransmitSignal != null
+                    && com.bg7yoz.ft8cn.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive())
+                java.util.Arrays.fill(samples, 0f);
+            if (active.get() && handle == session && audioListener != null) audioListener.onAudioFrame(samples);
         } catch (IOException | RuntimeException error) {
-            fail(error);
+            failSession(session, error);
         }
     }
 
     @Override protected void onSendData(byte[] data) {
         byte[] copy = data.clone();
-        enqueue(sender, () -> DigibrigNative.sendSerial(handle, copy));
+        long session = handle;
+        enqueue(sender, session, () -> DigibrigNative.sendSerial(session, copy));
     }
 
     public void sendAudioFrame(byte[] pcm) {
         byte[] copy = pcm.clone();
-        enqueue(audioSender, () -> DigibrigNative.sendAudio(handle, copy));
+        long session = handle;
+        enqueue(audioSender, session, () -> DigibrigNative.sendAudio(session, copy));
     }
 
     public long verifyTransmitFrequency(int address, long expectedHz) throws IOException {
@@ -163,31 +189,26 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     private interface SendOperation { void run() throws IOException; }
 
-    private void enqueue(ThreadPoolExecutor executor, SendOperation operation) {
-        if (!active.get() || handle == 0) return;
+    private void enqueue(ThreadPoolExecutor executor, long session, SendOperation operation) {
+        if (!active.get() || session == 0) return;
         try {
             executor.execute(() -> {
-                if (!active.get()) return;
-                try { operation.run(); } catch (IOException | RuntimeException error) { fail(error); }
+                if (!active.get() || handle != session) return;
+                try { operation.run(); } catch (IOException | RuntimeException error) { failSession(session, error); }
             });
         } catch (RejectedExecutionException error) {
-            fail(new IOException("Digibrig send queue is full", error));
+            failSession(session, new IOException("Digibrig send queue is full", error));
         }
     }
 
-    @Override public void disconnect() { stop(null); }
-
-    private void fail(Exception error) {
-        if (active.get()) android.util.Log.w(TAG, "Digibrig session failed: " + error.getMessage());
-        stop(error);
-    }
-
-    private void stop(Exception error) {
+    @Override public void disconnect() {
         if (!active.compareAndSet(true, false)) return;
         long closing;
         synchronized (this) {
             closing = handle;
             handle = 0;
+            if (onSessionLost != null) onSessionLost.run();
+            notifyAll();
         }
         sender.shutdownNow();
         audioSender.shutdownNow();
@@ -195,7 +216,20 @@ public final class DigibrigConnector extends BaseRigConnector {
         if (closing != 0) {
             try { DigibrigNative.close(closing); } catch (IOException ignored) { }
         }
-        if (error == null) getOnConnectorStateChanged().onDisconnected();
-        else getOnConnectorStateChanged().onRunError(error.getMessage());
+        getOnConnectorStateChanged().onDisconnected();
+    }
+
+    private void failSession(long session, Exception error) {
+        synchronized (this) {
+            if (!active.get() || session == 0 || handle != session) return;
+            handle = 0;
+            sender.getQueue().clear();
+            audioSender.getQueue().clear();
+            if (onSessionLost != null) onSessionLost.run();
+            getOnConnectorStateChanged().onDisconnected();
+            notifyAll();
+        }
+        android.util.Log.w(TAG, "Digibrig disconnected; reconnecting: " + error.getMessage());
+        try { DigibrigNative.close(session); } catch (IOException ignored) { }
     }
 }

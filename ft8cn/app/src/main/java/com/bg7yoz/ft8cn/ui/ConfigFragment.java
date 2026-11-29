@@ -928,9 +928,9 @@ public class ConfigFragment extends Fragment implements com.bg7yoz.ft8cn.digibri
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
                 GeneralVariables.autoFollowCQ = binding.followCQSwitch.isChecked();
                 if (binding.followCQSwitch.isChecked()) {
-                    mainViewModel.databaseOpr.writeConfig("autoFollowCQ", "1", null);
+                    mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", "1", null);
                 } else {
-                    mainViewModel.databaseOpr.writeConfig("autoFollowCQ", "0", null);
+                    mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", "0", null);
                 }
                 setAutoFollowCQText();
             }

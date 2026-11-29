@@ -1112,4 +1112,5 @@
     <id name="xiegu_info_frameLayout" />
     <id name="xiegu_radio" />
     <id name="xiegumaxPowerSeekBar" />
+    <id name="callingAutoFollowToggle" />
 </resources>

@@ -26,7 +26,9 @@ public class SpectrumListener {
     private final OnGetVoiceDataDone onGetVoiceDataDone=new OnGetVoiceDataDone() {
         @Override
         public void onGetDone(float[] data) {
-					lastFFT = data;
+					if (com.bg7yoz.ft8cn.GeneralVariables.ft8TransmitSignal != null
+                            && com.bg7yoz.ft8cn.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive()) return;
+                    lastFFT = data;
                     mutableDataBuffer.postValue(data);
         }
     };

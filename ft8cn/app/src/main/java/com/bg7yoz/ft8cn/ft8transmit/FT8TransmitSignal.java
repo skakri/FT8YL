@@ -551,6 +551,9 @@ public class FT8TransmitSignal {
     }
 
     private void playFT8Signal(Ft8Message msg) {
+        final int sentOrder = functionOrder;
+        final String sentTarget = msg.getCallsignTo();
+        final boolean sentFreeText = transmitFreeText;
 		
 		if (audioTrack != null) {
 			LogExt.e(TAG, "⚠ 上一次 AudioTrack 尚未清除，強制 release");
@@ -579,8 +582,10 @@ public class FT8TransmitSignal {
                 if (!activated || !isTransmitting || Thread.currentThread().isInterrupted())
                     throw new java.io.IOException("Transmission cancelled");
                 onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, txDial);
-                onDoTransmitted.onBeforeTransmit(msg, functionOrder);
-                if ((functionOrder == 4 || functionOrder == 5) && !saveQso) doComplete();
+                onDoTransmitted.onBeforeTransmit(msg, sentOrder);
+                if ((sentOrder == 4 || sentOrder == 5) && !saveQso
+                        && isSameTransmitTarget(sentOrder, sentTarget)) doComplete();
+                finishFinal73(sentOrder, sentTarget, sentFreeText);
             } catch (java.io.IOException | RuntimeException error) {
                 if (Thread.currentThread().isInterrupted()) {
                     Log.i(TAG, "Digibrig transmission cancelled");
@@ -808,6 +813,7 @@ public class FT8TransmitSignal {
             @Override
             public void onMarkerReached(AudioTrack audioTrack) {
                 afterPlayAudio();
+                finishFinal73(sentOrder, sentTarget, sentFreeText);
             }
 
             @Override
@@ -836,6 +842,20 @@ public class FT8TransmitSignal {
     /**
      * 播放完声音后的处理动作。包括回调onAfterTransmit,用于关闭PTT
      */
+    private boolean isSameTransmitTarget(int sentOrder, String sentTarget) {
+        return functionOrder == sentOrder && toCallsign != null && sentTarget != null
+                && sentTarget.equals(toCallsign.callsign);
+    }
+
+    private void finishFinal73(int sentOrder, String sentTarget, boolean sentFreeText) {
+        String currentTarget = toCallsign == null ? null : toCallsign.callsign;
+        if (FinalMessageCompletion.shouldReturnToCq(sentOrder, sentTarget, sentFreeText,
+                functionOrder, currentTarget)) {
+            resetToCQ();
+            mutableFunctionOrder.postValue(functionOrder);
+        }
+    }
+
     private void finishDigibrigTransmission() {
         isTransmitting = false;
         mutableIsTransmitting.postValue(false);
@@ -1284,6 +1304,12 @@ public class FT8TransmitSignal {
 				return; // 自己呼號沒設定，不用處理
 			}
 
+        // Older versions incorrectly queued POTA/SOTA CQs as direct replies.
+        GeneralVariables.candidateCallSignList_CQME.removeIf(candidate -> {
+            Object text = candidate.get("msgtext");
+            return text instanceof String && ((String) text).trim().matches("(?i)^CQ(?:\\s.*)?$");
+        });
+
 		ArrayList<Ft8Message> messages = new ArrayList<>(msgList); // 複製一套，避免執行續衝突修改到
 		// 先檢查收到的資訊，依照目前處理進度，決定後續要處理方式
 		if( (messages.size() > 0))
@@ -1442,7 +1468,6 @@ public class FT8TransmitSignal {
 							ScoreStr=ScoreStr+ "/SOTA/POTA:"+500 + "/把呼叫SOTA/POTA的加入候選清單(FunOrd):"+FunOrder ;
 							score+= 500; // 
 							
-							GeneralVariables.addOneCandidateInfo(msg.getCallsignFrom(),FunOrder,msg.freq_hz, msg.getSequence() , snrInt , maidenGrid,msg.getMessageText());
 						}
 						
 						if(msg.fromCq)
@@ -1942,6 +1967,13 @@ public class FT8TransmitSignal {
 
     public boolean isTransmitting() {
         return isTransmitting;
+    }
+
+    /** Include the Digibrig worker until guarded PTT release has completed. */
+    public boolean isTransmitAudioActive() {
+        synchronized (digibrigTxLock) {
+            return isTransmitting || digibrigTxThread != null;
+        }
     }
 
     public Ft8Message getCurrentMessage() {

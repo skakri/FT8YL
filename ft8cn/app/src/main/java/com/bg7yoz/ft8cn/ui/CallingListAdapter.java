@@ -977,58 +977,31 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	// BV6LC 更新畫面
 	// ✅ 貼在這裡，成為 Adapter 的 private method
 	private void setQueryHolderCallsign(@NonNull CallingListItemHolder holder) {
-		// 查询“From”呼号归属地
-		GeneralVariables.callsignDatabase.getCallsignInformation(
-			holder.ft8Message.getCallsignFrom(),
-			new OnAfterQueryCallsignLocation() {
-				@Override
-				public void doOnAfterQueryCallsignLocation(CallsignInfo callsignInfo) {
-					int pos = holder.getAdapterPosition();
-					if (pos == RecyclerView.NO_POSITION) return; // 已解绑，跳过
-					
-					if (pos == RecyclerView.NO_POSITION || pos < 0 || pos >= getItemCount()) {
-                    return; // 已解绑或超出範圍，直接跳過
-					}
-					
+        final Ft8Message message = holder.ft8Message;
+        GeneralVariables.callsignDatabase.getCallsignInformation(message.getCallsignFrom(), callsignInfo ->
+                holder.callingListCallsignFromTextView.post(() -> {
+                    int position = holder.getAdapterPosition();
+                    if (position == RecyclerView.NO_POSITION || ft8MessageArrayList == null
+                            || position >= ft8MessageArrayList.size()
+                            || holder.ft8Message != message || ft8MessageArrayList.get(position) != message) return;
+                    message.fromWhere = GeneralVariables.isChina
+                            ? callsignInfo.CountryNameCN : callsignInfo.CountryNameEn;
+                    message.hasCheckedFromLocation = true;
+                    notifyItemChanged(position);
+                }));
 
-					holder.callingListCallsignFromTextView.post(() -> {
-						// 更新模型
-						holder.ft8Message.fromWhere = GeneralVariables.isChina
-							? callsignInfo.CountryNameCN
-							: callsignInfo.CountryNameEn;
-						holder.ft8Message.hasCheckedFromLocation = true;
+        GeneralVariables.callsignDatabase.getCallsignInformation(message.getCallsignTo(), callsignInfo ->
+                holder.callingListCallsignToTextView.post(() -> {
+                    int position = holder.getAdapterPosition();
+                    if (position == RecyclerView.NO_POSITION || ft8MessageArrayList == null
+                            || position >= ft8MessageArrayList.size()
+                            || holder.ft8Message != message || ft8MessageArrayList.get(position) != message) return;
+                    message.toWhere = GeneralVariables.isChina
+                            ? callsignInfo.CountryNameCN : callsignInfo.CountryNameEn;
+                    notifyItemChanged(position);
+                }));
+    }
 
-						// 刷新该位置
-						notifyItemChanged(pos);
-					});
-				}
-			}
-		);
-
-		// 查询“To”呼号归属地
-		GeneralVariables.callsignDatabase.getCallsignInformation(
-			holder.ft8Message.getCallsignTo(),
-			new OnAfterQueryCallsignLocation() {
-				@Override
-				public void doOnAfterQueryCallsignLocation(CallsignInfo callsignInfo) {
-					int pos = holder.getAdapterPosition();
-					if (pos == RecyclerView.NO_POSITION) return; // 已解绑，跳过
-
-					holder.callingListCallsignToTextView.post(() -> {
-						// 更新模型
-						holder.ft8Message.toWhere = GeneralVariables.isChina
-							? callsignInfo.CountryNameCN
-							: callsignInfo.CountryNameEn;
-
-						// 刷新该位置
-						notifyItemChanged(pos);
-					});
-				}
-			}
-		);
-	}
-	
-	
 	// Release
 	public void release() {
 		this.onItemClickListener = null;

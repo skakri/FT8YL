@@ -387,7 +387,7 @@ public class GeneralVariables {
     public static String icomPassword = "";
 
 
-    public static boolean autoFollowCQ = true;//自动关注CQ 自動CQ autoCallFollow
+    public static boolean autoFollowCQ = false;//自动关注CQ 自動CQ autoCallFollow
     //public static boolean autoAddFollow = true;//自动呼叫关注的呼号 (CQ順序)
 	
 	public static int autoFollowCQOrder = 0;//自動CQ的順序
