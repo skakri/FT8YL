@@ -1251,6 +1251,18 @@ public class ConfigFragment extends Fragment implements com.bg7yoz.ft8cn.digibri
     /**
      * 设置自动关注CQ开关的文本
      */
+    private void setFt4Mode(boolean ft4) {
+        boolean changed = GeneralVariables.isFT4 != ft4;
+        if (changed && mainViewModel.ft8TransmitSignal != null)
+            mainViewModel.ft8TransmitSignal.setActivated(false);
+        GeneralVariables.setIsFT4(ft4);
+        if (changed && mainViewModel.ft8SignalListener != null
+                && mainViewModel.ft8TransmitSignal != null) {
+            mainViewModel.ft8SignalListener.restartTimer();
+            mainViewModel.ft8TransmitSignal.restartTimer();
+        }
+    }
+
     private void setAutoFollowCQText() {
         if (binding.followCQSwitch.isChecked()) { // 自動CQ
             binding.followCQSwitch.setText(getString(R.string.auto_follow_cq));
@@ -1498,7 +1510,7 @@ public class ConfigFragment extends Fragment implements com.bg7yoz.ft8cn.digibri
 				Log.d(TAG, "ft4ft8Mode: " + position);
 				
 				Log.d(TAG, "Spinner切換 -> setIsFT4: " + (position == 0));
-				GeneralVariables.setIsFT4(position==0 ? true : false);
+				setFt4Mode(position == 0);
 				
 				OperationBand.clearInstance();
 				OperationBand.getInstance(requireContext(), GeneralVariables.isFT4);
@@ -1514,7 +1526,7 @@ public class ConfigFragment extends Fragment implements com.bg7yoz.ft8cn.digibri
 				// 默認選項，FT8
 				writeConfig("ft4ft8Mode", "1");
 				//GeneralVariables.isFT4=false;
-				GeneralVariables.setIsFT4(false);
+				setFt4Mode(false);
 			}
 		});
 

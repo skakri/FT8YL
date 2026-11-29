@@ -2353,6 +2353,7 @@ public class FT8TransmitSignal {
 			// 1. 停止舊 Timer
 			if (transmitSlotTimer != null) {
 				transmitSlotTimer.stop();
+                transmitSlotTimer.delete();
 			}
 			
 			// 2. 設定下一個 slot 才發射（安全）
@@ -2418,7 +2419,9 @@ public class FT8TransmitSignal {
 					slotLen, offset, delayToNext));
 
 			// ⭐⭐⭐ 6. 對齊 slot → 先發射一次 → 再啟動 Timer ⭐⭐⭐
-			new Handler(Looper.getMainLooper()).postDelayed(() -> {
+			final UtcTimer scheduledTimer = transmitSlotTimer;
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (transmitSlotTimer != scheduledTimer) return;
 
 				// 🔥 第一次 slot 對齊 → 立即發射
 				if (activated && !transmithasFiredInitial) {

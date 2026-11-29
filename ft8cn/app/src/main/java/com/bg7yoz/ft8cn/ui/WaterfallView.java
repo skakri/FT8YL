@@ -283,11 +283,14 @@ public class WaterfallView extends View {
 						
 						
 						
-				_canvas.drawText(UtcTimer.getTimeStr(UtcTimer.getSystemTime())+" ↑ " + UtcTimer.sequential(UtcTimer.getSystemTime())+" ↑", 50 // BV6LC
-						, 15 * getResources().getDisplayMetrics().density, utcPainBack);
-						
-				_canvas.drawText(UtcTimer.getTimeStr(UtcTimer.getSystemTime()) +" ↑ " + UtcTimer.sequential(UtcTimer.getSystemTime())+" ↑" , 50
-						, 15 * getResources().getDisplayMetrics().density, utcPaint);
+                // FT4 alternates whole- and half-second slot boundaries.
+                long slotMs = GeneralVariables.isFT4 ? 7500 : 15000;
+                long slotStart = Math.floorDiv(UtcTimer.getSystemTime() + 50, slotMs) * slotMs;
+                String label = UtcTimer.getTimeStr(slotStart)
+                        + (GeneralVariables.isFT4 ? (slotStart % 1000 == 500 ? ".5" : ".0") : "")
+                        + " ↑ " + UtcTimer.sequential(slotStart) + " ↑";
+                _canvas.drawText(label, 50, 15 * getResources().getDisplayMetrics().density, utcPainBack);
+                _canvas.drawText(label, 50, 15 * getResources().getDisplayMetrics().density, utcPaint);
 			}
 		}
 		else{

@@ -184,6 +184,8 @@ public class FT8SignalListener {
                     });
         }*/
 		
+        final UtcTimer scheduledTimer = decodeSlotTimer;
+        final boolean scheduledFt4 = GeneralVariables.isFT4;
 		long slotLen = GeneralVariables.isFT4 
 					? FT8Common.FT4_SLOT_TIME_MILLISECOND   // 7500ms
 					: FT8Common.FT8_SLOT_TIME_MILLISECOND;  // 15000ms
@@ -191,28 +193,32 @@ public class FT8SignalListener {
 		//long now = System.currentTimeMillis();
 		long now = UtcTimer.getSystemTime();
 		
-		final int safetyAdvance = GeneralVariables.isFT4 ? 500 : 300;
-		
-		now=now-safetyAdvance;
-		
-		long offset = now % slotLen;         // 現在已經過了 slot 的多少毫秒
-		long delayToNext = (slotLen - offset + 200) % slotLen; // 等到下一個 slot 開頭 +200ms
-		//long delayToNext = (slotLen - offset + GeneralVariables.transmitDelay) % slotLen; // 等到下一個 slot 開頭 +200ms
-		//long delayToNext = (slotLen - offset -  safetyAdvance +slotLen) % slotLen; // 等到下一個 slot 開頭 +200ms
-		
-		
-		
+        // FT4 must capture from the slot boundary: its short sync preamble
+        // can be missed if recording starts hundreds of milliseconds late.
+        long offset;
+        long delayToNext;
+        if (scheduledFt4) {
+            offset = Math.floorMod(now, slotLen);
+            delayToNext = offset < 100 ? 0 : slotLen - offset;
+        } else {
+            offset = Math.floorMod(now - 300, slotLen);
+            delayToNext = (slotLen - offset + 200) % slotLen;
+        }
+
 
 		LogExt.d(TAG, String.format(
 				"####### slot對齊: slotLen=%d, offset=%d, delay=%d", 
 				slotLen, offset, delayToNext));
 
-		int decodeReserve = GeneralVariables.isFT4 ? 800 : 1200;
+        // FT4 lasts about 4.48 s; 5.9 s from the slot boundary leaves room
+        // for delayed signals while making results available before the next slot.
+        int decodeReserve = GeneralVariables.isFT4 ? 1600 : 1200;
 		int duration = (int) (slotLen - decodeReserve);
 		
 
 		
 		new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (decodeSlotTimer != scheduledTimer || GeneralVariables.isFT4 != scheduledFt4) return;
 			GeneralVariables.ft8TransmitSignal.mutableSequential.postValue(
 			GeneralVariables.ft8TransmitSignal.sequential );
 			
@@ -610,7 +616,10 @@ public class FT8SignalListener {
      */
     private void addMsgToList(ArrayList<Ft8Message> allMsg, ArrayList<Ft8Message> newMsg) {
 		LogExt.d(TAG  , "addMsgToList");
-        for (int i = newMsg.size() - 1; i >= 0; i--) {
+        // Native deep decoding may return the same message at successive search
+        // offsets. Keep the first result: later duplicates have progressively
+        // shifted timestamps and otherwise bias the displayed time delta.
+        for (int i = 0; i < newMsg.size(); i++) {
 			
 			Ft8Message msg=newMsg.get(i);
 			//LogExt.d(TAG , "To:String:"+msg.toString() );
@@ -621,7 +630,7 @@ public class FT8SignalListener {
 			
 			
             if (checkMessageSame(allMsg, newMsg.get(i))) {
-                newMsg.remove(i);
+                newMsg.remove(i--);
             } else {
 				
 				
@@ -762,7 +771,7 @@ public class FT8SignalListener {
 				? FT8Common.FT4_SLOT_TIME_MILLISECOND
 				: FT8Common.FT8_SLOT_TIME_MILLISECOND;
 
-		LogExt.d(TAG, String.format("🔁 %s 建立新的 Timer：FT%s 模式 (間隔=%d0ms)", instanceId,
+		LogExt.d(TAG, String.format("🔁 %s 建立新的 Timer：FT%s 模式 (間隔=%dms)", instanceId,
                 GeneralVariables.isFT4 ? "4" : "8", intervalTenths));
 
 
@@ -794,10 +803,12 @@ public class FT8SignalListener {
 
 		LogExt.d(TAG, String.format("slotlen= %d 已經經過%d 需要等待%d", slotLen, offset,  delayToNext));
 
-		new Handler(Looper.getMainLooper()).postDelayed(() -> {
+		final UtcTimer scheduledTimer = decodeSlotTimer;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (decodeSlotTimer != scheduledTimer) return;
 			decodeSlotTimer.start();
 			LogExt.d(TAG, "✅ UTC Timer 已對齊 slot 啟動");
-			runRecorde(UtcTimer.getSystemTime()); // ✅ 首次立即執行一次錄音與解碼
+            // Recording starts at the next timer boundary.
 		}, delayToNext);
 		
 		
