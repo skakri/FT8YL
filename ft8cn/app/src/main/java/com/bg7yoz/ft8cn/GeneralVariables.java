@@ -375,7 +375,7 @@ public class GeneralVariables {
     public static int controlMode = ControlMode.VOX;
     public static int modelNo = 0;
     public static int launchSupervision = DEFAULT_LAUNCH_SUPERVISION;//发射监管
-    public static long launchSupervisionStart = UtcTimer.getSystemTime();//自动发射的起始时间
+    private static volatile long launchSupervisionStart = android.os.SystemClock.elapsedRealtime();// Last user interaction, including time spent asleep.
     public static int noReplyLimit = 0;//呼叫无回应次数0==忽略
 
     public static int noReplyCount = 0;//没有回应的次数
@@ -596,7 +596,7 @@ public class GeneralVariables {
      * 自动程序运行起始时间
      */
     public static void resetLaunchSupervision() {
-        launchSupervisionStart = UtcTimer.getSystemTime();
+        launchSupervisionStart = android.os.SystemClock.elapsedRealtime();
     }
 
     /**
@@ -605,7 +605,8 @@ public class GeneralVariables {
      * @return 毫秒
      */
     public static int launchSupervisionCount() {
-        return (int) (UtcTimer.getSystemTime() - launchSupervisionStart);
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L,
+                android.os.SystemClock.elapsedRealtime() - launchSupervisionStart));
     }
 
     public static boolean isLaunchSupervisionTimeout() {

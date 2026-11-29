@@ -1958,6 +1958,7 @@ public class FT8TransmitSignal {
     }
 
     public void setActivated(boolean activated) {
+        if (activated && !this.activated) GeneralVariables.resetLaunchSupervision();
         this.activated = activated;
         if (!this.activated) {//强制关闭发射
             setTransmitting(false);

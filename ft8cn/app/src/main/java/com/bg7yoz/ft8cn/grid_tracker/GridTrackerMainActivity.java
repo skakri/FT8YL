@@ -934,6 +934,12 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
 
     @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        GeneralVariables.resetLaunchSupervision();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         binding.osmMap.onResume();

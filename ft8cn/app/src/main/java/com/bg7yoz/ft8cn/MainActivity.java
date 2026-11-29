@@ -1824,6 +1824,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        GeneralVariables.resetLaunchSupervision();
+    }
+
 	@Override
 	protected void onPause() {
 		super.onPause();
