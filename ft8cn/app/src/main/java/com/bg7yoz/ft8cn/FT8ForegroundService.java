@@ -24,11 +24,18 @@ public class FT8ForegroundService extends Service {
     private String incoming;
     private long incomingUntil;
     private String lastText = "";
+    private boolean lastTxEnabled;
+    private boolean transmitEnabled() {
+        MainViewModel vm = MainViewModel.getMainInstance();
+        return vm != null && vm.ft8TransmitSignal != null && vm.ft8TransmitSignal.isActivated();
+    }
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             String text = status();
-            if (!text.equals(lastText)) {
+            boolean txEnabled = transmitEnabled();
+            if (!text.equals(lastText) || txEnabled != lastTxEnabled) {
                 lastText = text;
+                lastTxEnabled = txEnabled;
                 getSystemService(NotificationManager.class).notify(ID, notification(text));
             }
             handler.postDelayed(this, 1000);
@@ -135,13 +142,14 @@ public class FT8ForegroundService extends Service {
                 }
             }
         }
-        Notification result = new NotificationCompat.Builder(this, CHANNEL)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL)
                 .addExtras(extras)
                 .setSmallIcon(R.drawable.ic_baseline_wifi_tethering_16)
                 .setContentTitle("FT8YL radio session")
                 .setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(openIntent).setOngoing(true).setOnlyAlertOnce(true)
-                .addAction(0, "Stop transmit", stopIntent).build();
+                .setContentIntent(openIntent).setOngoing(true).setOnlyAlertOnce(true);
+        if (transmitEnabled()) builder.addAction(0, "Stop transmit", stopIntent);
+        Notification result = builder.build();
         if (Build.VERSION.SDK_INT >= 36 && extras.getBoolean("android.requestPromotedOngoing")) {
             return Notification.Builder.recoverBuilder(this, result)
                     .setStyle(new Notification.ProgressStyle().setProgressIndeterminate(true))
