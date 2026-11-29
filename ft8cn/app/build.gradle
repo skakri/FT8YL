@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
  namespace 'com.bg7yoz.ft8cn'
- compileSdk 35
+ compileSdk 36
  defaultConfig { applicationId 'com.skakri.ft8yl'; minSdk 23; targetSdk 35; versionCode 1; versionName 'dev'; buildConfigField 'String', 'apkBuildTime', '"local"' }
  buildFeatures { viewBinding true; buildConfig true }
  sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs', 'build/generated/digibrig-jni'] } }

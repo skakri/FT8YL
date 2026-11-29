@@ -578,6 +578,7 @@ public class MainViewModel extends AndroidViewModel {
             public void afterDecode(long utc, float time_sec, int sequential
                     , ArrayList<Ft8Message> messages, boolean isDeep) {
                 if (messages.size() == 0) return;
+                for (Ft8Message message : messages) FT8ForegroundService.incomingCall(message);
 
                 synchronized (ft8Messages) {
                     ft8Messages.addAll(messages);//添加消息到列表
@@ -1925,6 +1926,8 @@ public class MainViewModel extends AndroidViewModel {
 		//disconnectRig();  // 當 ViewModel 被系統銷毀時，自動斷線 2025/6/7這樣會造成旋轉畫面中斷的問題，所以移除。
 		
 		super.onCleared();
+        if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
+        getApplication().stopService(new android.content.Intent(getApplication(), FT8ForegroundService.class));
 		//1. 停掉解码监听，不再触发 afterDecode()
 		if (ft8SignalListener != null) {
 			ft8SignalListener.stopListen();

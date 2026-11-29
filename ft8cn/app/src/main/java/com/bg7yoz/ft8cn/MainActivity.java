@@ -534,6 +534,13 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		LogExt.e("BOOT", ">>> startMainProgram() DONE <<<");
+        androidx.core.content.ContextCompat.startForegroundService(this,
+                new android.content.Intent(this, FT8ForegroundService.class));
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 802);
+        }
 					
 		// 3. BottomNavigationView 单独再监听一次，把底部 inset 应用到它身上
 		ViewCompat.setOnApplyWindowInsetsListener(binding.navView, (v, insets) -> {
@@ -1496,6 +1503,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		Log.e(TAG, "---------onRequestPermissionsResult ");
 		permissionManager.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 802) FT8ForegroundService.refreshNotification();
 
     }
 
