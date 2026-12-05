@@ -20,7 +20,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import radio.yl3ask.ft8yl.R;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.charts.PieChart;
-import com.github.mikephil.charting.components.Description;
 import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.data.BarData;
 import com.github.mikephil.charting.data.BarDataSet;
@@ -28,9 +27,9 @@ import com.github.mikephil.charting.data.BarEntry;
 import com.github.mikephil.charting.data.PieData;
 import com.github.mikephil.charting.data.PieDataSet;
 import com.github.mikephil.charting.data.PieEntry;
-import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class CountInfoAdapter extends RecyclerView.Adapter<CountInfoAdapter.CountInfoItemHolder>{
@@ -111,8 +110,8 @@ public class CountInfoAdapter extends RecyclerView.Adapter<CountInfoAdapter.Coun
         BarChart barChart;
         barChart=(BarChart) holder.countChart;
         barChart.getLegend().setEnabled(false);//不显示图例
-        barChart.getXAxis().setDrawLabels(true);//显示X轴标签
-        barChart.getXAxis().setDrawGridLines(false);//不显示X网格线
+        barChart.getXAxis().setDrawLabelsEnabled(true);//显示X轴标签
+        barChart.getXAxis().setDrawGridLinesEnabled(false);//不显示X网格线
         barChart.getXAxis().setPosition(XAxis.XAxisPosition.TOP);
         barChart.getXAxis().setTextColor(context.getResources().getColor(R.color.text_view_color));
         barChart.getLegend().setTextColor(context.getResources().getColor(R.color.text_view_color));
@@ -120,33 +119,25 @@ public class CountInfoAdapter extends RecyclerView.Adapter<CountInfoAdapter.Coun
 
 
 
-        List<BarEntry> barEntries=new ArrayList<>();
+        List<BarEntry<Object>> barEntries = new ArrayList<>();
         for (int i = 0; i <holder.countInfo.values.size() ; i++) {
-            BarEntry barEntry = new BarEntry((float) (i)
-                    , (float) holder.countInfo.values.get(i).value);
+            BarEntry<Object> barEntry = new BarEntry<>(i, holder.countInfo.values.get(i).value, null, null);
             barEntries.add(barEntry);
         }
 
-        BarDataSet dataSet = new BarDataSet(barEntries, null);
-        dataSet.setColors(new int[]{R.color.char_bar_1  },context);
+        BarDataSet<Object> dataSet = new BarDataSet<>(barEntries, "");
+        dataSet.setColors(context.getColor(R.color.char_bar_1));
 
         BarData barData = new BarData(dataSet);
         barData.setValueTextColor(context.getResources().getColor(R.color.text_view_color));
         barChart.setData(barData);
         //显示标签信息
-        IndexAxisValueFormatter formatter=new IndexAxisValueFormatter(){
-            @Override
-            public String getFormattedValue(float value) {
-                if (holder.countInfo.values.size()>(int) value) {
-                    return holder.countInfo.values.get((int) value).name;
-                }else {
-                    return "";
-                }
-            }
-        };
-        barChart.getXAxis().setValueFormatter(formatter);
-
-        barChart.setDescription(null);
+        barChart.getXAxis().setValueFormatter((value, axis) -> {
+            int index = (int) value;
+            return index >= 0 && index < holder.countInfo.values.size()
+                    ? holder.countInfo.values.get(index).name : "";
+        });
+        barChart.getDescription().setEnabled(false);
 
         barChart.animateY(500);
         barChart.invalidate();
@@ -158,12 +149,12 @@ public class CountInfoAdapter extends RecyclerView.Adapter<CountInfoAdapter.Coun
         countPieChart=(PieChart) holder.countChart;
         countPieChart.getLegend().setTextColor(context.getResources().getColor(R.color.text_view_color));
 
-        List<PieEntry> pieEntries=new ArrayList<>();
+        List<PieEntry<Object>> pieEntries = new ArrayList<>();
         for (int i = 0; i <holder.countInfo.values.size() ; i++) {
-            pieEntries.add(new PieEntry(holder.countInfo.values.get(i).value,holder.countInfo.values.get(i).name));
+            pieEntries.add(new PieEntry<>(holder.countInfo.values.get(i).value, holder.countInfo.values.get(i).name, null, null));
         }
-        PieDataSet dataSet=new PieDataSet(pieEntries,null);
-        dataSet.setColors(new int[]{R.color.char_bar_1
+        PieDataSet<Object> dataSet = new PieDataSet<>(pieEntries, "");
+        dataSet.setColors(Arrays.asList(R.color.char_bar_1
                 ,R.color.char_bar_2
                 ,R.color.char_bar_3
                 ,R.color.char_bar_4
@@ -179,14 +170,12 @@ public class CountInfoAdapter extends RecyclerView.Adapter<CountInfoAdapter.Coun
                 ,R.color.char_bar_14
                 ,R.color.char_bar_15
                 ,R.color.char_bar_16
-            },context);
+            ), context);
         PieData pieData=new PieData(dataSet);
         pieData.setValueTextColor(context.getResources().getColor(R.color.text_view_color));
 
         countPieChart.setData(pieData);
-        Description description = new Description();
-        description.setText(holder.countInfo.title);
-        countPieChart.setDescription(null);
+        countPieChart.getDescription().setEnabled(false);
 
         countPieChart.animateY(500);
 

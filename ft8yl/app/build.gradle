@@ -35,7 +35,7 @@ dependencies {
  implementation 'com.google.guava:guava:33.8.0-android'
  implementation 'commons-net:commons-net:3.13.0'
  implementation 'org.osmdroid:osmdroid-android:6.1.20'
- implementation files('src/libs/MPAndroidChartv_3.1.0.jar')
+ implementation 'com.github.PhilJay.MPAndroidChart:MPChartLib:v4.0.1'
 }
 
 // Build the matching ARM64 QUIC library before packaging the app.
