@@ -40,9 +40,8 @@ is from commit `efb2ebf85a2b06f7c508aba9eaad5377e3a01e81`, with its license
 alongside the source. Other bundled libraries originate in the FT8CN project.
 
 The Android build compiles and packages the Digibrig Rust library using
-`scripts/build-digibrig-android.sh`. The Digibrig Rust crates currently use a
-path dependency on a sibling checkout at `../digibrig/digibrig-bridge`; both
-repositories must be present at compatible revisions. Set `ANDROID_NDK_HOME` to use a different
+`scripts/build-digibrig-android.sh`. Cargo fetches the exact bridge revision
+pinned in the manifests and lockfiles. Set `ANDROID_NDK_HOME` to use a different
 compatible NDK. Native libraries and APK entries are aligned to 16 KB; actual
 operation on a device using 16 KB memory pages still needs testing.
 
