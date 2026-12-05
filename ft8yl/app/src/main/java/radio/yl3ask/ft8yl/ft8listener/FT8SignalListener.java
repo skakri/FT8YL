@@ -1,12 +1,4 @@
 package radio.yl3ask.ft8yl.ft8listener;
-/**
- * 用于监听音频的类。监听通过时钟UtcTimer来控制周期，通过OnWaveDataListener接口来读取音频数据。
- *
- * @author BGY70Z
- * @date 2023-03-20
- * @date 2025-09-02 Remove Native BV6LC
- * 監聽聲音
- */
 
 import android.util.Log;
 import radio.yl3ask.ft8yl.LogExt;
@@ -19,7 +11,6 @@ import radio.yl3ask.ft8yl.Js8Message;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
-import radio.yl3ask.ft8yl.timer.OnUtcTimer;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone;
 
@@ -28,6 +19,9 @@ import radio.yl3ask.ft8yl.Js8DecodedMessage;
 
 
 import java.util.ArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 
 import java.nio.ByteBuffer;
@@ -37,6 +31,7 @@ import java.nio.FloatBuffer;
 import radio.yl3ask.ft8yl.ft8signal.FT8Package;
 
 
+import android.os.Trace;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -48,11 +43,21 @@ import android.media.AudioManager;
 import android.media.AudioFormat;
 // Test
 
+/**
+ * Captures audio for UTC-aligned decode slots and publishes decoded messages.
+ *
+ * @author BGY70Z
+ */
 public class FT8SignalListener {
     private static final String TAG = "FT8SignalListener";
+    // FT8 capture begins 500 ms into the slot.
+    private static final int FT8_EARLY_CAPTURE_MS = 11_300;
+    private static final int FT8_FAST_DECODE = 0;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	private final String instanceId = UUID.randomUUID().toString().substring(0, 6);
 	
-    private volatile UtcTimer decodeSlotTimer;
+    private volatile boolean listening;
+    private Runnable nextCapture;
     private final java.util.concurrent.atomic.AtomicLong timerGeneration = new java.util.concurrent.atomic.AtomicLong();
     private final SlotCaptureGate slotCaptureGate = new SlotCaptureGate();
     private final radio.yl3ask.ft8yl.dsp.DspWorker dspWorker = new radio.yl3ask.ft8yl.dsp.DspWorker();
@@ -89,191 +94,109 @@ public class FT8SignalListener {
     //}
 
     public interface OnWaveDataListener {
-        void getVoiceData(int duration, boolean afterDoneRemove, OnGetVoiceDataDone getVoiceDataDone);
+        void captureSlot(int duration, int checkpointMs, OnGetVoiceDataDone onCheckpoint,
+                         OnGetVoiceDataDone onDone);
     }
 
     public FT8SignalListener(DatabaseOpr db, OnFt8Listen onFt8Listen) {
         //this.hamRecorder = hamRecorder;
         this.onFt8Listen = onFt8Listen;
         this.db = db;
-
-		/*
-
-		int intervalTenths = GeneralVariables.isFT4
-							   ? FT8Common.FT4_SLOT_TIME_M     // 75 = 7.5 秒
-							   : FT8Common.FT8_SLOT_TIME_M;    // 150 = 15 秒
-
-        //创建动作触发器，与UTC时间同步，以15秒一个周期，DoOnSecTimer是在周期起始时触发的事件。150是15秒
-        utcTimer = new UtcTimer(GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_M : FT8Common.FT8_SLOT_TIME_M, false, new OnUtcTimer() {
-            @Override
-            public void doHeartBeatTimer(long utc) {//不触发时的时钟信息
-            }
-
-            @Override
-            public void doOnSecTimer(long utc) {//当指定间隔时触发时
-                LogExt.d(TAG, String.format("觸發錄音,%d", utc));
-				//GeneralVariables.sendToSSE(TAG +  String.format(":觸發錄音,%d", utc));
-				
-                runRecorde(utc);
-            }
-        });
-		*/
-		
-		restartTimer(); // ✅ 建構子統一使用 restartTimer()
-		
     }
 
-    public void startListen() {
-		Log.d(TAG, "startListen(): 啟動 UTC Timer-----------------------------");
-        decodeSlotTimer.start();
-		
-		
-		if(GeneralVariables.js8call){
-			startJs8SlidingDecode(); // ✅ 啟動 JS8 解碼任務
-		}
-		
+    public synchronized void startListen() {
+        if (listening) return;
+        listening = true;
+        restartTimer();
+        if (GeneralVariables.js8call) startJs8SlidingDecode();
     }
 
     /** Discard work captured for an obsolete radio session or frequency. */
-    public void invalidateDsp() { dspWorker.invalidate(); }
-
-    public void stopListen() {
-        timerGeneration.incrementAndGet();
+    public void invalidateDsp() {
         dspWorker.invalidate();
-        decodeSlotTimer.stop();
-		
-		if(js8DecodeRunning){
-			stopJs8SlidingDecode(); // ✅ 停止 JS8 解碼任務
-		}
+        if (onFt8Listen != null) onFt8Listen.onEarlyDecode(new ArrayList<>());
+    }
+
+    public synchronized void stopListen() {
+        listening = false;
+        timerGeneration.incrementAndGet();
+        cancelNextCapture();
+        invalidateDsp();
+        if (js8DecodeRunning) stopJs8SlidingDecode();
     }
 
     /** Permanently release the listener after its owner is destroyed. */
     public void close() {
         stopListen();
-        decodeSlotTimer.delete();
         dspWorker.close();
     }
 
     public boolean isListening() {
-        return decodeSlotTimer.isRunning();
+        return listening;
     }
 
-    /**
-     * 获取当前时间的偏移量，这里包括总的时钟偏移，也包括本实例的偏移
-     *
-     * @return int
-     */
     public int time_Offset() {
-        return decodeSlotTimer.getTime_sec() + UtcTimer.delay;
+        return UtcTimer.delay;
     }
 
-    /**
-     * 录音。在后台以多线程的方式录音，录音自动生成一个临时的Wav格式文件。
-     * 有两个回调函数，用于开始录音时和结束录音时。当结束录音时，激活解码程序。
-     *
-     * @param utc 当前解码的UTC时间
-     */
-    private void runRecorde(long utc, long ticket) {
-        long slot = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND
-                : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+    private void captureSlot(long utc, long ticket, long slot, boolean scheduledFt4) {
         if (timerGeneration.get() != ticket || !slotCaptureGate.claim(ticket, utc, slot)) return;
-        LogExt.d(TAG, "開始錄音..."+UtcTimer.getTimeStr(UtcTimer.getSystemTime()) );
-		
-		// 顯示目前呼叫時序
-		/*
-		if (GeneralVariables.ft8TransmitSignal != null &&
-			GeneralVariables.ft8TransmitSignal.mutableSequential != null 
-			) 
-		{
-			GeneralVariables.ft8TransmitSignal.mutableSequential.postValue(
-				GeneralVariables.ft8TransmitSignal.sequential );
-		}*/
-		
-		
-		//GeneralVariables.sendToSSE(TAG + "開始錄音!!!");
+        LogExt.d(TAG, "Receive capture " + UtcTimer.getTimeStr(utc));
+        GeneralVariables.ft8TransmitSignal.mutableSequential.postValue(
+                GeneralVariables.ft8TransmitSignal.sequential);
 
-		/*
-        if (onWaveDataListener != null) {
-			Log.d(TAG, "-----------------------runRecorde() 呼叫 getVoiceData");
-            onWaveDataListener.getVoiceData(GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND, true
-                    , new OnGetVoiceDataDone() {
-                        @Override
-                        public void onGetDone(float[] data) {
-                            LogExt.d(TAG, "開始解碼...###");
-							//GeneralVariables.sendToSSE(TAG + "開始錄音!!!");
-                            decodeFt8(utc, data);
-                        }
-                    });
-        }*/
-		
-        final UtcTimer scheduledTimer = decodeSlotTimer;
-        final boolean scheduledFt4 = GeneralVariables.isFT4;
-		long slotLen = GeneralVariables.isFT4 
-					? FT8Common.FT4_SLOT_TIME_MILLISECOND   // 7500ms
-					: FT8Common.FT8_SLOT_TIME_MILLISECOND;  // 15000ms
+        // Reserve time after capture for decode and preparation for the next slot.
+        int duration = (int) slot - (scheduledFt4 ? 1600 : 1200);
+        final long recordedBand = GeneralVariables.band;
+        if (onWaveDataListener == null) return;
 
-		//long now = System.currentTimeMillis();
-		long now = UtcTimer.getSystemTime();
-		
-        // FT4 must capture from the slot boundary: its short sync preamble
-        // can be missed if recording starts hundreds of milliseconds late.
-        long offset;
-        long delayToNext;
-        if (scheduledFt4) {
-            offset = Math.floorMod(now, slotLen);
-            delayToNext = offset < 100 ? 0 : slotLen - offset;
-        } else {
-            offset = Math.floorMod(now - 300, slotLen);
-            delayToNext = (slotLen - offset + 200) % slotLen;
+        long captureGeneration = dspWorker.generation();
+        BooleanSupplier slotIsCurrent = () -> timerGeneration.get() == ticket
+                && GeneralVariables.isFT4 == scheduledFt4
+                && GeneralVariables.band == recordedBand;
+        if (scheduledFt4 || onFt8Listen == null || GeneralVariables.ft8TransmitSignal.isTransmitting()) {
+            onWaveDataListener.captureSlot(duration, 0, null, data -> {
+                if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data);
+            });
+            return;
         }
 
+        AtomicBoolean finalCaptureReady = new AtomicBoolean();
+        long earlyDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(duration - 500);
+        BooleanSupplier canPreview = () -> slotIsCurrent.getAsBoolean()
+                && dspWorker.isCurrent(captureGeneration) && !finalCaptureReady.get()
+                && System.nanoTime() < earlyDeadline
+                && !GeneralVariables.ft8TransmitSignal.isTransmitting();
+        onWaveDataListener.captureSlot(duration, FT8_EARLY_CAPTURE_MS,
+                snapshot -> decodeEarlyFt8(utc, recordedBand, snapshot, canPreview),
+                data -> {
+                    finalCaptureReady.set(true);
+                    if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data);
+                });
+    }
 
-		LogExt.d(TAG, String.format(
-				"####### slot對齊: slotLen=%d, offset=%d, delay=%d", 
-				slotLen, offset, delayToNext));
-
-        // FT4 lasts about 5.04 s; 5.9 s from the slot boundary leaves room
-        // for delayed signals while making results available before the next slot.
-        int decodeReserve = GeneralVariables.isFT4 ? 1600 : 1200;
-		int duration = (int) (slotLen - decodeReserve);
-		
-
-		
-		new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (timerGeneration.get() != ticket || decodeSlotTimer != scheduledTimer
-                    || GeneralVariables.isFT4 != scheduledFt4) return;
-			GeneralVariables.ft8TransmitSignal.mutableSequential.postValue(
-			GeneralVariables.ft8TransmitSignal.sequential );
-			
-			
-			
-			final long recordedBand = GeneralVariables.band;
-            if (onWaveDataListener != null) {
-				onWaveDataListener.getVoiceData(duration, true, new OnGetVoiceDataDone() {
-					@Override
-					public void onGetDone(float[] data) {
-                        if (timerGeneration.get() == ticket && decodeSlotTimer == scheduledTimer
-                                && GeneralVariables.isFT4 == scheduledFt4 && GeneralVariables.band == recordedBand)
-                            decodeFt8(utc, data);
-					}
-				});
-			}
-		}, delayToNext);
-		
-		/*
-		// 直接開始錄音，不要再 postDelayed
-		if (onWaveDataListener != null) {
-			onWaveDataListener.getVoiceData(duration, true, new OnGetVoiceDataDone() {
-				@Override
-				public void onGetDone(float[] data) {
-					LogExt.d(TAG , "收集完整:" + UtcTimer.getTimeStr(utcTimer.getSystemTime()) );
-					decodeFt8(utc, data);
-				}
-			});
-		}
-		*/
-		
-		
+    private void decodeEarlyFt8(long utc, long band, float[] snapshot, BooleanSupplier canPreview) {
+        if (!canPreview.getAsBoolean()) return;
+        dspWorker.submit(ticket -> {
+            if (!canPreview.getAsBoolean()) return;
+            ArrayList<Ft8Message> messages;
+            Trace.beginSection("FT8YL FT8 early decode");
+            try {
+                messages = runDecode(snapshot, utc, false, false, band, FT8_FAST_DECODE);
+            } finally {
+                Trace.endSection();
+            }
+            if (!messages.isEmpty()) {
+                mainHandler.post(() -> {
+                    if (!canPreview.getAsBoolean()) return;
+                    LogExt.d(TAG, "FT8 early rows: " + messages.size());
+                    onFt8Listen.onEarlyDecode(messages);
+                    mainHandler.postDelayed(() -> {
+                        if (dspWorker.isCurrent(ticket)) onFt8Listen.onEarlyDecode(new ArrayList<>());
+                    }, 3500);
+                });
+            }
+        }, false);
     }
 
     public void decodeFt8(long utc, float[] voiceData) {
@@ -291,9 +214,9 @@ public class FT8SignalListener {
         final boolean ft4 = GeneralVariables.isFT4;
         final long band = GeneralVariables.band;
         final int decodeMode = GeneralVariables.deepDecodeMode;
-        final UtcTimer timer = decodeSlotTimer;
+        final long captureTimerGeneration = timerGeneration.get();
         dspWorker.submit(ticket -> {
-            if (!dspWorker.isCurrent(ticket) || decodeSlotTimer != timer
+            if (!dspWorker.isCurrent(ticket) || timerGeneration.get() != captureTimerGeneration
                     || GeneralVariables.isFT4 != ft4 || GeneralVariables.band != band) return;
                 long time = System.currentTimeMillis();
                 if (onFt8Listen != null) {
@@ -322,13 +245,26 @@ public class FT8SignalListener {
 				//playVoiceData(voiceData);  // 非同步播放可放到 thread 裡
 				
 				ArrayList<Ft8Message> allMsg = new ArrayList<>();
-				ArrayList<Ft8Message> msgs = runDecode(voiceData, utc, false, ft4, band, decodeMode);
+				ArrayList<Ft8Message> msgs;
+                Trace.beginSection(ft4 ? "FT8YL FT4 decode" : "FT8YL FT8 decode");
+                try {
+                    msgs = runDecode(voiceData, utc, false, ft4, band, decodeMode);
+                } finally {
+                    Trace.endSection();
+                }
 				//runDecode(voiceData, utc, false);
 				
 				
-                if (!dspWorker.isCurrent(ticket) || decodeSlotTimer != timer
+                if (!dspWorker.isCurrent(ticket) || timerGeneration.get() != captureTimerGeneration
                         || GeneralVariables.isFT4 != ft4 || GeneralVariables.band != band) return;
                 addMsgToList(allMsg, msgs);
+                if (msgs.isEmpty()) {
+                    double energy = 0;
+                    for (float sample : voiceData) energy += sample * sample;
+                    double rms = Math.sqrt(energy / Math.max(1, voiceData.length));
+                    LogExt.d(TAG, "No decode for " + UtcTimer.getTimeStr(utc)
+                            + ", samples=" + voiceData.length + ", RMS=" + rms);
+                }
                 long timeSec = System.currentTimeMillis() - time;
                 //decodeTimeSec.postValue(timeSec);//解碼耗時
 				//decodeDurationMs.postValue(timeSec);
@@ -464,7 +400,13 @@ public class FT8SignalListener {
 		
 		LogExt.i(TAG, "Ft8DecodedMessage[] messages = decodeFromVoice(voiceData,output,50);"+GeneralVariables.deepDecodeMode);
 		
-		Ft8DecodedMessage[] messages = Ft8DecodedMessage.decodeFromVoice(buf,256,decodeMode,ft4);// 113->150, decodeFromVoice
+		Ft8DecodedMessage[] messages;
+        Trace.beginSection("FT8YL native decode");
+        try {
+            messages = Ft8DecodedMessage.decodeFromVoice(buf, 256, decodeMode, ft4);
+        } finally {
+            Trace.endSection();
+        }
 		
 		
 		
@@ -608,7 +550,13 @@ public class FT8SignalListener {
 		
 		//Ft8DecodedMessage[] messages=null;
 		//Ft8DecodedMessage[] messages = Js8DecodedMessage.decodeFromVoice(buf,256,GeneralVariables.deepDecodeMode,GeneralVariables.isFT4);// 113->150, decodeFromVoice
-		Js8DecodedMessage  messages = Js8DecodedMessage.decodeFromVoice(buf);// 113->150, decodeFromVoice
+		Js8DecodedMessage messages;
+        Trace.beginSection("FT8YL JS8 native decode");
+        try {
+            messages = Js8DecodedMessage.decodeFromVoice(buf);
+        } finally {
+            Trace.endSection();
+        }
 		LogExt.d(TAG+"_JS8" , "runDecode JS8----------------- ok----");
 		
 		return messages;
@@ -717,133 +665,55 @@ public class FT8SignalListener {
         return temp;
     }
 
+    public synchronized void restartTimer() {
+        long ticket = timerGeneration.incrementAndGet();
+        cancelNextCapture();
+        invalidateDsp();
+        slotCaptureGate.reset(ticket);
+        if (!listening) return;
 
+        boolean ft4 = GeneralVariables.isFT4;
+        long slotLength = ft4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND
+                : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+        int captureOffset = ft4 ? 0 : 500;
+        long maxLateness = ft4 ? 100 : 200;
+        long now = UtcTimer.getSystemTime();
+        long slotUtc = now - Math.floorMod(now, slotLength);
+        if (now - (slotUtc + captureOffset) > maxLateness) slotUtc += slotLength;
+        scheduleCapture(ticket, ft4, slotLength, captureOffset, maxLateness, slotUtc);
+    }
 
-
-
-
-    /**
-     * 解码的第一步，初始化解码器，获取解码器的地址。
-     *
-     * @param utcTime     UTC时间
-     * @param sampleRat   采样率，12000
-     * @param num_samples 缓冲区数据的长度
-     * @param isFt8       是否是FT8信号
-     * @return 返回解码器的地址
-     */
-    //public native long InitDecoder(long utcTime, int sampleRat, int num_samples, boolean isFt8);
-	
-	
-	
-	
-
-    /**
-     * 解码的第二步，读取Wav数据。
-     *
-     * @param buffer  Wav数据缓冲区
-     * @param decoder 解码器数据的地址
-     */
-    //public native void DecoderMonitorPress(int[] buffer, long decoder);
-    //public native void DecoderMonitorPressFloat(float[] buffer, long decoder);
-
-
-    /**
-     * 解码的第三步，同步数据。
-     *
-     * @param decoder 解码器地址
-     * @return 中标信号的数量
-     */
-    //public native int DecoderFt8FindSync(long decoder);
-
-    /**
-     * 解码的第四步，分析出消息。（需要在一个循环里）
-     *
-     * @param idx        中标信号的序号
-     * @param decoder    解码器的地址
-     * @param ft8Message 解出来的消息
-     * @return boolean
-     */
-    //public native boolean DecoderFt8Analysis(int idx, long decoder, Ft8Message ft8Message);
-
-    /**
-     * 解码的最后一步，删除解码器数据
-     *
-     * @param decoder 解码器数据的地址
-     */
-    //public native void DeleteDecoder(long decoder);
-
-    //public native void DecoderFt8Reset(long decoder, long utcTime, int num_samples);
-
-    //public native byte[] DecoderGetA91(long decoder);//获取当前message的a91数据
-
-    //public native void setDecodeMode(long decoder, boolean isDeep);//设置解码的模式，isDeep=true是多次迭代，=false是快速迭代
-	
-	
-	public void restartTimer() {
-        dspWorker.invalidate();
-        final long timerTicket = timerGeneration.incrementAndGet();
-        slotCaptureGate.reset(timerTicket);
-		
-		if (decodeSlotTimer != null) {
-            LogExt.d(TAG, "⏹ 停止舊的 UTC Timer");
-            decodeSlotTimer.stop();
-			decodeSlotTimer.delete(); 
+    private void cancelNextCapture() {
+        if (nextCapture != null) {
+            mainHandler.removeCallbacks(nextCapture);
+            nextCapture = null;
         }
-		
-		
+    }
 
-		int intervalTenths = GeneralVariables.isFT4
-				? FT8Common.FT4_SLOT_TIME_MILLISECOND
-				: FT8Common.FT8_SLOT_TIME_MILLISECOND;
+    private synchronized void scheduleCapture(long ticket, boolean ft4, long slotLength,
+            int captureOffset, long maxLateness, long slotUtc) {
+        if (ticket != timerGeneration.get() || !listening || ft4 != GeneralVariables.isFT4) return;
+        long captureUtc = slotUtc + captureOffset;
+        nextCapture = () -> {
+            if (ticket != timerGeneration.get() || !listening || ft4 != GeneralVariables.isFT4) return;
+            long now = UtcTimer.getSystemTime();
+            if (now < captureUtc) {
+                // Correct for a clock adjustment after the callback was posted.
+                scheduleCapture(ticket, ft4, slotLength, captureOffset, maxLateness, slotUtc);
+                return;
+            }
 
-		LogExt.d(TAG, String.format("🔁 %s 建立新的 Timer：FT%s 模式 (間隔=%dms)", instanceId,
-                GeneralVariables.isFT4 ? "4" : "8", intervalTenths));
-
-
-		decodeSlotTimer = new UtcTimer(intervalTenths, false, new OnUtcTimer() {
-			@Override
-			public void doHeartBeatTimer(long utc) { }
-
-			@Override
-			public void doOnSecTimer(long utc) {
-				LogExt.d(TAG, String.format("%s Timer 觸發錄音 (FT%s): %d %s", instanceId , GeneralVariables.isFT4 ? "4" : "8", utc , UtcTimer.getTimeStr(UtcTimer.getSystemTime())) );
-                if (timerGeneration.get() == timerTicket) runRecorde(utc, timerTicket);
-			}
-		});
-
-		//utcTimer.start();
-		
-		// ⭐ 對齊 slot 起始時間（+200ms buffer）
-		long slotLen = (GeneralVariables.isFT4
-				? FT8Common.FT4_SLOT_TIME_MILLISECOND   // 7500ms
-				: FT8Common.FT8_SLOT_TIME_MILLISECOND);  // 15000ms
-
-		long now = UtcTimer.getSystemTime();  // 目前時間（毫秒）
-		long offset = now % slotLen;          // 已經過了這個 slot 的幾毫秒
-		//long delayToNext = (slotLen - offset + 200) % slotLen; // 要延遲的時間（+200ms 保險）
-		//long delayToNext = (slotLen - offset +500 ) % slotLen; // 要延遲的時間（+200ms 保險）
-		//long delayToNext = (slotLen - offset +GeneralVariables.transmitDelay ) % slotLen; // 要延遲的時間（+200ms 保險）
-		long delayToNext = (slotLen - offset  ) % slotLen; // 要延遲的時間（+200ms 保險）
-		
-
-		LogExt.d(TAG, String.format("slotlen= %d 已經經過%d 需要等待%d", slotLen, offset,  delayToNext));
-
-		final UtcTimer scheduledTimer = decodeSlotTimer;
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (decodeSlotTimer != scheduledTimer || timerGeneration.get() != timerTicket) return;
-			decodeSlotTimer.start();
-			LogExt.d(TAG, "✅ UTC Timer 已對齊 slot 啟動");
-            // Capture the first complete slot; the gate suppresses a simultaneous timer tick.
-            long firstUtc = UtcTimer.getSystemTime();
-            long phase = Math.floorMod(firstUtc, slotLen);
-            if (phase < (GeneralVariables.isFT4 ? 100 : 500)) runRecorde(firstUtc, timerTicket);
-		}, delayToNext);
-		
-		
-		
-		
-		
-	}
+            long latestSlotUtc = now - Math.floorMod(now - captureOffset, slotLength) - captureOffset;
+            long targetSlotUtc = Math.max(slotUtc, latestSlotUtc);
+            if (now - (targetSlotUtc + captureOffset) <= maxLateness) {
+                captureSlot(targetSlotUtc, ticket, slotLength, ft4);
+            } else {
+                LogExt.d(TAG, "Receive capture too late for " + UtcTimer.getTimeStr(targetSlotUtc));
+            }
+            scheduleCapture(ticket, ft4, slotLength, captureOffset, maxLateness, targetSlotUtc + slotLength);
+        };
+        mainHandler.postDelayed(nextCapture, Math.max(0, captureUtc - UtcTimer.getSystemTime()));
+    }
 	
 	// 解碼JS8
 	public void startJs8SlidingDecode() {

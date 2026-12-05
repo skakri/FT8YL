@@ -1,9 +1,4 @@
 package radio.yl3ask.ft8yl.wave;
-/**
- * 使用Mic录音的操作。
- * @author BGY70Z
- * @date 2023-03-20
- */
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -15,13 +10,18 @@ import android.media.MediaRecorder;
 import android.os.Build;
 
 import android.util.Log;
-import radio.yl3ask.ft8yl.LogExt;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 
+/**
+ * Captures audio from the microphone or a preferred USB input.
+ *
+ * @author BGY70Z
+ */
 public class MicRecorder {
+    private static final int READ_INTERVAL_MS = 20;
     private static final String TAG = "MicRecorder";
     private int bufferSize = 0;//最小缓冲区大小
     //private static final int sampleRateInHz = 12000;//采样率
@@ -68,21 +68,6 @@ public class MicRecorder {
 		
 			
 		// Nokia T20 48000, SRC=0 MediaRecorder.AudioSource.DEFAULT ,Ch=16 AudioFormat.CHANNEL_IN_MONO,fmt=2 AudioFormat.ENCODING_PCM_16BIT		
-		// 除錯用
-		/*
-		GeneralVariables.sendToSSE("Test MicRecorder");
-		BestAudioConfig config = BestAudioConfig.autoDetectBestConfig();
-		if (config != null) {
-			Log.d("AudioTest", "🎯 找到可用錄音組合：" + config.toString());
-			GeneralVariables.sendToSSE("AudioTest"+ "🎯 找到可用錄音組合：" + config.toString());
-		} else {
-			Log.e("AudioTest", "❌ 沒有找到可用的錄音組合！");
-			GeneralVariables.sendToSSE("AudioTest ❌ 沒有找到可用的錄音組合！");
-		}*/
-		
-		
-		
-		
 		// 正常版錄音
 		audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRateInHz
 		, channelConfig, audioFormat, bufferSize);//创建AudioRecorder对象
@@ -117,7 +102,8 @@ public class MicRecorder {
     public void start(){
         if (isRunning) return;
 
-        float[] buffer = new float[bufferSize];
+        // Keep the platform recording buffer and deliver smaller chunks to listeners.
+        float[] buffer = new float[sampleRateInHz * READ_INTERVAL_MS / 1000];
         try {
             audioRecord.startRecording();//开始录音
         }catch (Exception e){
@@ -140,7 +126,7 @@ public class MicRecorder {
                     }
 
                     //读录音的数据
-                    int bufferReadResult = audioRecord.read(buffer, 0, bufferSize,AudioRecord.READ_BLOCKING);
+                    int bufferReadResult = audioRecord.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
 
                     if (onDataListener!=null){
                         onDataListener.onDataReceived(buffer,bufferReadResult);
@@ -173,110 +159,4 @@ public class MicRecorder {
     public void setOnDataListener(OnDataListener onDataListener) {
         this.onDataListener = onDataListener;
     }
-	
-	
-	public static class BestAudioConfig {
-        public int sampleRate;
-        public int source;
-        public int channelConfig;
-        public int audioFormat;
-        public int bufferSize;
-
-        public BestAudioConfig(int sampleRate, int source, int channelConfig, int audioFormat, int bufferSize) {
-            this.sampleRate = sampleRate;
-            this.source = source;
-            this.channelConfig = channelConfig;
-            this.audioFormat = audioFormat;
-            this.bufferSize = bufferSize;
-        }
-
-        @Override
-        public String toString() {
-            return "✅ 成功組合: rate=" + sampleRate + ", source=" + source +
-                    ", channel=" + channelConfig + ", format=" + audioFormat +
-                    ", bufferSize=" + bufferSize;
-        }
-    
-	
-		// 測試參數用
-		// Nokia T20 SRC=0 MediaRecorder.AudioSource.DEFAULT ,Ch=16 AudioFormat.CHANNEL_IN_MONO,fmt=2 AudioFormat.ENCODING_PCM_16BIT
-		public static BestAudioConfig autoDetectBestConfig() {
-			int[] sampleRates = {48000, 24000, 12000,44100, 32000, 16000,  8000};
-			int[] sources = {
-					//MediaRecorder.AudioSource.DEFAULT, // 0
-					//MediaRecorder.AudioSource.CAMCORDER, // 5
-					//MediaRecorder.AudioSource.VOICE_RECOGNITION, // 6
-					MediaRecorder.AudioSource.MIC // 1
-					
-			};
-			int[] channelConfigs = {
-					AudioFormat.CHANNEL_IN_MONO, // 16
-					AudioFormat.CHANNEL_IN_STEREO // 12
-					
-			};
-			int[] audioFormats = {
-					//AudioFormat.ENCODING_PCM_16BIT, //2
-					//AudioFormat.ENCODING_PCM_8BIT, //3 
-					AudioFormat.ENCODING_PCM_FLOAT //4
-			};
-
-			for (int rate : sampleRates) {
-				for (int source : sources) {
-					for (int channelConfig : channelConfigs) {
-						for (int audioFormat : audioFormats) {
-							int minBufferSize = AudioRecord.getMinBufferSize(rate, channelConfig, audioFormat);
-							if (minBufferSize <= 0) continue;
-
-							try {
-								AudioRecord recorder = new AudioRecord(source, rate, channelConfig, audioFormat, minBufferSize * 2);
-								if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
-									recorder.release();
-									continue;
-								}
-
-								recorder.startRecording();
-								long start = System.currentTimeMillis();
-								int totalRead = 0;
-
-								if (audioFormat == AudioFormat.ENCODING_PCM_FLOAT) {
-									float[] buffer = new float[minBufferSize];
-									while (System.currentTimeMillis() - start < 500) {
-										totalRead += recorder.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
-									}
-								} else {
-									byte[] buffer = new byte[minBufferSize];
-									while (System.currentTimeMillis() - start < 500) {
-										totalRead += recorder.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
-									}
-								}
-
-								recorder.stop();
-								recorder.release();
-
-								LogExt.i("AudioTest", "📦 測試成功(Test successful) - rate=" + rate + " src=" + source +
-										" ch=" + channelConfig + " fmt=" + audioFormat + " readBytes=" + totalRead);
-								//GeneralVariables.sendToSSE("📦 測試成功(Test successful) - rate=" + rate + " src=" + source +
-								//		" ch=" + channelConfig + " fmt=" + audioFormat + " readBytes=" + totalRead);
-
-								return new BestAudioConfig(rate, source, channelConfig, audioFormat, minBufferSize);
-
-							} catch (Exception e) {
-								LogExt.e("AudioTest", "💥 例外(Fail) - rate=" + rate + " src=" + source +
-										" ch=" + channelConfig + " fmt=" + audioFormat + " msg=" + e.getMessage());
-								//GeneralVariables.sendToSSE("💥 例外(Fail) - rate=" + rate + " src=" + source +
-								//		" ch=" + channelConfig + " fmt=" + audioFormat + " msg=" + e.getMessage());		
-							}
-						}
-					}
-				}
-			}
-
-			return null; // 沒有成功的組合
-		}
-
-	}
-	
-	
-	
-	
 }

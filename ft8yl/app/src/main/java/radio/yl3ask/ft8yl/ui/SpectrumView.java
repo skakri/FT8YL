@@ -26,9 +26,8 @@ import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.timer.UtcTimer;
+import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
 
-import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import java.util.Arrays;
 import androidx.lifecycle.LifecycleOwner;
 
@@ -54,7 +53,6 @@ public class SpectrumView extends ConstraintLayout {
 	private MainViewModel viewModel;
     private LifecycleOwner owner;
 	
-	private boolean spectrumActive = false;   // 是否真的開始畫
 	private boolean observerRegistered = false; // 避免重複 observe
     	
 			
@@ -133,8 +131,8 @@ public class SpectrumView extends ConstraintLayout {
 			postDelayed(() -> run(mainViewModel, fragment, renderOptions), 100);
 			return;
 		}
-		if (mainViewModel.spectrumListener.mutableDataBuffer == null) {
-			Log.w(TAG, "SpectrumView.run(): mutableDataBuffer not ready, retry...");
+		if (mainViewModel.spectrumListener.spectra == null) {
+			Log.w(TAG, "SpectrumView.run(): spectra not ready, retry...");
 			postDelayed(() -> run(mainViewModel, fragment, renderOptions), 100);
 			return;
 		}
@@ -147,6 +145,9 @@ public class SpectrumView extends ConstraintLayout {
         columnarView=findViewById(R.id.controlColumnarView);
         controlDeNoiseSwitch=findViewById(R.id.controlDeNoiseSwitch);
         waterfallView=findViewById(R.id.controlWaterfallView);
+        waterfallView.setFadeLabelsAtBottom(true);
+        waterfallView.setSpectrumSource(mainViewModel.spectrumListener);
+        waterfallView.setMarkMessages(mainViewModel.markMessage);
         rulerFrequencyView=findViewById(R.id.controlRulerFrequencyView);
         controlShowMessageSwitch=findViewById(R.id.controlShowMessageSwitch);
 		
@@ -157,7 +158,6 @@ public class SpectrumView extends ConstraintLayout {
 		if (rulerFrequencyView != null) {
 			rulerFrequencyView.setFreq(Math.round(GeneralVariables.getBaseFrequency()));
 		}	
-        mainViewModel.currentMessages=null;
 
 
         //原始频谱开关
@@ -166,7 +166,6 @@ public class SpectrumView extends ConstraintLayout {
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
                 mainViewModel.deNoise = b;
                 setDeNoiseSwitchState();
-                mainViewModel.currentMessages=null;
             }
         });
         //标记消息开关
@@ -186,11 +185,14 @@ public class SpectrumView extends ConstraintLayout {
 		
 		
 		if (fragment != null) {
-			//mainViewModel.spectrumListener.mutableDataBuffer.removeObservers(fragment.getViewLifecycleOwner());
+			//mainViewModel.spectrumListener.spectra.removeObservers(fragment.getViewLifecycleOwner());
 			
 			if (!observerRegistered) {
+                mainViewModel.spectrumListener.annotationChanges.observe(owner, changed -> {
+                    if (waterfallView != null) waterfallView.updateHistory();
+                });
 				observerRegistered = true;
-				mainViewModel.spectrumListener.mutableDataBuffer.observe(
+				mainViewModel.spectrumListener.spectra.observe(
 						owner,
 						ints -> drawSpectrum(ints)
 				);
@@ -198,17 +200,6 @@ public class SpectrumView extends ConstraintLayout {
 			
 			
 
-			// ⭐ 第一次進入時，如果 buffer 已經有資料，強制畫一次	
-			float[] last = mainViewModel.spectrumListener.mutableDataBuffer.getValue();
-			if (last != null && last.length > 0) {
-				Log.d(TAG, "run(): drawSpectrum immediately with existing buffer");
-				//drawSpectrum(last);
-				// 等 View layout 完成後再畫
-				post(() -> {
-					Log.d(TAG, "post(): drawSpectrum after layout");
-					drawSpectrum(last);
-				});
-			}
 			
 			Log.e("SpectrumView", "-----------drawSpectrum--------------");
 		} else {
@@ -216,20 +207,13 @@ public class SpectrumView extends ConstraintLayout {
 		}
 
 
-        //观察解码的变化
-        mainViewModel.mutableIsDecoding.observe(owner, aBoolean -> {
-			if (waterfallView != null) {
-				waterfallView.setDrawMessage(!Boolean.TRUE.equals(aBoolean));
-			}
-		});
-
         //触摸频谱时的动作
         View.OnTouchListener touchListener = new View.OnTouchListener() {
             @SuppressLint("DefaultLocale")
             @Override
             public boolean onTouch(View view, MotionEvent motionEvent) {
 
-                frequencyLineTimeOut = 60;//显示频率线的时长：60*0.16
+                frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS;
 
                 waterfallView.setTouch_x(Math.round(motionEvent.getX()));
                 columnarView.setTouch_x(Math.round(motionEvent.getX()));
@@ -280,8 +264,8 @@ public class SpectrumView extends ConstraintLayout {
 				return;
 			}
 
-			float[] buf = this.mainViewModel.spectrumListener.getLastFFTBuffer();
-			if (buf != null && buf.length > 0) {
+			SpectrumListener.Frame buf = this.mainViewModel.spectrumListener.spectra.getValue();
+			if (buf != null) {
 				Log.d(TAG, "force drawSpectrum from cached FFT");
 				drawSpectrum(buf);
 			}
@@ -300,6 +284,7 @@ public class SpectrumView extends ConstraintLayout {
         }
     }
     private void setMarkMessageSwitchState(){
+        waterfallView.setMarkMessages(mainViewModel.markMessage);
         if (mainViewModel.markMessage) {
             controlShowMessageSwitch.setText(GeneralVariables.getStringFromResource(R.string.markMessage));
         } else {
@@ -310,89 +295,23 @@ public class SpectrumView extends ConstraintLayout {
 
 
 
-    public void drawSpectrum(float[] buffer) {
-		//Log.d(TAG, "drawSpectrum------------------------");
-        //if (buffer.length <= 0 || getWidth() <= 0 || getHeight() <= 0) {
-		if (waterfallView != null) {
-			Log.d(TAG,
-				"SpectrumView h=" + getHeight() +
-				" waterfall h=" + waterfallView.getHeight()
-			);	
-		}	
-			
-			
-		if (buffer == null || buffer.length <= 0 ) {	
+    public void drawSpectrum(SpectrumListener.Frame frame) {
+        if (frame == null || columnarView == null || waterfallView == null) {
             return;
         }
-		
-		// ⭐ View 還沒 layout 完 → 延後再畫一次（不能 return）
-		if (getWidth() <= 0 || getHeight() <= 0) {
-			Log.w(TAG, "drawSpectrum: view not ready, retry later");
-			post(() -> drawSpectrum(buffer));
-			return;
-		}
-		
-		
-		// ⭐ 第一次拿到有效資料 → 正式啟動
-		if (!spectrumActive) {
-			spectrumActive = true;
-			Log.i(TAG, "SpectrumView activated on first FFT frame");
-		}
-		
-		
-        int[] fft = new int[buffer.length / 2];
-		int[] newfft = new int[buffer.length / 2];
-		
-        if (mainViewModel.deNoise) {
-			Ft8DecodedMessage.getFFTDataInt(buffer, fft,true);
-        } else {
-			Ft8DecodedMessage.getFFTDataInt(buffer, fft,false);
+        if (!renderOptions.simpleMode && frequencyLineTimeOut > 0 && --frequencyLineTimeOut == 0) {
+            waterfallView.setTouch_x(-1);
+            columnarView.setTouch_x(-1);
         }
-		
-		if (renderOptions.simpleMode) {
-			columnarView.setWaveData(fft);
-			
-			if (mainViewModel.markMessage) {//是否标记消息
-				waterfallView.setWaveData(fft, UtcTimer.getNowSequential(), mainViewModel.currentMessages);
-			} else {
-				waterfallView.setWaveData(fft, UtcTimer.getNowSequential(), null);
-			}
-			
-
-		}
-		else
-		{
-
-		
-			frequencyLineTimeOut--;
-			if (frequencyLineTimeOut < 0) {
-				frequencyLineTimeOut = 0;
-			}
-			//达到显示的时长，就取取消掉频率线
-			if (frequencyLineTimeOut == 0) {
-				waterfallView.setTouch_x(-1);
-				columnarView.setTouch_x(-1);
-			}
-			columnarView.setWaveData(fft);
-			if (mainViewModel.markMessage) {//是否标记消息
-				waterfallView.setWaveData(fft, UtcTimer.getNowSequential(), mainViewModel.currentMessages);
-			} else {
-				waterfallView.setWaveData(fft, UtcTimer.getNowSequential(), null);
-			}
-		}	
+        columnarView.setWaveData(frame.bins);
+        waterfallView.updateHistory();
     }
 
-
-    //public native void getFFTData(int[] data, int fftData[]);
-    //public native void getFFTDataFloat(float[] data, int fftData[]);
-
-    public native void getFFTDataRaw(int[] data, int fftData[]);
-    public native void getFFTDataRawFloat(float[] data, int fftData[]);
 
 	public void unregisterObservers() {
 		if (mainViewModel != null && fragment != null) {
 			try {
-				//mainViewModel.spectrumListener.mutableDataBuffer.removeObservers(fragment.getViewLifecycleOwner());
+				//mainViewModel.spectrumListener.spectra.removeObservers(fragment.getViewLifecycleOwner());
 				//mainViewModel.mutableIsDecoding.removeObservers(fragment.getViewLifecycleOwner());
 				Log.d(TAG, "unregisterObservers(): Observers removed");
 			} catch (Exception e) {
@@ -413,7 +332,7 @@ public class SpectrumView extends ConstraintLayout {
 		}
 
 		if (waterfallView != null) {
-			waterfallView.setWaveData(null, 0, null);
+			waterfallView.setSpectrumSource(null);
 		}
 
 		// 清掉觸控狀態
@@ -427,7 +346,8 @@ public class SpectrumView extends ConstraintLayout {
 		if (mainViewModel != null
             && mainViewModel.spectrumListener != null
             && owner != null) {
-				mainViewModel.spectrumListener.mutableDataBuffer.removeObservers(owner);
+                mainViewModel.spectrumListener.annotationChanges.removeObservers(owner);
+				mainViewModel.spectrumListener.spectra.removeObservers(owner);
 		}
 
 		observerRegistered = false;  

@@ -12,8 +12,7 @@ HAMLIB = ROOT / "hamlib-android/java"
 STUBS = {
     "radio/yl3ask/ft8yl/BuildConfig.java": "package radio.yl3ask.ft8yl; public class BuildConfig { public static final boolean DEBUG = true; }",
     "android/os/SystemClock.java": """package android.os; public class SystemClock {
-        public static volatile long now = 100;
-        public static long elapsedRealtime() { return now; }
+        public static long elapsedRealtime() { return System.nanoTime() / 1_000_000L; }
     }""",
     "android/os/Process.java": """package android.os; public class Process {
         public static final int THREAD_PRIORITY_AUDIO = -16;
@@ -64,7 +63,11 @@ STUBS = {
         public class HamlibRig implements SplitController.Rig {
             public long rx = 7074000, tx; public boolean split = true;
             public int writes, reads; public CountDownLatch begin, resume;
-            public boolean isSplit() { return split; }
+            public long lastSplitCheckMillis;
+            public boolean isSplit() {
+                lastSplitCheckMillis = android.os.SystemClock.elapsedRealtime();
+                return split;
+            }
             public void enableSplit() { split = true; }
             public long readHz() { return rx; }
             public void setSplitHz(long value) throws IOException {
@@ -83,6 +86,7 @@ STUBS = {
             public interface LeaseGate { void run(BeforeKey action) throws IOException; }
             public static Runnable beforeKey; public final HamlibRig radio = new HamlibRig();
             public int keyed, released;
+            public long lastReleaseMillis;
             public HamlibCatSession(long h, FailureHandler f) { }
             public void open(int m,int a) { } public void close() throws IOException { }
             public HamlibRig rig() { return radio; } public String catTraceSnapshot() { return ""; }
@@ -90,7 +94,10 @@ STUBS = {
                 if (beforeKey != null) beforeKey.run();
                 gate.run(() -> { guard.check(); keyed++; });
             }
-            public void releasePtt() { released++; }
+            public void releasePtt() {
+                released++;
+                lastReleaseMillis = android.os.SystemClock.elapsedRealtime();
+            }
         }
     """,
     "radio/yl3ask/ft8yl/digibrig/DigibrigNative.java": """package radio.yl3ask.ft8yl.digibrig;

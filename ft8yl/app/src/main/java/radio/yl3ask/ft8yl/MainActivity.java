@@ -572,7 +572,7 @@ public class MainActivity extends AppCompatActivity {
             public void onChanged(Boolean aBoolean) {
                 if (aBoolean) {
                     //添加flex配置按钮
-                    floatView.addButton(R.id.flex_radio, "flex_radio", R.drawable.flex_icon
+                    floatView.addButton(R.id.flex_radio, "flex_radio", R.drawable.lucide_radio_receiver
                             , new View.OnClickListener() {
                                 @Override
                                 public void onClick(View view) {
@@ -591,7 +591,7 @@ public class MainActivity extends AppCompatActivity {
             public void onChanged(Boolean aBoolean) {
                 if (aBoolean) {
                     //添加xiegu配置按钮
-                    floatView.addButton(R.id.xiegu_radio, "xiegu_radio", R.drawable.xiegulogo32
+                    floatView.addButton(R.id.xiegu_radio, "xiegu_radio", R.drawable.lucide_radio_receiver
                             , new View.OnClickListener() {
                                 @Override
                                 public void onClick(View view) {
@@ -1197,7 +1197,7 @@ public class MainActivity extends AppCompatActivity {
 		};
 		
 		//动态添加按钮，建议使用静态的ID，静态ID在VALUES/FLOAT_BUTTON_IDS.XML中设置
-        floatView.addButton(R.id.float_nav, "float_nav", R.drawable.ic_baseline_fullscreen_24
+        floatView.addButton(R.id.float_nav, "float_nav", R.drawable.lucide_maximize
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -1205,19 +1205,19 @@ public class MainActivity extends AppCompatActivity {
                         if (binding.navView.getVisibility() == View.VISIBLE) {
                             binding.navView.setVisibility(View.GONE);
                             if (button != null) {
-                                button.setImageResource(R.drawable.ic_baseline_fullscreen_exit_24);
+                                button.setImageResource(R.drawable.lucide_minimize);
                             }
                         } else {
                             binding.navView.setVisibility(View.VISIBLE);
                             if (button != null) {
-                                button.setImageResource(R.drawable.ic_baseline_fullscreen_24);
+                                button.setImageResource(R.drawable.lucide_maximize);
                             }
                         }
                     }
                 });
 				
 				
-        floatView.addButton(R.id.float_freq, "float_freq", R.drawable.ic_baseline_freq_24 // 調整頻率
+        floatView.addButton(R.id.float_freq, "float_freq", R.drawable.lucide_sliders_horizontal // 調整頻率
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -1225,7 +1225,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
 
-        floatView.addButton(R.id.set_volume, "set_volume", R.drawable.ic_baseline_volume_up_24
+        floatView.addButton(R.id.set_volume, "set_volume", R.drawable.lucide_volume_2
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -1233,7 +1233,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
         //打开网格追踪
-        floatView.addButton(R.id.grid_tracker, "grid_tracker", R.drawable.ic_baseline_grid_tracker_24
+        floatView.addButton(R.id.grid_tracker, "grid_tracker", R.drawable.lucide_globe
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {

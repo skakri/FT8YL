@@ -26,7 +26,6 @@ import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.FragmentSpectrumBinding;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 
-import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -73,20 +72,22 @@ public class SpectrumFragment extends Fragment {
 		SpectrumListener listener = mainViewModel.spectrumListener;
 		Log.e("SpectrumFragment",
 			"listener=" + listener +
-			", buffer=" + (listener != null ? listener.mutableDataBuffer : null));
+			", buffer=" + (listener != null ? listener.spectra : null));
 		
 		
-		if (listener == null || listener.mutableDataBuffer == null) return;
+		if (listener == null || listener.spectra == null) return;
 		
 		
 		binding.columnarView.setShowBlock(true);
         binding.deNoiseSwitch.setChecked(mainViewModel.deNoise);//噪声抑制
-        binding.waterfallView.setDrawMessage(false);
+        binding.waterfallView.setSpectrumSource(listener);
+        listener.annotationChanges.observe(getViewLifecycleOwner(), changed -> {
+            if (binding != null) binding.waterfallView.updateHistory();
+        });
         setDeNoiseSwitchState();
         setMarkMessageSwitchState();
 
         binding.rulerFrequencyView.setFreq(Math.round(GeneralVariables.getBaseFrequency()));
-        mainViewModel.currentMessages=null;
 
 
         //原始频谱开关
@@ -95,7 +96,6 @@ public class SpectrumFragment extends Fragment {
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
                 mainViewModel.deNoise = b;
                 setDeNoiseSwitchState();
-                mainViewModel.currentMessages=null;
             }
         });
         //标记消息开关
@@ -110,10 +110,10 @@ public class SpectrumFragment extends Fragment {
 		
 
         //当声音变化，画频谱
-        mainViewModel.spectrumListener.mutableDataBuffer.observe(getViewLifecycleOwner(), new Observer<float[]>() {
+        mainViewModel.spectrumListener.spectra.observe(getViewLifecycleOwner(), new Observer<SpectrumListener.Frame>() {
             @Override
-            public void onChanged(float[] floats) {
-                drawSpectrum(floats);
+            public void onChanged(SpectrumListener.Frame frame) {
+                drawSpectrum(frame);
             }
         });
 
@@ -129,20 +129,11 @@ public class SpectrumFragment extends Fragment {
 						 GeneralVariables.getStringFromResource(R.string.decoding_takes_milliseconds), aLong) + (aLong > (GeneralVariables.transmitDelay+GeneralVariables.pttDelay) ? "⚠️" :"")  );
             }
         });
-        //观察解码的变化
-        mainViewModel.mutableIsDecoding.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                binding.waterfallView.setDrawMessage(!aBoolean);//false说明解码完毕
-            }
-        });
-
-
         //显示UTC时间
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
-                binding.timersTextView.setText((GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) + UtcTimer.getTimeStr(aLong));
+                binding.timersTextView.setText((GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) + UtcTimer.formatUtcTime(aLong));
                 binding.freqBandTextView.setText(GeneralVariables.getBandString());
             }
         });
@@ -154,7 +145,7 @@ public class SpectrumFragment extends Fragment {
             @Override
             public boolean onTouch(View view, MotionEvent motionEvent) {
 
-                frequencyLineTimeOut = 60;//显示频率线的时长：60*0.16
+                frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS;
 
                 binding.waterfallView.setTouch_x(Math.round(motionEvent.getX()));
                 binding.columnarView.setTouch_x(Math.round(motionEvent.getX()));
@@ -221,38 +212,16 @@ public class SpectrumFragment extends Fragment {
 
 
 
-    public void drawSpectrum(float[] buffer) {
-        if (buffer.length <= 0) {
+    public void drawSpectrum(SpectrumListener.Frame frame) {
+        if (binding == null || frame == null) {
             return;
         }
-        int[] fft = new int[buffer.length / 2];
-        if (mainViewModel.deNoise) {
-            //getFFTDataFloat(buffer, fft);
-			//Ft8DecodedMessage.getFFTDataIntDeNoise(buffer, fft,true);
-			Ft8DecodedMessage.getFFTDataInt(buffer, fft,true);
-			
-        } else {
-            //getFFTDataRawFloat(buffer, fft);
-			
-			Ft8DecodedMessage.getFFTDataInt(buffer, fft,false);
-        }
-        frequencyLineTimeOut--;
-        if (frequencyLineTimeOut < 0) {
-            frequencyLineTimeOut = 0;
-        }
-        //达到显示的时长，就取取消掉频率线
-        if (frequencyLineTimeOut == 0) {
+        if (frequencyLineTimeOut > 0 && --frequencyLineTimeOut == 0) {
             binding.waterfallView.setTouch_x(-1);
             binding.columnarView.setTouch_x(-1);
         }
-		
-        binding.columnarView.setWaveData(fft); // 畫聲音強度柱狀圖
-		
-        if (mainViewModel.markMessage) {//是否标记消息
-            binding.waterfallView.setWaveData(fft, UtcTimer.getNowSequential(), mainViewModel.currentMessages);
-        } else {
-            binding.waterfallView.setWaveData(fft, UtcTimer.getNowSequential(), null);
-        }
+        binding.columnarView.setWaveData(frame.bins);
+        binding.waterfallView.updateHistory();
     }
 
     private void setDeNoiseSwitchState() {
@@ -263,6 +232,7 @@ public class SpectrumFragment extends Fragment {
         }
     }
     private void setMarkMessageSwitchState(){
+        binding.waterfallView.setMarkMessages(mainViewModel.markMessage);
         if (mainViewModel.markMessage) {
             binding.showMessageSwitch.setText(getString(R.string.markMessage));
         } else {

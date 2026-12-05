@@ -69,6 +69,7 @@ public class Ft8Message {
     //private boolean isCallMe = false;//是不是CALL我的消息
     public long band;//载波频率
 
+    public boolean isEarlyDecode;
     public String fromWhere = null;//用于显示地址
     public String toWhere = null;//用于显示地址
 
@@ -372,22 +373,27 @@ public class Ft8Message {
      *
      * @return String 以时间周期取模为结果。
      */
-    @SuppressLint("DefaultLocale")
     public int getSequence() {
-        if (signalFormat == FT8Common.FT8_MODE) {
-            return (int) ((((utcTime + 750) / 1000) / 15) % 2);
-        } else {
-            return (int) (((utcTime + 370) / 100) / 75) % 2;
-        }
+        return Math.floorMod(getSlotIndex(), 2);
     }
 
-    @SuppressLint("DefaultLocale")
     public int getSequence4() {
-        if (signalFormat == FT8Common.FT8_MODE) {
-            return (int) ((((utcTime + 750) / 1000) / 15) % 4);
-        } else {
-            return (int) (((utcTime + 370) / 100) / 75) % 4;
-        }
+        return Math.floorMod(getSlotIndex(), 4);
+    }
+
+    public long getSlotStartUtc() {
+        return getSlotIndex() * getSlotDurationMillis();
+    }
+
+    private long getSlotIndex() {
+        // Keep the receiver's tolerance for timestamps just before the slot boundary.
+        return Math.floorDiv(utcTime + (signalFormat == FT8Common.FT8_MODE ? 750 : 370),
+                getSlotDurationMillis());
+    }
+
+    private int getSlotDurationMillis() {
+        return signalFormat == FT8Common.FT8_MODE
+                ? FT8Common.FT8_SLOT_TIME_MILLISECOND : FT8Common.FT4_SLOT_TIME_MILLISECOND;
     }
 
     /**

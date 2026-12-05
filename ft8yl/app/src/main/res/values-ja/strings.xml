@@ -642,7 +642,7 @@ ITUゾーン:%4$d
     <string name="using_network_time_sync">Using network time for synchronization.</string>
     <string name="utc_time_sync_delay_faster">端末時刻同期済み. %d ミリ秒進んでいます</string>
     <string name="utc_time_sync_delay_slow">端末時刻同期済み. %d ミリ秒遅れています</string>
-    <string name="version_info">"FT8TWバージョン %1$s
+    <string name="version_info">"FT8YLバージョン %1$s
 BV6LC
 %2$s"</string>
     <string name="view_style">表示</string>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FT8YL" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="viewInflaterClass">androidx.appcompat.app.AppCompatViewInflater</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/ui_light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/ui_light_system_bars</item>
+        <item name="colorPrimary">@color/ui_accent</item>
+        <item name="colorPrimaryVariant">@color/ui_accent</item>
+        <item name="colorOnPrimary">@color/ui_on_accent</item>
+        <item name="colorSecondary">@color/ui_accent</item>
+        <item name="colorSecondaryVariant">@color/ui_accent</item>
+        <item name="colorOnSecondary">@color/ui_on_accent</item>
+    </style>
+
+    <bool name="ui_light_system_bars">true</bool>
+    <color name="ui_accent">#365778</color>
+    <color name="ui_on_accent">#FFFFFF</color>
+    <color name="ui_icon">#3F484F</color>
+    <color name="ui_text">#22282D</color>
+    <color name="ui_alert">#B3272B</color>
+    <color name="ui_panel">#F1F3F4</color>
+    <color name="ui_selected_surface">#DDE5EC</color>
+    <color name="ui_ripple">#22365778</color>
+    <color name="ui_row_divider">#1F22282D</color>
+    <color name="ui_message_followed">#785100</color>
+    <color name="ui_message_cq">#11643B</color>
+    <color name="ui_message_worked">#496653</color>
+    <color name="ui_message_related">#89501B</color>
+    <color name="ui_launcher_background">#253443</color>
+</resources>

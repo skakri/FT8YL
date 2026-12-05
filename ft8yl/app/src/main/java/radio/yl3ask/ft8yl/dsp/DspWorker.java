@@ -42,6 +42,7 @@ public final class DspWorker implements AutoCloseable {
     }
 
     private synchronized void finished() { outstanding--; }
+    public long generation() { return generation.get(); }
     public boolean isCurrent(long ticket) { return generation.get() == ticket && !executor.isShutdown(); }
     public synchronized void invalidate() {
         generation.incrementAndGet();

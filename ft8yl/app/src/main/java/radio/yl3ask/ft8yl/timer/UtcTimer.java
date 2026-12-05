@@ -111,13 +111,17 @@ public class UtcTimer {
      * @param time 时间。
      * @return String 以字符串方式显示UTC时间。
      */
-    @SuppressLint("DefaultLocale")
     public static String getTimeStr(long time) {
+        return "UTC : " + formatUtcTime(time);
+    }
+
+    @SuppressLint("DefaultLocale")
+    public static String formatUtcTime(long time) {
         long curtime = time / 1000;
         long hour = ((curtime) / (60 * 60)) % 24;//小时
         long sec = (curtime) % 60;//秒
         long min = ((curtime) % 3600) / 60;//分
-        return String.format("UTC : %02d:%02d:%02d", hour, min, sec);
+        return String.format("%02d:%02d:%02d", hour, min, sec);
     }
 
     /**

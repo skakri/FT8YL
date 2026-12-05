@@ -121,6 +121,17 @@ public final class PrestageTest {
         long nextTx = next.prepareHamlibTransmit(rx, 1050);
         next.transmitHamlib(new float[1], 1f, 0, rx, nextTx, READY);
         check(nextCat.keyed == 1 && nextCat.released == 1, "new offset did not transmit and release");
-        next.disconnect();
+        radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.transmitting = false;
+        nextCat.radio.begin = new CountDownLatch(1);
+        nextCat.radio.resume = new CountDownLatch(0);
+        try {
+            next.prestageHamlibTransmit(rx, 2000);
+            check(nextCat.radio.begin.await(2, TimeUnit.SECONDS), "CAT did not resume after release");
+            check(nextCat.radio.lastSplitCheckMillis - nextCat.lastReleaseMillis >= 100,
+                    "background CAT restarted before the radio settled");
+            check(nextCat.keyed == 1 && nextCat.released == 1, "background CAT changed PTT");
+        } finally {
+            next.disconnect();
+        }
     }
 }

@@ -1,10 +1,4 @@
 package radio.yl3ask.ft8yl.connector;
-/**
- * 用于蓝牙连接的Connector,继承于BaseRigConnector
- *
- * @author BG7YOZ
- * @date 2023-03-20
- */
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -24,6 +18,11 @@ import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.io.IOException;
 
+/**
+ * Radio control connection over Bluetooth serial.
+ *
+ * @author BG7YOZ
+ */
 public class BluetoothRigConnector extends BaseRigConnector implements ServiceConnection, BluetoothSerialListener {
     private enum Connected {False, Pending, True}
     private static BluetoothRigConnector connector=null;

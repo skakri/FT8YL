@@ -26,7 +26,7 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
     <permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
     <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
-    <application android:allowBackup="true" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:debuggable="true" android:extractNativeLibs="false" android:icon="@drawable/ft8tw_icon" android:label="@string/app_name" android:name="radio.yl3ask.ft8yl.AppContext" android:roundIcon="@drawable/ft8tw_icon" android:supportsRtl="true" android:theme="@style/Theme.Ft8CN" android:usesCleartextTraffic="true">
+    <application android:allowBackup="true" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:debuggable="true" android:extractNativeLibs="false" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:name="radio.yl3ask.ft8yl.AppContext" android:roundIcon="@mipmap/ic_launcher_round" android:supportsRtl="true" android:theme="@style/Theme.FT8YL" android:usesCleartextTraffic="true">
         <activity android:exported="false" android:name="radio.yl3ask.ft8yl.grid_tracker.GridTrackerMainActivity">
             <meta-data android:name="android.app.lib_name" android:value=""/>
         </activity>

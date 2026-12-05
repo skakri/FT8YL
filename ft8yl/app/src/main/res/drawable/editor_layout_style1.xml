@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape
-  xmlns:android="http://schemas.android.com/apk/res/android">
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/ui_panel" />
     <padding android:left="3.0dp" android:top="1.0dp" android:right="3.0dp" android:bottom="1.0dp" />
-    <stroke android:width="1.0dp" android:color="@color/calling_list_item_color" />
-    <gradient android:startColor="@color/calling_list_start_color1" android:endColor="@color/calling_list_end_color1" android:angle="90.0" android:type="linear" />
-    <corners android:radius="10.0dp" />
-    <corners android:topLeftRadius="6.0dp" android:topRightRadius="6.0dp" android:bottomLeftRadius="6.0dp" android:bottomRightRadius="6.0dp" />
 </shape>

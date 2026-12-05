@@ -1,437 +1,547 @@
 package radio.yl3ask.ft8yl.ui;
-/**
- * 瀑布图自定义控件。
- *
- * @author BGY70Z
- * @date 2023-03-20
- */
 
-import static android.graphics.Bitmap.Config.ARGB_8888;
-
-import android.annotation.SuppressLint;
+import android.animation.ValueAnimator;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.Shader;
+import android.graphics.Picture;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.os.SystemClock;
 import android.util.AttributeSet;
-import android.util.TypedValue;
-import android.view.View;
+import android.view.animation.PathInterpolator;
+import android.widget.FrameLayout;
 
-import androidx.annotation.Nullable;
-
-import radio.yl3ask.ft8yl.Ft8Message;
-import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.timer.UtcTimer;
-
-import radio.yl3ask.ft8yl.R;
-
-import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.List;
 
-import android.graphics.DashPathEffect;
+import radio.yl3ask.ft8yl.FT8Common;
+import radio.yl3ask.ft8yl.Ft8Message;
+import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.R;
+import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
+import radio.yl3ask.ft8yl.timer.UtcTimer;
 
-public class WaterfallView extends View {
-    private int blockHeight = 2;//色块高度
-    private float freq_width = 1;//频率的宽度
-    private final int cycle = 2;
-    private int symbols = 93;
-    private int lastSequential = 0;
-    private Bitmap lastBitMap = null;
-    private Canvas _canvas;
-    private final Paint linePaint = new Paint();
-    private Paint touchPaint = new Paint();
-    private final Paint fontPaint = new Paint();
-    private final Paint messagePaint = new Paint();
-    private final Paint textLinePaint = new Paint();
-	
-    private final Paint messagePaintBack = new Paint();//消息背景
-	private boolean showMessageBackground = true;
-	
-	private boolean slotInitialized = false;
+/** Renders the receiver's history without shifting or copying the existing pixels. */
+public class WaterfallView extends FrameLayout {
+    private static final int TILE_ROWS = 64;
+    private static final int HISTORY_ROWS = SpectrumListener.HISTORY_ROWS;
+    private static final int[] PALETTE = makePalette();
+    private static final int PREVIEW_OPACITY = 200;
+    private static final long LABEL_FADE_MS = 240;
+    private static final long LABEL_ENTRY_MS = 250;
+    private static final int LABEL_EXIT_MS = 3000;
+    private static final int SLOT_BOUNDARY_TOLERANCE_MS = 50;
+    private static final PathInterpolator LABEL_FADE = new PathInterpolator(0.33f, 0f, 0.67f, 1f);
 
-    private final Paint utcPaint = new Paint();
-    Paint linearPaint = new Paint();
-    private final Paint utcPainBack = new Paint();
-    private float pathStart = 0;
-    private float pathEnd = 0;
-	
-	float pathLength;
+    /** One published scroll position shared by the GPU and Canvas annotations. */
+    static final class ScrollFrame {
+        static final ScrollFrame EMPTY = new ScrollFrame(null, 0, 0, 0);
+        final SpectrumListener source;
+        final long newest;
+        private final long started;
+        private final float pendingRows;
 
-    private int touch_x = -1;
-    private int freq_hz = -1;
-    private boolean drawMessage = false;//是否画消息内容
+        ScrollFrame(SpectrumListener source, long newest, long started, float pendingRows) {
+            this.source = source;
+            this.newest = newest;
+            this.started = started;
+            this.pendingRows = pendingRows;
+        }
 
-	// 是否使用遮罩
-	public void setShowMessageBackground(boolean show) {
-		showMessageBackground = show;
-		invalidate();
-	}
-
-
-    public WaterfallView(Context context) {
-        super(context);
+        float remainingRows(long now) {
+            return Math.max(0, pendingRows - (now - started) / (float) SpectrumListener.HOP_MS);
+        }
     }
 
-    public WaterfallView(Context context, @Nullable AttributeSet attrs) {
+    private static final class Slot {
+        final long utc;
+        final int duration;
+        final long firstFrame;
+        final String label;
+        long nextSlotFrame = Long.MAX_VALUE;
+
+        Slot(long utc, int duration, long firstFrame, String label) {
+            this.utc = utc;
+            this.duration = duration;
+            this.firstFrame = firstFrame;
+            this.label = label;
+        }
+    }
+
+    private static final class MessageOverlay {
+        final Slot slot;
+        final Picture picture;
+        private final long fadeStarted;
+        private final int fromOpacity;
+        private final int toOpacity;
+        private final long slideStarted;
+
+        MessageOverlay(Slot slot, Picture picture, long fadeStarted, int fromOpacity, int toOpacity,
+                       long slideStarted) {
+            this.slot = slot;
+            this.picture = picture;
+            this.fadeStarted = fadeStarted;
+            this.fromOpacity = fromOpacity;
+            this.toOpacity = toOpacity;
+            this.slideStarted = slideStarted;
+        }
+
+        boolean isSliding(long now) {
+            return slideStarted >= 0 && now - slideStarted < LABEL_ENTRY_MS;
+        }
+
+        float slideProgress(long now) {
+            if (!isSliding(now)) return 1f;
+            float fraction = (now - slideStarted) / (float) LABEL_ENTRY_MS;
+            return LABEL_FADE.getInterpolation(fraction);
+        }
+
+        boolean isFading(long now) {
+            return fromOpacity != toOpacity && now - fadeStarted < LABEL_FADE_MS;
+        }
+
+        int opacityAt(long now) {
+            if (!isFading(now)) return toOpacity;
+            float fraction = (now - fadeStarted) / (float) LABEL_FADE_MS;
+            return fromOpacity + Math.round((toOpacity - fromOpacity) * LABEL_FADE.getInterpolation(fraction));
+        }
+    }
+
+    private final Bitmap[] tiles = new Bitmap[(HISTORY_ROWS + TILE_ROWS - 1) / TILE_ROWS];
+    private final ArrayDeque<Slot> slots = new ArrayDeque<>();
+    private final ArrayDeque<MessageOverlay> messages = new ArrayDeque<>();
+    private final Rect sourceRect = new Rect();
+    private final RectF targetRect = new RectF();
+    private final Paint scrollPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint slotLine = new Paint();
+    private final Paint timePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint touchPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint guides = new Paint();
+    private final Paint messagePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint messageOutline = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint messageStrike = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private SpectrumListener spectrum;
+    private int[] columns = new int[0];
+    private int[] pixels = new int[0];
+    private int newestRow;
+    private int rowCount;
+    private long newestFrame;
+    private long newestFrameUtc;
+    private long lastAnnotation;
+    private SpectrumListener.Annotation earlyAnnotation;
+    private MessageOverlay earlyOverlay;
+    private ScrollFrame scroll = ScrollFrame.EMPTY;
+    private WaterfallSurface surface;
+    private boolean gpuFailed;
+    private boolean markMessages = true;
+    private boolean fadeLabelsAtBottom;
+    private int touchX = -1;
+    private int selectedHz = -1;
+
+    public WaterfallView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        setClickable(true);
+        slotLine.setColor(0xff990000);
+        slotLine.setStrokeWidth(dp(1));
+        timePaint.setColor(Color.CYAN);
+        timePaint.setTextSize(dp(10));
+        timePaint.setShadowLayer(dp(1), 0, 0, Color.BLACK);
+        touchPaint.setColor(Color.CYAN);
+        touchPaint.setStrokeWidth(dp(1));
+        guides.setColor(Color.GRAY);
+        guides.setStrokeWidth(dp(1));
+        guides.setPathEffect(new DashPathEffect(new float[]{6, 4}, 0));
+        messagePaint.setTextSize(dp(11));
+        messagePaint.setTextAlign(Paint.Align.CENTER);
+        messageOutline.set(messagePaint);
+        messageOutline.setColor(Color.BLACK);
+        messageOutline.setStyle(Paint.Style.FILL_AND_STROKE);
+        messageOutline.setStrokeWidth(dp(3));
+        messageStrike.setStrokeWidth(dp(1));
     }
 
-    public WaterfallView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        updateSurface();
     }
-    ArrayList<Ft8Message> messages= new ArrayList<>();
 
+    @Override
+    protected void onVisibilityChanged(android.view.View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == VISIBLE) {
+            updateHistory();
+        }
+    }
 
-    /**
-     * 把dp值转换为像素点
-     *
-     * @param dp dp值
-     * @return 像素点
-     */
-    private int dpToPixel(int dp) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp
-                , getResources().getDisplayMetrics());
+    private void updateSurface() {
+        if (spectrum == null || !isAttachedToWindow()) {
+            if (surface != null) {
+                removeView(surface);
+                surface = null;
+            }
+            return;
+        }
+        if (surface == null && !gpuFailed && isHardwareAccelerated()) {
+            ActivityManager manager = getContext().getSystemService(ActivityManager.class);
+            if (manager != null && manager.getDeviceConfigurationInfo().reqGlEsVersion >= 0x30000) {
+                surface = new WaterfallSurface(getContext(), this::useCanvasAfterGpuFailure);
+                addView(surface, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+            }
+        }
+    }
+
+    private void useCanvasAfterGpuFailure() {
+        gpuFailed = true;
+        if (surface != null) {
+            removeView(surface);
+            surface = null;
+        }
+        resetDisplay(getWidth());
+        updateHistory();
+    }
+
+    private float dp(float value) {
+        return value * getResources().getDisplayMetrics().density;
+    }
+
+    public void setSpectrumSource(SpectrumListener source) {
+        if (spectrum != source) {
+            spectrum = source;
+            updateSurface();
+            resetDisplay(getWidth());
+            updateHistory();
+        }
+    }
+
+    public void setMarkMessages(boolean enabled) {
+        markMessages = enabled;
+        invalidate();
+    }
+
+    public void setFadeLabelsAtBottom(boolean enabled) {
+        fadeLabelsAtBottom = enabled;
+        invalidate();
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-		
-		// ⭐ 防呆：View 高度=0 (隱藏) 時，不要建立 Bitmap
-		if (w <= 0 || h <= 0) {
-			lastBitMap = null;
-			return;
-		}
-		
-		
-		
-		symbols = GeneralVariables.isFT4 ? 45 : 93; // FT4 只有一半
-		
-        setClickable(true);
-        blockHeight = getHeight() / (symbols * cycle);
-		blockHeight = GeneralVariables.isFT4 ? blockHeight/2 : blockHeight; // FT4 只有一半
-		
-		
-		
-        freq_width = (float) getWidth() / 3000f;
-        lastBitMap = Bitmap.createBitmap(w, h, ARGB_8888);
-        _canvas = new Canvas(lastBitMap);
-		
-		
-        Paint blackPaint = new Paint();
-        blackPaint.setColor(0xFF000000);
-        _canvas.drawRect(0, 0, w, h, blackPaint);//先把背景画黑，防止文字重叠
-
-        //linePaint = new Paint();
-        linePaint.setColor(0xff990000);
-        touchPaint = new Paint();
-        touchPaint.setColor(0xff00ffff);
-        touchPaint.setStrokeWidth(getResources().getDisplayMetrics().density);
-
-
-        //fontPaint = new Paint();
-        fontPaint.setTextSize(dpToPixel(10+2));
-		setShowMessageBackground(true);   // 開啟背景遮罩（可配合高亮）
-		
-        fontPaint.setColor(0xff00ffff);
-        fontPaint.setAntiAlias(true);
-        fontPaint.setDither(true);
-        fontPaint.setTextAlign(Paint.Align.LEFT);
-
-
-        textLinePaint.setColor(0xff00ffff);
-        textLinePaint.setAntiAlias(true);
-        textLinePaint.setDither(true);
-        textLinePaint.setStrokeWidth(2);
-        textLinePaint.setStyle(Paint.Style.FILL_AND_STROKE);
-
-
-        // messagePaint = new Paint();
-        messagePaint.setTextSize(dpToPixel(11));
-        messagePaint.setColor(0xff00ffff);
-        messagePaint.setAntiAlias(true);
-        messagePaint.setDither(true);
-        messagePaint.setStrokeWidth(0);
-        messagePaint.setStyle(Paint.Style.FILL_AND_STROKE);
-        messagePaint.setTextAlign(Paint.Align.CENTER);
-        //messagePaint.setShadowLayer(10,5,5,Color.BLACK);
-		messagePaint.setShadowLayer(4,1,1,Color.BLACK);
-		
-
-        //messagePaintBack = new Paint();
-        messagePaintBack.setTextSize(dpToPixel(11));
-        messagePaintBack.setColor(0xff000000);//背景不透明
-        messagePaintBack.setAntiAlias(true);
-        messagePaintBack.setDither(true);
-        messagePaintBack.setStrokeWidth(dpToPixel(3));
-        messagePaintBack.setFakeBoldText(true);
-        messagePaintBack.setStyle(Paint.Style.FILL_AND_STROKE);
-        messagePaintBack.setTextAlign(Paint.Align.CENTER);
-
-        //utcPaint = new Paint();
-        utcPaint.setTextSize(dpToPixel(10));
-        utcPaint.setColor(0xff00ffff);//
-        utcPaint.setAntiAlias(true);
-        utcPaint.setDither(true);
-        utcPaint.setStrokeWidth(0);
-        utcPaint.setStyle(Paint.Style.FILL_AND_STROKE);
-        utcPaint.setTextAlign(Paint.Align.LEFT);
-
-
-        //utcPainBack = new Paint();
-        utcPainBack.setTextSize(dpToPixel(10));
-        utcPainBack.setColor(0xff000000);//背景不透明
-        utcPainBack.setAntiAlias(true);
-        utcPainBack.setDither(true);
-        utcPainBack.setStrokeWidth(dpToPixel(4));
-        utcPainBack.setStyle(Paint.Style.FILL_AND_STROKE);
-        utcPainBack.setTextAlign(Paint.Align.LEFT);
-
-
-        pathStart = blockHeight * 2;
-        pathEnd = blockHeight * 90;
-        if (pathEnd < 130 * getResources().getDisplayMetrics().density) {//为了保证能写的下
-            pathEnd = 130 * getResources().getDisplayMetrics().density;
-        }
-
         super.onSizeChanged(w, h, oldw, oldh);
-
+        resetDisplay(w);
+        updateHistory();
     }
 
-    @SuppressLint("DefaultLocale")
-    @Override
-    protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        canvas.drawBitmap(lastBitMap, 0, 0, null);
+    private void resetDisplay(int width) {
+        Arrays.fill(tiles, null);
+        slots.clear();
+        messages.clear();
+        earlyAnnotation = null;
+        earlyOverlay = null;
+        columns = new int[surface == null ? width : 0];
+        pixels = new int[columns.length];
+        newestRow = 0;
+        rowCount = 0;
+        newestFrame = 0;
+        newestFrameUtc = 0;
+        lastAnnotation = 0;
+        scroll = new ScrollFrame(spectrum, 0, 0, 0);
+    }
 
-        //计算频率
-        if (touch_x > 0) {//画触摸线
-            freq_hz = Math.round(3000f * (float) touch_x / (float) getWidth());
-            if (freq_hz > 2900) {
-                freq_hz = 2900;
-            }
-            if (freq_hz < 100) {
-                freq_hz = 100;
-            }
-
-            if (touch_x > getWidth() / 2) {
-                fontPaint.setTextAlign(Paint.Align.RIGHT);
-                canvas.drawText(String.format("%dHz", freq_hz)
-                        , touch_x - 10, 250, fontPaint);
-            } else {
-                fontPaint.setTextAlign(Paint.Align.LEFT);
-                canvas.drawText(String.format("%dHz", freq_hz)
-                        , touch_x + 10, 250, fontPaint);
-            }
-            //canvas.drawLine(touch_x, 0, touch_x, getHeight(), touchPaint);
-			
-			// 計算左右 ±500Hz 的位置
-			int leftX = (int) ((freq_hz - 45) * getWidth() / 3000f);
-			int rightX = (int) ((freq_hz + 45) * getWidth() / 3000f);
-			
-			Paint paintMain = new Paint();
-			paintMain.setColor(Color.RED);
-			paintMain.setStrokeWidth(2);
-
-			Paint paintAux = new Paint();
-			paintAux.setColor(Color.GRAY);
-			paintAux.setStrokeWidth(3);
-			paintAux.setPathEffect(new DashPathEffect(new float[]{6,4}, 0)); // 虛線
-			
-			
-            canvas.drawLine(touch_x, 0, touch_x, getHeight(), touchPaint);
-			canvas.drawLine(leftX, 0, leftX, getHeight(), paintAux);
-			canvas.drawLine(rightX, 0, rightX, getHeight(), paintAux);
-			
-			
-
+    public void updateHistory() {
+        if (spectrum == null || !isShown() || getWidth() == 0 || getHeight() == 0) {
+            return;
         }
+        List<SpectrumListener.Frame> frames = spectrum.framesAfter(newestFrame);
+        boolean animate = rowCount > 0 && !frames.isEmpty() && frames.size() < HISTORY_ROWS;
+        for (SpectrumListener.Frame frame : frames) {
+            append(frame);
+        }
+        long oldest = newestFrame - rowCount + 1;
+        while (!slots.isEmpty() && slots.getFirst().nextSlotFrame <= oldest) {
+            slots.removeFirst();
+        }
+        while (!messages.isEmpty() && messages.getFirst().slot.nextSlotFrame <= oldest) {
+            messages.removeFirst();
+        }
+        SpectrumListener.AnnotationUpdate annotations = spectrum.annotationsAfter(lastAnnotation);
+        long now = SystemClock.uptimeMillis();
+        for (SpectrumListener.Annotation annotation : annotations.completed) {
+            if (annotation.frame > newestFrame) break;
+            Slot slot = slotFor(annotation);
+            if (slot != null) {
+                MessageOverlay previous = earlyOverlay != null && earlyOverlay.slot == slot ? earlyOverlay : null;
+                messages.addLast(recordMessages(slot, annotation, now, false, previous));
+            }
+            lastAnnotation = annotation.number;
+        }
+        if (!frames.isEmpty()) {
+            float pendingRows = animate
+                    ? Math.min(SpectrumListener.SCROLL_AHEAD_ROWS, scroll.remainingRows(now) + frames.size())
+                    : 0;
+            scroll = new ScrollFrame(spectrum, newestFrame, now, pendingRows);
+        }
+        SpectrumListener.Annotation preview = annotations.early;
+        Slot previewSlot = preview == null || preview.frame > newestFrame ? null : slotFor(preview);
+        if (previewSlot == null) preview = null;
+        boolean previewChanged = preview != earlyAnnotation;
+        if (previewChanged) {
+            earlyAnnotation = preview;
+            earlyOverlay = preview == null ? null : recordMessages(previewSlot, preview, now, true, null);
+        }
+        if (!frames.isEmpty() || !annotations.completed.isEmpty() || previewChanged) {
+            invalidate();
+        }
+    }
+
+    private Slot slotFor(SpectrumListener.Annotation annotation) {
+        Ft8Message message = annotation.messages.get(0);
+        long utc = message.getSlotStartUtc();
+        int duration = message.signalFormat == FT8Common.FT4_MODE
+                ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+        for (Slot slot : slots) {
+            if (slot.utc == utc && slot.duration == duration) return slot;
+        }
+        return null;
+    }
+
+    private void append(SpectrumListener.Frame frame) {
+        if (surface == null) {
+            appendCanvasRow(frame.bins);
+        }
+
+        long slotNumber = Math.floorDiv(frame.utc + SLOT_BOUNDARY_TOLERANCE_MS, frame.slotDuration);
+        long slotStart = slotNumber * frame.slotDuration;
+        Slot previous = slots.peekLast();
+        if (previous == null || previous.utc != slotStart || previous.duration != frame.slotDuration) {
+            String label = null;
+            if (previous != null) {
+                previous.nextSlotFrame = frame.number;
+                String time = UtcTimer.formatUtcTime(slotStart);
+                if (frame.slotDuration == FT8Common.FT4_SLOT_TIME_MILLISECOND) {
+                    time += Math.floorMod(slotStart, 1000) == 500 ? ".5" : ".0";
+                }
+                label = time + " ↑ " + Math.floorMod(slotNumber, 2) + " ↑";
+            }
+            long firstFrame = frame.number;
+            if (previous == null) {
+                // A new view may start with only the latter part of a slot.
+                long elapsedMs = frame.utc + SLOT_BOUNDARY_TOLERANCE_MS - slotStart;
+                firstFrame -= Math.round(elapsedMs / (float) SpectrumListener.HOP_MS);
+            }
+            slots.addLast(new Slot(slotStart, frame.slotDuration, firstFrame, label));
+        }
+        newestFrame = frame.number;
+        newestFrameUtc = frame.utc;
+        rowCount = Math.min(rowCount + 1, HISTORY_ROWS);
+    }
+
+    private void appendCanvasRow(int[] bins) {
+        newestRow = (newestRow + HISTORY_ROWS - 1) % HISTORY_ROWS;
+        int tileNumber = newestRow / TILE_ROWS;
+        if (tiles[tileNumber] == null) {
+            int rows = Math.min(TILE_ROWS, HISTORY_ROWS - tileNumber * TILE_ROWS);
+            tiles[tileNumber] = Bitmap.createBitmap(columns.length, rows, Bitmap.Config.ARGB_8888);
+        }
+        SpectrumListener.resample(bins, columns);
+        for (int x = 0; x < columns.length; x++) {
+            pixels[x] = PALETTE[Math.max(0, Math.min(255, columns[x]))];
+        }
+        tiles[tileNumber].setPixels(pixels, 0, pixels.length, 0, newestRow % TILE_ROWS, pixels.length, 1);
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (surface == null) {
+            canvas.drawColor(Color.BLACK);
+        } else {
+            surface.present(scroll);
+        }
+        super.dispatchDraw(canvas);
+
+        float rowHeight = getHeight() / (float) SpectrumListener.VISIBLE_ROWS;
+        long now = SystemClock.uptimeMillis();
+        float offset = -rowHeight * scroll.remainingRows(now);
+        if (surface == null) {
+            drawHistory(canvas, rowHeight, offset);
+        }
+        for (Slot slot : slots) {
+            if (slot.label == null) continue;
+            float y = (newestFrame - slot.firstFrame) * rowHeight + offset;
+            if (y < 0 || y >= getHeight()) continue;
+            canvas.drawLine(0, y, getWidth(), y, slotLine);
+            canvas.drawText(slot.label, dp(18), y + dp(14), timePaint);
+        }
+        boolean labelAnimating = false;
+        if (markMessages) {
+            for (MessageOverlay overlay : messages) {
+                labelAnimating |= drawMessageOverlay(canvas, overlay, rowHeight, offset, now);
+            }
+            if (earlyOverlay != null) {
+                labelAnimating |= drawMessageOverlay(canvas, earlyOverlay, rowHeight, offset, now);
+            }
+        }
+        if (touchX > 0) {
+            drawFrequencySelection(canvas);
+        }
+        if (offset < 0 || labelAnimating) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    private void drawHistory(Canvas canvas, float rowHeight, float offset) {
+        int row = newestRow;
+        int drawn = 0;
+        while (drawn < rowCount) {
+            Bitmap tile = tiles[row / TILE_ROWS];
+            int top = row % TILE_ROWS;
+            int count = Math.min(rowCount - drawn, tile.getHeight() - top);
+            sourceRect.set(0, top, tile.getWidth(), top + count);
+            targetRect.set(0, drawn * rowHeight + offset, getWidth(), (drawn + count) * rowHeight + offset);
+            canvas.drawBitmap(tile, sourceRect, targetRect, scrollPaint);
+            drawn += count;
+            row = (row + count) % HISTORY_ROWS;
+        }
+    }
+
+    private boolean drawMessageOverlay(Canvas canvas, MessageOverlay overlay, float rowHeight,
+                                       float offset, long now) {
+        Slot slot = overlay.slot;
+        boolean receiving = slot.nextSlotFrame == Long.MAX_VALUE;
+        float slotEnd;
+        if (receiving) {
+            // Project the unreceived boundary above the live edge.
+            long remainingMs = Math.max(0,
+                    slot.utc + slot.duration - SLOT_BOUNDARY_TOLERANCE_MS - newestFrameUtc);
+            slotEnd = offset - remainingMs * rowHeight / SpectrumListener.HOP_MS;
+        } else {
+            slotEnd = (newestFrame - slot.nextSlotFrame) * rowHeight + offset;
+        }
+        float bottom = (newestFrame - slot.firstFrame) * rowHeight + offset;
+        if (slotEnd >= bottom || slotEnd >= getHeight()) return false;
+
+        float center = (slotEnd + bottom) / 2f;
+        boolean sliding = overlay.isSliding(now);
+        if (sliding) {
+            float drift = Math.min(dp(16), (bottom - slotEnd) * 0.12f);
+            float roomAboveCenter = Math.max(0, center - Math.max(0, slotEnd));
+            center -= Math.min(drift, roomAboveCenter) * 0.5f * (1f - overlay.slideProgress(now));
+        }
+        boolean animating = overlay.isFading(now) || sliding;
+        float opacity = overlay.opacityAt(now) / (float) overlay.toOpacity;
+        if (fadeLabelsAtBottom && !receiving) {
+            float fadeHeight = rowHeight * LABEL_EXIT_MS / SpectrumListener.HOP_MS;
+            float visibleFraction = Math.max(0, Math.min(1, (getHeight() - center) / fadeHeight));
+            opacity *= LABEL_FADE.getInterpolation(visibleFraction);
+        }
+        int alpha = Math.round(opacity * 255);
+        if (alpha == 0) return animating;
+
+        int save = canvas.save();
+        canvas.clipRect(0, 0, getWidth(), getHeight());
+        canvas.translate(0, center - overlay.picture.getHeight() / 2f);
+        if (alpha < 255) {
+            canvas.saveLayerAlpha(0, 0, overlay.picture.getWidth(), overlay.picture.getHeight(), alpha);
+        }
+        canvas.drawPicture(overlay.picture);
+        canvas.restoreToCount(save);
+        return animating;
+    }
+
+    private MessageOverlay recordMessages(Slot slot, SpectrumListener.Annotation annotation, long now,
+                                          boolean preview, MessageOverlay previous) {
+        boolean animate = ValueAnimator.areAnimatorsEnabled();
+        int opacity = preview ? PREVIEW_OPACITY : 255;
+        Picture picture = new Picture();
+        Canvas canvas = picture.beginRecording(getWidth(), getHeight());
+        float center = getHeight() / 2f;
+        messageOutline.setAlpha(opacity);
+        for (Ft8Message message : annotation.messages) {
+            float x = frequencyX(message.freq_hz);
+            int color = Color.CYAN;
+            if (message.isFollow_Callsign || message.isPotaSota) {
+                color = getContext().getColor(R.color.follow_callsign);
+            } else if (message.checkIsCQ()) {
+                color = getContext().getColor(R.color.cq_callsign);
+            } else if (GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
+                    || GeneralVariables.checkIsMyCallsign(message.getCallsignTo())) {
+                color = getContext().getColor(R.color.calling_callsign);
+            }
+            messagePaint.setColor(color);
+            messagePaint.setAlpha(opacity);
+            String text = message.getMessageText(true);
+            int save = canvas.save();
+            canvas.rotate(90, x, center);
+            canvas.drawText(text, x, center, messageOutline);
+            canvas.drawText(text, x, center, messagePaint);
+            if (GeneralVariables.checkQSLCallsign(message.getCallsignFrom())) {
+                float halfLength = messagePaint.measureText(text) / 2f;
+                messageStrike.setColor(color);
+                messageStrike.setAlpha(opacity);
+                float strikeY = center - dp(4);
+                canvas.drawLine(x - halfLength, strikeY, x + halfLength, strikeY, messageStrike);
+            }
+            canvas.restoreToCount(save);
+        }
+        picture.endRecording();
+
+        int fromOpacity = opacity;
+        long slideStarted = -1;
+        if (animate && preview) {
+            fromOpacity = 0;
+            slideStarted = now;
+        } else if (animate && previous != null) {
+            fromOpacity = previous.opacityAt(now);
+            slideStarted = previous.slideStarted;
+        }
+        return new MessageOverlay(slot, picture, now, fromOpacity, opacity, slideStarted);
+    }
+
+    private void drawFrequencySelection(Canvas canvas) {
+        boolean onRight = touchX > getWidth() / 2;
+        timePaint.setTextAlign(onRight ? Paint.Align.RIGHT : Paint.Align.LEFT);
+        canvas.drawText(selectedHz + " Hz", touchX + (onRight ? -dp(4) : dp(4)), dp(28), timePaint);
+        timePaint.setTextAlign(Paint.Align.LEFT);
+        canvas.drawLine(touchX, 0, touchX, getHeight(), touchPaint);
+        float left = frequencyX(selectedHz - 45);
+        float right = frequencyX(selectedHz + 45);
+        canvas.drawLine(left, 0, left, getHeight(), guides);
+        canvas.drawLine(right, 0, right, getHeight(), guides);
+    }
+
+    private float frequencyX(float hz) {
+        return hz * getWidth() / SpectrumListener.DISPLAY_MAX_HZ;
+    }
+
+    public void setTouch_x(int x) {
+        touchX = x;
+        selectedHz = x > 0 && getWidth() > 0
+                ? Math.max(100, Math.min(2900, Math.round(x * (float) SpectrumListener.DISPLAY_MAX_HZ / getWidth())))
+                : -1;
         invalidate();
     }
 
-    public void setWaveData(int[] data, int sequential, List<Ft8Message> msgs) {
-        if (drawMessage&& msgs!=null){//把需要画的消息复制出来防止多线程访问冲突
-            messages=new ArrayList<>(msgs);
-        }else {
-            messages.clear();//当设定不标记消息时，要清空原来的消息
-        }
-
-        if (data == null) {
-            return;
-        }
-        if (data.length <= 0) {
-            return;
-        }
-        if (lastBitMap == null) {
-            return;
-        }
-		
-
-        int[] colors = new int[data.length];
-
-		if (slotInitialized) {
-			//画分割线
-			if (sequential != lastSequential) {
-				Bitmap bitmap = Bitmap.createBitmap(lastBitMap, 0, 0, getWidth(), getHeight() - blockHeight);
-				_canvas.drawBitmap(bitmap, 0, blockHeight, linePaint);
-				bitmap.recycle();
-				_canvas.drawRect(0, 0, getWidth(), getResources().getDisplayMetrics().density
-						, linePaint);
-						
-						
-						
-                // FT4 alternates whole- and half-second slot boundaries.
-                long slotMs = GeneralVariables.isFT4 ? 7500 : 15000;
-                long slotStart = Math.floorDiv(UtcTimer.getSystemTime() + 50, slotMs) * slotMs;
-                String label = UtcTimer.getTimeStr(slotStart)
-                        + (GeneralVariables.isFT4 ? (slotStart % 1000 == 500 ? ".5" : ".0") : "")
-                        + " ↑ " + UtcTimer.sequential(slotStart) + " ↑";
-                _canvas.drawText(label, 50, 15 * getResources().getDisplayMetrics().density, utcPainBack);
-                _canvas.drawText(label, 50, 15 * getResources().getDisplayMetrics().density, utcPaint);
-			}
-		}
-		else{
-			slotInitialized = true;
-		}
-        lastSequential = sequential;
-
-        //色块分布
-        for (int i = 0; i < data.length; i++) {
-
-            if (data[i] < 128) {//低于一半的音量，用蓝色0~256
-                colors[i] = 0xff000000 | (data[i] << 1);
-            } else if (data[i] < 192) {
-                colors[i] = 0xff0000ff | (((data[i] - 127)) << 10);//放大4倍
-//                colors[i] = 0xff000000 | (data[i] * 2 * 256 + 255);
-            } else {
-                colors[i] = 0xff00ffff | (((data[i] - 127)) << 18);//放大4倍
-            }
-        }
-		
-		
-        LinearGradient linearGradient = new LinearGradient(0, 0, getWidth() * 2, 0, colors
-                , null, Shader.TileMode.CLAMP);
-        //Paint linearPaint = new Paint();
-        linearPaint.setShader(linearGradient);
-		
-		
-		// 🟦 正常畫一次（主要瀑布線）
-        Bitmap bitmap = Bitmap.createBitmap(lastBitMap, 0, 0, getWidth(), getHeight() - blockHeight);
-        _canvas.drawBitmap(bitmap, 0, blockHeight, linearPaint);
-        bitmap.recycle();
-        _canvas.drawRect(0, 0, getWidth(), blockHeight, linearPaint);
-		
-	    // 🟩 ✅【FT4 模式補畫一遍】—— 模擬時間軸密度一致
-		if (GeneralVariables.isFT4) {
-			Bitmap bitmap2 = Bitmap.createBitmap(lastBitMap, 0, 0, getWidth(), getHeight() - blockHeight);
-			_canvas.drawBitmap(bitmap2, 0, blockHeight, linearPaint);
-			bitmap2.recycle();
-			_canvas.drawRect(0, 0, getWidth(), blockHeight, linearPaint);
-		}
-		
-
-
-
-        //消息有3种：普通、CQ、有我
-        if (drawMessage && messages != null) {
-            drawMessage = false;//只画一遍
-            //fontPaint.setTextAlign(Paint.Align.LEFT);
-            //fontPaint.setStrikeThruText(true);
-            for (Ft8Message msg : messages) {
-				
-				boolean isMine = GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom());
-				boolean fromIsMe = GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom());
-				boolean toIsMe   = GeneralVariables.checkIsMyCallsign(msg.getCallsignTo());
-				boolean related  = fromIsMe || toIsMe; // 與我有關
-				boolean isCQ     = msg.checkIsCQ();
-
-                if (msg.isFollow_Callsign || msg.isPotaSota) {
-					messagePaint.setColor(getContext().getColor(R.color.follow_callsign));  // 關注
-					textLinePaint.setColor(getContext().getColor(R.color.follow_callsign));
-				//}	
-				//else if (msg.inMyCall()) { // 與我有關（呼叫我 or 我呼叫對方）
-                //    messagePaint.setColor(0xffffb2b2);  // 淡紅色
-				//	//messagePaint.setColor(0x00FF00);  // 非常亮的綠，容易辨識
-                //    textLinePaint.setColor(0xffffb2b2);
-                } else if (msg.checkIsCQ()) {//CQ
-                    //messagePaint.setColor (0xffeeee00);
-                    //textLinePaint.setColor(0xffeeee00);
-					messagePaint.setColor (getContext().getColor(R.color.cq_callsign));
-                    textLinePaint.setColor(getContext().getColor(R.color.cq_callsign));
-				} else if (related) {//與我相關
-					messagePaint.setColor(getContext().getColor(R.color.calling_callsign));
-                    textLinePaint.setColor(getContext().getColor(R.color.calling_callsign));
-				
-                } else {
-                    messagePaint.setColor(0xff00ffff);
-                    textLinePaint.setColor(0xff00ffff);
-                }
-
-                Path path = new Path();
-
-                path.moveTo(msg.freq_hz * freq_width, pathStart);
-                path.lineTo(msg.freq_hz * freq_width, pathEnd);
-				
-				
-				
-				float vOffset=-20f;
-				pathLength = pathEnd - pathStart;
-				float textHeight = messagePaint.getFontSpacing();
-				
-				//vOffset = (pathLength - textHeight) / 2;
-				vOffset = (pathLength - textHeight) / 2f - textHeight / 4f;  // 可微調 -¼ 避免偏上或偏下
-				
-				//int slotHeight = blockHeight * (symbols);
-				//float vOffset = -slotHeight / 2f + dpToPixel(10);
-				
-				
-				
-				boolean isPortrait = getHeight() > getWidth();  // 判斷是否為豎屏
-				if (isPortrait) {
-					//ToastMessage.show("isPortrait");
-					
-					vOffset = GeneralVariables.isFT4 ? -180f : -60f;  // 豎屏：往上更多
-				} else {
-					//ToastMessage.show("not isPortrait");
-					//vOffset = GeneralVariables.isFT4 ? -155f : -20f;   // 橫屏：原本設定 🔧 可調整，值越小越往上
-					//vOffset = GeneralVariables.isFT4 ? -180f : -20f;   // 橫屏：原本設定 🔧 可調整，值越小越往上
-					vOffset = GeneralVariables.isFT4 ? -20f : -20f;   // 橫屏：原本設定 🔧 可調整，值越小越往上
-				}
-				
-
-				if (showMessageBackground) {
-					_canvas.drawTextOnPath(msg.getMessageText(true), path, vOffset, 0, messagePaintBack);
-				}
-
-//                _canvas.drawTextOnPath(msg.getMessageText(true), path
-//                        , 0, 0, messagePaintBack);//消息背景
-                _canvas.drawTextOnPath(msg.getMessageText(true), path
-                        , vOffset, 0, messagePaint);//消息
-                if (GeneralVariables.checkQSLCallsign(msg.getCallsignFrom())) {//画删除线
-                    float text_len = messagePaint.measureText(msg.getMessageText(true));
-                    float text_start = ((pathEnd- pathStart)-text_len)/2;
-                    float text_high =dpToPixel(4);//messagePaint.getFontSpacing()/2;
-                    _canvas.drawLine(msg.freq_hz * freq_width + text_high , text_start+vOffset
-                            , msg.freq_hz * freq_width + text_high, text_len + text_start+vOffset, textLinePaint);
-                }
-            }
-        }
-
-
-    }
-
-    public void setTouch_x(int touch_x) {
-        this.touch_x = touch_x;
-    }
-
-    public void setDrawMessage(boolean drawMessage) {
-        this.drawMessage = drawMessage;
-    }
-
     public int getFreq_hz() {
-        return freq_hz;
+        return selectedHz;
+    }
+
+    private static int[] makePalette() {
+        int[] palette = new int[256];
+        for (int i = 0; i < palette.length; i++) {
+            if (i < 128) {
+                palette[i] = 0xff000000 | i << 1;
+            } else if (i < 192) {
+                palette[i] = 0xff0000ff | (i - 127) << 10;
+            } else {
+                palette[i] = 0xff00ffff | (i - 191) << 18;
+            }
+        }
+        return palette;
     }
 }

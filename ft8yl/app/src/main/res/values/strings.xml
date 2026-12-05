@@ -521,7 +521,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
 
 %s"</string>
     <string name="message">Message</string>
-    <string name="message_count">(✅%1$d QSO 💬%2$d Msg)</string>
+    <string name="message_count">%1$d QSO, %2$d Msg</string>
     <string name="message_count_count">Messages(%1$d/%2$d)</string>
     <string name="message_list_simple_mode">Simple List Mode</string>
     <string name="message_list_standard_mode">Standard List Mode</string>
@@ -797,7 +797,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="using_network_time_sync">Using network time for synchronization.</string>
     <string name="utc_time_sync_delay_faster">Synced. Local clock is %d milliseconds ahead</string>
     <string name="utc_time_sync_delay_slow">Synced . Local clock is %d milliseconds behind</string>
-    <string name="version_info">"FT8TW Ver %1$s
+    <string name="version_info">"FT8YL Ver %1$s
 BV6LC
 %2$s"</string>
     <string name="view_style">View mode</string>
@@ -819,6 +819,14 @@ TX volume:%7$d%%"</string>
     <string name="xiegu_ping_value">Ping: %d ms</string>
     <string name="xiegu_start_atu">Start ATU</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
+    <string name="calling_enable_tx">Enable TX</string>
+    <string name="calling_disable_tx">Disable TX</string>
+    <string name="calling_stop_tx">Stop TX</string>
+    <string name="calling_pause_tx">Pause</string>
+    <string name="calling_clear_messages">Clear calling messages</string>
+    <string name="calling_edit_target">Edit target callsign</string>
+    <string name="calling_slot_header">%1$s UTC, Slot %2$d</string>
+    <string name="calling_slot_frequency">%1$s, %2$s</string>
     <string name="calling_auto_follow_on">Auto on</string>
     <string name="calling_auto_follow_off">Auto off</string>
     <string name="calling_auto_follow_description">Automatically follow other stations calling CQ</string>

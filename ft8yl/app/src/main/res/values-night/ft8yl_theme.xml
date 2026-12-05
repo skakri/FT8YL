@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="ui_light_system_bars">false</bool>
+    <color name="ui_accent">#A9C6E2</color>
+    <color name="ui_on_accent">#192F42</color>
+    <color name="ui_icon">#CFD7DF</color>
+    <color name="ui_text">#E3E8ED</color>
+    <color name="ui_alert">#FF8185</color>
+    <color name="ui_panel">#23272C</color>
+    <color name="ui_selected_surface">#334250</color>
+    <color name="ui_ripple">#33A9C6E2</color>
+    <color name="ui_row_divider">#32E3E8ED</color>
+    <color name="ui_message_followed">#F0CB83</color>
+    <color name="ui_message_cq">#8DD8AE</color>
+    <color name="ui_message_worked">#9DB9A8</color>
+    <color name="ui_message_related">#E8AC7B</color>
+</resources>

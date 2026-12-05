@@ -518,8 +518,8 @@ public class LogFragment extends Fragment {
             }
 
             //制作删除背景的图标显示
-            Drawable delIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.log_item_delete_icon);
-            Drawable qslIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.ic_baseline_library_add_check_24);
+            Drawable delIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.lucide_trash_2);
+            Drawable qslIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.lucide_list_checks);
             Drawable background = new ColorDrawable(Color.LTGRAY);
 
             @Override
@@ -575,12 +575,12 @@ public class LogFragment extends Fragment {
     private void setShowStyle() {
 
         if (mainViewModel.logListShowCallsign) {
-            binding.logViewStyleimageButton.setImageResource(R.drawable.ic_baseline_assignment_ind_24);
+            binding.logViewStyleimageButton.setImageResource(R.drawable.lucide_clipboard_pen);
             binding.logRecyclerView.setAdapter(logCallsignAdapter);
             logCallsignAdapter.notifyDataSetChanged();
             binding.locationInMapImageButton.setVisibility(View.GONE);//隐藏定位按钮
         } else {
-            binding.logViewStyleimageButton.setImageResource(R.drawable.ic_baseline_assignment_24);
+            binding.logViewStyleimageButton.setImageResource(R.drawable.lucide_clipboard_list);
             binding.logRecyclerView.setAdapter(logQSLAdapter);
             logQSLAdapter.notifyDataSetChanged();
             binding.locationInMapImageButton.setVisibility(View.VISIBLE);//显示定位按钮

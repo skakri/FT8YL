@@ -67,8 +67,6 @@ import android.graphics.drawable.ColorDrawable;
 
 
 
-import android.graphics.Shader;
-import android.graphics.RenderEffect;
 import android.app.Activity;
 
 public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.CallingListItemHolder> {
@@ -280,15 +278,12 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     @NonNull
     @Override
     public CallingListItemHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        LayoutInflater layoutInflater = LayoutInflater.from(parent.getContext());
-        View view ;
-        if (GeneralVariables.simpleCallItemMode) {
-            view = layoutInflater.inflate(R.layout.call_list_holder_simple_item, parent, false);
-        }else {
-            view = layoutInflater.inflate(R.layout.call_list_holder_item, parent, false);
-        }
-        //return new CallingListItemHolder(view,onItemClickListener,menuListener);
-		return new CallingListItemHolder(view, onItemClickListener);
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        ViewGroup item = (ViewGroup) inflater.inflate(R.layout.call_list_slot_item, parent, false);
+        int rowLayout = GeneralVariables.simpleCallItemMode
+                ? R.layout.call_list_holder_simple_item : R.layout.call_list_holder_item;
+        inflater.inflate(rowLayout, item, true);
+        return new CallingListItemHolder(item, onItemClickListener);
     }
 
     /**
@@ -297,8 +292,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
      * @param position 在列表中的位置
      */
     public void deleteMessage(int position) {
-        if (position >= 0) {
-            ft8MessageArrayList.remove(position);
+        if (position < 0 || position >= ft8MessageArrayList.size()) {
+            return;
+        }
+        ft8MessageArrayList.remove(position);
+        notifyItemRemoved(position);
+        if (position < ft8MessageArrayList.size()) {
+            notifyItemChanged(position);
         }
     }
 
@@ -316,22 +316,16 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
      * @return ft8message
      */
     public Ft8Message getMessageByViewHolder(RecyclerView.ViewHolder holder) {
-        if (holder.getAdapterPosition() == -1) {
-            return null;
-        }
-        return ft8MessageArrayList.get(holder.getAdapterPosition());
+        return getMessageByPosition(holder.getBindingAdapterPosition());
     }
 
     @SuppressLint("ResourceAsColor")
     @Override
     public void onBindViewHolder(@NonNull CallingListItemHolder holder, int position) {
 		
-		//CardView cardView = holder.callListCardView;
-		MaterialCardView cardView = holder.callListCardView;
-		
-		ViewGroup.MarginLayoutParams params =
-			(ViewGroup.MarginLayoutParams) holder.callListCardView.getLayoutParams();
-		
+        Context rowContext = holder.itemView.getContext();
+        MaterialCardView cardView = holder.callListCardView;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) cardView.getLayoutParams();
 		
         //holder.callListHolderConstraintLayout.setTag(position);//设置layout的tag，为了识别消息的定位
 		holder.callListCardView.setTag(position);
@@ -339,80 +333,32 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
         holder.ft8Message = ft8MessageArrayList.get(position);
         holder.showMode = showMode;//确定是消息列表还是关注消息的列表
-        holder.isSyncFreq = mainViewModel.ft8TransmitSignal.isSynFrequency();//如果同频发射，就不显示呼叫接收者
 
 
-		String timeStr = UtcTimer.getTimeHHMMSS(holder.ft8Message.utcTime); // 回傳 003322
-		if (timeStr.length() == 6) { // 改成00:33:22 BV6LC
-			timeStr = timeStr.substring(0, 2) + ":" + timeStr.substring(2, 4) + ":" + timeStr.substring(4, 6);
-		}
-		holder.callingUtcTextView.setText(timeStr);
-        //holder.callingUtcTextView.setText(UtcTimer.getTimeHHMMSS(holder.ft8Message.utcTime));
-		
-        //时序，包括颜色,
-        holder.callingListSequenceTextView.setText(holder.ft8Message.getSequence() == 0 ? "0" : "1");
-        holder.isWeakSignalImageView.setVisibility(holder.ft8Message.isWeakSignal ? View.VISIBLE:View.INVISIBLE);
-
-        //if (showMode==ShowMode.MY_CALLING) {//在呼叫界面
-        //    holder.callingListSequenceTextView.setTextColor(context.getColor(R.color.follow_call_text_color));
-        //}
-
-
-        //根据1分钟内的4个时序区分颜色
-		if(GeneralVariables.darkModeSetting==1){ //淺色模式
-			holder.callListDtTextView.setTextColor(Color.BLACK);
-			
-			switch (holder.ft8Message.getSequence4()) {
-				case 0:
-					holder.callListHolderConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_0_style);
-					holder.callListCardView.setStrokeColor(Color.parseColor("#CCCCCC")); // 淺灰
-					holder.callListCardView.setStrokeWidth(dpToPx(1)); // 預設 1dp，建議增加為 2 或 3
-					break;
-				case 1:
-					holder.callListHolderConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_1_style);
-					holder.callListCardView.setStrokeColor(Color.parseColor("#444444")); // 更深
-					holder.callListCardView.setStrokeWidth(dpToPx(3)); // 預設 1dp，建議增加為 2 或 3
-					break;
-				case 2:
-					holder.callListHolderConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_2_style);
-					holder.callListCardView.setStrokeColor(Color.parseColor("#888888")); // 深灰
-					holder.callListCardView.setStrokeWidth(dpToPx(1)); // 預設 1dp，建議增加為 2 或 3
-					break;
-				case 3:
-					holder.callListHolderConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_3_style);
-					holder.callListCardView.setStrokeColor(Color.parseColor("#444444")); // 中灰
-					holder.callListCardView.setStrokeWidth(dpToPx(3)); // 預設 1dp，建議增加為 2 或 3
-					break;
-			}
-		}
-		else {
-			holder.callListDtTextView.setTextColor(Color.WHITE);
-			//holder.callListHolderConstraintLayout.setBackgroundColor(Color.BLACK); // 黑底
-			//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#121212")); // 黑底
-			//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#1E1E1E")); // 黑底
-			//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#3A3A3A")); // 黑底
-			//holder.callListCardView.setCardBackgroundColor(Color.parseColor("#3A3A3A")); // 深色背景
-			
-			switch (holder.ft8Message.getSequence4()) {
-				case 0:
-					holder.callListCardView.setCardBackgroundColor(Color.parseColor("#4A4A4A")); // 深色背景
-					break;
-				case 1:
-					holder.callListCardView.setCardBackgroundColor(Color.parseColor("#3A3A3A")); // 深色背景
-					
-					break;
-				case 2:
-					holder.callListCardView.setCardBackgroundColor(Color.parseColor("#5A5A5A")); // 深色背景
-					break;
-				case 3:
-					holder.callListCardView.setCardBackgroundColor(Color.parseColor("#2E2E2E")); // 深色背景
-					break;
-			}
-			
-			
-			
-			
-		}
+        Ft8Message message = holder.ft8Message;
+        cardView.setOnClickListener(message.isEarlyDecode ? null : onItemClickListener);
+        cardView.setClickable(!message.isEarlyDecode && onItemClickListener != null);
+        cardView.setAlpha(message.isEarlyDecode ? 0.8f : 1f);
+        long slotStart = message.getSlotStartUtc();
+        Ft8Message previous = getMessageByPosition(position - 1);
+        boolean startsSlot = previous == null || previous.getSlotStartUtc() != slotStart
+                || previous.signalFormat != message.signalFormat || previous.band != message.band;
+        holder.slotHeader.setVisibility(startsSlot ? View.VISIBLE : View.GONE);
+        if (startsSlot) {
+            String utc = UtcTimer.getTimeHHMMSS(slotStart);
+            String time = utc.substring(0, 2) + ":" + utc.substring(2, 4) + ":" + utc.substring(4);
+            if (Math.floorMod(slotStart, 1000) == 500) {
+                time += ".5";
+            }
+            String label = rowContext.getString(R.string.calling_slot_header, time, message.getSequence());
+            if (message.band > 0) {
+                label = rowContext.getString(R.string.calling_slot_frequency, label,
+                        BaseRigOperation.getFrequencyStr(message.band));
+            }
+            holder.slotHeader.setText(label);
+        }
+        holder.isWeakSignalImageView.setVisibility(message.isWeakSignal ? View.VISIBLE : View.INVISIBLE);
+        holder.callListDtTextView.setTextColor(rowContext.getColor(R.color.ui_text));
 
         holder.callingListIdBTextView.setText(holder.ft8Message.getdB());
 		
@@ -447,156 +393,28 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		// 通聯過則畫刪除線
         setQueryHolderQSL_Callsign(holder);
 
-		boolean isMine = GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignFrom());
-		boolean fromIsMe = GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignFrom());
-		boolean toIsMe   = GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignTo());
-		boolean related  = fromIsMe || toIsMe; // 與我有關
-		boolean isCQ     = holder.ft8Message.checkIsCQ();
+        boolean sentByMe = GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignFrom());
+        boolean related = sentByMe || GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignTo());
+        boolean followed = holder.ft8Message.isFollow_Callsign || holder.ft8Message.isPotaSota;
+        params.setMarginStart(dpToPx(sentByMe ? 12 : 0));
+        params.setMarginEnd(dpToPx(sentByMe ? 0 : 12));
+        cardView.setLayoutParams(params);
 
-		//靠左靠右
-		if ( isMine) {
-			params.setMargins(40, 2, 2, 2); // 左 上 右 下
-			//params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
-			//params.startToStart = ConstraintLayout.LayoutParams.UNSET;
-		}
-		else {
-			//params.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
-			//params.endToEnd = ConstraintLayout.LayoutParams.UNSET;
-				
-			params.setMargins(2, 2, 40, 2); // 左 上 右 下
-		}
-		cardView.setLayoutParams(params);
-
-
-
-		if (holder.ft8Message.isFollow_Callsign || holder.ft8Message.isPotaSota) // 關注呼號(粗體)
-				holder.callListMessageTextView.setTypeface(null, Typeface.BOLD);
-		else
-				holder.callListMessageTextView.setTypeface(null, Typeface.NORMAL);
-
-		if(GeneralVariables.darkModeSetting==1){ //淺色模式
-			if (holder.ft8Message.isFollow_Callsign || holder.ft8Message.isPotaSota) {// 關注呼號(黃色粗體)
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFC966")); // 淡橘黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFE08C")); // 奶油黃 / 米黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFCC66")); // 中度芥末黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFFF99")); // 中度黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFF799")); // 中度黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFFF33")); // 中度黃
-				holder.callListHolderConstraintLayout.setBackgroundColor(context.getColor(R.color.follow_callsign)); // 中度黃
-				
-				
-				
-				
-				holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-			}	
-			else if ( holder.ft8Message.checkIsCQ() ) { // CQ
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#00FF00")); // 綠底
-				if(holder.ft8Message.isQSL_Callsign )
-					{
-					holder.callListHolderConstraintLayout.setBackgroundColor(context.getColor(R.color.qsl_callsign)); // 淺綠底
-					}
-				else{
-					holder.callListHolderConstraintLayout.setBackgroundColor(context.getColor(R.color.cq_callsign)); // 綠底
-					}
-				
-				holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-			}
-			else if (related) //與我相關
-				{
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFA500")); // 菊底
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFCC66")); // 中度芥末黃
-				holder.callListHolderConstraintLayout.setBackgroundColor(context.getColor(R.color.calling_callsign)); // 中度芥末黃
-				
-				holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-			}	
-			else	
-			{
-				holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFFFFF")); // 白底
-				holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-			}	
-			
-			
-		}
-		else{
-			
-			if (holder.ft8Message.isFollow_Callsign || holder.ft8Message.isPotaSota) {// 關注呼號(黃色粗體)
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFC966")); // 淡橘黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFE08C")); // 奶油黃 / 米黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFCC66")); // 中度芥末黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFFF99")); // 中度黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFF799")); // 中度黃
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFFF33")); // 中度黃
-				
-				//holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-				//holder.callListMessageTextView.setTextColor(Color.parseColor("#FFFF33")); // 中度黃
-				holder.callListMessageTextView.setTextColor(context.getColor(R.color.follow_callsign)); // 中度黃
-				
-			}	
-			else if ( holder.ft8Message.checkIsCQ() ) {
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#00FF00")); // 綠底
-				//holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-				//holder.callListMessageTextView.setTextColor(Color.parseColor("#00FF00")); // 綠底
-				
-				if(holder.ft8Message.isQSL_Callsign)
-					{
-					
-						holder.callListMessageTextView.setTextColor(context.getColor(R.color.qsl_callsign)); // 淺綠底
-					}
-				else	
-					{
-						holder.callListMessageTextView.setTextColor(context.getColor(R.color.cq_callsign)); // 綠底
-					}
-				
-			}
-			else if (related)
-				{
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFA500")); // 菊底
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFCC66")); // 中度芥末黃
-				
-				//holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-				//holder.callListMessageTextView.setTextColor(Color.parseColor("#FFCC66")); // 中度芥末黃
-				holder.callListMessageTextView.setTextColor(context.getColor(R.color.calling_callsign)); // 中度芥末黃
-			}	
-			else	
-			{
-				//holder.callListHolderConstraintLayout.setBackgroundColor(Color.parseColor("#FFFFFF")); // 白底
-				//holder.callListMessageTextView.setTextColor(Color.BLACK); // 黑字
-				holder.callListMessageTextView.setTextColor(Color.parseColor("#FFFFFF")); // 黑字
-			}	
-
-			
-			
-			
-			/*
-			//是否有与我呼号有关的消息
-			if (holder.ft8Message.inMyCall()) {
-				holder.callListMessageTextView.setTextColor(context.getResources().getColor(
-						R.color.message_in_my_call_text_color));
-			} else if (holder.otherBandIsQso) {
-				//设置在别的波段通联过的消息颜色
-				holder.callListMessageTextView.setTextColor(context.getResources().getColor(
-						R.color.fromcall_is_qso_text_color));
-			}  else if (holder.ft8Message.isFollow_Callsign || holder.ft8Message.isPotaSota) {
-				// 關注呼號，黃色
-				holder.callListMessageTextView.setTextColor(context.getResources().getColor(
-						R.color.over_1_sec_color));
-			}
-			else {
-				holder.callListMessageTextView.setTextColor(context.getResources().getColor(
-						R.color.message_text_color));
-			}
-			*/
-		}	
-		
-		
-
+        int messageColor = R.color.ui_text;
+        if (followed) {
+            messageColor = R.color.ui_message_followed;
+        } else if (holder.ft8Message.checkIsCQ()) {
+            messageColor = holder.ft8Message.isQSL_Callsign
+                    ? R.color.ui_message_worked : R.color.ui_message_cq;
+        } else if (related) {
+            messageColor = R.color.ui_message_related;
+        }
+        holder.callListMessageTextView.setTypeface(null, followed ? Typeface.BOLD : Typeface.NORMAL);
+        holder.callListMessageTextView.setTextColor(rowContext.getColor(messageColor));
 
 		//訊息內容
         holder.callListMessageTextView.setText(holder.ft8Message.getMessageText(true));
 
-        //载波频率
-        holder.bandItemTextView.setText(BaseRigOperation.getFrequencyStr(holder.ft8Message.band));
-		
         //计算距离
         holder.callingListDistTextView.setText(MaidenheadGrid.getDistStr(
                 GeneralVariables.getMyMaidenheadGrid()
@@ -662,10 +480,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             holder.callingListIdBTextView.setVisibility(View.GONE);
             holder.callListDtTextView.setVisibility(View.GONE);
             holder.callingListFreqTextView.setText("TX");
-            holder.bandItemTextView.setVisibility(View.GONE);
             holder.callingListDistTextView.setVisibility(View.GONE);
             holder.callingListCommandIInfoTextView.setVisibility(View.GONE);
-            holder.callingUtcTextView.setVisibility(View.GONE);
             holder.callingListCallsignToTextView.setVisibility(View.GONE);
             holder.callingListCallsignFromTextView.setVisibility(View.GONE);
             holder.dxccToImageView.setVisibility(View.GONE);
@@ -675,10 +491,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             holder.ituFromImageView.setVisibility(View.GONE);
             holder.cqFromImageView.setVisibility(View.GONE);
         } else if (GeneralVariables.simpleCallItemMode){//简单列表模式
-            holder.bandItemTextView.setVisibility(View.GONE);
             holder.callingListDistTextView.setVisibility(View.GONE);
             holder.callingListCommandIInfoTextView.setVisibility(View.GONE);
-            holder.callingUtcTextView.setVisibility(View.GONE);
             holder.callingListCallsignToTextView.setVisibility(View.GONE);
             holder.dxccToImageView.setVisibility(View.GONE);
             holder.ituToImageView.setVisibility(View.GONE);
@@ -686,10 +500,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         }else {//标准列表模式
             holder.callingListIdBTextView.setVisibility(View.VISIBLE);
             holder.callListDtTextView.setVisibility(View.VISIBLE);
-            holder.bandItemTextView.setVisibility(View.VISIBLE);
             holder.callingListDistTextView.setVisibility(View.VISIBLE);
             holder.callingListCommandIInfoTextView.setVisibility(View.VISIBLE);
-            holder.callingUtcTextView.setVisibility(View.VISIBLE);
             holder.callingListCallsignToTextView.setVisibility(View.VISIBLE);
             holder.callingListCallsignFromTextView.setVisibility(View.VISIBLE);
         }
@@ -799,16 +611,14 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
         ConstraintLayout callListHolderConstraintLayout;
         TextView callingListIdBTextView, callListDtTextView, callingListFreqTextView,
-                callListMessageTextView, callingListDistTextView, callingListSequenceTextView,
+                callListMessageTextView, callingListDistTextView, slotHeader,
                 callingListCallsignFromTextView, callingListCallsignToTextView
-                , callingListCommandIInfoTextView,
-                bandItemTextView, callingUtcTextView;
+                , callingListCommandIInfoTextView;
         ImageView dxccToImageView, ituToImageView, cqToImageView, dxccFromImageView
                 , ituFromImageView, cqFromImageView,isWeakSignalImageView;
         public Ft8Message ft8Message;
         //boolean showFollow;
         ShowMode showMode;
-        boolean isSyncFreq;
         boolean otherBandIsQso = false;
 
 
@@ -837,12 +647,10 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             callingListFreqTextView = itemView.findViewById(R.id.callingListFreqTextView);
             callListMessageTextView = itemView.findViewById(R.id.callListMessageTextView);
             callingListDistTextView = itemView.findViewById(R.id.callingListDistTextView);
-            callingListSequenceTextView = itemView.findViewById(R.id.callingListSequenceTextView);
+            slotHeader = itemView.findViewById(R.id.calling_slot_header);
             callingListCallsignFromTextView = itemView.findViewById(R.id.callingListCallsignFromTextView);
             callingListCallsignToTextView = itemView.findViewById(R.id.callToItemTextView);
             callingListCommandIInfoTextView = itemView.findViewById(R.id.callingListCommandIInfoTextView);
-            bandItemTextView = itemView.findViewById(R.id.bandItemTextView);
-            callingUtcTextView = itemView.findViewById(R.id.callingUtcTextView);
 
             dxccToImageView = itemView.findViewById(R.id.dxccToImageView);
             ituToImageView = itemView.findViewById(R.id.ituToImageView);
@@ -902,8 +710,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 						
 						
 						int position = getAdapterPosition();
-						if (position == RecyclerView.NO_POSITION) return;
-						
+                        Ft8Message row = getMessageByPosition(position);
+                        if (row == null || row.isEarlyDecode) return;
+
 						View targetView = callListCardView;
 
 						Ft8Message ft8Message = ft8MessageArrayList.get(position);
@@ -961,7 +770,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 					}
 				});
 
-			callListCardView.setOnTouchListener((v, event) -> gestureDetector.onTouchEvent(event));
+			callListCardView.setOnTouchListener((v, event) ->
+                    ft8Message != null && !ft8Message.isEarlyDecode && gestureDetector.onTouchEvent(event));
 
 
 
@@ -1034,33 +844,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 				true
 		);
 
-
-		popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-		popupWindow.setBackgroundDrawable(null);
-		
-		popupWindow.setOutsideTouchable(true);
-
-		popupWindow.setElevation(24f); // 陰影
-		popupWindow.setOutsideTouchable(true);
-		
-		
-		// === ⭐ iOS 模糊背景效果（Android 12+）===
-		/*
-		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-			try {
-				Activity act = (Activity) anchor.getContext();
-				View root = act.getWindow().getDecorView().findViewById(android.R.id.content);
-
-				root.setRenderEffect(
-					RenderEffect.createBlurEffect(20f, 20f, Shader.TileMode.CLAMP)
-				);
-			} catch (Exception e) {
-				// ignore
-			}
-		}*/
-		
-		
-		
+        popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popupWindow.setOutsideTouchable(true);
+        popupWindow.setElevation(dpToPx(4));
 
 		// === ⭐ 動態加入每個 menu item ===
 		android.widget.PopupMenu dummy = new android.widget.PopupMenu(ctx, anchor);
@@ -1072,11 +858,12 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 			TextView tv = new TextView(ctx);
 			tv.setText(item.getTitle());
 			tv.setTextSize(16);
-			tv.setPadding(24, 20, 24, 20);
-			tv.setTextColor(Color.BLACK);
+			tv.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8));
+			tv.setMinHeight(dpToPx(48));
+			tv.setGravity(android.view.Gravity.CENTER_VERTICAL);
+			tv.setTextColor(ctx.getColor(R.color.ui_text));
 			tv.setBackgroundResource(android.R.drawable.list_selector_background);
 
-			int itemId = item.getItemId();
 
 			tv.setOnClickListener(v -> {
 				// ⭐ 呼叫 fragment 原本的 context menu 處理

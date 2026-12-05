@@ -4,7 +4,6 @@ mod receive_audio;
 use std::{
     collections::HashMap,
     net::SocketAddr,
-    ptr,
     sync::{
         Arc, Condvar, Mutex, OnceLock,
         atomic::{AtomicI64, Ordering},
@@ -18,8 +17,11 @@ use ft8yl_digibrig_transport::{
     self as transport, AudioReceiver, AudioSender, ControlEvent, ControlReceiver, ControlSender,
 };
 use jni::{
-    JNIEnv,
-    objects::{JByteArray, JClass, JString},
+    Env, EnvUnowned,
+    errors::{self, ThrowRuntimeExAndDefault},
+    jni_str,
+    objects::{JByteArray, JClass, JObjectArray, JString},
+    strings::JNIString,
     sys::{JNI_FALSE, JNI_TRUE, jboolean, jbyteArray, jfloatArray, jint, jlong, jobjectArray},
 };
 use quinn::{self, rustls::pki_types::CertificateDer};
@@ -87,27 +89,40 @@ fn wait_ptt_ack(client: &Client, keyed: bool) -> Result<()> {
     Ok(())
 }
 
-fn throw(env: &mut JNIEnv<'_>, err: impl std::fmt::Display) {
-    let _ = env.throw_new("java/io/IOException", format!("{err:#}"));
-}
-fn string(env: &mut JNIEnv<'_>, value: &JString<'_>) -> Result<String> {
-    Ok(env.get_string(value)?.into())
+fn jni_call<'local, T: Default>(
+    mut env: EnvUnowned<'local>,
+    operation: impl FnOnce(&mut Env<'local>) -> Result<T>,
+) -> T {
+    env.with_env(|env| match operation(env) {
+        Ok(value) => Ok::<T, errors::Error>(value),
+        Err(error) => {
+            if !env.exception_check() {
+                env.throw_new(
+                    jni_str!("java/io/IOException"),
+                    JNIString::new(format!("{error:#}")),
+                )?;
+            }
+            Ok(T::default())
+        }
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     address: JString<'_>,
     cert: JByteArray<'_>,
     token: JString<'_>,
 ) -> jlong {
-    let result = (|| -> Result<i64> {
-        let address: SocketAddr = string(&mut env, &address)?
+    jni_call(env, |env| -> Result<i64> {
+        let address: SocketAddr = address
+            .try_to_string(env)?
             .parse()
             .context("invalid Digibrig address")?;
         let certificate = CertificateDer::from(env.convert_byte_array(cert)?);
-        let token = string(&mut env, &token)?;
+        let token = token.try_to_string(env)?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .worker_threads(2)
@@ -139,23 +154,16 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
             .map_err(|_| anyhow::anyhow!("client registry unavailable"))?
             .insert(id, client);
         Ok(id)
-    })();
-    match result {
-        Ok(id) => id,
-        Err(err) => {
-            throw(&mut env, err);
-            0
-        }
-    }
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_close(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
 ) {
-    let result = (|| -> Result<()> {
+    jni_call(env, |_| -> Result<()> {
         let removed = clients()
             .lock()
             .map_err(|_| anyhow::anyhow!("client registry unavailable"))?
@@ -164,20 +172,17 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_close(
             client.connection.close(0_u32.into(), b"client disconnect");
         }
         Ok(())
-    })();
-    if let Err(err) = result {
-        throw(&mut env, err);
-    }
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendSerial(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
     bytes: JByteArray<'_>,
 ) {
-    let result = (|| -> Result<()> {
+    jni_call(env, |env| -> Result<()> {
         let client = client(id)?;
         let bytes = env.convert_byte_array(bytes)?;
         let mut send = client
@@ -187,20 +192,17 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendSeria
         client
             .runtime
             .block_on(send.sender.send(&Control::Serial { bytes }))
-    })();
-    if let Err(err) = result {
-        throw(&mut env, err);
-    }
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_setBaud(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
     baud: jint,
 ) {
-    let result = (|| -> Result<()> {
+    jni_call(env, |_| -> Result<()> {
         if !(300..=4_000_000).contains(&baud) {
             bail!("unsupported serial baud rate");
         }
@@ -213,35 +215,28 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_setBaud(
             send.sender
                 .send(&Control::SerialSettings { baud: baud as u32 }),
         )
-    })();
-    if let Err(err) = result {
-        throw(&mut env, err);
-    }
+    })
 }
 
 /// CAT keying is available only if the router explicitly advertised its lease.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_supportsCatPtt(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
 ) -> jboolean {
-    let result = (|| -> Result<bool> {
+    jni_call(env, |_| -> Result<jboolean> {
         let client = client(id)?;
         let state = client
             .control_send
             .lock()
             .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
-        Ok(state.sender.supports_teardown())
-    })();
-    match result {
-        Ok(true) => JNI_TRUE,
-        Ok(false) => JNI_FALSE,
-        Err(err) => {
-            throw(&mut env, err);
+        Ok(if state.sender.supports_teardown() {
+            JNI_TRUE
+        } else {
             JNI_FALSE
-        }
-    }
+        })
+    })
 }
 
 // Wait for the router to acknowledge the release lease before permitting any key bytes.
@@ -338,12 +333,12 @@ fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_armCatPtt(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
     off: JByteArray<'_>,
 ) -> jlong {
-    let result = (|| -> Result<u64> {
+    jni_call(env, |env| -> Result<jlong> {
         let client = client(id)?;
         let off = env.convert_byte_array(off)?;
         if off.is_empty() || off.len() > 256 {
@@ -357,26 +352,19 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_armCatPtt
         if !state.ptt_active || state.generation != generation {
             bail!("CAT PTT start was cancelled");
         }
-        Ok(generation)
-    })();
-    match result {
-        Ok(generation) => generation as jlong,
-        Err(err) => {
-            throw(&mut env, err);
-            0
-        }
-    }
+        Ok(generation as jlong)
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendCatPtt(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
     generation: jlong,
     bytes: JByteArray<'_>,
 ) {
-    let result = (|| -> Result<()> {
+    jni_call(env, |env| -> Result<()> {
         let client = client(id)?;
         let bytes = env.convert_byte_array(bytes)?;
         if bytes.is_empty() || bytes.len() > 256 {
@@ -403,19 +391,16 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendCatPt
             bail!("could not send CAT PTT key command");
         }
         Ok(())
-    })();
-    if let Err(err) = result {
-        throw(&mut env, err);
-    }
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_stopCatPtt(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
 ) {
-    let result = (|| -> Result<()> {
+    jni_call(env, |_| -> Result<()> {
         let client = client(id)?;
         {
             let mut state = client
@@ -454,19 +439,16 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_stopCatPt
             return Err(error);
         }
         Ok(())
-    })();
-    if let Err(err) = result {
-        throw(&mut env, err);
-    }
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readSerial(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
 ) -> jbyteArray {
-    let result = (|| -> Result<Vec<u8>> {
+    jni_call(env, |env| -> Result<jbyteArray> {
         let client = client(id)?;
         let mut receive = client
             .control_receive
@@ -474,7 +456,10 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readSeria
             .map_err(|_| anyhow::anyhow!("control receiver unavailable"))?;
         loop {
             match client.runtime.block_on(receive.read_event())? {
-                ControlEvent::Message(Control::Serial { bytes }) => return Ok(bytes),
+                ControlEvent::Message(Control::Serial { bytes }) => {
+                    drop(receive);
+                    return Ok(env.byte_array_from_slice(&bytes)?.into_raw());
+                }
                 ControlEvent::Message(Control::Error { message }) => bail!("router: {message}"),
                 ControlEvent::TeardownState { armed: keyed } => {
                     let unexpected_release = if !keyed {
@@ -511,24 +496,17 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readSeria
                 _ => bail!("unexpected control message"),
             }
         }
-    })();
-    match result.and_then(|data| Ok(env.byte_array_from_slice(&data)?.into_raw())) {
-        Ok(value) => value,
-        Err(err) => {
-            throw(&mut env, err);
-            ptr::null_mut()
-        }
-    }
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendAudio(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
     pcm: JByteArray<'_>,
 ) {
-    let result = (|| -> Result<()> {
+    jni_call(env, |env| -> Result<()> {
         let client = client(id)?;
         let pcm = env.convert_byte_array(pcm)?;
         let mut send = client
@@ -536,46 +514,36 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendAudio
             .lock()
             .map_err(|_| anyhow::anyhow!("audio sender unavailable"))?;
         send.send(&pcm)
-    })();
-    if let Err(err) = result {
-        throw(&mut env, err);
-    }
+    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readAudio(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
 ) -> jbyteArray {
-    let result = (|| -> Result<Vec<u8>> {
+    jni_call(env, |env| -> Result<jbyteArray> {
         let client = client(id)?;
         loop {
             if let Some((seq, pcm)) = client.runtime.block_on(client.audio_receive.receive())? {
                 let mut frame = Vec::with_capacity(4 + protocol::PCM_BYTES);
                 frame.extend_from_slice(&seq.to_be_bytes());
                 frame.extend_from_slice(&pcm);
-                return Ok(frame);
+                return Ok(env.byte_array_from_slice(&frame)?.into_raw());
             }
         }
-    })();
-    match result.and_then(|data| Ok(env.byte_array_from_slice(&data)?.into_raw())) {
-        Ok(value) => value,
-        Err(err) => {
-            throw(&mut env, err);
-            ptr::null_mut()
-        }
-    }
+    })
 }
 
 /// Read and enqueue a datagram. Call on one dedicated reader thread.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAudio(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
 ) {
-    let result = (|| -> Result<()> {
+    jni_call(env, |_| -> Result<()> {
         let client = client(id)?;
         loop {
             if let Some((sequence, pcm)) =
@@ -589,20 +557,17 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAud
                 return Ok(());
             }
         }
-    })();
-    if let Err(error) = result {
-        throw(&mut env, error);
-    }
+    })
 }
 
 /// Render on a stable 10 ms clock, independently of packet arrival.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAudio(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
 ) -> jfloatArray {
-    let result = (|| -> Result<jfloatArray> {
+    jni_call(env, |env| -> Result<jfloatArray> {
         let client = client(id)?;
         let mut samples = [0_i16; protocol::FRAME_SAMPLES];
         client
@@ -616,27 +581,20 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
             .lock()
             .map_err(|_| anyhow::anyhow!("audio filter unavailable"))?
             .process(&samples, &mut output);
-        let array = env.new_float_array(output.len() as i32)?;
-        env.set_float_array_region(&array, 0, &output)?;
+        let array = env.new_float_array(output.len())?;
+        array.set_region(env, 0, &output)?;
         Ok(array.into_raw())
-    })();
-    match result {
-        Ok(value) => value,
-        Err(error) => {
-            throw(&mut env, error);
-            ptr::null_mut()
-        }
-    }
+    })
 }
 
 /// Discovery returns candidate endpoints only; authentication happens at connect.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_discover(
-    mut env: JNIEnv<'_>,
+    env: EnvUnowned<'_>,
     _: JClass<'_>,
     timeout_ms: jint,
 ) -> jobjectArray {
-    let result = (|| -> Result<jobjectArray> {
+    jni_call(env, |env| -> Result<jobjectArray> {
         if !(1..=10_000).contains(&timeout_ms) {
             bail!("invalid discovery timeout");
         }
@@ -646,22 +604,11 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_discover(
         let addresses = runtime.block_on(protocol::discovery::discover(
             std::time::Duration::from_millis(timeout_ms as u64),
         ))?;
-        let array = env.new_object_array(
-            addresses.len() as i32,
-            "java/lang/String",
-            jni::objects::JObject::null(),
-        )?;
+        let array = JObjectArray::<JString>::new(env, addresses.len(), JString::null())?;
         for (index, address) in addresses.into_iter().enumerate() {
             let text = env.new_string(address.to_string())?;
-            env.set_object_array_element(&array, index as i32, text)?;
+            array.set_element(env, index, text)?;
         }
         Ok(array.into_raw())
-    })();
-    match result {
-        Ok(array) => array,
-        Err(error) => {
-            throw(&mut env, error);
-            ptr::null_mut()
-        }
-    }
+    })
 }

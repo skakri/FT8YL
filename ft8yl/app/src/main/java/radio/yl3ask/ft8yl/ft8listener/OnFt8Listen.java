@@ -1,20 +1,23 @@
 package radio.yl3ask.ft8yl.ft8listener;
-/**
- * 监听音频的回调，当结束解码后，调用afterDecode来通知解码的消息
- * @author BGY70Z
- * @date 2023-03-20
- */
 
 import radio.yl3ask.ft8yl.Ft8Message;
 
 import java.util.ArrayList;
 
+/**
+ * Receives notifications when listening starts and after a decode completes.
+ *
+ * @author BGY70Z
+ */
 public interface OnFt8Listen {
     /**
      * 当开始监听时触发的事件
      * @param utc 当前的UTC时间
      */
     void beforeListen(long utc);
+
+    /** Temporary receive rows for the decode list. An empty list clears them. */
+    default void onEarlyDecode(ArrayList<Ft8Message> messages) {}
 
     /**
      *当解码结束后触发的事件

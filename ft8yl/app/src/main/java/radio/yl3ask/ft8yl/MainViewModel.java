@@ -88,7 +88,6 @@ import radio.yl3ask.ft8yl.timer.OnUtcTimer;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 import radio.yl3ask.ft8yl.wave.HamRecorder;
-import radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone;
 import radio.yl3ask.ft8yl.x6100.X6100Radio;
 import radio.yl3ask.ft8yl.rigs.TX500MPRig;
 import radio.yl3ask.ft8yl.rigs.YaesuFTX1Rig;
@@ -261,6 +260,21 @@ public class MainViewModel extends AndroidViewModel {
 
     //public int decoded_counter = 0;//解码的总条数
     public final ArrayList<Ft8Message> ft8Messages = new ArrayList<>();//消息列表
+    private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
+    private final MutableLiveData<Boolean> earlyFt8RowsChanged = new MutableLiveData<>();
+
+    public LiveData<Boolean> getEarlyFt8RowsChanged() {
+        return earlyFt8RowsChanged;
+    }
+
+    public ArrayList<Ft8Message> getDecodeDisplayMessages() {
+        synchronized (ft8Messages) {
+            ArrayList<Ft8Message> rows = new ArrayList<>(ft8Messages);
+            rows.addAll(earlyFt8Messages);
+            return rows;
+        }
+    }
+
     public UtcTimer UiUtcClockTimer;//同步触发动作的计时器。
 
 
@@ -422,7 +436,7 @@ public class MainViewModel extends AndroidViewModel {
     public MutableLiveData<Integer> mutableTransmitMessagesCount = new MutableLiveData<>();
 
 
-    public boolean deNoise = false;//在频谱中抑制噪声
+    public volatile boolean deNoise = false;//在频谱中抑制噪声
 
     //*********日志查询需要的变量********************
     public boolean logListShowCallsign = false;//在日志查询列表的表现形式
@@ -518,6 +532,7 @@ public class MainViewModel extends AndroidViewModel {
 
         mutableIsDecoding.postValue(false);//解码状态
         //创录音对象
+        if (spectrumListener != null) spectrumListener.close();
         hamRecorder = new HamRecorder(null);
 		
 		GeneralVariables.hamRecorder = hamRecorder;
@@ -577,14 +592,28 @@ public class MainViewModel extends AndroidViewModel {
                 mutableIsDecoding.postValue(true);
             }
 
+            @Override
+            public void onEarlyDecode(ArrayList<Ft8Message> messages) {
+                synchronized (ft8Messages) {
+                    if (earlyFt8Messages.isEmpty() && messages.isEmpty()) return;
+                    for (Ft8Message message : messages) message.isEarlyDecode = true;
+                    earlyFt8Messages = messages;
+                    if (spectrumListener != null) spectrumListener.setEarlyMessages(messages);
+                }
+                earlyFt8RowsChanged.postValue(true);
+            }
+
 			// 解碼後
             @Override
             public void afterDecode(long utc, float time_sec, int sequential
                     , ArrayList<Ft8Message> messages, boolean isDeep) {
-                if (messages.size() == 0) return;
+                if (messages.isEmpty()) {
+                    onEarlyDecode(new ArrayList<>());
+                    return;
+                }
                 for (Ft8Message message : messages) FT8ForegroundService.incomingCall(message);
-
                 synchronized (ft8Messages) {
+                    earlyFt8Messages.clear();
                     ft8Messages.addAll(messages);//添加消息到列表
 
 				//Log.d(TAG, "!!!ft8Messages size: " + ft8Messages.size());
@@ -598,6 +627,21 @@ public class MainViewModel extends AndroidViewModel {
 				}
 				
 				// 
+
+                // Keep display annotations out of the decoded reports list.
+                currentMessages = new ArrayList<>(messages);
+
+                // 發射模式中，把 TX 訊息加入瀑布圖顯示
+                if (ft8TransmitSignal != null
+                        && ft8TransmitSignal.isTransmitting()
+                        && ft8TransmitSignal.getCurrentMessage() != null) {
+                    if (currentMessages == null) {
+                        currentMessages = new ArrayList<>();
+                    }
+                    currentMessages.add(ft8TransmitSignal.getCurrentMessage());
+                }
+
+                if (spectrumListener != null) spectrumListener.addMessages(currentMessages);
 
 				int maxTransmitDelay = GeneralVariables.isFT4 ? 1500 : 2400; // FT4 發射為6秒，所以允許7.5-6=1.5秒 FT8發射為12.6秒，所以允選15-12.6=2.4
 				if ( ft8TransmitSignal != null  && ft8TransmitSignal.isActivated() ){
@@ -626,19 +670,6 @@ public class MainViewModel extends AndroidViewModel {
 				
 				
 				
-
-                // Keep display annotations out of the decoded reports list.
-                currentMessages = new ArrayList<>(messages);
-
-                // 發射模式中，把 TX 訊息加入瀑布圖顯示
-                if (ft8TransmitSignal != null
-                        && ft8TransmitSignal.isTransmitting()
-                        && ft8TransmitSignal.getCurrentMessage() != null) {
-                    if (currentMessages == null) {
-                        currentMessages = new ArrayList<>();
-                    }
-                    currentMessages.add(ft8TransmitSignal.getCurrentMessage());
-                }
 
                 if (isDeep) {
                     currentDecodeCount += messages.size();
@@ -760,21 +791,13 @@ public class MainViewModel extends AndroidViewModel {
 
 
 
-        ft8SignalListener.setOnWaveDataListener(new FT8SignalListener.OnWaveDataListener() {
-            @Override
-            public void getVoiceData(int duration, boolean afterDoneRemove, OnGetVoiceDataDone getVoiceDataDone) {
-				//GeneralVariables.sendToSSE(TAG, "-----------------------hamRecorder.getVoiceData");
-				LogExt.d(TAG , "ft8SignalListener.setOnWaveDataListener_getVoiceData");
-                hamRecorder.getVoiceData(duration, afterDoneRemove, getVoiceDataDone);
-				// 真正錄音的地方 BV6LC
-            }
-        });
-
+        ft8SignalListener.setOnWaveDataListener((duration, checkpointMs, onCheckpoint, onDone) ->
+                hamRecorder.getVoiceData(duration, true, checkpointMs, onCheckpoint, onDone));
 
         ft8SignalListener.startListen(); 
 
         //频谱监听对象
-        spectrumListener = new SpectrumListener(hamRecorder);
+        spectrumListener = new SpectrumListener(hamRecorder, () -> deNoise);
 
 
         //创建发射对象，回调：发射前，发射后、QSL成功后。
@@ -815,7 +838,9 @@ public class MainViewModel extends AndroidViewModel {
 					
 					
 					// ← 額外加到解碼訊息列表中 2025/11/12
-					ft8Messages.add(message);//添加消息到列表
+					synchronized (ft8Messages) {
+                        ft8Messages.add(message);
+                    }
 					mutableFt8MessageList.postValue(ft8Messages);
 					
 					
@@ -1090,7 +1115,11 @@ public class MainViewModel extends AndroidViewModel {
      * 清除消息列表
      */
     public void clearFt8MessageList() {
-        ft8Messages.clear();
+        synchronized (ft8Messages) {
+            earlyFt8Messages.clear();
+            ft8Messages.clear();
+            if (spectrumListener != null) spectrumListener.setEarlyMessages(earlyFt8Messages);
+        }
         mutable_Decoded_Counter.postValue(ft8Messages.size());
         mutableFt8MessageList.postValue(ft8Messages);
     }
@@ -1911,6 +1940,7 @@ public class MainViewModel extends AndroidViewModel {
 		//disconnectRig();  // 當 ViewModel 被系統銷毀時，自動斷線 2025/6/7這樣會造成旋轉畫面中斷的問題，所以移除。
 		
 		super.onCleared();
+        if (spectrumListener != null) spectrumListener.close();
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         getApplication().stopService(new android.content.Intent(getApplication(), FT8ForegroundService.class));
 		//1. 停掉解码监听，不再触发 afterDecode()

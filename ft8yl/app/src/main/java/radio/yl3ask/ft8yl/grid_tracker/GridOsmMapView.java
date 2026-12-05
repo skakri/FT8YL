@@ -763,12 +763,12 @@ public class GridOsmMapView {
             @SuppressLint("UseCompatLoadingForDrawables")
             Drawable d;
             if (GeneralVariables.checkQSLCallsign(msg.callsignFrom)) {
-                d = context.getDrawable(R.drawable.ic_baseline_cq_qso_24).mutate();
+                d = context.getDrawable(R.drawable.lucide_megaphone).mutate();
                 d.setColorFilter(context.getColor(R.color.tracker_cq_marker_is_qso_color)
                         , PorterDuff.Mode.SRC_ATOP);
 
             } else {
-                d = context.getDrawable(R.drawable.ic_baseline_cq_24).mutate();
+                d = context.getDrawable(R.drawable.lucide_megaphone).mutate();
             }
             if (GeneralVariables.checkQSLCallsign_OtherBand(msg.callsignFrom)) {
                 d.setColorFilter(context.getColor(R.color.tracker_cq_marker_other_is_qso_color)

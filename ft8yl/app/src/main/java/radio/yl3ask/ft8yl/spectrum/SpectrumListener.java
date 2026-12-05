@@ -1,52 +1,232 @@
 package radio.yl3ask.ft8yl.spectrum;
-/**
- * 用于瀑布图的音频接收。以一个FT8符号为颗粒度。
- * @author BGY70Z
- * @date 2023-03-20
- */
 
+import android.os.SystemClock;
+
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
+import radio.yl3ask.ft8yl.FT8Common;
+import radio.yl3ask.ft8yl.Ft8DecodedMessage;
+import radio.yl3ask.ft8yl.Ft8Message;
+import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
+import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.wave.HamRecorder;
-import radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone;
 
+/** Retains display history for the lifetime of the receiver. */
 public class SpectrumListener {
-    private static final String TAG = "SpectrumListener";
-    private HamRecorder hamRecorder;
+    public static final int HOP_MS = 20;
+    public static final int DISPLAY_MAX_HZ = 3000;
+    public static final int HISTORY_MS = 30_000;
+    public static final int VISIBLE_ROWS = HISTORY_MS / HOP_MS;
+    public static final int SCROLL_AHEAD_ROWS = 3;
+    public static final int HISTORY_ROWS = VISIBLE_ROWS + SCROLL_AHEAD_ROWS;
+    // The overlap gives frequent updates while the window can still separate nearby tones.
+    private static final int WINDOW_MS = 320;
+    private static final int WINDOW_SAMPLES = FT8Common.SAMPLE_RATE * WINDOW_MS / 1000;
+    private static final int LAST_BIN = DISPLAY_MAX_HZ * WINDOW_SAMPLES / FT8Common.SAMPLE_RATE;
 
-    
-	
-	
-	private volatile float[] lastFFT;
-	
-	
-    public MutableLiveData<float[]> mutableDataBuffer = new MutableLiveData<>();
+    public static final class Frame {
+        public final long number;
+        public final long utc;
+        public final int slotDuration;
+        // The worker never mutates a published row.
+        public final int[] bins;
 
-
-    private final OnGetVoiceDataDone onGetVoiceDataDone=new OnGetVoiceDataDone() {
-        @Override
-        public void onGetDone(float[] data) {
-					if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
-                            && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive()) return;
-                    lastFFT = data;
-                    mutableDataBuffer.postValue(data);
+        private Frame(long number, long utc, int slotDuration, int[] bins) {
+            this.number = number;
+            this.utc = utc;
+            this.slotDuration = slotDuration;
+            this.bins = bins;
         }
-    };
-
-    public SpectrumListener(HamRecorder hamRecorder) {
-        this.hamRecorder = hamRecorder;
-        doReceiveData();
     }
 
+    public static final class Annotation {
+        public final long number;
+        public final long frame;
+        public final List<Ft8Message> messages;
 
-    private void doReceiveData(){
-        hamRecorder.getVoiceData(160,false,onGetVoiceDataDone);
+        private Annotation(long number, long frame, List<Ft8Message> messages) {
+            this.number = number;
+            this.frame = frame;
+            this.messages = new ArrayList<>(messages);
+        }
     }
 
-    
-	
-	public float[] getLastFFTBuffer() {
-		return lastFFT;
-	}
-	
+    public static final class AnnotationUpdate {
+        public final List<Annotation> completed;
+        public final Annotation early;
+
+        private AnnotationUpdate(List<Annotation> completed, Annotation early) {
+            this.completed = completed;
+            this.early = early;
+        }
+    }
+
+    private final MutableLiveData<Boolean> changedAnnotations = new MutableLiveData<>();
+    public final LiveData<Boolean> annotationChanges = changedAnnotations;
+    private Annotation earlyAnnotation;
+    private final MutableLiveData<Frame> latest = new MutableLiveData<>();
+    public final LiveData<Frame> spectra = latest;
+    private final ArrayDeque<Frame> history = new ArrayDeque<>();
+    private final ArrayDeque<Annotation> annotations = new ArrayDeque<>();
+    private final float[] audio = new float[WINDOW_SAMPLES];
+    private final int[] fft = new int[WINDOW_SAMPLES / 2];
+    private final HamRecorder recorder;
+    private final HamRecorder.VoiceDataMonitor monitor;
+    private final BooleanSupplier denoise;
+    private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0,
+            TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(2),
+            task -> new Thread(task, "spectrum-fft"), new ThreadPoolExecutor.DiscardOldestPolicy());
+
+    private int samplesBuffered;
+    private long lastAudioAt;
+    private long frameNumber;
+    private long annotationNumber;
+
+    public SpectrumListener(HamRecorder recorder, BooleanSupplier denoise) {
+        this.recorder = recorder;
+        this.denoise = denoise;
+        monitor = recorder.getVoiceData(HOP_MS, false, this::onAudio);
+    }
+
+    private void onAudio(float[] chunk) {
+        long now = SystemClock.elapsedRealtime();
+        FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
+        boolean transmitting = tx != null && tx.isTransmitAudioActive();
+        if (now - lastAudioAt > WINDOW_MS || transmitting) {
+            samplesBuffered = 0;
+        }
+        lastAudioAt = now;
+        if (transmitting) {
+            return;
+        }
+        if (samplesBuffered == audio.length) {
+            System.arraycopy(audio, chunk.length, audio, 0, audio.length - chunk.length);
+            samplesBuffered -= chunk.length;
+        }
+        System.arraycopy(chunk, 0, audio, samplesBuffered, chunk.length);
+        samplesBuffered += chunk.length;
+        if (samplesBuffered == audio.length) {
+            float[] window = audio.clone();
+            long utc = UtcTimer.getSystemTime();
+            int slotDuration = GeneralVariables.isFT4
+                    ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+            worker.execute(() -> addFrame(window, utc, slotDuration));
+        }
+    }
+
+    private void addFrame(float[] window, long utc, int slotDuration) {
+        // The bundled FFT shares its workspace between invocations.
+        synchronized (SpectrumListener.class) {
+            Ft8DecodedMessage.getFFTDataInt(window, fft, denoise.getAsBoolean());
+        }
+        Frame frame = new Frame(++frameNumber, utc, slotDuration, Arrays.copyOf(fft, LAST_BIN + 1));
+        synchronized (this) {
+            history.addLast(frame);
+            if (history.size() > HISTORY_ROWS) {
+                history.removeFirst();
+            }
+            while (!annotations.isEmpty() && annotations.getFirst().frame < history.getFirst().number) {
+                annotations.removeFirst();
+            }
+        }
+        latest.postValue(frame);
+    }
+
+    public List<Frame> framesAfter(long number) {
+        return framesAfter(number, Long.MAX_VALUE);
+    }
+
+    public synchronized List<Frame> framesAfter(long number, long through) {
+        List<Frame> result = new ArrayList<>();
+        Iterator<Frame> backwards = history.descendingIterator();
+        while (backwards.hasNext()) {
+            Frame frame = backwards.next();
+            if (frame.number <= number) {
+                break;
+            }
+            if (frame.number <= through) {
+                result.add(frame);
+            }
+        }
+        Collections.reverse(result);
+        return result;
+    }
+
+    public synchronized void setEarlyMessages(List<Ft8Message> messages) {
+        Frame frame = history.peekLast();
+        Annotation preview = frame == null || messages.isEmpty() ? null
+                : new Annotation(0, frame.number, messages);
+        if (preview == null && earlyAnnotation == null) return;
+        earlyAnnotation = preview;
+        changedAnnotations.postValue(true);
+    }
+
+    public synchronized void addMessages(List<Ft8Message> messages) {
+        Frame frame = history.peekLast();
+        if (frame == null || messages.isEmpty()) return;
+        Ft8Message first = messages.get(0);
+        long anchor = frame.number;
+        if (earlyAnnotation != null) {
+            Ft8Message preview = earlyAnnotation.messages.get(0);
+            if (preview.band == first.band && preview.signalFormat == first.signalFormat
+                    && preview.getSlotStartUtc() == first.getSlotStartUtc()
+                    && earlyAnnotation.frame >= history.getFirst().number) {
+                anchor = earlyAnnotation.frame;
+            }
+            earlyAnnotation = null;
+        }
+        annotations.addLast(new Annotation(++annotationNumber, anchor, messages));
+        changedAnnotations.postValue(true);
+    }
+
+    public synchronized AnnotationUpdate annotationsAfter(long number) {
+        List<Annotation> result = new ArrayList<>();
+        for (Annotation annotation : annotations) {
+            if (annotation.number > number) {
+                result.add(annotation);
+            }
+        }
+        return new AnnotationUpdate(result, earlyAnnotation);
+    }
+
+    public void close() {
+        if (monitor != null) {
+            recorder.deleteVoiceDataMonitor(monitor);
+        }
+        worker.shutdownNow();
+    }
+
+    /** Fill display columns while retaining narrow peaks when the view is smaller than the FFT. */
+    public static void resample(int[] bins, int[] columns) {
+        if (columns.length <= bins.length) {
+            for (int x = 0; x < columns.length; x++) {
+                int start = x * bins.length / columns.length;
+                int end = (x + 1) * bins.length / columns.length;
+                int peak = bins[start];
+                for (int i = start + 1; i < end; i++) {
+                    peak = Math.max(peak, bins[i]);
+                }
+                columns[x] = peak;
+            }
+        } else {
+            for (int x = 0; x < columns.length; x++) {
+                float bin = x * (bins.length - 1f) / (columns.length - 1);
+                int start = (int) bin;
+                int end = Math.min(start + 1, bins.length - 1);
+                columns[x] = Math.round(bins[start] + (bins[end] - bins[start]) * (bin - start));
+            }
+        }
+    }
 }

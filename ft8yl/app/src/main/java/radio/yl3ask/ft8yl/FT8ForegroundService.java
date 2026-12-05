@@ -16,6 +16,7 @@ import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 
 /** Keeps the active radio session visible while the user briefly switches apps. */
 public class FT8ForegroundService extends Service {
+    private static final String STATUS_SEPARATOR = ", ";
     private static final String CHANNEL = "radio_session";
     private static final String STOP_TX = BuildConfig.APPLICATION_ID + ".STOP_TX";
     private static final int ID = 802;
@@ -81,7 +82,7 @@ public class FT8ForegroundService extends Service {
         String to = message.callsignTo;
         String decoded = message.getMessageText().trim();
         service.handler.post(() -> {
-            service.incoming = "Called by " + from + " · " + from + " → " + to + " · " + decoded;
+            service.incoming = "Called by " + from + STATUS_SEPARATOR + from + " → " + to + STATUS_SEPARATOR + decoded;
             service.incomingUntil = android.os.SystemClock.elapsedRealtime() + 30000;
             service.lastText = "";
         });
@@ -96,14 +97,15 @@ public class FT8ForegroundService extends Service {
             if (message == null) return "Transmitting";
             String from = message.callsignFrom;
             String to = message.callsignTo;
-            String route = from == null || to == null ? "" : from + " → " + to + " · ";
+            String route = from == null || to == null ? "" : from + " → " + to + STATUS_SEPARATOR;
             return "Transmitting: " + route + message.getMessageText().trim();
         }
         if (android.os.SystemClock.elapsedRealtime() < incomingUntil) return incoming;
         if (tx.isActivated()) {
             TransmitCallsign target = tx.mutableToCallsign.getValue();
             return target == null || target.callsign == null || "CQ".equalsIgnoreCase(target.callsign)
-                    ? "Calling CQ · transmit enabled" : "Calling " + target.callsign + " · transmit enabled";
+                    ? "Calling CQ" + STATUS_SEPARATOR + "transmit enabled"
+                    : "Calling " + target.callsign + STATUS_SEPARATOR + "transmit enabled";
         }
         return vm.hamRecorder != null && vm.hamRecorder.isRunning() ? "Receiving" : "Receive paused";
     }
@@ -125,10 +127,10 @@ public class FT8ForegroundService extends Service {
                 String target = message == null ? null : message.callsignTo;
                 chip = target == null || target.isEmpty() ? "TX" : target;
             } else if (text.startsWith("Called by ")) {
-                int end = text.indexOf(" ·");
+                int end = text.indexOf(STATUS_SEPARATOR);
                 chip = text.substring("Called by ".length(), end < 0 ? text.length() : end);
             } else if (text.startsWith("Calling ")) {
-                int end = text.indexOf(" ·");
+                int end = text.indexOf(STATUS_SEPARATOR);
                 chip = text.substring("Calling ".length(), end < 0 ? text.length() : end);
             }
             if (chip != null) {
@@ -144,7 +146,7 @@ public class FT8ForegroundService extends Service {
         }
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL)
                 .addExtras(extras)
-                .setSmallIcon(R.drawable.ic_baseline_wifi_tethering_16)
+                .setSmallIcon(R.drawable.lucide_wifi)
                 .setContentTitle("FT8YL radio session")
                 .setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(openIntent).setOngoing(true).setOnlyAlertOnce(true);

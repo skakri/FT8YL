@@ -7,12 +7,10 @@ package radio.yl3ask.ft8yl.connector;
  */
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbManager;
@@ -93,7 +91,6 @@ public class CableSerialPort {
 		disconnect();  // 每次 prepare 都先完全清理掉舊的連線
 		Log.d(TAG, "prepare: finished disconnect, start prepare new connection");
 		
-        //registerRigSerialPort(context);
         UsbDevice device = null;
         usbManager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
 
@@ -301,17 +298,6 @@ public class CableSerialPort {
 		
 		
     }
-
-    public void registerRigSerialPort(Context context) {
-        Log.d(TAG, "registerRigSerialPort: registered!");
-        context.registerReceiver(broadcastReceiver, new IntentFilter(INTENT_ACTION_GRANT_USB));
-    }
-
-    public void unregisterRigSerialPort(Activity activity) {
-        Log.d(TAG, "unregisterRigSerialPort: unregistered!");
-        activity.unregisterReceiver(broadcastReceiver);
-    }
-
 
     /**
      * 打开和关闭RTS

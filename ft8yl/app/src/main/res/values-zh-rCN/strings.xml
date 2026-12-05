@@ -602,7 +602,7 @@ http://%1$s:%2$d"</string>
     <string name="use_wspr2_error">当前使用的频率%s是WSPR-2使用的频率，禁止用于发射FT8信号！</string>
     <string name="utc_time_sync_delay_faster">已校正，时钟快了%d毫秒</string>
     <string name="utc_time_sync_delay_slow">已校正，时钟慢了%d毫秒</string>
-    <string name="version_info">"FT8TW Ver %1$s
+    <string name="version_info">"FT8YL Ver %1$s
 BG7YOZ
 %2$s"</string>
     <string name="view_style">显示方式</string>

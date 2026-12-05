@@ -487,7 +487,7 @@ http://%1$s:%2$d"</string>
     <string name="using_network_time_sync">使用網路時間伺服器進行時間同步.</string>
     <string name="utc_time_sync_delay_faster">時鐘快了%d毫秒</string>
     <string name="utc_time_sync_delay_slow">已校正，時鐘慢了%d毫秒</string>
-    <string name="version_info">"FT8TW Ver %1$s
+    <string name="version_info">"FT8YL Ver %1$s
 BG7YOZ
 %2$s"</string>
     <string name="view_style">顯示方式</string>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu
   xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:icon="@drawable/nav_calling_list_image" android:id="@id/menu_nav_calling_list" android:title="@string/nav_menu_title_decode_list" />
-    <item android:icon="@drawable/nav_my_calling_image" android:id="@id/menu_nav_mycalling" android:title="@string/nav_menu_title_my_calling" />
-    <item android:icon="@drawable/ic_nav_spectrum_24" android:id="@id/menu_nav_spectrum" android:title="@string/spectrum" />
-    <item android:icon="@drawable/ic_baseline_history_24" android:id="@id/menu_nav_history" android:title="@string/nav_menu_title_history" />
-    <item android:icon="@drawable/ic_baseline_settings_24" android:id="@id/menu_nav_config" android:title="@string/nav_menu_title_config" />
+    <item android:icon="@drawable/lucide_list" android:id="@id/menu_nav_calling_list" android:title="@string/nav_menu_title_decode_list" />
+    <item android:icon="@drawable/lucide_radio" android:id="@id/menu_nav_mycalling" android:title="@string/nav_menu_title_my_calling" />
+    <item android:icon="@drawable/lucide_audio_lines" android:id="@id/menu_nav_spectrum" android:title="@string/spectrum" />
+    <item android:icon="@drawable/lucide_history" android:id="@id/menu_nav_history" android:title="@string/nav_menu_title_history" />
+    <item android:icon="@drawable/lucide_settings" android:id="@id/menu_nav_config" android:title="@string/nav_menu_title_config" />
 </menu>

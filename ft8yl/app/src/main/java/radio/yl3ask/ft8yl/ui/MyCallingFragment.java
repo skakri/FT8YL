@@ -24,7 +24,6 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AnimationUtils;
 import android.widget.AdapterView;
 import android.widget.TextView;
 
@@ -314,8 +313,8 @@ public class MyCallingFragment extends Fragment {
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
-                //binding.timerTextView.setText((GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) + UtcTimer.getTimeStr(aLong) );
-				binding.timerTextView.setText( UtcTimer.getTimeStr(aLong) );
+                //binding.mycallToolsBar.timerTextView.setText((GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) + UtcTimer.getTimeStr(aLong) );
+				binding.mycallToolsBar.timerTextView.setText( UtcTimer.getTimeStr(aLong) );
             }
         });
         //显示发射频率
@@ -323,56 +322,22 @@ public class MyCallingFragment extends Fragment {
             @SuppressLint("DefaultLocale")
             @Override
             public void onChanged(Float aFloat) {
-                binding.baseFrequencyTextView.setText(String.format(
+                binding.mycallToolsBar.baseFrequencyTextView.setText(String.format(
                         GeneralVariables.getStringFromResource(R.string.sound_frequency_is), aFloat));
             }
         });
 
 	
-        //观察发射状态按钮的变化
-        Observer<Boolean> transmittingObserver = new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                if (mainViewModel.ft8TransmitSignal.isTransmitting()) {
-					if( (!GeneralVariables.btListen)){ // 發射中紅色
-						binding.setTransmitImageButton.setImageResource(R.drawable.ic_baseline_send_red_48);
-					}
-					else {                             // 發射中藍色
-						binding.setTransmitImageButton.setImageResource(R.drawable.ic_baseline_sending_ble_48);
-					}
-                    binding.setTransmitImageButton.setAnimation(AnimationUtils.loadAnimation(getContext(), R.anim.view_blink));
-                } else {
-                    //录音对象也要处于启动状态才可以有发射的状态
-                    if (mainViewModel.ft8TransmitSignal.isActivated() && mainViewModel.hamRecorder.isRunning()) {
-						if( (!GeneralVariables.btListen)){ 
-						                              // 可發射紅色
-							binding.setTransmitImageButton.setImageResource(R.drawable.ic_baseline_send_red_48);
-						}
-						else{                         // 可發射藍色
-							binding.setTransmitImageButton.setImageResource(R.drawable.ic_baseline_send_white_ble_48);
-						}
-                    } else { // 不可發射紅色
-						if( (!GeneralVariables.btListen)){
-							binding.setTransmitImageButton.setImageResource(R.drawable.ic_baseline_cancel_schedule_send_off_red);
-						}
-						else{ // 不可發射藍色
-							binding.setTransmitImageButton.setImageResource(R.drawable.ic_baseline_cancel_schedule_send_off_ble);
-						}
-                    }
-                    binding.setTransmitImageButton.setAnimation(null);
-                }
-
-                //暂停播放按键
-                if (mainViewModel.ft8TransmitSignal.isTransmitting()) {
-                    binding.pauseTransmittingImageButton.setImageResource(R.drawable.ic_baseline_pause_circle_outline_24);
-                    binding.pauseTransmittingImageButton.setVisibility(View.VISIBLE);
-                } else {
-                    binding.pauseTransmittingImageButton.setVisibility(View.GONE);
-                    binding.pauseTransmittingImageButton.setImageResource(R.drawable.ic_baseline_pause_disable_circle_outline_24);
-                }
+        Observer<Boolean> transmittingObserver = ignored -> {
+            boolean transmitting = mainViewModel.ft8TransmitSignal.isTransmitting();
+            boolean armed = mainViewModel.ft8TransmitSignal.isActivated();
+            int label = R.string.calling_enable_tx;
+            if (armed) {
+                label = transmitting ? R.string.calling_stop_tx : R.string.calling_disable_tx;
             }
+            binding.mycallToolsBar.setTransmitImageButton.setText(label);
+            binding.pauseTransmittingImageButton.setVisibility(transmitting ? View.VISIBLE : View.GONE);
         };
-        //显示发射状态
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), transmittingObserver);
         mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(getViewLifecycleOwner(), transmittingObserver);
 
@@ -508,7 +473,7 @@ public class MyCallingFragment extends Fragment {
 						callsign + " " + toModifier);
 
 			// 更新到 UI
-			binding.toCallsignTextView.setText(callsignText);
+			binding.mycallToolsBar.toCallsignTextView.setText(callsignText);
 
 			GeneralVariables.targetCallsign=callsign;
             }
@@ -519,8 +484,8 @@ public class MyCallingFragment extends Fragment {
             @SuppressLint("DefaultLocale")
             @Override
             public void onChanged(Integer sequential) {
-                binding.transmittingSequentialTextView.setText(
-                        String.format((GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) + GeneralVariables.getStringFromResource(R.string.transmission_sequence)
+                binding.mycallToolsBar.transmittingSequentialTextView.setText(
+                        String.format((GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) + GeneralVariables.getStringFromResource(R.string.transmission_sequence)
                                 , sequential ,UtcTimer.getNowSequential()  ));
 								
 								
@@ -531,9 +496,9 @@ public class MyCallingFragment extends Fragment {
         GeneralVariables.mutableSwr.observe(getViewLifecycleOwner(), new Observer<Float>() {
             @Override
             public void onChanged(Float Swr) {
-				if(binding.transmittingSwrTextView!=null)
+				if(binding.mycallToolsBar.transmittingSwrTextView!=null)
 					if(Swr>=0.2f){
-						binding.transmittingSwrTextView.setText(
+						binding.mycallToolsBar.transmittingSwrTextView.setText(
 						String.format("SWR:%.1f"
 									, Swr) ) ;
 					}
@@ -541,11 +506,11 @@ public class MyCallingFragment extends Fragment {
             }
         });
 		
-		binding.transmittingSwrTextView.setText("<SWR>");
+		binding.mycallToolsBar.transmittingSwrTextView.setText("<SWR>");
 
 
         //開始發射按鈕
-        binding.setTransmitImageButton.setOnClickListener(new View.OnClickListener() {
+        binding.mycallToolsBar.setTransmitImageButton.setOnClickListener(new View.OnClickListener() {
             //@RequiresApi(api = Build.VERSION_CODES.N)
             @Override
             public void onClick(View view) {
@@ -609,7 +574,7 @@ public class MyCallingFragment extends Fragment {
         });
 
         //清除传输消息列表
-        binding.clearMycallListImageButton.setOnClickListener(new View.OnClickListener() {
+        binding.mycallToolsBar.clearMycallListImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 mainViewModel.clearTransmittingMessage();
@@ -620,7 +585,7 @@ public class MyCallingFragment extends Fragment {
 		
 		
 		// 編輯呼叫對手
-        binding.editToCallsignButton.setOnClickListener(new View.OnClickListener() {
+        binding.mycallToolsBar.editToCallsignButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 
@@ -642,14 +607,14 @@ public class MyCallingFragment extends Fragment {
 					// 關閉發射
 					mainViewModel.ft8TransmitSignal.setActivated(false);
 					
-                    binding.toCallsignTextView.setText(newCallsign.toUpperCase() );
+                    binding.mycallToolsBar.toCallsignTextView.setText(newCallsign.toUpperCase() );
 					mainViewModel.ft8TransmitSignal.callToCallSign(newCallsign.toUpperCase(),0,false,-31,GeneralVariables.getBaseFrequency() ); // Next Seq
 					GeneralVariables.forceOnce=true;
 					mainViewModel.ft8TransmitSignal.transmitNow();
                     // TODO: 這裡也可以更新到 ViewModel 或傳給後端
 					// ✅ 若目前還未啟動發射，就主動觸發發射按鈕
 					if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-						binding.setTransmitImageButton.performClick();  // 模擬按下「發射」按鈕
+						binding.mycallToolsBar.setTransmitImageButton.performClick();  // 模擬按下「發射」按鈕
 					}
 					
 					
@@ -663,9 +628,8 @@ public class MyCallingFragment extends Fragment {
         });
 		
 
-        android.widget.ToggleButton autoFollow = binding.getRoot().findViewById(R.id.callingAutoFollowToggle);
-        autoFollow.setChecked(GeneralVariables.autoFollowCQ);
-        autoFollow.setOnCheckedChangeListener((button, checked) -> {
+        binding.callingAutoFollowToggle.setChecked(GeneralVariables.autoFollowCQ);
+        binding.callingAutoFollowToggle.setOnCheckedChangeListener((button, checked) -> {
             GeneralVariables.autoFollowCQ = checked;
             mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", checked ? "1" : "0", null);
         });
@@ -757,7 +721,7 @@ public class MyCallingFragment extends Fragment {
             }
         });
 
-        binding.mycallToolsBar.setOnClickListener(new View.OnClickListener() { //上方工具列
+        binding.mycallToolsBar.getRoot().setOnClickListener(new View.OnClickListener() { //上方工具列
             @Override
             public void onClick(View view) {
                 GeneralVariables.simpleCallItemMode=!GeneralVariables.simpleCallItemMode;
@@ -778,8 +742,8 @@ public class MyCallingFragment extends Fragment {
 		// ✅ 加在這裡觸發一次（即使數值沒變）顯示次數
 		mainViewModel.mutableTransmitMessagesCount.setValue(0);
 		// 畫一下畫面
-		binding.transmittingSequentialTextView.setText(
-                        (GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) ) ;
+		binding.mycallToolsBar.transmittingSequentialTextView.setText(
+                        (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) ) ;
 		
 		
 		
@@ -850,7 +814,6 @@ public class MyCallingFragment extends Fragment {
                 }
                 if (direction == ItemTouchHelper.END) {//向右滑删除 Slide Right to delete
                     transmitCallListAdapter.deleteMessage(viewHolder.getAdapterPosition());
-                    transmitCallListAdapter.notifyItemRemoved(viewHolder.getAdapterPosition());
                 }
             }
 
@@ -859,8 +822,8 @@ public class MyCallingFragment extends Fragment {
             public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY, int actionState, boolean isCurrentlyActive) {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
                 //制作呼叫背景的图标显示
-                Drawable callIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.ic_baseline_send_red_48);
-                Drawable delIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.log_item_delete_icon);
+                Drawable callIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.lucide_send_alert);
+                Drawable delIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.lucide_trash_2);
                 Drawable background = new ColorDrawable(Color.LTGRAY);
                 Ft8Message message = transmitCallListAdapter.getMessageByViewHolder(viewHolder);
                 if (message == null) {

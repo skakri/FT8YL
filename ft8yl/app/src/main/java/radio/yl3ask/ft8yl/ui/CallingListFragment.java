@@ -136,7 +136,7 @@ public class CallingListFragment extends Fragment {
         initRecyclerViewAction();
 
         //监听按钮
-        binding.timerImageButton.setOnClickListener(new View.OnClickListener() {
+        binding.callingListToolsBar.timerImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 if (mainViewModel.hamRecorder.isRunning()) {
@@ -148,7 +148,7 @@ public class CallingListFragment extends Fragment {
             }
         });
         //清除按钮
-        binding.clearCallingListImageButton.setOnClickListener(new View.OnClickListener() {
+        binding.callingListToolsBar.clearCallingListImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 mainViewModel.clearFt8MessageList();
@@ -190,41 +190,15 @@ public class CallingListFragment extends Fragment {
             }
         });
 		*/
-		mainViewModel.mutableFt8MessageList.observe(getViewLifecycleOwner(), new Observer<ArrayList<Ft8Message>>() {
-			@Override
-			public void onChanged(ArrayList<Ft8Message> messages) {
-				// 建立 messages 的副本，避免原始 list 在背景被修改導致 crash
-				ArrayList<Ft8Message> safeCopy = new ArrayList<>(messages);
+        mainViewModel.mutableFt8MessageList.observe(getViewLifecycleOwner(), messages -> refreshDecodeRows());
+        mainViewModel.getEarlyFt8RowsChanged().observe(getViewLifecycleOwner(), changed -> refreshDecodeRows());
 
-				// 如果資料有變化才更新畫面
-				if (!safeCopy.equals(previousMessageList)) {
-					previousMessageList.clear();
-					previousMessageList.addAll(safeCopy); // 用副本取代原本 list，避免異常
-					callingListAdapter.notifyDataSetChanged();
-				}
-
-				// 自動捲動到底部
-				if (callListRecyclerView.computeVerticalScrollRange()
-						- callListRecyclerView.computeVerticalScrollExtent()
-						- callListRecyclerView.computeVerticalScrollOffset() < 500) {
-					callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
-				}
-
-				Log.d(TAG, "!!!!----!!!ft8Messages size: " + safeCopy.size());
-			}
-		});
-		
-		
-		
-		
-		
-		
         //观察UTC时间
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
-                //binding.timerTextView.setText( (GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) + UtcTimer.getTimeStr(aLong));
-				binding.timerTextView.setText(  UtcTimer.getTimeStr(aLong));
+                //binding.callingListToolsBar.timerTextView.setText( (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) + UtcTimer.getTimeStr(aLong));
+				binding.callingListToolsBar.timerTextView.setText(  UtcTimer.getTimeStr(aLong));
             }
         });
 
@@ -233,7 +207,7 @@ public class CallingListFragment extends Fragment {
             @SuppressLint("DefaultLocale")
             @Override
             public void onChanged(Float aFloat) {
-                binding.timeOffsetTextView.setText(String.format(
+                binding.callingListToolsBar.timeOffsetTextView.setText(String.format(
                         getString(R.string.average_offset_seconds), aFloat));
             }
         });
@@ -242,7 +216,7 @@ public class CallingListFragment extends Fragment {
         GeneralVariables.mutableMyMaidenheadGrid.observe(getViewLifecycleOwner(), new Observer<String>() {
             @Override
             public void onChanged(String s) {
-                binding.maidenheadTextView.setText(String.format(
+                binding.callingListToolsBar.maidenheadTextView.setText(String.format(
                         getString(R.string.my_grid), s));
             }
         });
@@ -252,7 +226,7 @@ public class CallingListFragment extends Fragment {
             @Override
             public void onChanged(Boolean aBoolean) {
                 if (aBoolean) {
-                    binding.isDecodingTextView.setText(getString(R.string.decoding));
+                    binding.callingListToolsBar.isDecodingTextView.setText(getString(R.string.decoding));
                 }
             }
         });
@@ -265,9 +239,9 @@ public class CallingListFragment extends Fragment {
 					public void onChanged(Long timeMs) {
 						if (timeMs == null) return;
 
-						binding.isDecodingTextView.setText(
+						binding.callingListToolsBar.isDecodingTextView.setText(
 								String.format(
-										(GeneralVariables.isFT4 ? "4️⃣ " : "8️⃣ ")
+										(GeneralVariables.isFT4 ? "FT4 " : "FT8 ")
 												+ getString(R.string.decoding_takes_milliseconds),
 										timeMs
 								)
@@ -284,8 +258,8 @@ public class CallingListFragment extends Fragment {
             @SuppressLint("DefaultLocale")
             @Override
             public void onChanged(Long aLong) {
-                binding.isDecodingTextView.setText(String.format(
-                        (GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) + getString(R.string.decoding_takes_milliseconds), aLong));
+                binding.callingListToolsBar.isDecodingTextView.setText(String.format(
+                        (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) + getString(R.string.decoding_takes_milliseconds), aLong));
             }
         });*/
 
@@ -294,12 +268,12 @@ public class CallingListFragment extends Fragment {
             @Override
             public void onChanged(Boolean aBoolean) {
                 if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
-                    binding.timerImageButton.setImageResource(R.drawable.ic_digibrig_audio_36);
-                    binding.timerImageButton.setContentDescription(getString(R.string.digibrig_audio_toggle));
+                    binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_radio);
+                    binding.callingListToolsBar.timerImageButton.setContentDescription(getString(R.string.digibrig_audio_toggle));
                     if (Boolean.TRUE.equals(aBoolean)) {
-                        binding.timerImageButton.setAnimation(AnimationUtils.loadAnimation(getContext(), R.anim.view_blink));
+                        binding.callingListToolsBar.timerImageButton.setAnimation(AnimationUtils.loadAnimation(getContext(), R.anim.view_blink));
                     } else {
-                        binding.timerImageButton.setAnimation(null);
+                        binding.callingListToolsBar.timerImageButton.setAnimation(null);
                     }
                     return;
                 }
@@ -310,7 +284,7 @@ public class CallingListFragment extends Fragment {
 					if ( (GeneralVariables.controlMode == ControlMode.CAT) &&  
 					     (GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) ){
 						if( (GeneralVariables.btListen) /*|| (mainViewModel.isBTConnected())*/ ){
-							binding.timerImageButton.setImageResource(R.drawable.ic_baseline_mic_ble_48);
+							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_bluetooth);
 						}
 						else
 						{
@@ -320,7 +294,7 @@ public class CallingListFragment extends Fragment {
 							
 							mainViewModel.connectBluetoothRig(requireContext().getApplicationContext(), GeneralVariables.btName);
 							
-							binding.timerImageButton.setImageResource(R.drawable.ic_baseline_mic_red_48);
+							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_alert);
 						}
 					}
 					else
@@ -328,23 +302,23 @@ public class CallingListFragment extends Fragment {
 						//if (GeneralVariables.btListen) BV6LC 在錄音時如果非藍芽
 						//  mainViewModel.setBlueToothOff(); BV6LC
 					  
-						binding.timerImageButton.setImageResource(R.drawable.ic_baseline_mic_red_48);
+						binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_alert);
 					}
-                    binding.timerImageButton.setAnimation(AnimationUtils.loadAnimation(getContext()
+                    binding.callingListToolsBar.timerImageButton.setAnimation(AnimationUtils.loadAnimation(getContext()
                             , R.anim.view_blink));
                 } else {
                     if (mainViewModel.hamRecorder.isRunning()) {
-                        binding.timerImageButton.setImageResource(R.drawable.ic_baseline_mic_48);
+                        binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic);
                     } else {
-                        binding.timerImageButton.setImageResource(R.drawable.ic_baseline_mic_off_48);
+                        binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_off);
                     }
-                    binding.timerImageButton.setAnimation(null);
+                    binding.callingListToolsBar.timerImageButton.setAnimation(null);
                 }
             }
         });
 
         //切换精简模式和标准模式
-        binding.callingListToolsBar.setOnClickListener(new View.OnClickListener() {
+        binding.callingListToolsBar.getRoot().setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 GeneralVariables.simpleCallItemMode=!GeneralVariables.simpleCallItemMode;
@@ -360,8 +334,8 @@ public class CallingListFragment extends Fragment {
         });
 		
 		// 更新畫面
-		binding.isDecodingTextView.setText(
-                        (GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) );
+		binding.callingListToolsBar.isDecodingTextView.setText(
+                        (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) );
 		
 
         return binding.getRoot();
@@ -422,9 +396,30 @@ public class CallingListFragment extends Fragment {
     /**
      * 设置列表滑动动作
      */
+    private void refreshDecodeRows() {
+        ArrayList<Ft8Message> rows = mainViewModel.getDecodeDisplayMessages();
+        if (rows.equals(previousMessageList)) return;
+        previousMessageList.clear();
+        previousMessageList.addAll(rows);
+        callingListAdapter.notifyDataSetChanged();
+
+        if (!rows.isEmpty() && callListRecyclerView.computeVerticalScrollRange()
+                - callListRecyclerView.computeVerticalScrollExtent()
+                - callListRecyclerView.computeVerticalScrollOffset() < 500) {
+            callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
+        }
+    }
+
     private void initRecyclerViewAction() {
         itemTouchHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(ItemTouchHelper.ANIMATION_TYPE_DRAG
                 , ItemTouchHelper.START | ItemTouchHelper.END) {
+            @Override
+            public int getSwipeDirs(@NonNull RecyclerView recyclerView,
+                                    @NonNull RecyclerView.ViewHolder viewHolder) {
+                Ft8Message row = callingListAdapter.getMessageByViewHolder(viewHolder);
+                return row != null && !row.isEarlyDecode ? super.getSwipeDirs(recyclerView, viewHolder) : 0;
+            }
+
             @Override
             public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder
                     , @NonNull RecyclerView.ViewHolder target) {
@@ -435,6 +430,12 @@ public class CallingListFragment extends Fragment {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                Ft8Message row = callingListAdapter.getMessageByViewHolder(viewHolder);
+                if (row == null || row.isEarlyDecode) {
+                    int position = viewHolder.getBindingAdapterPosition();
+                    if (position != RecyclerView.NO_POSITION) callingListAdapter.notifyItemChanged(position);
+                    return;
+                }
                 if (direction == ItemTouchHelper.START) {//呼叫
                     Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
                     if (message != null) {
@@ -458,7 +459,6 @@ public class CallingListFragment extends Fragment {
                 }
                 if (direction == ItemTouchHelper.END) {//删除
                     callingListAdapter.deleteMessage(viewHolder.getAdapterPosition());
-                    callingListAdapter.notifyItemRemoved(viewHolder.getAdapterPosition());
                 }
 
 
@@ -471,12 +471,12 @@ public class CallingListFragment extends Fragment {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
                 //制作呼叫背景的图标显示
                 //final Drawable callIcon = ContextCompat.getDrawable(requireActivity()
-                //        , R.drawable.ic_baseline_send_red_48);
+                //        , R.drawable.lucide_send_alert);
                 //final Drawable delIcon = ContextCompat.getDrawable(requireActivity()
-                //        , R.drawable.log_item_delete_icon);
+                //        , R.drawable.lucide_trash_2);
 					
-				final Drawable callIcon = ContextCompat.getDrawable(requireContext(), R.drawable.ic_baseline_send_red_48);
-				final Drawable delIcon = ContextCompat.getDrawable(requireContext(), R.drawable.log_item_delete_icon);
+				final Drawable callIcon = ContextCompat.getDrawable(requireContext(), R.drawable.lucide_send_alert);
+				final Drawable delIcon = ContextCompat.getDrawable(requireContext(), R.drawable.lucide_trash_2);
 						
 						
                 final Drawable background = new ColorDrawable(Color.LTGRAY);
@@ -744,7 +744,7 @@ public class CallingListFragment extends Fragment {
 		requireActivity().unregisterForContextMenu(callListRecyclerView);
 		callListRecyclerView = null;
 		previousMessageList.clear();
-		binding.timerImageButton.clearAnimation();
+		binding.callingListToolsBar.timerImageButton.clearAnimation();
 		
 		
 
@@ -754,9 +754,9 @@ public class CallingListFragment extends Fragment {
 			callingListAdapter = null;
 		}
 		
-		binding.timerImageButton.setOnClickListener(null);
-		binding.clearCallingListImageButton.setOnClickListener(null);
-		binding.callingListToolsBar.setOnClickListener(null);
+		binding.callingListToolsBar.timerImageButton.setOnClickListener(null);
+		binding.callingListToolsBar.clearCallingListImageButton.setOnClickListener(null);
+		binding.callingListToolsBar.getRoot().setOnClickListener(null);
 				
 
 		if (binding != null && binding.spectrumView != null) {

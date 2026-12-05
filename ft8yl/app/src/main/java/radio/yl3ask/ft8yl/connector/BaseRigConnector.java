@@ -1,16 +1,15 @@
 package radio.yl3ask.ft8yl.connector;
-/**
- * 用于连接电台的基础类，蓝牙、USB线、FLEX网络、ICOM网络都是继承于此
- *
- * @author BG7YOZ
- * @date 2023-03-20
- */
 
 import radio.yl3ask.ft8yl.rigs.OnConnectReceiveData;
 import radio.yl3ask.ft8yl.rigs.OnRigStateChanged;
 import java.io.IOException;
 
 
+/**
+ * Base connection for radio control transports.
+ *
+ * @author BG7YOZ
+ */
 public class BaseRigConnector {
     /** Write CAT bytes with explicit failure reporting for a Hamlib session. */
     public void writeCat(byte[] data) throws IOException {

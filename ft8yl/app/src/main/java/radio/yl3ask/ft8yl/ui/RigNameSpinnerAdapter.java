@@ -62,10 +62,10 @@ public class RigNameSpinnerAdapter extends BaseAdapter {
             }
             ImageView imageView=view.findViewById(R.id.rigLogoImageView);
             if (rigNameList.getRigNameInfo(i).toUpperCase().contains("GUOHE")){
-                imageView.setImageDrawable(mContext.getDrawable(R.drawable.guohe_logo));
+                imageView.setImageDrawable(mContext.getDrawable(R.drawable.lucide_radio_receiver));
                 imageView.setVisibility(View.VISIBLE);
             }else if (rigNameList.getRigNameInfo(i).toUpperCase().contains("XIEGU")){
-                imageView.setImageDrawable(mContext.getDrawable(R.drawable.xiegulogo));
+                imageView.setImageDrawable(mContext.getDrawable(R.drawable.lucide_radio_receiver));
                 imageView.setVisibility(View.VISIBLE);
             }else  {
                 imageView.setVisibility(View.GONE);

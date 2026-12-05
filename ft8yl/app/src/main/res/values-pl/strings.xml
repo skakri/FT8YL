@@ -446,7 +446,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
 
 %s"</string>
     <string name="message">Wiadomość</string>
-    <string name="message_count">(✅%1$d QSO 💬%2$d Msg)</string>
+    <string name="message_count">%1$d QSO, %2$d Msg</string>
     <string name="message_count_count">Messages(%1$d/%2$d)</string>
     <string name="message_list_simple_mode">Simple List Mode</string>
     <string name="message_list_standard_mode">Standard List Mode</string>
@@ -674,7 +674,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="using_network_time_sync">Using network time for synchronization.</string>
     <string name="utc_time_sync_delay_faster">Synced. Local clock is %d milliseconds ahead</string>
     <string name="utc_time_sync_delay_slow">Synced . Local clock is %d milliseconds behind</string>
-    <string name="version_info">"FT8TW Ver %1$s
+    <string name="version_info">"FT8YL Ver %1$s
 BV6LC
 %2$s"</string>
     <string name="view_style">Tryb widoku</string>

@@ -6,13 +6,13 @@ import java.io.IOException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Digibrig CAT and PCM transport. Audio still needs playout and sample-rate conversion. */
 public final class DigibrigConnector extends BaseRigConnector {
     private static final String TAG = "Digibrig";
+    private static final long CAT_RX_SETTLE_MILLIS = 100;
     public interface AudioListener {
         /** One 10 ms block of 12 kHz mono float audio for the FT8 decoder. */
         void onAudioFrame(float[] pcm);
@@ -28,7 +28,9 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final PreparedTransmitCache preparedCache = new PreparedTransmitCache();
     private final Object preparationLock = new Object();
     private final Object prestageLock = new Object();
-    private final ExecutorService prestageExecutor = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService prestageExecutor = Executors.newSingleThreadScheduledExecutor();
+    private long settlingSession;
+    private long prestageAfterMillis;
     private static final class PrestageRequest {
         final long session, receiveHz;
         final int audioHz;
@@ -189,11 +191,16 @@ public final class DigibrigConnector extends BaseRigConnector {
             pendingPrestage = new PrestageRequest(session, receiveHz, audioHz);
             if (drainingPrestage) return;
             drainingPrestage = true;
-            try { prestageExecutor.execute(this::drainPrestage); }
-            catch (RejectedExecutionException ignored) {
-                pendingPrestage = null;
-                drainingPrestage = false;
-            }
+            schedulePrestage(0);
+        }
+    }
+
+    // Called with prestageLock held.
+    private void schedulePrestage(long delayMillis) {
+        try { prestageExecutor.schedule(this::drainPrestage, delayMillis, TimeUnit.MILLISECONDS); }
+        catch (RejectedExecutionException ignored) {
+            pendingPrestage = null;
+            drainingPrestage = false;
         }
     }
 
@@ -202,6 +209,13 @@ public final class DigibrigConnector extends BaseRigConnector {
             PrestageRequest request;
             synchronized (prestageLock) {
                 request = pendingPrestage;
+                if (request != null && settlingSession == request.session) {
+                    long delay = prestageAfterMillis - android.os.SystemClock.elapsedRealtime();
+                    if (delay > 0) {
+                        schedulePrestage(delay);
+                        return;
+                    }
+                }
                 pendingPrestage = null;
                 runningPrestage = request;
                 if (request == null) { drainingPrestage = false; return; }
@@ -327,7 +341,14 @@ public final class DigibrigConnector extends BaseRigConnector {
                         if (!active.get() || handle != session) throw new IOException("Digibrig disconnected");
                         DigibrigNative.sendAudio(session, pcm);
                     }
-                    @Override public void unkey() throws IOException { cat.releasePtt(); }
+                    @Override public void unkey() throws IOException {
+                        cat.releasePtt();
+                        // The router acknowledges the serial write. Give the rig time to return to RX before CAT prestaging.
+                        synchronized (prestageLock) {
+                            settlingSession = session;
+                            prestageAfterMillis = android.os.SystemClock.elapsedRealtime() + CAT_RX_SETTLE_MILLIS;
+                        }
+                    }
                 }, (frames, wake, convert, send) -> android.util.Log.i("Digibrig",
                         "TX timing frames=" + frames + " max_wake_ms=" + wake / 1_000_000.0
                                 + " max_convert_ms=" + convert / 1_000_000.0

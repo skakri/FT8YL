@@ -610,7 +610,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         floatView.setButtonBackgroundResourceId(R.drawable.float_button_style);
 
         transButton = floatView.addButton(R.id.grid_tracker_trans, "grid_tracker_trans"
-                , R.drawable.ic_baseline_cancel_schedule_send_off
+                , R.drawable.lucide_circle_stop
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -629,7 +629,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
         //动态添加按钮，建议使用静态的ID，静态ID在VALUES/FLOAT_BUTTON_IDS.XML中设置
 
-        floatView.addButton(R.id.float_freq, "float_freq", R.drawable.ic_baseline_freq_24
+        floatView.addButton(R.id.float_freq, "float_freq", R.drawable.lucide_sliders_horizontal
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -637,7 +637,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     }
                 });
 
-        floatView.addButton(R.id.set_volume, "set_volume", R.drawable.ic_baseline_volume_up_24
+        floatView.addButton(R.id.set_volume, "set_volume", R.drawable.lucide_volume_2
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -645,7 +645,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     }
                 });
 		floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config"
-                , R.drawable.ic_baseline_tracker_settings_24
+                , R.drawable.lucide_settings
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -672,14 +672,14 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 }
 
                 if (mainViewModel.ft8TransmitSignal.isTransmitting()) {
-                    transButton.setImageResource(R.drawable.ic_baseline_send_red_48);
+                    transButton.setImageResource(R.drawable.lucide_send_alert);
                     transButton.setAnimation(AnimationUtils.loadAnimation(getBaseContext(), R.anim.view_blink));
                 } else {
                     //录音对象也要处于启动状态才可以有发射的状态
                     if (mainViewModel.ft8TransmitSignal.isActivated() && mainViewModel.hamRecorder.isRunning()) {
-                        transButton.setImageResource(R.drawable.ic_baseline_send_white_48);
+                        transButton.setImageResource(R.drawable.lucide_send);
                     } else {
-                        transButton.setImageResource(R.drawable.ic_baseline_cancel_schedule_send_off);
+                        transButton.setImageResource(R.drawable.lucide_circle_stop);
                     }
                     transButton.setAnimation(null);
                 }
@@ -829,8 +829,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
                 Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
                 //制作呼叫背景的图标显示
-                final Drawable callIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.ic_baseline_send_red_48);
-                final Drawable delIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.log_item_delete_icon);
+                final Drawable callIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.lucide_send_alert);
+                final Drawable delIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.lucide_trash_2);
                 final Drawable background = new ColorDrawable(Color.LTGRAY);
 
                 if (message == null) {

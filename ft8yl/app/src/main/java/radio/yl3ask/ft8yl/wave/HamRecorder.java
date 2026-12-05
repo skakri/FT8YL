@@ -178,12 +178,6 @@ public class HamRecorder {
     }
 
     /**
-     * 获取监听器的列表
-     * @return 监听器列表
-     */
-
-
-    /**
      * 停止录音。当录音停止后，监听列表中的监听器全部删除。
      */
     public void stopRecord() {
@@ -207,9 +201,15 @@ public class HamRecorder {
      */
     public synchronized VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove, OnGetVoiceDataDone getVoiceDataDone) {
 		Log.d(TAG, "---------------------getVoiceData() 被呼叫, afterDoneRemove=" + afterDoneRemove);
+        return getVoiceData(duration, afterDoneRemove, 0, null, getVoiceDataDone);
+    }
+
+    /** Capture once, optionally emitting a zero-padded snapshot at a checkpoint. */
+    public synchronized VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove,
+            int checkpointMs, OnGetVoiceDataDone onCheckpoint, OnGetVoiceDataDone onDone) {
         if (isRunning) {
-            VoiceDataMonitor dataMonitor = new VoiceDataMonitor(duration, this
-                    , afterDoneRemove, getVoiceDataDone);
+            VoiceDataMonitor dataMonitor = new VoiceDataMonitor(duration, this,
+                    afterDoneRemove, checkpointMs, onCheckpoint, onDone);
             dataMonitor.voiceDataMonitor = dataMonitor;//用于监听器删除自己用。
             voiceDataMonitorList.add(dataMonitor);
             doDataMonitorChanged();
@@ -226,7 +226,7 @@ public class HamRecorder {
      * 一次性的，就是监听达到指定时长后，就不继续监听了，录音实例会把该监听删除。
      * 循环往复，就是监听到指定时长后，复位，继续重新监听。此模式方便形成波表数据。
      */
-    static class VoiceDataMonitor {
+    public static class VoiceDataMonitor {
         private final String TAG = "GetVoiceData";
         private final float[] voiceData;//录音数据。大小由时长、采样率、采样位决定的。
         private int dataCount;//计数器，当前数据的获取量
@@ -247,8 +247,8 @@ public class HamRecorder {
          * @param afterDoneRemove    当达到录音的时长后，是否移除本监听实例，true：移除，false：不移除，循环监听
          * @param onGetVoiceDataDone 达到录音的时长后，触发此回调。为了防止占用太多录音的时间，此回调在另一个线程。
          */
-        public VoiceDataMonitor(int duration, HamRecorder hamRecorder, boolean afterDoneRemove
-                , OnGetVoiceDataDone onGetVoiceDataDone) {
+        public VoiceDataMonitor(int duration, HamRecorder hamRecorder, boolean afterDoneRemove,
+                int checkpointMs, OnGetVoiceDataDone onCheckpoint, OnGetVoiceDataDone onGetVoiceDataDone) {
             //时长，毫秒
             //宿主对象，方便用词对象调用删除数据获取动作列表中的本实例
 
@@ -257,16 +257,25 @@ public class HamRecorder {
             //因为是16Bit采样，所以byte*2。
             //voiceData = new byte[duration * HamRecorder.sampleRateInHz * 2 / 1000];
             voiceData = new float[duration * HamRecorder.sampleRateInHz  / 1000];
+            int checkpointSamples = checkpointMs * HamRecorder.sampleRateInHz / 1000;
 
             //当有录音数据时触发的回调函数。
             onHamRecord = new OnHamRecord() {
                 @Override
                 public void OnReceiveData(float[] data, int size) {
+                    int previousCount = dataCount;
                     int remainingSize = size+dataCount-voiceData.length;//如果大于0,就是剩余的数据量，
 
                     for (int i = 0; (i < size) && (dataCount < voiceData.length); i++) {
                             voiceData[dataCount] = data[i];//把录音缓冲区的数据搬运到本监听器中来
                             dataCount++;
+                    }
+
+                    if (onCheckpoint != null && previousCount < checkpointSamples
+                            && dataCount >= checkpointSamples && dataCount < voiceData.length) {
+                        float[] snapshot = new float[voiceData.length];
+                        System.arraycopy(voiceData, 0, snapshot, 0, checkpointSamples);
+                        onCheckpoint.onGetDone(snapshot);
                     }
 
                     if (dataCount >= (voiceData.length)) {//当数据量达到所需要的。发起回调。

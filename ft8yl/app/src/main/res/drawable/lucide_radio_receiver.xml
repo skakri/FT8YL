@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide radio-receiver, v1.88.0. See assets/third-party/lucide/LICENSE. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5 16v2"
+        android:strokeColor="@color/ui_icon"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M19 16v2"
+        android:strokeColor="@color/ui_icon"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M4,8 H20 A2,2 0 0,1 22,10 V14 A2,2 0 0,1 20,16 H4 A2,2 0 0,1 2,14 V10 A2,2 0 0,1 4,8 Z"
+        android:strokeColor="@color/ui_icon"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M18 12h.01"
+        android:strokeColor="@color/ui_icon"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

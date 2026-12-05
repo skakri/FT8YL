@@ -3090,7 +3090,7 @@
     <style name="CardView.Light" parent="@style/CardView">
         <item name="cardBackgroundColor">@color/cardview_light_background</item>
     </style>
-    <style name="HelpDialog" parent="@android:style/Theme.Dialog">
+    <style name="HelpDialog" parent="@style/Theme.MaterialComponents.DayNight.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowFrame">@null</item>
         <item name="android:windowNoTitle">true</item>
@@ -3545,7 +3545,7 @@
         <item name="cornerSizeBottomLeft">@dimen/mtrl_textinput_box_corner_radius_small</item>
         <item name="cornerSizeBottomRight">@dimen/mtrl_textinput_box_corner_radius_small</item>
     </style>
-    <style name="ShareProgressDialog" parent="@android:style/Theme.Material.Dialog">
+    <style name="ShareProgressDialog" parent="@style/HelpDialog">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowFrame">@null</item>
         <item name="android:windowNoTitle">true</item>
@@ -4102,14 +4102,6 @@
     <style name="Theme.Design.NoActionBar" parent="@style/Theme.Design">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
-    </style>
-    <style name="Theme.Ft8CN" parent="@style/Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="colorOnPrimary">@color/md_theme_light_onPrimary</item>
-        <item name="colorOnSecondary">@color/black</item>
-        <item name="colorPrimary">@color/md_theme_light_primary</item>
-        <item name="colorSecondary">@color/teal_200</item>
     </style>
     <style name="Theme.Material3.Dark" parent="@style/Base.Theme.Material3.Dark" />
     <style name="Theme.Material3.Dark.BottomSheetDialog" parent="@style/Base.Theme.Material3.Dark.BottomSheetDialog" />
@@ -6090,7 +6082,7 @@
         <item name="android:paddingEnd">0.0dp</item>
         <item name="contentInsetStartWithNavigation">0.0dp</item>
         <item name="maxButtonHeight">@dimen/m3_searchview_height</item>
-        <item name="navigationIcon">@drawable/ic_arrow_back_black_24</item>
+        <item name="navigationIcon">@drawable/lucide_arrow_left</item>
         <item name="navigationIconTint">?colorOnSurface</item>
     </style>
     <style name="Widget.Material3.SideSheet" parent="">
@@ -6974,8 +6966,8 @@
     <style name="Widget.MaterialComponents.TextView" parent="@style/Base.Widget.MaterialComponents.TextView" />
     <style name="Widget.MaterialComponents.TimePicker" parent="">
         <item name="backgroundTint">?colorSurface</item>
-        <item name="clockIcon">@drawable/ic_clock_black_24dp</item>
-        <item name="keyboardIcon">@drawable/ic_keyboard_black_24dp</item>
+        <item name="clockIcon">@drawable/lucide_clock</item>
+        <item name="keyboardIcon">@drawable/lucide_keyboard</item>
         <item name="shapeAppearance">?shapeAppearanceMediumComponent</item>
     </style>
     <style name="Widget.MaterialComponents.TimePicker.Button" parent="@style/Widget.MaterialComponents.Button.OutlinedButton">
