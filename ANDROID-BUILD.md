@@ -4,7 +4,7 @@ Run `./build-debug.sh` from the repository root. The debug APK is written to
 `ft8yl/app/build/outputs/apk/debug/app-debug.apk`. Alternatively, open `ft8yl`
 as a Gradle project in Android Studio.
 
-The verified environment used Java 21, Android SDK platform 35, Gradle 8.9,
+The current build uses Java 21, Android SDK platform 36, Gradle 8.9,
 Android Gradle Plugin 8.7.3, Rust with the `aarch64-linux-android` target,
 and Android NDK 27.1.12297006. Install the Rust target with
 `rustup target add aarch64-linux-android`. The script defaults to `~/Android/Sdk` and
@@ -45,11 +45,11 @@ repositories must be present at compatible revisions. Set `ANDROID_NDK_HOME` to 
 compatible NDK. Native libraries and APK entries are aligned to 16 KB; actual
 operation on a device using 16 KB memory pages still needs testing.
 
-The Digibrig receive path has been exercised on an Android phone with a G90:
-CAT connected, radio audio was received, and the user confirmed FT8 decoding.
-The phone's microphone was inactive while Digibrig was connected. Transmit is
-not yet implemented and is disabled for Digibrig. Other app features and
-radio configurations need separate validation.
+Digibrig CAT, FT8 receive and split transmit were verified on an Android phone
+with a G90. The app uses the router's audio, and the router's watchdog released
+CAT PTT after the app was killed mid-slot. Guarded CAT transmit requires a
+Hamlib backend that can issue a single replayable PTT release command. Other
+rig configurations need separate validation.
 
 ### Debug log history
 

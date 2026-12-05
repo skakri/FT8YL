@@ -356,7 +356,6 @@ public class FT8SignalListener {
                     do {
                         if (timeSec > FT8Common.DEEP_DECODE_TIMEOUT) break;//此处做超时检测，超过一定时间(7秒)，就不做减码操作了
                         //减去解码的信号
-                        // Remark by bv6lcReBuildSignal.subtractSignal(ft8Decoder, a91List);
 
                         //再做一次解码
                         msgs = runDecode(voiceData, utc, true);

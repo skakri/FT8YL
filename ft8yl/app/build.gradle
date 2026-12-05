@@ -18,7 +18,7 @@ dependencies {
  implementation 'androidx.navigation:navigation-ui:2.8.5'
  implementation 'com.google.android.gms:play-services-maps:19.0.0'
  implementation 'com.google.guava:guava:33.4.0-android'
- implementation files('src/libs/MPAndroidChartv_3.1.0.jar', 'src/libs/commons-net-3.6.jar', 'src/libs/nanohttpd-2.2.0.jar', 'src/libs/osmdroid-android-6.1.14.aar')
+ implementation files('src/libs/MPAndroidChartv_3.1.0.jar', 'src/libs/commons-net-3.6.jar', 'src/libs/osmdroid-android-6.1.14.aar')
 }
 
 // Build the matching ARM64 QUIC library before packaging the app.

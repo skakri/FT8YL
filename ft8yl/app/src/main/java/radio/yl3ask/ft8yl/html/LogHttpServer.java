@@ -40,7 +40,6 @@ import java.util.Objects;
 import java.util.Locale;
 
 import radio.yl3ask.ft8yl.LogExt;
-//import fi.iki.elonen.NanoHTTPD;
 import org.nanohttpd.protocols.http.IHTTPSession;
 import org.nanohttpd.protocols.http.NanoHTTPD;
 import org.nanohttpd.protocols.http.request.Method;
