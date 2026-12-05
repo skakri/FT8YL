@@ -1,9 +1,19 @@
 plugins { id 'com.android.application' }
 android {
- namespace 'radio.yl3ask.ft8yl'
- compileSdk 36
- defaultConfig { applicationId 'radio.yl3ask.ft8yl'; minSdk 28; targetSdk 35; versionCode 1; versionName 'dev'; buildConfigField 'String', 'apkBuildTime', '"local"' }
- buildFeatures { viewBinding true; buildConfig true }
+ namespace = 'radio.yl3ask.ft8yl'
+ compileSdk = 36
+ defaultConfig {
+     applicationId = 'radio.yl3ask.ft8yl'
+     minSdk = 28
+     targetSdk = 35
+     versionCode = 1
+     versionName = 'dev'
+     buildConfigField 'String', 'apkBuildTime', '"local"'
+ }
+ buildFeatures {
+     viewBinding = true
+     buildConfig = true
+ }
  sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs', 'build/generated/digibrig-jni', 'build/generated/hamlib-jni'] } }
 }
 dependencies {
@@ -36,5 +46,5 @@ tasks.register('stageHamlibNotices', Sync) {
     from(rootProject.file('../hamlib-android')) { include '*.patch' }
 }
 android.sourceSets.main.java.srcDir rootProject.file('../hamlib-android/java')
-android.sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/hamlib-assets')
+android.sourceSets.main.assets.srcDir file('build/generated/hamlib-assets')
 tasks.named('preBuild').configure { dependsOn 'buildDigibrigNative', 'buildHamlibNative', 'stageHamlibNotices' }

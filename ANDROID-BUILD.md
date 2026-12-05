@@ -4,12 +4,13 @@ Run `./build-debug.sh` from the repository root. The debug APK is written to
 `ft8yl/app/build/outputs/apk/debug/app-debug.apk`. Alternatively, open `ft8yl`
 as a Gradle project in Android Studio.
 
-The current build uses Java 21, Android SDK platform 36, Gradle 8.9,
-Android Gradle Plugin 8.7.3, Rust with the `aarch64-linux-android` target,
+The current build uses Android SDK platform 36, Gradle 9.9.3,
+Android Gradle Plugin 9.5.3, a JDK (21 or 25), Rust with the `aarch64-linux-android` target,
 and Android NDK 27.1.12297006. Install the Rust target with
 `rustup target add aarch64-linux-android`. The script defaults to `~/Android/Sdk` and
 `~/.cache/ft8yl-gradle`; set `ANDROID_HOME` and `FT8YL_GRADLE_HOME` to change
-those locations. Gradle and dependencies are downloaded on the first build.
+those locations. Set `JAVA_HOME` to use a JDK outside the system paths.
+Gradle and dependencies are downloaded on the first build.
 The debug app ID is `radio.yl3ask.ft8yl`, allowing installation alongside the
 official app; its debug signature and app data are separate.
 
