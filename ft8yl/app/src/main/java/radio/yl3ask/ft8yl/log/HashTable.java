@@ -39,7 +39,7 @@ public class HashTable implements Table {
 
     @Nullable
     @Override
-    public @org.checkerframework.checker.nullness.qual.Nullable Object get(@Nullable Object rowKey, @Nullable Object columnKey) {
+    public Object get(@Nullable Object rowKey, @Nullable Object columnKey) {
         return null;
     }
 
@@ -60,7 +60,7 @@ public class HashTable implements Table {
 
     @Nullable
     @Override
-    public @org.checkerframework.checker.nullness.qual.Nullable Object put(Object rowKey, Object columnKey, Object value) {
+    public Object put(Object rowKey, Object columnKey, Object value) {
         return null;
     }
 
@@ -71,7 +71,7 @@ public class HashTable implements Table {
 
     @Nullable
     @Override
-    public @org.checkerframework.checker.nullness.qual.Nullable Object remove(@Nullable Object rowKey, @Nullable Object columnKey) {
+    public Object remove(@Nullable Object rowKey, @Nullable Object columnKey) {
         return null;
     }
 

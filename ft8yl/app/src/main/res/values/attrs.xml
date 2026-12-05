@@ -1,19 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <attr name="badgeFixedEdge">
-        <enum name="start" value="0" />
-        <enum name="end" value="1" />
-    </attr>
     <attr name="behavior_draggableOnNestedScroll" format="boolean" />
     <attr name="buttonSizeChange" format="reference" />
     <attr name="centered" format="boolean" />
     <attr name="collapsedItemMinHeight" format="dimension" />
     <attr name="collapsedSubtitleTextAppearance" format="reference" />
     <attr name="collapsedSubtitleTextColor" format="color|reference" />
-    <attr name="collapsedTitleGravityMode">
-        <enum name="entireSpace" value="0" />
-        <enum name="availableSpace" value="1" />
-    </attr>
     <attr name="colorContainerChecked" format="color" />
     <attr name="colorContainerUnchecked" format="color" />
     <attr name="colorOnContainerChecked" format="color" />
@@ -51,10 +43,6 @@
     <attr name="expandedSubtitleTextAppearance" format="reference" />
     <attr name="expandedSubtitleTextColor" format="color|reference" />
     <attr name="expandedTitleSpacing" format="dimension" />
-    <attr name="expandedWidth" format="dimension">
-        <enum name="match_parent" value="-1" />
-        <enum name="wrap_content" value="-2" />
-    </attr>
     <attr name="extendedFloatingActionButtonLargeStyle" format="reference" />
     <attr name="extendedFloatingActionButtonMediumStyle" format="reference" />
     <attr name="extendedFloatingActionButtonSmallStyle" format="reference" />
@@ -67,22 +55,9 @@
     <attr name="horizontalItemTextAppearanceActive" format="reference" />
     <attr name="horizontalItemTextAppearanceInactive" format="reference" />
     <attr name="iconLabelHorizontalSpacing" format="dimension" />
-    <attr name="indeterminateAnimationTypeCircular">
-        <enum name="advance" value="0" />
-        <enum name="retreat" value="1" />
-    </attr>
     <attr name="indeterminateAnimatorDurationScale" format="float" />
     <attr name="indeterminateTrackVisible" format="boolean" />
     <attr name="innerCornerSize" format="dimension|fraction|reference" />
-    <attr name="itemGravity">
-        <enum name="top_center" value="49" />
-        <enum name="center" value="17" />
-        <enum name="start_center" value="8388627" />
-    </attr>
-    <attr name="itemIconGravity">
-        <enum name="top" value="0" />
-        <enum name="start" value="1" />
-    </attr>
     <attr name="labelFontScalingEnabled" format="boolean" />
     <attr name="labelMaxLines" format="integer" />
     <attr name="labelTextAppearance" format="reference" />
@@ -141,11 +116,6 @@
     <attr name="textAppearanceTitleMediumEmphasized" format="reference" />
     <attr name="textAppearanceTitleSmallEmphasized" format="reference" />
     <attr name="textCentered" format="boolean" />
-    <attr name="tickVisibilityMode">
-        <enum name="autoLimit" value="0" />
-        <enum name="autoHide" value="1" />
-        <enum name="hidden" value="2" />
-    </attr>
     <attr name="titleMaxLines" format="integer" />
     <attr name="trackCornerSize" format="dimension" />
     <attr name="trackIconActiveColor" format="color" />
