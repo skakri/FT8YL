@@ -8,17 +8,15 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
     fs::create_dir_all(&dir).unwrap();
     let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let java_source =
-        project.join("../ft8cn/app/src/main/java/com/bg7yoz/ft8cn/digibrig/DigibrigNative.java");
+        project.join("../ft8yl/app/src/main/java/radio/yl3ask/ft8yl/digibrig/DigibrigNative.java");
     assert!(
         Command::new("javac")
             .arg("-d")
             .arg(&dir)
             .arg(java_source)
-            .arg(
-                project.join(
-                    "../ft8cn/app/src/main/java/com/bg7yoz/ft8cn/digibrig/PairingMaterial.java"
-                )
-            )
+            .arg(project.join(
+                "../ft8yl/app/src/main/java/radio/yl3ask/ft8yl/digibrig/PairingMaterial.java"
+            ))
             .arg(project.join("tests/JniSmoke.java"))
             .status()
             .unwrap()
@@ -59,6 +57,8 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
             &mut send,
             &Control::Ready {
                 version: protocol::PROTOCOL_VERSION,
+                cat_ptt_watchdog: false,
+                teardown_watchdog: false,
             },
         )
         .await

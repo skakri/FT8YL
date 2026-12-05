@@ -8,11 +8,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use digirig_bridge::{self as protocol, Control};
 use quinn::{self, rustls::pki_types::CertificateDer};
-use serde::{Deserialize, Serialize};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    time,
-};
+use tokio::time;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -42,13 +38,19 @@ impl Session {
         let connection = time::timeout(CONNECT_TIMEOUT, connecting)
             .await
             .context("QUIC connection timed out")??;
-        let (send, receive, cat_ptt_watchdog) = authenticate(&connection, token).await?;
+        let handshake =
+            protocol::transport::authenticate_client_with_capabilities(&connection, token).await?;
+        let cat_ptt_watchdog = handshake.cat_ptt_watchdog;
+        let teardown_watchdog = handshake.teardown_watchdog;
+        let send = handshake.send;
+        let receive = handshake.receive;
         Ok(Self {
             _endpoint: endpoint,
             connection: connection.clone(),
             control_send: ControlSender {
                 stream: send,
                 cat_ptt_watchdog,
+                teardown_watchdog,
             },
             control_receive: ControlReceiver(receive),
             audio_send: AudioSender {
@@ -80,6 +82,7 @@ impl Session {
 pub struct ControlSender {
     stream: quinn::SendStream,
     cat_ptt_watchdog: bool,
+    teardown_watchdog: bool,
 }
 pub struct ControlReceiver(quinn::RecvStream);
 pub struct AudioSender {
@@ -92,26 +95,16 @@ pub struct AudioReceiver(quinn::Connection);
 pub enum ControlEvent {
     Message(Control),
     CatPttState { keyed: bool },
+    TeardownState { armed: bool },
 }
 
 impl ControlReceiver {
     /// Do not cancel part-way through a frame; use a dedicated reader task.
     pub async fn read_event(&mut self) -> Result<ControlEvent> {
-        let len = self.0.read_u32().await? as usize;
-        if len == 0 || len > protocol::MAX_CONTROL_FRAME {
-            bail!("invalid control frame size");
-        }
-        let mut payload = vec![0; len];
-        self.0.read_exact(&mut payload).await?;
-        let message: serde_json::Value = serde_json::from_slice(&payload)?;
-        if message.get("type").and_then(|kind| kind.as_str()) == Some("cat_ptt_state") {
-            let keyed = message
-                .get("keyed")
-                .and_then(|value| value.as_bool())
-                .context("invalid CAT PTT state")?;
-            Ok(ControlEvent::CatPttState { keyed })
-        } else {
-            Ok(ControlEvent::Message(serde_json::from_value(message)?))
+        match protocol::read_control(&mut self.0).await? {
+            Control::CatPttState { keyed } => Ok(ControlEvent::CatPttState { keyed }),
+            Control::TeardownState { armed } => Ok(ControlEvent::TeardownState { armed }),
+            message => Ok(ControlEvent::Message(message)),
         }
     }
 
@@ -148,88 +141,80 @@ impl ControlSender {
         if on.is_empty() || on.len() > 256 || off.is_empty() || off.len() > 256 {
             bail!("invalid CAT PTT command length");
         }
-        self.write_extension(&CatPttControl::CatPttStart { on, off })
-            .await
+        protocol::write_control(
+            &mut self.stream,
+            &Control::CatPttStart {
+                on: on.to_vec(),
+                off: off.to_vec(),
+            },
+        )
+        .await?;
+        Ok(())
     }
 
     pub async fn refresh_cat_ptt(&mut self) -> Result<()> {
         if !self.cat_ptt_watchdog {
             bail!("router does not support the CAT PTT watchdog");
         }
-        self.write_extension(&CatPttControl::CatPttKeepalive).await
+        protocol::write_control(&mut self.stream, &Control::CatPttKeepalive).await?;
+        Ok(())
     }
 
     pub async fn stop_cat_ptt(&mut self) -> Result<()> {
         if !self.cat_ptt_watchdog {
             bail!("router does not support the CAT PTT watchdog");
         }
-        self.write_extension(&CatPttControl::CatPttStop).await
-    }
-
-    async fn write_extension(&mut self, message: &CatPttControl<'_>) -> Result<()> {
-        let payload = serde_json::to_vec(message)?;
-        if payload.len() > protocol::MAX_CONTROL_FRAME {
-            bail!("control message too large");
-        }
-        self.stream.write_u32(payload.len() as u32).await?;
-        self.stream.write_all(&payload).await?;
-        self.stream.flush().await?;
+        protocol::write_control(&mut self.stream, &Control::CatPttStop).await?;
         Ok(())
     }
-}
 
-// The CAT PTT extension is mirrored here until the shared bridge revision is published.
-#[derive(Serialize)]
-#[allow(clippy::enum_variant_names)] // Variant names define the existing wire format.
-#[serde(tag = "type", rename_all = "snake_case")]
-enum CatPttControl<'a> {
-    CatPttStart { on: &'a [u8], off: &'a [u8] },
-    CatPttKeepalive,
-    CatPttStop,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum ReadyMessage {
-    Ready {
-        version: u8,
-        #[serde(default)]
-        cat_ptt_watchdog: bool,
-    },
-}
-
-async fn authenticate(
-    connection: &quinn::Connection,
-    token: &str,
-) -> Result<(quinn::SendStream, quinn::RecvStream, bool)> {
-    if token.len() < 32 {
-        bail!("authentication token must contain at least 32 bytes");
+    pub fn supports_teardown(&self) -> bool {
+        self.teardown_watchdog
     }
-    let (mut send, mut receive) = connection.open_bi().await?;
-    protocol::write_control(
-        &mut send,
-        &Control::Authenticate {
-            token: token.to_owned(),
-        },
-    )
-    .await?;
-    let ready = time::timeout(CONNECT_TIMEOUT, async {
-        let len = receive.read_u32().await? as usize;
-        if len == 0 || len > protocol::MAX_CONTROL_FRAME {
-            bail!("invalid control frame size");
+
+    pub async fn register_teardown(&mut self, steps: &[Vec<u8>]) -> Result<()> {
+        if !self.teardown_watchdog {
+            bail!("router does not support teardown watchdog");
         }
-        let mut payload = vec![0; len];
-        receive.read_exact(&mut payload).await?;
-        Ok::<_, anyhow::Error>(serde_json::from_slice::<ReadyMessage>(&payload)?)
-    })
-    .await
-    .context("authentication timed out")??;
-    match ready {
-        ReadyMessage::Ready {
-            version,
-            cat_ptt_watchdog,
-        } if version == protocol::PROTOCOL_VERSION => Ok((send, receive, cat_ptt_watchdog)),
-        _ => bail!("server rejected authentication or protocol version"),
+        if steps.is_empty()
+            || steps.len() > 8
+            || steps.iter().any(|step| step.is_empty() || step.len() > 256)
+            || steps.iter().map(Vec::len).sum::<usize>() > 2048
+        {
+            bail!("invalid teardown instructions");
+        }
+        protocol::write_control(
+            &mut self.stream,
+            &Control::TeardownRegister {
+                steps: steps.to_vec(),
+            },
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn arm_teardown(&mut self) -> Result<()> {
+        if !self.teardown_watchdog {
+            bail!("router does not support teardown watchdog");
+        }
+        protocol::write_control(&mut self.stream, &Control::TeardownArm).await?;
+        Ok(())
+    }
+
+    pub async fn refresh_teardown(&mut self) -> Result<()> {
+        if !self.teardown_watchdog {
+            bail!("router does not support teardown watchdog");
+        }
+        protocol::write_control(&mut self.stream, &Control::TeardownKeepalive).await?;
+        Ok(())
+    }
+
+    pub async fn run_teardown(&mut self) -> Result<()> {
+        if !self.teardown_watchdog {
+            bail!("router does not support teardown watchdog");
+        }
+        protocol::write_control(&mut self.stream, &Control::TeardownRun).await?;
+        Ok(())
     }
 }
 

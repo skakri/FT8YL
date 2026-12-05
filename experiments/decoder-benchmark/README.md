@@ -32,11 +32,11 @@ JDK and the Android SDK's `d8`; `ANDROID_HOME` must point to the SDK:
 
 ```sh
 mkdir -p /tmp/ft8yl-bench-classes /tmp/ft8yl-bench-dex
-javac -d /tmp/ft8yl-bench-classes experiments/decoder-benchmark/android/com/bg7yoz/ft8cn/*.java
-"$ANDROID_HOME/build-tools/36.0.0/d8" --output /tmp/ft8yl-bench-dex /tmp/ft8yl-bench-classes/com/bg7yoz/ft8cn/*.class
+javac -d /tmp/ft8yl-bench-classes experiments/decoder-benchmark/android/radio/yl3ask/ft8yl/*.java
+"$ANDROID_HOME/build-tools/36.0.0/d8" --output /tmp/ft8yl-bench-dex /tmp/ft8yl-bench-classes/radio/yl3ask/ft8yl/*.class
 adb push /tmp/ft8yl-bench-dex/classes.dex /data/local/tmp/ft8yl-native-bench.dex
-adb push ft8cn/app/src/main/jniLibs/arm64-v8a/libft8tw.so /data/local/tmp/ft8yl-libft8tw.so
-adb shell 'CLASSPATH=/data/local/tmp/ft8yl-native-bench.dex app_process /system/bin com.bg7yoz.ft8cn.Bench /data/local/tmp/ft8yl-bench.pcm'
+adb push ft8yl/app/src/main/jniLibs/arm64-v8a/libft8tw.so /data/local/tmp/ft8yl-libft8tw.so
+adb shell 'CLASSPATH=/data/local/tmp/ft8yl-native-bench.dex app_process /system/bin radio.yl3ask.ft8yl.Bench /data/local/tmp/ft8yl-bench.pcm'
 ```
 
 The native harness accepts `ft4` after the PCM path. It uses a small test-only

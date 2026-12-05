@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Exercise the real connector's pre-stage and PTT guards using fake I/O."""
+
+from pathlib import Path
+import subprocess
+import tempfile
+import textwrap
+
+ROOT = Path(__file__).resolve().parents[3]
+APP = ROOT / "ft8yl/app/src/main/java"
+HAMLIB = ROOT / "hamlib-android/java"
+STUBS = {
+    "radio/yl3ask/ft8yl/BuildConfig.java": "package radio.yl3ask.ft8yl; public class BuildConfig { public static final boolean DEBUG = true; }",
+    "android/os/SystemClock.java": """package android.os; public class SystemClock {
+        public static volatile long now = 100;
+        public static long elapsedRealtime() { return now; }
+    }""",
+    "android/os/Process.java": """package android.os; public class Process {
+        public static final int THREAD_PRIORITY_AUDIO = -16;
+        public static int myTid() { return 1; }
+        public static int getThreadPriority(int id) { return 0; }
+        public static void setThreadPriority(int value) { }
+    }""",
+    "android/util/Log.java": """package android.util; public class Log {
+        public static int i(String t,String m) { return 0; }
+        public static int w(String t,String m) { return 0; }
+        public static int e(String t,String m) { return 0; }
+    }""",
+    "radio/yl3ask/ft8yl/connector/BaseRigConnector.java": """package radio.yl3ask.ft8yl.connector;
+        public class BaseRigConnector {
+            public BaseRigConnector(int mode) { }
+            public void connect() { } public void disconnect() { }
+            protected void onSendData(byte[] data) { }
+            public Status getOnConnectorStateChanged() { return new Status(); }
+            public static class Status { public void onConnected() { } public void onDisconnected() { } }
+        }
+    """,
+    "radio/yl3ask/ft8yl/GeneralVariables.java": """package radio.yl3ask.ft8yl;
+        import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
+        public class GeneralVariables {
+            public static boolean isFT4; public static int transmitDelay; public static long band = 7074000;
+            public static FT8TransmitSignal ft8TransmitSignal = new FT8TransmitSignal();
+        }
+    """,
+    "radio/yl3ask/ft8yl/ft8transmit/FT8TransmitSignal.java": """package radio.yl3ask.ft8yl.ft8transmit;
+        public class FT8TransmitSignal {
+            public int sequential = 0;
+            public int audioHz = 1000;
+            public boolean active = true, transmitting = true;
+            public boolean isTransmitAudioActive() { return transmitting; }
+            public boolean isActivated() { return active; }
+            public boolean isTransmitting() { return transmitting; }
+            public boolean matchesTxAudioOffset(int expectedHz) { return audioHz == expectedHz; }
+        }
+    """,
+    "radio/yl3ask/ft8yl/timer/UtcTimer.java": """package radio.yl3ask.ft8yl.timer; public class UtcTimer {
+        public static long time = 15000;
+        public static long getSystemTime() { return time; }
+        public static int getNowSequential() { return 0; }
+    }""",
+    "radio/yl3ask/ft8yl/hamlib/HamlibRig.java": """package radio.yl3ask.ft8yl.hamlib;
+        import java.io.IOException;
+        import java.util.concurrent.CountDownLatch;
+        public class HamlibRig implements SplitController.Rig {
+            public long rx = 7074000, tx; public boolean split = true;
+            public int writes, reads; public CountDownLatch begin, resume;
+            public boolean isSplit() { return split; }
+            public void enableSplit() { split = true; }
+            public long readHz() { return rx; }
+            public void setSplitHz(long value) throws IOException {
+                writes++;
+                if (begin != null) { begin.countDown(); try { resume.await(); } catch (InterruptedException e) { throw new IOException(e); } }
+                tx = value;
+            }
+            public long readSplitHz() { reads++; return tx; }
+        }
+    """,
+    "radio/yl3ask/ft8yl/digibrig/HamlibCatSession.java": """package radio.yl3ask.ft8yl.digibrig;
+        import java.io.IOException; import radio.yl3ask.ft8yl.hamlib.HamlibRig;
+        public class HamlibCatSession {
+            public interface FailureHandler { void failed(IOException e); }
+            public interface BeforeKey { void check() throws IOException; }
+            public interface LeaseGate { void run(BeforeKey action) throws IOException; }
+            public static Runnable beforeKey; public final HamlibRig radio = new HamlibRig();
+            public int keyed, released;
+            public HamlibCatSession(long h, FailureHandler f) { }
+            public void open(int m,int a) { } public void close() throws IOException { }
+            public HamlibRig rig() { return radio; } public String catTraceSnapshot() { return ""; }
+            public void keyWithLease(BeforeKey guard, LeaseGate gate) throws IOException {
+                if (beforeKey != null) beforeKey.run();
+                gate.run(() -> { guard.check(); keyed++; });
+            }
+            public void releasePtt() { released++; }
+        }
+    """,
+    "radio/yl3ask/ft8yl/digibrig/DigibrigNative.java": """package radio.yl3ask.ft8yl.digibrig;
+        import java.io.IOException; public class DigibrigNative {
+            public static long connect(String a,byte[] c,String t) throws IOException { return 1; }
+            public static void close(long h) throws IOException { }
+            public static void setBaud(long h,int b) throws IOException { }
+            public static void bufferAudio(long h) throws IOException { }
+            public static float[] renderAudio(long h) throws IOException { return new float[1]; }
+            public static boolean supportsCatPtt(long h) throws IOException { return true; }
+            public static void sendAudio(long h,byte[] p) throws IOException { }
+        }
+    """,
+    "radio/yl3ask/ft8yl/digibrig/TransmitAudio.java": """package radio.yl3ask.ft8yl.digibrig;
+        import java.io.IOException; public class TransmitAudio {
+            public interface Sink { boolean hasWatchdog() throws IOException; void key() throws IOException;
+                void send(byte[] b) throws IOException; void unkey() throws IOException; }
+            public interface TimingObserver { void onTiming(int f, long w, long c, long s); }
+            public static void send(float[] s,float g,int d,Sink sink,TimingObserver observer) throws IOException {
+                if (!sink.hasWatchdog()) throw new IOException("no watchdog");
+                sink.key(); try { sink.send(new byte[1]); } finally { sink.unkey(); }
+            }
+        }
+    """,
+}
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="ft8yl-prestage-") as temp:
+        temp = Path(temp)
+        for name, content in STUBS.items():
+            path = temp / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(textwrap.dedent(content))
+        sources = list(temp.rglob("*.java"))
+        sources += [
+            APP / "radio/yl3ask/ft8yl/digibrig/DigibrigConnector.java",
+            APP / "radio/yl3ask/ft8yl/digibrig/PreparedTransmitCache.java",
+            APP / "radio/yl3ask/ft8yl/digibrig/TxSlotTiming.java",
+            HAMLIB / "radio/yl3ask/ft8yl/hamlib/SplitController.java",
+            Path(__file__).with_name("PrestageTest.java"),
+        ]
+        subprocess.run(
+            ["javac", "-d", str(temp / "classes"), *map(str, sources)], check=True
+        )
+        subprocess.run(
+            [
+                "java",
+                "-cp",
+                str(temp / "classes"),
+                "radio.yl3ask.ft8yl.digibrig.PrestageTest",
+            ],
+            check=True,
+        )
+
+
+if __name__ == "__main__":
+    main()

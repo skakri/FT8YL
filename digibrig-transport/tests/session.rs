@@ -2,10 +2,7 @@ use digirig_bridge::{self as protocol, Control};
 use ft8yl_digibrig_transport::Session;
 use quinn::rustls::pki_types::PrivatePkcs8KeyDer;
 use std::time::Duration;
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    time,
-};
+use tokio::time;
 
 #[tokio::test]
 async fn transfers_cat_and_audio_with_a_pinned_local_server() {
@@ -29,6 +26,8 @@ async fn transfers_cat_and_audio_with_a_pinned_local_server() {
             &mut send,
             &Control::Ready {
                 version: protocol::PROTOCOL_VERSION,
+                cat_ptt_watchdog: false,
+                teardown_watchdog: false,
             },
         )
         .await
@@ -125,21 +124,25 @@ async fn watchdog_capability_is_required_for_cat_ptt_messages() {
         let (mut send, mut recv) = protocol::transport::authenticate_server(&connection, token)
             .await
             .unwrap();
-        let ready = br#"{"type":"ready","version":2,"cat_ptt_watchdog":true}"#;
-        send.write_u32(ready.len() as u32).await.unwrap();
-        send.write_all(ready).await.unwrap();
+        protocol::write_control(
+            &mut send,
+            &Control::Ready {
+                version: protocol::PROTOCOL_VERSION,
+                cat_ptt_watchdog: true,
+                teardown_watchdog: true,
+            },
+        )
+        .await
+        .unwrap();
         for expected in [
-            serde_json::json!({"type":"cat_ptt_start", "on":[1,2], "off":[3,4]}),
-            serde_json::json!({"type":"cat_ptt_keepalive"}),
-            serde_json::json!({"type":"cat_ptt_stop"}),
+            Control::CatPttStart {
+                on: vec![1, 2],
+                off: vec![3, 4],
+            },
+            Control::CatPttKeepalive,
+            Control::CatPttStop,
         ] {
-            let length = recv.read_u32().await.unwrap() as usize;
-            let mut bytes = vec![0; length];
-            recv.read_exact(&mut bytes).await.unwrap();
-            assert_eq!(
-                serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
-                expected
-            );
+            assert_eq!(protocol::read_control(&mut recv).await.unwrap(), expected);
         }
     });
     let mut client = Session::connect(address, cert, token).await.unwrap();

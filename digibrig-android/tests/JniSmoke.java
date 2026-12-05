@@ -1,5 +1,5 @@
-import com.bg7yoz.ft8cn.digibrig.DigibrigNative;
-import com.bg7yoz.ft8cn.digibrig.PairingMaterial;
+import radio.yl3ask.ft8yl.digibrig.DigibrigNative;
+import radio.yl3ask.ft8yl.digibrig.PairingMaterial;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,7 +35,8 @@ public class JniSmoke {
         try {
             if (DigibrigNative.supportsCatPtt(session)) throw new AssertionError("Legacy router advertised PTT");
             try {
-                DigibrigNative.startCatPtt(session, new byte[]{1}, new byte[]{2});
+                long lease = DigibrigNative.armCatPtt(session, new byte[]{2});
+                DigibrigNative.sendCatPtt(session, lease, new byte[]{1});
                 throw new AssertionError("PTT accepted without router watchdog");
             } catch (java.io.IOException expected) { }
             DigibrigNative.setBaud(session, 19200);

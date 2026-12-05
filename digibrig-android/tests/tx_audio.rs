@@ -9,16 +9,17 @@ fn java_transmit_pacing_and_unkey_behaviour() {
         .arg("-d")
         .arg(&directory)
         .arg(
-            project.join("../ft8cn/app/src/main/java/com/bg7yoz/ft8cn/digibrig/TransmitAudio.java"),
+            project
+                .join("../ft8yl/app/src/main/java/radio/yl3ask/ft8yl/digibrig/TransmitAudio.java"),
         )
-        .arg(project.join("tests/java/com/bg7yoz/ft8cn/digibrig/TransmitAudioTest.java"))
+        .arg(project.join("tests/java/radio/yl3ask/ft8yl/digibrig/TransmitAudioTest.java"))
         .status()
         .unwrap();
     assert!(result.success(), "transmit test compilation failed");
     let result = Command::new("java")
         .arg("-cp")
         .arg(&directory)
-        .arg("com.bg7yoz.ft8cn.digibrig.TransmitAudioTest")
+        .arg("radio.yl3ask.ft8yl.digibrig.TransmitAudioTest")
         .status()
         .unwrap();
     assert!(result.success(), "transmit test failed");

@@ -1,24 +1,25 @@
-use digirig_bridge::{self as protocol, transport};
+use digirig_bridge::{self as protocol, Control, transport};
 use quinn::rustls::pki_types::PrivatePkcs8KeyDer;
 use std::{fs, process::Command, time::Duration};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    time,
-};
+use tokio::{io::AsyncReadExt, time};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn java_refreshes_and_releases_each_cat_ptt_lease() {
-    run_ptt_test(false).await;
+    run_ptt_test("normal").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn missing_key_acknowledgment_closes_the_session() {
-    run_ptt_test(true).await;
+    run_ptt_test("no-ack").await;
 }
 
-async fn run_ptt_test(no_ack: bool) {
-    let dir =
-        std::env::temp_dir().join(format!("digibrig-jni-ptt-{}-{no_ack}", std::process::id()));
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_during_arm_does_not_send_key() {
+    run_ptt_test("cancel").await;
+}
+
+async fn run_ptt_test(mode: &'static str) {
+    let dir = std::env::temp_dir().join(format!("digibrig-jni-ptt-{}-{mode}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     assert!(
@@ -27,7 +28,7 @@ async fn run_ptt_test(no_ack: bool) {
             .arg(&dir)
             .arg(
                 project.join(
-                    "../ft8cn/app/src/main/java/com/bg7yoz/ft8cn/digibrig/DigibrigNative.java"
+                    "../ft8yl/app/src/main/java/radio/yl3ask/ft8yl/digibrig/DigibrigNative.java"
                 )
             )
             .arg(project.join("tests/JniPttSmoke.java"))
@@ -55,7 +56,7 @@ async fn run_ptt_test(no_ack: bool) {
             .arg("JniPttSmoke")
             .arg(address.to_string())
             .arg(cert)
-            .args(if no_ack { vec!["no-ack"] } else { vec![] })
+            .arg(mode)
             .status()
             .unwrap()
     });
@@ -65,30 +66,65 @@ async fn run_ptt_test(no_ack: bool) {
             transport::authenticate_server(&connection, "0123456789abcdef0123456789abcdef")
                 .await
                 .unwrap();
-        let ready = br#"{"type":"ready","version":2,"cat_ptt_watchdog":true}"#;
-        send.write_u32(ready.len() as u32).await.unwrap();
-        send.write_all(ready).await.unwrap();
+        protocol::write_control(
+            &mut send,
+            &Control::Ready {
+                version: protocol::PROTOCOL_VERSION,
+                cat_ptt_watchdog: true,
+                teardown_watchdog: true,
+            },
+        )
+        .await
+        .unwrap();
         for _ in 0..2 {
-            let start = read_json(&mut recv).await;
+            let start = protocol::read_control(&mut recv).await.unwrap();
             assert_eq!(
                 start,
-                serde_json::json!({"type":"cat_ptt_start", "on":[1,2], "off":[3,4]})
+                Control::TeardownRegister {
+                    steps: vec![vec![3, 4]]
+                }
             );
-            if no_ack {
+            send_ack(&mut send, false).await;
+            assert_eq!(
+                protocol::read_control(&mut recv).await.unwrap(),
+                Control::TeardownArm
+            );
+            if mode == "no-ack" {
                 time::timeout(Duration::from_secs(3), connection.closed())
                     .await
                     .expect("client failed to close after missing acknowledgment");
                 assert!(child.await.unwrap().success());
                 return;
             }
+            if mode == "cancel" {
+                loop {
+                    match protocol::read_control(&mut recv).await.unwrap() {
+                        Control::TeardownKeepalive => (),
+                        Control::TeardownRun => break,
+                        other => panic!("key or unexpected command before stop: {other:?}"),
+                    }
+                }
+                send_ack(&mut send, true).await;
+                send_ack(&mut send, false).await;
+                assert!(child.await.unwrap().success());
+                return;
+            }
             send_ack(&mut send, true).await;
+            assert_eq!(
+                protocol::read_control(&mut recv).await.unwrap(),
+                Control::Serial { bytes: vec![1, 2] }
+            );
+            assert_eq!(
+                protocol::read_control(&mut recv).await.unwrap(),
+                Control::Serial { bytes: vec![5, 6] }
+            );
             let mut refreshes = 0;
             loop {
-                let message = read_json(&mut recv).await;
-                match message["type"].as_str() {
-                    Some("cat_ptt_keepalive") => refreshes += 1,
-                    Some("cat_ptt_stop") => break,
-                    _ => panic!("unexpected control message: {message}"),
+                let message = protocol::read_control(&mut recv).await.unwrap();
+                match message {
+                    Control::TeardownKeepalive => refreshes += 1,
+                    Control::TeardownRun => break,
+                    _ => panic!("unexpected control message: {message:?}"),
                 }
             }
             assert!(refreshes >= 1, "PTT was not refreshed");
@@ -108,17 +144,8 @@ async fn run_ptt_test(no_ack: bool) {
         .expect("JNI PTT test timed out");
 }
 
-async fn read_json(stream: &mut quinn::RecvStream) -> serde_json::Value {
-    let len = stream.read_u32().await.unwrap() as usize;
-    assert!(len <= protocol::MAX_CONTROL_FRAME);
-    let mut data = vec![0; len];
-    stream.read_exact(&mut data).await.unwrap();
-    serde_json::from_slice(&data).unwrap()
-}
-
 async fn send_ack(stream: &mut quinn::SendStream, keyed: bool) {
-    let data =
-        serde_json::to_vec(&serde_json::json!({"type": "cat_ptt_state", "keyed": keyed})).unwrap();
-    stream.write_u32(data.len() as u32).await.unwrap();
-    stream.write_all(&data).await.unwrap();
+    protocol::write_control(stream, &Control::TeardownState { armed: keyed })
+        .await
+        .unwrap();
 }

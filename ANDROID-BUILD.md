@@ -1,7 +1,7 @@
 # Building the current FT8YL source
 
 Run `./build-debug.sh` from the repository root. The debug APK is written to
-`ft8cn/app/build/outputs/apk/debug/app-debug.apk`. Alternatively, open `ft8cn`
+`ft8yl/app/build/outputs/apk/debug/app-debug.apk`. Alternatively, open `ft8yl`
 as a Gradle project in Android Studio.
 
 The verified environment used Java 21, Android SDK platform 35, Gradle 8.9,
@@ -10,7 +10,7 @@ and Android NDK 27.1.12297006. Install the Rust target with
 `rustup target add aarch64-linux-android`. The script defaults to `~/Android/Sdk` and
 `~/.cache/ft8yl-gradle`; set `ANDROID_HOME` and `FT8YL_GRADLE_HOME` to change
 those locations. Gradle and dependencies are downloaded on the first build.
-The debug app ID is `com.skakri.ft8yl`, allowing installation alongside the
+The debug app ID is `radio.yl3ask.ft8yl`, allowing installation alongside the
 official app; its debug signature and app data are separate.
 
 ## Reconstruction and limitations
@@ -39,7 +39,9 @@ is from commit `efb2ebf85a2b06f7c508aba9eaad5377e3a01e81`, with its license
 alongside the source. Other bundled libraries originate in the FT8CN project.
 
 The Android build compiles and packages the Digibrig Rust library using
-`scripts/build-digibrig-android.sh`. Set `ANDROID_NDK_HOME` to use a different
+`scripts/build-digibrig-android.sh`. The Digibrig Rust crates currently use a
+path dependency on a sibling checkout at `../digibrig/digibrig-bridge`; both
+repositories must be present at compatible revisions. Set `ANDROID_NDK_HOME` to use a different
 compatible NDK. Native libraries and APK entries are aligned to 16 KB; actual
 operation on a device using 16 KB memory pages still needs testing.
 
@@ -48,3 +50,19 @@ CAT connected, radio audio was received, and the user confirmed FT8 decoding.
 The phone's microphone was inactive while Digibrig was connected. Transmit is
 not yet implemented and is disabled for Digibrig. Other app features and
 radio configurations need separate validation.
+
+### Debug log history
+
+Debug builds keep up to four 2 MiB logcat files in the app's private,
+non-backed-up `no_backup/debug-logs` directory. They contain messages from the
+FT8YL process, including callsigns and other operational details, so treat them
+as private. Release builds do not enable this capture. The collector polls every
+three seconds; messages immediately before an abrupt process death can be lost.
+To retrieve the current file from a connected device:
+
+```sh
+adb exec-out run-as radio.yl3ask.ft8yl cat no_backup/debug-logs/logcat.0.txt > ft8yl-debug.log
+```
+
+The numbered files are newest first (`logcat.0.txt` is current). They remain
+until rotated, app data is cleared, or the app is uninstalled.

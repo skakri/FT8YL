@@ -20,6 +20,6 @@ export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$compiler
 # NDK r27 defaults to 4 KB ELF segments; Android also runs with 16 KB pages.
 export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
 cargo build --locked --manifest-path "$repo_dir/digibrig-android/Cargo.toml" --target aarch64-linux-android --release
-output_dir=$repo_dir/ft8cn/app/build/generated/digibrig-jni/arm64-v8a
+output_dir=$repo_dir/ft8yl/app/build/generated/digibrig-jni/arm64-v8a
 mkdir -p "$output_dir"
 cp "$repo_dir/digibrig-android/target/aarch64-linux-android/release/libdigibrig_android.so" "$output_dir/"

@@ -1,0 +1,71 @@
+diff --git a/include/hamlib/port.h b/include/hamlib/port.h
+--- a/include/hamlib/port.h
++++ b/include/hamlib/port.h
+@@ -118,6 +118,10 @@
+     int fd_sync_error_read;     /*!< file descriptor for reading synchronous data error codes */
+ #endif
+     short timeout_retry;    /*!< number of retries to make in case of read timeout errors, some serial interfaces may require this, 0 to disable */
++#ifdef __ANDROID__
++    int (*ft8yl_serial_writer)(const unsigned char *, size_t, void *);
++    void *ft8yl_serial_context;
++#endif
+ // Additions go right above this line
+ } hamlib_port_t;
+ 
+diff --git a/src/iofunc.c b/src/iofunc.c
+--- a/src/iofunc.c
++++ b/src/iofunc.c
+@@ -1052,6 +1052,19 @@
+  * it could work very well also with any file handle, like a socket.
+  */
+ 
++static ssize_t write_rig_port(hamlib_port_t *p, const unsigned char *data,
++                              size_t count)
++{
++#ifdef __ANDROID__
++    if (p->ft8yl_serial_writer)
++    {
++        int result = p->ft8yl_serial_writer(data, count, p->ft8yl_serial_context);
++        return result == RIG_OK ? (ssize_t) count : -1;
++    }
++#endif
++    return port_write(p, data, count);
++}
++
+ static int write_block_internal(hamlib_port_t *p,
+                                 const unsigned char *txbuffer,
+                                 size_t count, int sensitive)
+@@ -1094,7 +1107,7 @@
+     {
+         for (int i = 0; i < count; i++)
+         {
+-            ret = port_write(p, txbuffer + i, 1);
++            ret = write_rig_port(p, txbuffer + i, 1);
+ 
+             if (ret != 1)
+             {
+@@ -1113,7 +1126,7 @@
+     }
+     else
+     {
+-        ret = port_write(p, txbuffer, count);
++        ret = write_rig_port(p, txbuffer, count);
+ 
+         if (ret != count)
+         {
+diff --git a/src/network.c b/src/network.c
+--- a/src/network.c
++++ b/src/network.c
+@@ -274,6 +274,12 @@
+             return -RIG_EINVAL;
+         int copy = fcntl((int)input_fd, F_DUPFD_CLOEXEC, 3);
+         if (copy < 0) return -RIG_EIO;
++        /* The socket is receive-only when the app owns every outgoing write. */
++        if (rp->ft8yl_serial_writer && shutdown(copy, SHUT_WR) != 0)
++        {
++            close(copy);
++            return -RIG_EIO;
++        }
+         rp->fd = copy;
+         return RIG_OK;
+     }
