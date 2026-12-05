@@ -1,7 +1,12 @@
 plugins { id 'com.android.application' }
 android {
  namespace = 'radio.yl3ask.ft8yl'
- compileSdk = 36
+ compileSdk {
+     version = release(37) {
+         minorApiLevel = 2
+     }
+ }
+ ndkVersion = rootProject.file('ndk-version.txt').text.trim()
  defaultConfig {
      applicationId = 'radio.yl3ask.ft8yl'
      minSdk = 28

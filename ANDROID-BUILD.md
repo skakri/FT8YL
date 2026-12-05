@@ -4,10 +4,10 @@ Run `./build-debug.sh` from the repository root. The debug APK is written to
 `ft8yl/app/build/outputs/apk/debug/app-debug.apk`. Alternatively, open `ft8yl`
 as a Gradle project in Android Studio.
 
-The current build uses Android SDK platform 36, Gradle 9.9.3,
-Android Gradle Plugin 9.5.3, a JDK (21 or 25), Rust with the `aarch64-linux-android` target,
-and Android NDK 27.1.12297006. Install the Rust target with
-`rustup target add aarch64-linux-android`. The script defaults to `~/Android/Sdk` and
+The current build uses Android SDK platform 37.2, Gradle 9.9.3,
+Android Gradle Plugin 9.5.3, a JDK (21 or 25), and Android NDK r30
+(see `ft8yl/ndk-version.txt`). With rustup installed, `rust-toolchain.toml` selects
+Rust 1.100.1 and the `aarch64-linux-android` target. The script defaults to `~/Android/Sdk` and
 `~/.cache/ft8yl-gradle`; set `ANDROID_HOME` and `FT8YL_GRADLE_HOME` to change
 those locations. Set `JAVA_HOME` to use a JDK outside the system paths.
 Gradle and dependencies are downloaded on the first build.
