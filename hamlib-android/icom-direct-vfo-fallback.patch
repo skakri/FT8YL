@@ -1,0 +1,33 @@
+diff --git a/rigs/icom/icom.c b/rigs/icom/icom.c
+index 631ff04..6e832e6 100644
+--- a/rigs/icom/icom.c
++++ b/rigs/icom/icom.c
+@@ -1428,6 +1428,13 @@ static int icom_get_freq_x25(RIG *rig, vfo_t vfo, int *ack_len,
+     {
+         *freqbuf_offset = 2;
+     }
++    else if (retval == -RIG_ETIMEOUT && !priv_caps->x25x26_always)
++    {
++        /* A direct-VFO command may work on one VFO but fail on another. */
++        priv->x25cmdfails = 1;
++        rs->targetable_vfo &= ~RIG_TARGETABLE_FREQ;
++        return -RIG_ENAVAIL;
++    }
+ 
+     if (priv->x25cmdfails < 0 || priv_caps->x25x26_always)
+     {
+@@ -2270,6 +2277,14 @@ static int icom_get_mode_x26(RIG *rig, vfo_t vfo, int *mode_len,
+ 
+     retval = icom_transaction(rig, C_SEND_SEL_MODE, vfo_number, NULL, 0, modebuf,
+                               mode_len);
++    if (retval == -RIG_ETIMEOUT && !priv_caps->x25x26_always)
++    {
++        priv->x26cmdfails = 1;
++        STATE(rig)->targetable_vfo &= ~RIG_TARGETABLE_MODE;
++        /* Legacy mode reads target only the selected VFO. */
++        if (vfo_number == 0) return -RIG_ENAVAIL;
++        return retval;
++    }
+ 
+     if (priv->x26cmdfails < 0 || priv_caps->x25x26_always)
+     {

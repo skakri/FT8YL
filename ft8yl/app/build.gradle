@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'radio.yl3ask.ft8yl'
+ compileSdk 36
+ defaultConfig { applicationId 'radio.yl3ask.ft8yl'; minSdk 28; targetSdk 35; versionCode 1; versionName 'dev'; buildConfigField 'String', 'apkBuildTime', '"local"' }
+ buildFeatures { viewBinding true; buildConfig true }
+ sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs', 'build/generated/digibrig-jni', 'build/generated/hamlib-jni'] } }
+}
+dependencies {
+ implementation 'com.getkeepsafe.taptargetview:taptargetview:1.13.3'
+ implementation 'androidx.appcompat:appcompat:1.7.0'
+ implementation 'com.google.android.material:material:1.12.0'
+ implementation 'androidx.constraintlayout:constraintlayout:2.2.0'
+ implementation 'androidx.lifecycle:lifecycle-livedata:2.8.7'
+ implementation 'androidx.lifecycle:lifecycle-viewmodel:2.8.7'
+ implementation 'androidx.legacy:legacy-support-v4:1.0.0'
+ implementation 'androidx.navigation:navigation-fragment:2.8.5'
+ implementation 'androidx.navigation:navigation-ui:2.8.5'
+ implementation 'com.google.android.gms:play-services-maps:19.0.0'
+ implementation 'com.google.guava:guava:33.4.0-android'
+ implementation files('src/libs/MPAndroidChartv_3.1.0.jar', 'src/libs/commons-net-3.6.jar', 'src/libs/nanohttpd-2.2.0.jar', 'src/libs/osmdroid-android-6.1.14.aar')
+}
+
+// Build the matching ARM64 QUIC library before packaging the app.
+tasks.register('buildDigibrigNative', Exec) {
+    workingDir rootProject.projectDir.parentFile
+    commandLine 'sh', 'scripts/build-digibrig-android.sh'
+}
+tasks.register('buildHamlibNative', Exec) {
+    workingDir rootProject.projectDir.parentFile
+    commandLine 'sh', 'scripts/build-hamlib-android.sh'
+}
+tasks.register('stageHamlibNotices', Sync) {
+    into layout.buildDirectory.dir('generated/hamlib-assets/third-party/hamlib')
+    from rootProject.file('../hamlib-android/licenses')
+    from(rootProject.file('../hamlib-android')) { include '*.patch' }
+}
+android.sourceSets.main.java.srcDir rootProject.file('../hamlib-android/java')
+android.sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/hamlib-assets')
+tasks.named('preBuild').configure { dependsOn 'buildDigibrigNative', 'buildHamlibNative', 'stageHamlibNotices' }

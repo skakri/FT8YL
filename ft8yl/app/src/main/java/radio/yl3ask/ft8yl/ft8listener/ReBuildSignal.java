@@ -1,0 +1,21 @@
+package radio.yl3ask.ft8yl.ft8listener;
+
+import radio.yl3ask.ft8yl.FT8Common;
+
+public class ReBuildSignal {
+    private static String TAG = "ReBuildSignal";
+    //static {
+    //    System.loadLibrary("ft8cn");
+    //}
+
+
+    //public static void subtractSignal(long decoder,A91List a91List){
+    //    for (A91List.A91 a91 : a91List.list) {
+    //        doSubtractSignal(decoder,a91.a91,FT8Common.SAMPLE_RATE,a91.freq_hz,a91.time_sec);
+    //    }
+    //}
+
+    //private static native void doSubtractSignal(long decoder,byte[] payload,int sample_rate
+    //        ,float frequency,float time_sec);
+
+}

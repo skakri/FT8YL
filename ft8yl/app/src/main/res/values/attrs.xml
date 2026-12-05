@@ -1,0 +1,166 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <attr name="badgeFixedEdge">
+        <enum name="start" value="0" />
+        <enum name="end" value="1" />
+    </attr>
+    <attr name="behavior_draggableOnNestedScroll" format="boolean" />
+    <attr name="buttonSizeChange" format="reference" />
+    <attr name="centered" format="boolean" />
+    <attr name="collapsedItemMinHeight" format="dimension" />
+    <attr name="collapsedSubtitleTextAppearance" format="reference" />
+    <attr name="collapsedSubtitleTextColor" format="color|reference" />
+    <attr name="collapsedTitleGravityMode">
+        <enum name="entireSpace" value="0" />
+        <enum name="availableSpace" value="1" />
+    </attr>
+    <attr name="colorContainerChecked" format="color" />
+    <attr name="colorContainerUnchecked" format="color" />
+    <attr name="colorOnContainerChecked" format="color" />
+    <attr name="containerColor" format="color" />
+    <attr name="containerHeight" format="dimension" />
+    <attr name="containerIconPadding" format="dimension" />
+    <attr name="containerIconSize" format="dimension" />
+    <attr name="containerInsetBottom" format="dimension" />
+    <attr name="containerInsetLeft" format="dimension" />
+    <attr name="containerInsetRight" format="dimension" />
+    <attr name="containerInsetTop" format="dimension" />
+    <attr name="containerPaddingBottom" format="dimension" />
+    <attr name="containerPaddingEnd" format="dimension" />
+    <attr name="containerPaddingStart" format="dimension" />
+    <attr name="containerPaddingTop" format="dimension" />
+    <attr name="containerShapeChecked" format="reference" />
+    <attr name="containerShapeDefault" format="reference" />
+    <attr name="containerShapePressed" format="reference" />
+    <attr name="containerStrokeWidth" format="dimension" />
+    <attr name="containerWidth" format="dimension" />
+    <attr name="contentMarginTop" format="dimension" />
+    <attr name="damping" format="float" />
+    <attr name="dockedToolbarStyle" format="reference" />
+    <attr name="dockedToolbarVibrantStyle" format="reference" />
+    <attr name="endInsetScrimEnabled" format="boolean" />
+    <attr name="expandedActiveIndicatorPaddingBottom" format="dimension" />
+    <attr name="expandedActiveIndicatorPaddingEnd" format="dimension" />
+    <attr name="expandedActiveIndicatorPaddingStart" format="dimension" />
+    <attr name="expandedActiveIndicatorPaddingTop" format="dimension" />
+    <attr name="expandedHeight" format="dimension" />
+    <attr name="expandedItemMinHeight" format="dimension" />
+    <attr name="expandedMarginHorizontal" format="dimension" />
+    <attr name="expandedMaxWidth" format="dimension" />
+    <attr name="expandedMinWidth" format="dimension" />
+    <attr name="expandedSubtitleTextAppearance" format="reference" />
+    <attr name="expandedSubtitleTextColor" format="color|reference" />
+    <attr name="expandedTitleSpacing" format="dimension" />
+    <attr name="expandedWidth" format="dimension">
+        <enum name="match_parent" value="-1" />
+        <enum name="wrap_content" value="-2" />
+    </attr>
+    <attr name="extendedFloatingActionButtonLargeStyle" format="reference" />
+    <attr name="extendedFloatingActionButtonMediumStyle" format="reference" />
+    <attr name="extendedFloatingActionButtonSmallStyle" format="reference" />
+    <attr name="floatingActionButtonMediumStyle" format="reference" />
+    <attr name="floatingToolbarStyle" format="reference" />
+    <attr name="floatingToolbarVibrantStyle" format="reference" />
+    <attr name="headerMarginBottom" format="dimension" />
+    <attr name="hintMaxLines" format="integer" />
+    <attr name="horizontalItemSpacing" format="dimension" />
+    <attr name="horizontalItemTextAppearanceActive" format="reference" />
+    <attr name="horizontalItemTextAppearanceInactive" format="reference" />
+    <attr name="iconLabelHorizontalSpacing" format="dimension" />
+    <attr name="indeterminateAnimationTypeCircular">
+        <enum name="advance" value="0" />
+        <enum name="retreat" value="1" />
+    </attr>
+    <attr name="indeterminateAnimatorDurationScale" format="float" />
+    <attr name="indeterminateTrackVisible" format="boolean" />
+    <attr name="innerCornerSize" format="dimension|fraction|reference" />
+    <attr name="itemGravity">
+        <enum name="top_center" value="49" />
+        <enum name="center" value="17" />
+        <enum name="start_center" value="8388627" />
+    </attr>
+    <attr name="itemIconGravity">
+        <enum name="top" value="0" />
+        <enum name="start" value="1" />
+    </attr>
+    <attr name="labelFontScalingEnabled" format="boolean" />
+    <attr name="labelMaxLines" format="integer" />
+    <attr name="labelTextAppearance" format="reference" />
+    <attr name="loadingIndicatorStyle" format="reference" />
+    <attr name="marginBottomSystemWindowInsets" format="boolean" />
+    <attr name="materialButtonElevatedStyle" format="reference" />
+    <attr name="materialButtonGroupStyle" format="reference" />
+    <attr name="materialButtonTonalStyle" format="reference" />
+    <attr name="materialSizeOverlay" format="reference" />
+    <attr name="materialSplitButtonIconFilledStyle" format="reference" />
+    <attr name="materialSplitButtonIconFilledTonalStyle" format="reference" />
+    <attr name="materialSplitButtonLeadingFilledStyle" format="reference" />
+    <attr name="materialSplitButtonLeadingFilledTonalStyle" format="reference" />
+    <attr name="materialSplitButtonStyle" format="reference" />
+    <attr name="measureBottomPaddingFromLabelBaseline" format="boolean" />
+    <attr name="motionSpringDefaultEffects" format="reference" />
+    <attr name="motionSpringDefaultSpatial" format="reference" />
+    <attr name="motionSpringFastEffects" format="reference" />
+    <attr name="motionSpringFastSpatial" format="reference" />
+    <attr name="motionSpringSlowEffects" format="reference" />
+    <attr name="motionSpringSlowSpatial" format="reference" />
+    <attr name="opticalCenterEnabled" format="boolean" />
+    <attr name="scrollingEnabled" format="boolean" />
+    <attr name="shapeAppearanceCornerExtraExtraLarge" format="reference" />
+    <attr name="shapeAppearanceCornerExtraLargeIncreased" format="reference" />
+    <attr name="shapeAppearanceCornerLargeIncreased" format="reference" />
+    <attr name="shapeCornerSizeExtraExtraLarge" format="dimension|fraction" />
+    <attr name="shapeCornerSizeExtraLarge" format="dimension|fraction" />
+    <attr name="shapeCornerSizeExtraLargeIncreased" format="dimension|fraction" />
+    <attr name="shapeCornerSizeExtraSmall" format="dimension|fraction" />
+    <attr name="shapeCornerSizeLarge" format="dimension|fraction" />
+    <attr name="shapeCornerSizeLargeIncreased" format="dimension|fraction" />
+    <attr name="shapeCornerSizeMedium" format="dimension|fraction" />
+    <attr name="shapeCornerSizeSmall" format="dimension|fraction" />
+    <attr name="spectrumMode">
+        <enum name="simple" value="0" />
+        <enum name="full" value="1" />
+    </attr>
+    <attr name="startInsetScrimEnabled" format="boolean" />
+    <attr name="stiffness" format="float" />
+    <attr name="submenuDividersEnabled" format="boolean" />
+    <attr name="subtitleMaxLines" format="integer" />
+    <attr name="textAppearanceBodyLargeEmphasized" format="reference" />
+    <attr name="textAppearanceBodyMediumEmphasized" format="reference" />
+    <attr name="textAppearanceBodySmallEmphasized" format="reference" />
+    <attr name="textAppearanceDisplayLargeEmphasized" format="reference" />
+    <attr name="textAppearanceDisplayMediumEmphasized" format="reference" />
+    <attr name="textAppearanceDisplaySmallEmphasized" format="reference" />
+    <attr name="textAppearanceHeadlineLargeEmphasized" format="reference" />
+    <attr name="textAppearanceHeadlineMediumEmphasized" format="reference" />
+    <attr name="textAppearanceHeadlineSmallEmphasized" format="reference" />
+    <attr name="textAppearanceLabelLargeEmphasized" format="reference" />
+    <attr name="textAppearanceLabelMediumEmphasized" format="reference" />
+    <attr name="textAppearanceLabelSmallEmphasized" format="reference" />
+    <attr name="textAppearanceTitleLargeEmphasized" format="reference" />
+    <attr name="textAppearanceTitleMediumEmphasized" format="reference" />
+    <attr name="textAppearanceTitleSmallEmphasized" format="reference" />
+    <attr name="textCentered" format="boolean" />
+    <attr name="tickVisibilityMode">
+        <enum name="autoLimit" value="0" />
+        <enum name="autoHide" value="1" />
+        <enum name="hidden" value="2" />
+    </attr>
+    <attr name="titleMaxLines" format="integer" />
+    <attr name="trackCornerSize" format="dimension" />
+    <attr name="trackIconActiveColor" format="color" />
+    <attr name="trackIconActiveEnd" format="reference" />
+    <attr name="trackIconActiveStart" format="reference" />
+    <attr name="trackIconInactiveColor" format="color" />
+    <attr name="trackIconInactiveEnd" format="reference" />
+    <attr name="trackIconInactiveStart" format="reference" />
+    <attr name="trackIconSize" format="dimension" />
+    <attr name="trackInnerCornerRadius" format="dimension|fraction" />
+    <attr name="trackStopIndicatorPadding" format="dimension" />
+    <attr name="waveAmplitude" format="dimension" />
+    <attr name="waveSpeed" format="dimension" />
+    <attr name="wavelength" format="dimension" />
+    <attr name="wavelengthDeterminate" format="dimension" />
+    <attr name="wavelengthIndeterminate" format="dimension" />
+    <attr name="widthChange" format="dimension|fraction" />
+    <declare-styleable name="SpectrumView"><attr name="spectrumMode" /></declare-styleable></resources>

@@ -1,0 +1,39 @@
+diff --git a/src/network.c b/src/network.c
+index 620d71f..7b8c15a 100644
+--- a/src/network.c
++++ b/src/network.c
+@@ -34,6 +34,8 @@
+ 
+ #include "hamlib/config.h"
+ 
++#include <limits.h>
++#include <fcntl.h>
+ #include <stdlib.h>
+ #include <stdio.h>   /* Standard input/output definitions */
+ #include <string.h>  /* String function definitions */
+@@ -258,6 +260,25 @@ int network_open(hamlib_port_t *rp, int default_port)
+         return (-RIG_EINVAL);
+     }
+ 
++#ifdef __ANDROID__
++    /* Adopt a process-private connected stream socket supplied by the app. */
++    if (strncmp(rp->pathname, "fd:", 3) == 0)
++    {
++        char *end = NULL;
++        long input_fd = strtol(rp->pathname + 3, &end, 10);
++        if (!end || *end || end == rp->pathname + 3 || input_fd < 0 || input_fd > INT_MAX)
++            return -RIG_EINVAL;
++        int socket_type = 0;
++        socklen_t socket_type_len = sizeof(socket_type);
++        if (getsockopt((int)input_fd, SOL_SOCKET, SO_TYPE, &socket_type, &socket_type_len) || socket_type != SOCK_STREAM)
++            return -RIG_EINVAL;
++        int copy = fcntl((int)input_fd, F_DUPFD_CLOEXEC, 3);
++        if (copy < 0) return -RIG_EIO;
++        rp->fd = copy;
++        return RIG_OK;
++    }
++#endif
++
+     memset(&hints, 0, sizeof(hints));
+     hints.ai_flags = NI_NUMERICSERV;
+     hints.ai_family = AF_UNSPEC;

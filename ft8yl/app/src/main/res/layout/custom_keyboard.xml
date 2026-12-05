@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:tools="http://schemas.android.com/tools" tools:viewBindingIgnore="true" android:orientation="vertical" android:background="@android:color/darker_gray" android:layout_width="match_parent" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <Button android:id="@id/btn_1" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="1" android:layout_weight="1.0" />
+        <Button android:id="@id/btn_2" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="2" android:layout_weight="1.0" />
+        <Button android:id="@id/btn_3" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="3" android:layout_weight="1.0" />
+    </LinearLayout>
+    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <Button android:id="@id/btn_a" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="A" android:layout_weight="1.0" />
+        <Button android:id="@id/btn_b" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="B" android:layout_weight="1.0" />
+        <Button android:id="@id/btn_c" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="C" android:layout_weight="1.0" />
+    </LinearLayout>
+    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <Button android:id="@id/btn_space" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="Space" android:layout_weight="1.0" />
+        <Button android:id="@id/btn_delete" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="Del" android:layout_weight="1.0" />
+    </LinearLayout>
+</LinearLayout>

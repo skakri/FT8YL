@@ -1,0 +1,6 @@
+Hamlib library
+Copyright Hamlib contributors. Licensed under LGPL-2.1-or-later; see COPYING.LIB.
+Source: https://github.com/Hamlib/Hamlib
+Revision: 49d0aeb3d6c6f2dd78623f973e057869ee8fa374
+Local modifications: the patch files in this directory.
+Build instructions: scripts/build-hamlib-android.sh in the FT8YL source.

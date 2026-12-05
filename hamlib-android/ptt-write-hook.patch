@@ -1,0 +1,43 @@
+diff --git a/src/iofunc.c b/src/iofunc.c
+index da176af..7e3d768 100644
+--- a/src/iofunc.c
++++ b/src/iofunc.c
+@@ -1161,9 +1161,28 @@ static int write_block_internal(hamlib_port_t *p,
+     return RIG_OK;
+ }
+ 
++#ifdef __ANDROID__
++/* Scoped to the calling thread: FT8YL uses this to register a router-side
++ * PTT release lease before any command emitted by rig_set_ptt(ON). */
++typedef int (*ft8yl_write_hook_t)(hamlib_port_t *, const unsigned char *, size_t, void *);
++static _Thread_local ft8yl_write_hook_t ft8yl_write_hook;
++static _Thread_local void *ft8yl_write_context;
++void HAMLIB_API hamlib_ft8yl_set_write_hook(ft8yl_write_hook_t hook, void *context)
++{
++    ft8yl_write_hook = hook;
++    ft8yl_write_context = context;
++}
++int HAMLIB_API hamlib_ft8yl_write_unhooked(hamlib_port_t *p, const unsigned char *data, size_t len)
++{
++    return write_block_internal(p, data, len, 0);
++}
++#endif
+ int HAMLIB_API write_block(hamlib_port_t *p, const unsigned char *txbuffer,
+                            size_t count)
+ {
++#ifdef __ANDROID__
++    if (ft8yl_write_hook) return ft8yl_write_hook(p, txbuffer, count, ft8yl_write_context);
++#endif
+     return write_block_internal(p, txbuffer, count, 0);
+ }
+ 
+@@ -1171,6 +1190,9 @@ int HAMLIB_API write_block_sensitive(hamlib_port_t *p,
+                                      const unsigned char *txbuffer,
+                                      size_t count)
+ {
++#ifdef __ANDROID__
++    if (ft8yl_write_hook) return ft8yl_write_hook(p, txbuffer, count, ft8yl_write_context);
++#endif
+     return write_block_internal(p, txbuffer, count, 1);
+ }
+ 
