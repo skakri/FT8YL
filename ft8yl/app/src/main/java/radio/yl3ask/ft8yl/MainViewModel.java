@@ -144,6 +144,7 @@ public class MainViewModel extends AndroidViewModel {
 	public final MutableLiveData<Boolean> coreInitialized = new MutableLiveData<>(false);
 	public final MutableLiveData<Boolean> isReady = new MutableLiveData<>(false);
 	private boolean coreInitStarted = false;
+    private volatile boolean cleared;
 	
 	public MutableLiveData<Boolean> showFloatView = new MutableLiveData<>(true);
 	
@@ -166,6 +167,7 @@ public class MainViewModel extends AndroidViewModel {
     }
 	
 	private void tryStartAudioPipeline() {
+        if (cleared) return;
 		LogExt.d("MainViewModel", "tryStartAudioPipeline() called");
 		LogExt.d("MainViewModel", "audioPermissionGranted=" + audioPermissionGranted.getValue());
 		LogExt.d("MainViewModel", "configIsLoaded=" + configIsLoaded);
@@ -509,6 +511,7 @@ public class MainViewModel extends AndroidViewModel {
 	}
 	
 	private void initAll() {
+        if (cleared) return;
 		//Context context = application.getApplicationContext();
         //获取配置信息。
         //databaseOpr = DatabaseOpr.getInstance(GeneralVariables.getMainContext()
@@ -1014,7 +1017,7 @@ public class MainViewModel extends AndroidViewModel {
                         return;
                     }
                     handler.post(() -> {
-                        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG && baseRig == null)
+                        if (!cleared && GeneralVariables.connectMode == ConnectMode.DIGIBRIG && baseRig == null)
                             connectDigibrig(saved.address, saved.material);
                     });
                 } catch (java.io.IOException error) {
@@ -1937,11 +1940,12 @@ public class MainViewModel extends AndroidViewModel {
 	//BV6LC 
 	
 	protected void onCleared() {
-		//disconnectRig();  // 當 ViewModel 被系統銷毀時，自動斷線 2025/6/7這樣會造成旋轉畫面中斷的問題，所以移除。
-		
-		super.onCleared();
-        if (spectrumListener != null) spectrumListener.close();
+        cleared = true;
+        super.onCleared();
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
+        disconnectRig();
+        if (spectrumListener != null) spectrumListener.close();
+        if (hamRecorder != null) hamRecorder.stopRecord();
         getApplication().stopService(new android.content.Intent(getApplication(), FT8ForegroundService.class));
 		//1. 停掉解码监听，不再触发 afterDecode()
 		if (ft8SignalListener != null) {

@@ -519,16 +519,10 @@ public class WaterfallView extends FrameLayout {
         return hz * getWidth() / SpectrumListener.DISPLAY_MAX_HZ;
     }
 
-    public void setTouch_x(int x) {
-        touchX = x;
-        selectedHz = x > 0 && getWidth() > 0
-                ? Math.max(100, Math.min(2900, Math.round(x * (float) SpectrumListener.DISPLAY_MAX_HZ / getWidth())))
-                : -1;
+    public void showFrequencyGuide(int hz) {
+        selectedHz = hz;
+        touchX = hz > 0 ? Math.round(frequencyX(hz)) : -1;
         invalidate();
-    }
-
-    public int getFreq_hz() {
-        return selectedHz;
     }
 
     private static int[] makePalette() {

@@ -94,6 +94,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private FragmentConfigBinding binding;
     private RadioButton digibrigRadioButton;
     private BandsSpinnerAdapter bandsSpinnerAdapter;
+    private int displayedBandIndex = -1;
     private BauRateSpinnerAdapter bauRateSpinnerAdapter;
     private SerialDataBitsSpinnerAdapter dataBitsSpinnerAdapter;
     private SerialParityBitsSpinnerAdapter parityBitsSpinnerAdapter;
@@ -179,8 +180,11 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             public void onChanged(Integer integer) {
                 // Ignore stale posted values after a newer CAT frequency update.
                 if (integer == null || integer != GeneralVariables.bandListIndex || binding == null) return;
-                if (integer >= 0 && bandsSpinnerAdapter != null && integer < bandsSpinnerAdapter.getCount())
+                if (integer >= 0 && bandsSpinnerAdapter != null && integer < bandsSpinnerAdapter.getCount()) {
+                    displayedBandIndex = integer;
+                    bandsSpinnerAdapter.notifyDataSetChanged();
                     binding.operationBandSpinner.setSelection(integer);
+                }
 				
             }
         });
@@ -859,8 +863,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
         //设置PTT延迟
         binding.pttDelayOffsetSpinner.setSelection(GeneralVariables.pttDelay / 10);
-        //获取操作的波段
-        binding.operationBandSpinner.setSelection(GeneralVariables.bandListIndex);
         //获取电台型号
         binding.rigNameSpinner.setSelection(GeneralVariables.modelNo);
 		//GeneralVariables.rigName=rigNameSpinnerAdapter.getRigDesc(GeneralVariables.modelNo);
@@ -1080,6 +1082,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					binding.rigNameSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
+                            if (i == GeneralVariables.modelNo) return;
 							GeneralVariables.modelNo = i;
 							writeConfig("model", String.valueOf(i));
 							setAddrAndBauRate(rigNameSpinnerAdapter.getRigName(i));
@@ -1340,6 +1343,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				String selectedOpt = parent.getItemAtPosition(position).toString();
 				
 				// 根据 position 或值来保存具体设置
+				if (cqOrderSpinnerAdapter.getValue(position) == GeneralVariables.autoFollowCQOrder) return;
 				writeConfig("cqOrderOpt", selectedOpt);
 				GeneralVariables.autoFollowCQOrder = cqOrderSpinnerAdapter.getValue(position);
 			}
@@ -1387,6 +1391,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				String selectedOpt = parent.getItemAtPosition(position).toString();
 				
 				// 根据 position 或值来保存具体设置
+				if (cqFilterSpinnerAdapter.getValue(position) == GeneralVariables.qsoFilterOpt) return;
 				writeConfig("qsoFilterOpt", selectedOpt);
 				GeneralVariables.qsoFilterOpt=cqFilterSpinnerAdapter.getValue(position);
 				//GeneralVariables.autoFollowCQOrder = position;
@@ -1438,6 +1443,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				String selectedOpt = parent.getItemAtPosition(position).toString();
 				
 				// 根据 position 或值来保存具体设置
+				if (decodeModeSpinnerAdapter.getValue(position) == GeneralVariables.deepDecodeMode) return;
 				writeConfig("deepMode", selectedOpt);
 				GeneralVariables.deepDecodeMode=decodeModeSpinnerAdapter.getValue(position);
 				//GeneralVariables.autoFollowCQOrder = position;
@@ -1463,59 +1469,26 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	
 	/* 設定 FT4FT8Mode選項
 	*/
-	private void setFT4FT8ModeSpinner(){
-		ft4ft8ModeSpinnerAdapter = new FT4FT8ModeSpinnerAdapter(requireContext());
-		
-		binding.ft4ft8ModeSpinner.setAdapter(ft4ft8ModeSpinnerAdapter);
-		
-		requireActivity().runOnUiThread(new Runnable() {
+    private void setFT4FT8ModeSpinner() {
+        ft4ft8ModeSpinnerAdapter = new FT4FT8ModeSpinnerAdapter(requireContext());
+        binding.ft4ft8ModeSpinner.setAdapter(ft4ft8ModeSpinnerAdapter);
+        binding.ft4ft8ModeSpinner.setSelection(ft4ft8ModeSpinnerAdapter.getPosition(GeneralVariables.isFT4 ? 0 : 1));
+        binding.ft4ft8ModeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
-            public void run() {
-                ft4ft8ModeSpinnerAdapter.notifyDataSetChanged();
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                boolean ft4 = position == 0;
+                if (ft4 == GeneralVariables.isFT4) return;
+
+                writeConfig("ft4ft8Mode", ft4 ? "0" : "1");
+                setFt4Mode(ft4);
+                OperationBand.clearInstance();
+                OperationBand.getInstance(requireContext(), ft4);
+                setBandsSpinner();
             }
+
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
-		
-		
-		// 设置 OnItemSelectedListener 来保存选中的值
-		binding.ft4ft8ModeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-			@Override
-			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// 根据选择的项保存设置
-				//String selectedOpt = parent.getItemAtPosition(position).toString();
-				
-				// 根据 position 或值来保存具体设置
-				writeConfig("ft4ft8Mode", position==0 ? "0" : "1");
-				Log.d(TAG, "ft4ft8Mode: " + position);
-				
-				Log.d(TAG, "Spinner切換 -> setIsFT4: " + (position == 0));
-				setFt4Mode(position == 0);
-				
-				OperationBand.clearInstance();
-				OperationBand.getInstance(requireContext(), GeneralVariables.isFT4);
-				setBandsSpinner();
-				
-				
-				//GeneralVariables.isFT4= position==0 ? true : false;
-				
-			}
-
-			@Override
-			public void onNothingSelected(AdapterView<?> parent) {
-				// 默認選項，FT8
-				writeConfig("ft4ft8Mode", "1");
-				//GeneralVariables.isFT4=false;
-				setFt4Mode(false);
-			}
-		});
-
-		// 根據之前的設定值來設置選項
-		int currentOpt = GeneralVariables.isFT4==true ? 0 : 1;
-		int position = ft4ft8ModeSpinnerAdapter.getPosition(currentOpt);
-		binding.ft4ft8ModeSpinner.setSelection(position);
-	}
-	
-	
-	
+    }
 
 	/* 設定上傳QRZ選項
 	*/
@@ -1539,6 +1512,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				String selectedOpt = parent.getItemAtPosition(position).toString();
 				
 				// 根据 position 或值来保存具体设置
+				if (position == GeneralVariables.qrzUploadOpt) return;
 				writeConfig("qrzUploadOpt", selectedOpt);
 				GeneralVariables.qrzUploadOpt = position;
 			}
@@ -1583,6 +1557,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				String maidenheadGrid;
 				
 				// 根据 position 或值来保存具体设置
+				if (position == GeneralVariables.gpsPrecision) return;
 				writeConfig("gpsPrecision", selectedPrecision);
 				GeneralVariables.gpsPrecision = position;
 
@@ -1637,34 +1612,33 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * 设置操作频段的spinner
      */
     private void setBandsSpinner() {
-        // Replacing an adapter can otherwise deliver its default item as a user selection.
         binding.operationBandSpinner.setOnItemSelectedListener(null);
-        bandsSpinnerAdapter = new BandsSpinnerAdapter(requireContext());
-        binding.operationBandSpinner.setAdapter(bandsSpinnerAdapter);
-        int current = OperationBand.getIndexByFreq(GeneralVariables.band, GeneralVariables.isFT4, false);
+        int current = OperationBand.getIndexByFreq(GeneralVariables.band, GeneralVariables.isFT4, true);
         GeneralVariables.bandListIndex = current;
+        displayedBandIndex = current;
+        BandsSpinnerAdapter adapter = new BandsSpinnerAdapter(requireContext());
+        bandsSpinnerAdapter = adapter;
+        binding.operationBandSpinner.setAdapter(adapter);
         binding.operationBandSpinner.setSelection(current);
-        final int initialSelection = binding.operationBandSpinner.getSelectedItemPosition();
         binding.operationBandSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            private boolean firstCallback = true;
             @Override public void onItemSelected(AdapterView<?> adapterView, View view, int index, long id) {
-                // Listener registration itself emits the already-selected item.
-                if (firstCallback) {
-                    firstCallback = false;
-                    if (index == initialSelection) return;
-                }
-                // Rig updates set the authoritative index before updating the spinner.
-                if (index < 0 || index == GeneralVariables.bandListIndex) return;
+                if (bandsSpinnerAdapter != adapter || index < 0 || index >= adapter.getCount()
+                        || index == displayedBandIndex || index == GeneralVariables.bandListIndex) return;
+                long frequency = OperationBand.getBandFreq(index);
+                displayedBandIndex = index;
                 GeneralVariables.bandListIndex = index;
-                GeneralVariables.band = OperationBand.getBandFreq(index);
+                if (frequency == GeneralVariables.band) return;
+
+                GeneralVariables.band = frequency;
                 mainViewModel.databaseOpr.getAllQSLCallsigns();
-                writeConfig("bandFreq", String.valueOf(GeneralVariables.band));
+                writeConfig("bandFreq", String.valueOf(frequency));
                 if (GeneralVariables.controlMode == ControlMode.CAT
                         || GeneralVariables.controlMode == ControlMode.RTS
                         || GeneralVariables.controlMode == ControlMode.DTR) {
                     mainViewModel.setOperationBand();
                 }
             }
+
             @Override public void onNothingSelected(AdapterView<?> adapterView) { }
         });
         GeneralVariables.mutableBandChange.postValue(current);
@@ -1791,7 +1765,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 radio.yl3ask.ft8yl.digibrig.HamlibModels.Model current = radio.yl3ask.ft8yl.digibrig.HamlibModels.resolve(
                         models, prefs.getInt(radio.yl3ask.ft8yl.digibrig.HamlibModels.MODEL_ID, 0));
                 int currentId = current == null ? 0 : current.id;
-                if (next != currentId && mainViewModel != null && mainViewModel.isRigConnected()) {
+                if (next == currentId) return;
+                if (mainViewModel != null && mainViewModel.isRigConnected()) {
                     if (mainViewModel.ft8TransmitSignal != null && mainViewModel.ft8TransmitSignal.isTransmitting()) {
                         ToastMessage.show("Stop transmission before changing the radio model");
                         binding.hamlibModelSpinner.setSelection(current == null ? 0 : models.indexOf(current) + 1);
@@ -2741,6 +2716,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		super.onDestroyView();
 		
 		// 1) 解除所有 Spinner 與 adapter 的綁定，並置空 adapter 參考
+        binding.operationBandSpinner.setOnItemSelectedListener(null);
+        binding.ft4ft8ModeSpinner.setOnItemSelectedListener(null);
 		binding.operationBandSpinner.setAdapter(null);
 		bandsSpinnerAdapter = null;
 		
@@ -2756,19 +2733,24 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.stopBitsSpinner.setAdapter(null);
         stopBitsSpinnerAdapter = null;
 
+        binding.precisionSpinner.setOnItemSelectedListener(null);
         binding.precisionSpinner.setAdapter(null);
         gpsSpinnerAdapter = null;
 
+        binding.UploadQrzOptSpinner.setOnItemSelectedListener(null);
         binding.UploadQrzOptSpinner.setAdapter(null);
         uploadQrzSpinnerAdapter = null;
 
+        binding.cqOrderOptSpinner.setOnItemSelectedListener(null);
         binding.cqOrderOptSpinner.setAdapter(null);
         cqOrderSpinnerAdapter = null;
 		
+		binding.cqFilterOptSpinner.setOnItemSelectedListener(null);
 		binding.cqFilterOptSpinner.setAdapter(null);
         cqFilterSpinnerAdapter = null;
 		
 		
+		binding.decodeModeSpinner.setOnItemSelectedListener(null);
 		binding.decodeModeSpinner.setAdapter(null);
 		decodeModeSpinnerAdapter = null;
 		

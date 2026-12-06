@@ -6,12 +6,9 @@ package radio.yl3ask.ft8yl.ui;
  * @date 2025/7/2 BV6LC 增加onDestroyView
  */
 
-import static android.view.MotionEvent.ACTION_UP;
-
 import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
@@ -60,6 +57,7 @@ public class SpectrumFragment extends Fragment {
 	@Override
 	public void onDestroyView() {
 		super.onDestroyView();
+		spectrumInited = false;
 		binding = null; 
 	}
 
@@ -139,44 +137,9 @@ public class SpectrumFragment extends Fragment {
         });
 
 
-        //触摸频谱时的动作
-        View.OnTouchListener touchListener = new View.OnTouchListener() {
-            @SuppressLint("DefaultLocale")
-            @Override
-            public boolean onTouch(View view, MotionEvent motionEvent) {
-
-                frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS;
-
-                binding.waterfallView.setTouch_x(Math.round(motionEvent.getX()));
-                binding.columnarView.setTouch_x(Math.round(motionEvent.getX()));
-
-
-
-                if (/*!mainViewModel.ft8TransmitSignal.isSynFrequency() // 即使是同頻發射，還是可以指定CQ時的頻率
-                        &&*/ (binding.waterfallView.getFreq_hz() > 0)
-                        && (motionEvent.getAction() == ACTION_UP)
-                ) {//如果时异频发射
-                    mainViewModel.databaseOpr.writeConfig("freq",
-                            String.valueOf(binding.waterfallView.getFreq_hz()),
-                            null);
-                    mainViewModel.ft8TransmitSignal.setBaseFrequency(
-                            (float) binding.waterfallView.getFreq_hz());
-
-                    binding.rulerFrequencyView.setFreq(binding.waterfallView.getFreq_hz());
-
-                    requireActivity().runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            ToastMessage.show(String.format(
-                                    GeneralVariables.getStringFromResource(R.string.sound_frequency_is_set_to)
-                                    , binding.waterfallView.getFreq_hz()),true);
-                        }
-                    });
-                }
-                return false;
-            }
-        };
-
+        SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
+                binding.waterfallView, binding.columnarView, binding.rulerFrequencyView,
+                () -> frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS);
         binding.waterfallView.setOnTouchListener(touchListener);
         binding.columnarView.setOnTouchListener(touchListener);
 
@@ -217,8 +180,8 @@ public class SpectrumFragment extends Fragment {
             return;
         }
         if (frequencyLineTimeOut > 0 && --frequencyLineTimeOut == 0) {
-            binding.waterfallView.setTouch_x(-1);
-            binding.columnarView.setTouch_x(-1);
+            binding.waterfallView.showFrequencyGuide(-1);
+            binding.columnarView.showFrequencyGuide(-1);
         }
         binding.columnarView.setWaveData(frame.bins);
         binding.waterfallView.updateHistory();

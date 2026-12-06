@@ -16,18 +16,10 @@ import android.widget.TextView;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.OperationBand;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
-
 public class BandsSpinnerAdapter extends BaseAdapter {
     private final Context mContext;
-    //private final OperationBand operationBand;
     public BandsSpinnerAdapter(Context context) {
-        //operationBand=
-                //OperationBand.getInstance(context);
-        mContext=context;
-		int pos = OperationBand.ensureCurrentBandExists(GeneralVariables.band , GeneralVariables.isFT4);
-		GeneralVariables.bandListIndex = pos;
-		GeneralVariables.band = OperationBand.getBandFreq(pos);
+        mContext = context;
     }
 
     @Override

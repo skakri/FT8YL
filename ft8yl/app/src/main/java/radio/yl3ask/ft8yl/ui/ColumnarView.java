@@ -91,8 +91,8 @@ public class ColumnarView extends View {
         }
     }
 
-    public void setTouch_x(int x) {
-        touchX = x;
+    public void showFrequencyGuide(int hz) {
+        touchX = hz > 0 ? Math.round(hz * (float) getWidth() / SpectrumListener.DISPLAY_MAX_HZ) : -1;
         invalidate();
     }
 }

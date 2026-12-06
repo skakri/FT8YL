@@ -45,6 +45,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 
 import androidx.lifecycle.Observer;
 import androidx.navigation.NavController;
+import androidx.navigation.NavDestination;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
@@ -446,9 +447,10 @@ public class MainActivity extends AppCompatActivity {
         binding.navView.setOnNavigationItemSelectedListener(new BottomNavigationView.OnNavigationItemSelectedListener() {
             @Override
             public boolean onNavigationItemSelected(@NonNull MenuItem item) {
-                //Log.e(TAG, "onNavigationItemSelected: "+item.toString() );
-                navController.navigate(item.getItemId());
-                //binding.navView.setLabelFor(item.getItemId());
+                NavDestination destination = navController.getCurrentDestination();
+                if (destination == null || destination.getId() != item.getItemId()) {
+                    navController.navigate(item.getItemId());
+                }
                 return true;
             }
         });

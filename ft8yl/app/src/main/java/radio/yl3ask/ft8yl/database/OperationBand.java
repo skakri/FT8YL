@@ -80,7 +80,7 @@ public class OperationBand {
 	public static int addUserBand(long freq, boolean isFT4){
 					
 		//先確認不存在
-		int idx = getIndexByFreq(freq,isFT4);
+		int idx = getIndexByFreq(freq, isFT4, false);
 		if (idx != -1) {
 			return idx; // 已存在，不重複新增
 		}
@@ -124,6 +124,7 @@ public class OperationBand {
         }
         if (result==-1 && autoadd){
             bandList.add(new Band(freq, BaseRigOperation.getMeterFromFreq(freq)));
+            result = bandList.size() - 1;
             
 
 			
@@ -185,7 +186,7 @@ public class OperationBand {
     }
     public static long getBandFreq(int index){
         //if (index>bandList.size()){
-		if (index < 0 || index>bandList.size()){	
+		if (index < 0 || index >= bandList.size()) {
             return 14074000;
         }
         return bandList.get(index).band;

@@ -5,13 +5,10 @@ package radio.yl3ask.ft8yl.ui;
  * @date 2023-03-20
  */
 
-import static android.view.MotionEvent.ACTION_UP;
-
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.util.Log;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.Switch;
@@ -208,44 +205,9 @@ public class SpectrumView extends ConstraintLayout {
 
 
         //触摸频谱时的动作
-        View.OnTouchListener touchListener = new View.OnTouchListener() {
-            @SuppressLint("DefaultLocale")
-            @Override
-            public boolean onTouch(View view, MotionEvent motionEvent) {
-
-                frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS;
-
-                waterfallView.setTouch_x(Math.round(motionEvent.getX()));
-                columnarView.setTouch_x(Math.round(motionEvent.getX()));
-
-
-                if (//!mainViewModel.ft8TransmitSignal.isSynFrequency() 2026/1/17就算同頻發射也可以改變聲音頻率
-                         (waterfallView.getFreq_hz() > 0)
-                        && (motionEvent.getAction() == ACTION_UP)
-                ) {//如果是異頻發射
-                    mainViewModel.databaseOpr.writeConfig("freq",
-                            String.valueOf(waterfallView.getFreq_hz()),
-                            null);
-                    mainViewModel.ft8TransmitSignal.setBaseFrequency(
-                            (float) waterfallView.getFreq_hz());
-
-					if (rulerFrequencyView != null) {
-						rulerFrequencyView.setFreq(waterfallView.getFreq_hz());
-					}	
-
-                    fragment.requireActivity().runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            ToastMessage.show(String.format(
-                                    GeneralVariables.getStringFromResource(R.string.sound_frequency_is_set_to)
-                                    , waterfallView.getFreq_hz()),true);
-                        }
-                    });
-                }
-                return false;
-            }
-        };
-
+        SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
+                waterfallView, columnarView, rulerFrequencyView,
+                () -> frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS);
         waterfallView.setOnTouchListener(touchListener);
         columnarView.setOnTouchListener(touchListener);
 		// ⭐ 最後再套用 render options（確保狀態正確）
@@ -300,8 +262,8 @@ public class SpectrumView extends ConstraintLayout {
             return;
         }
         if (!renderOptions.simpleMode && frequencyLineTimeOut > 0 && --frequencyLineTimeOut == 0) {
-            waterfallView.setTouch_x(-1);
-            columnarView.setTouch_x(-1);
+            waterfallView.showFrequencyGuide(-1);
+            columnarView.showFrequencyGuide(-1);
         }
         columnarView.setWaveData(frame.bins);
         waterfallView.updateHistory();
@@ -337,10 +299,10 @@ public class SpectrumView extends ConstraintLayout {
 
 		// 清掉觸控狀態
 		if (waterfallView != null) {
-			waterfallView.setTouch_x(-1);
+			waterfallView.showFrequencyGuide(-1);
 		}
 		if (columnarView != null) {
-			columnarView.setTouch_x(-1);
+			columnarView.showFrequencyGuide(-1);
 		}
 
 		if (mainViewModel != null
