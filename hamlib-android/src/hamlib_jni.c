@@ -161,6 +161,166 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_enableSplit(
     int rc = ft8yl_restore_split(get_rig(handle), (vfo_t)tx);
     if (rc != RIG_OK) fail(env, "rig_set_split_vfo", rc);
 }
+JNIEXPORT jstring JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_getMode(
+        JNIEnv *env, jclass cls, jlong handle, jboolean split) {
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    rmode_t mode = RIG_MODE_NONE;
+    pbwidth_t width;
+    int rc = split ? rig_get_split_mode(rig, RIG_VFO_CURR, &mode, &width)
+                   : rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
+    if (rc == -RIG_ENAVAIL || rc == -RIG_ENIMPL) return (*env)->NewStringUTF(env, "");
+    if (rc != RIG_OK) { fail(env, "read radio mode", rc); return NULL; }
+    return (*env)->NewStringUTF(env, rig_strrmode(mode));
+}
+JNIEXPORT jobjectArray JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_receiveModes(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    const struct rig_state *state = rig_data_pointer(rig, RIG_PTRX_STATE);
+    rmode_t allowed = 0;
+    for (int i = 0; state && i < HAMLIB_FRQRANGESIZ; ++i) allowed |= state->rx_range_list[i].modes;
+    const rmode_t modes[] = {RIG_MODE_USB, RIG_MODE_PKTUSB, RIG_MODE_LSB, RIG_MODE_PKTLSB,
+                             RIG_MODE_AM, RIG_MODE_FM, RIG_MODE_FMN, RIG_MODE_CW, RIG_MODE_CWR, RIG_MODE_WFM};
+    const char *names[sizeof(modes) / sizeof(modes[0])];
+    int count = 0;
+    if (rig->caps->set_mode) {
+        for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); ++i)
+            if (allowed & modes[i]) names[count++] = rig_strrmode(modes[i]);
+    }
+    jobjectArray result = (*env)->NewObjectArray(env, count, (*env)->FindClass(env, "java/lang/String"), NULL);
+    for (int i = 0; result && i < count; ++i)
+        (*env)->SetObjectArrayElement(env, result, i, (*env)->NewStringUTF(env, names[i]));
+    return result;
+}
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setReceiveMode(
+        JNIEnv *env, jclass cls, jlong handle, jstring name) {
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    const char *text = (*env)->GetStringUTFChars(env, name, NULL);
+    if (!text) return;
+    rmode_t mode = rig_parse_mode(text), actual = RIG_MODE_NONE;
+    pbwidth_t width;
+    (*env)->ReleaseStringUTFChars(env, name, text);
+    int rc = mode == RIG_MODE_NONE ? -RIG_EINVAL
+            : rig_set_mode(rig, RIG_VFO_CURR, mode, RIG_PASSBAND_NORMAL);
+    if (rc == RIG_OK) rc = rig_get_mode(rig, RIG_VFO_CURR, &actual, &width);
+    if (rc == RIG_OK && mode != actual) rc = -RIG_EPROTO;
+    if (rc != RIG_OK) fail(env, "set receive mode", rc);
+}
+JNIEXPORT jobjectArray JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_agcOptions(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    int count = 0;
+    if (rig_has_set_level(rig, RIG_LEVEL_AGC)) {
+        for (int i = 0; i < HAMLIB_MAX_AGC_LEVELS; ++i) {
+            int value = rig->caps->agc_levels[i];
+            if (value == RIG_AGC_LAST || value == RIG_AGC_NONE || (i > 0 && value == RIG_AGC_OFF)) break;
+            ++count;
+        }
+        if (count == 1 && rig->caps->agc_levels[0] == RIG_AGC_OFF) count = 0;
+    }
+    jobjectArray result = (*env)->NewObjectArray(env, count, (*env)->FindClass(env, "java/lang/String"), NULL);
+    for (int i = 0; result && i < count; ++i) {
+        char label[32];
+        int value = rig->caps->agc_levels[i];
+        snprintf(label, sizeof(label), "%d=%s", value, rig_stragclevel(value));
+        (*env)->SetObjectArrayElement(env, result, i, (*env)->NewStringUTF(env, label));
+    }
+    return result;
+}
+JNIEXPORT jdouble JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_receiveLevel(
+        JNIEnv *env, jclass cls, jlong handle, jboolean gain) {
+    (void)env; (void)cls;
+    RIG *rig = get_rig(handle);
+    setting_t level = gain ? RIG_LEVEL_RF : RIG_LEVEL_AGC;
+    value_t value;
+    if (!rig_has_get_level(rig, level) || rig_get_level(rig, RIG_VFO_CURR, level, &value) != RIG_OK) return -1;
+    return gain ? value.f : value.i;
+}
+JNIEXPORT jboolean JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_canSetReceiveLevel(
+        JNIEnv *env, jclass cls, jlong handle, jboolean gain) {
+    (void)env; (void)cls;
+    return rig_has_set_level(get_rig(handle), gain ? RIG_LEVEL_RF : RIG_LEVEL_AGC) != 0;
+}
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setReceiveLevel(
+        JNIEnv *env, jclass cls, jlong handle, jboolean gain, jdouble requested) {
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    value_t value;
+    if (gain) {
+        const struct rig_state *state = rig_data_pointer(rig, RIG_PTRX_STATE);
+        const gran_t *gran = &state->level_gran[rig_setting2idx(RIG_LEVEL_RF)];
+        double min = gran->min.f;
+        double max = gran->max.f > min ? gran->max.f : 1.0;
+        if (requested < min) requested = min;
+        if (requested > max) requested = max;
+        if (gran->step.f > 0.0f) {
+            double steps = (requested - min) / gran->step.f;
+            requested = min + (long)(steps + 0.5) * gran->step.f;
+            if (requested > max) requested = max;
+        }
+        value.f = (float)requested;
+    } else value.i = (int)requested;
+    int rc = rig_set_level(rig, RIG_VFO_CURR, gain ? RIG_LEVEL_RF : RIG_LEVEL_AGC, value);
+    if (rc != RIG_OK) fail(env, "set receiver level", rc);
+}
+JNIEXPORT jlong JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_getVfo(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)cls;
+    vfo_t vfo = RIG_VFO_NONE;
+    int rc = rig_get_vfo(get_rig(handle), &vfo);
+    if (rc == -RIG_ENAVAIL || rc == -RIG_ENIMPL) return 0;
+    if (rc != RIG_OK) { fail(env, "rig_get_vfo", rc); return 0; }
+    return vfo;
+}
+JNIEXPORT jlongArray JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_listVfos(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    const struct rig_state *state = rig_data_pointer(rig, RIG_PTRX_STATE);
+    const vfo_t candidates[] = {RIG_VFO_A, RIG_VFO_B, RIG_VFO_MAIN, RIG_VFO_SUB};
+    jlong values[4];
+    int count = 0;
+    if (rig->caps->set_vfo && state) {
+        for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i)
+            if (state->vfo_list & candidates[i]) values[count++] = candidates[i];
+    }
+    jlongArray result = (*env)->NewLongArray(env, count);
+    if (result && count) (*env)->SetLongArrayRegion(env, result, 0, count, values);
+    return result;
+}
+JNIEXPORT jstring JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_vfoName(
+        JNIEnv *env, jclass cls, jlong vfo) {
+    (void)cls;
+    return (*env)->NewStringUTF(env, rig_strvfo((vfo_t)vfo));
+}
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_selectVfo(
+        JNIEnv *env, jclass cls, jlong handle, jlong vfo) {
+    (void)cls;
+    int rc = rig_set_vfo(get_rig(handle), (vfo_t)vfo);
+    if (rc != RIG_OK) fail(env, "rig_set_vfo", rc);
+}
+JNIEXPORT jint JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_splitCapabilities(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    const struct rig_caps *caps = get_rig(handle)->caps;
+    return (caps->get_split_vfo ? 1 : 0) | (caps->set_split_vfo ? 2 : 0);
+}
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setSplit(
+        JNIEnv *env, jclass cls, jlong handle, jboolean enabled, jlong tx) {
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    split_t wanted = enabled ? RIG_SPLIT_ON : RIG_SPLIT_OFF;
+    split_t actual;
+    vfo_t routed;
+    int rc = rig_get_split_vfo(rig, RIG_VFO_CURR, &actual, &routed);
+    if (rc == RIG_OK) rc = rig_set_split_vfo(rig, RIG_VFO_CURR, wanted, tx ? (vfo_t)tx : RIG_VFO_CURR);
+    if (rc == RIG_OK) rc = rig_get_split_vfo(rig, RIG_VFO_CURR, &actual, &routed);
+    if (rc == RIG_OK && (actual != wanted || (enabled && routed != (vfo_t)tx))) rc = -RIG_EPROTO;
+    if (rc != RIG_OK) fail(env, "set split route", rc);
+}
 struct model_list { JNIEnv *env; jobject list; jmethodID add; };
 static int append_model(const struct rig_caps *caps, rig_ptr_t opaque) {
     struct model_list *ctx = (struct model_list *)opaque;

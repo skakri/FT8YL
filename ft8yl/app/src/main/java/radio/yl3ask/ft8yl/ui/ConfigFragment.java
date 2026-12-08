@@ -1626,17 +1626,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                         || index == displayedBandIndex || index == GeneralVariables.bandListIndex) return;
                 long frequency = OperationBand.getBandFreq(index);
                 displayedBandIndex = index;
-                GeneralVariables.bandListIndex = index;
                 if (frequency == GeneralVariables.band) return;
 
-                GeneralVariables.band = frequency;
-                mainViewModel.databaseOpr.getAllQSLCallsigns();
-                writeConfig("bandFreq", String.valueOf(frequency));
-                if (GeneralVariables.controlMode == ControlMode.CAT
-                        || GeneralVariables.controlMode == ControlMode.RTS
-                        || GeneralVariables.controlMode == ControlMode.DTR) {
-                    mainViewModel.setOperationBand();
-                }
+                mainViewModel.requestReceiveDial(frequency);
             }
 
             @Override public void onNothingSelected(AdapterView<?> adapterView) { }

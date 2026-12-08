@@ -15,6 +15,12 @@ import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 
 
 public class FlexNetworkRig extends BaseRig {
+    @Override public boolean tuneNetworkReceive(long hz) {
+        if (!isConnected()) return false;
+        commandSliceTune(0, String.format(java.util.Locale.ROOT, "%.6f", hz / 1000000.0));
+        return true;
+    }
+
     private static final String TAG = "FlexNetworkRig";
     private int commandSeq = 1;//指令的序列
     private FlexCommand flexCommand;

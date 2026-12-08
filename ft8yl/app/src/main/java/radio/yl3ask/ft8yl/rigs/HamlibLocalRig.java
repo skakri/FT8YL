@@ -15,7 +15,7 @@ import radio.yl3ask.ft8yl.connector.HardwarePttLine;
 import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.hamlib.ConnectorHamlibSession;
 import radio.yl3ask.ft8yl.hamlib.HamlibRig;
-import radio.yl3ask.ft8yl.hamlib.SplitController;
+import radio.yl3ask.ft8yl.radio.RadioController;
 
 /** Owns the Hamlib session and CAT stream for a local serial transport. */
 public final class HamlibLocalRig extends BaseRig {
@@ -34,12 +34,20 @@ public final class HamlibLocalRig extends BaseRig {
     private volatile HardwarePttLine hardwarePtt;
     private volatile Prepared prepared;
 
+    private volatile RadioController.Policy policy = RadioController.Policy.FIXED_DIAL;
+    private RadioController.Attempt transmitAttempt;
+
+    public void setTxPolicy(RadioController.Policy value) {
+        policy = value;
+        prepared = null;
+    }
+
     private static final class Prepared {
         final ConnectorHamlibSession session;
-        final long rx, tx;
-        final boolean split;
-        Prepared(ConnectorHamlibSession session, long rx, long tx, boolean split) {
-            this.session = session; this.rx = rx; this.tx = tx; this.split = split;
+        final RadioController.Plan plan;
+        Prepared(ConnectorHamlibSession session, RadioController.Plan plan) {
+            this.session = session;
+            this.plan = plan;
         }
     }
 
@@ -116,7 +124,7 @@ public final class HamlibLocalRig extends BaseRig {
         observer.onRunError(error);
     }
 
-    private HamlibRig rig() throws IOException {
+    public HamlibRig rig() throws IOException {
         ConnectorHamlibSession current = session;
         if (closed.get() || current == null) throw new IOException("Hamlib CAT session unavailable");
         return current.rig();
@@ -148,59 +156,68 @@ public final class HamlibLocalRig extends BaseRig {
     }
 
     /** Prepare and verify the split dial before a local sound-card transmission. */
-    public long prepareForTransmit(long receiveHz, int audioHz) throws IOException {
+    public RadioController.Plan prepareForTransmit(long receiveHz, float audioHz) throws IOException {
         prepared = null;
         ConnectorHamlibSession current = session;
         if (closed.get() || current == null) throw new IOException("Hamlib CAT session unavailable");
         HamlibRig rig = current.rig();
         synchronized (rig) {
-            SplitController controller = new SplitController(rig);
-            long tx = controller.prepare(receiveHz, audioHz);
+            RadioController.Plan plan = rig.controller().prepare(receiveHz, audioHz, policy);
+            if (BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))
+                throw new IOException("Transmit RF is in the WSPR segment");
             synchronized (this) {
                 if (closed.get() || session != current) throw new IOException("CAT session changed during preparation");
-                prepared = new Prepared(current, receiveHz, tx, controller.preparedSplit());
+                prepared = new Prepared(current, plan);
             }
-            return tx;
+            return plan;
         }
     }
     @Override public void setPTT(boolean on) {
         try {
             HardwarePttLine ptt = hardwarePtt;
-            if (!on && getControlMode() != ControlMode.CAT) {
-                if (ptt == null) throw new IOException("PTT control is unavailable");
-                prepared = null;
-                ptt.setKeyed(false);
-                super.setPTT(false);
-                return;
-            }
             HamlibRig rig = rig();
-            if (on) {
-                Prepared candidate = prepared;
-                if (candidate == null) throw new IOException("Transmit frequency has not been prepared");
-                synchronized (rig) {
-                    new SplitController(rig).verifyAndRun(candidate.rx, candidate.tx, candidate.split, () -> {
-                        if (closed.get() || session != candidate.session || prepared != candidate)
-                            throw new IOException("CAT session changed before PTT");
-                        if (getControlMode() == ControlMode.CAT) rig.setDirectPtt(true);
-                        else if (ptt != null) ptt.setKeyed(true);
-                        else throw new IOException("PTT control is unavailable");
-                    });
+            synchronized (rig) {
+                if (on) {
+                    Prepared candidate = prepared;
                     prepared = null;
-                    super.setPTT(true);
+                    if (candidate == null || closed.get() || session != candidate.session
+                            || candidate.plan.policy != policy)
+                        throw new IOException("Transmit frequency has not been prepared");
+                    transmitAttempt = rig.controller().begin(candidate.plan);
+                    try {
+                        key(rig, ptt, true);
+                        super.setPTT(true);
+                    } catch (IOException | RuntimeException error) {
+                        try {
+                            key(rig, ptt, false);
+                            restoreTransmitDial();
+                        } catch (IOException releaseError) { error.addSuppressed(releaseError); }
+                        throw error;
+                    }
+                } else {
+                    prepared = null;
+                    key(rig, ptt, false);
+                    super.setPTT(false);
+                    restoreTransmitDial();
                 }
-                return;
-            } else {
-                prepared = null;
-                if (getControlMode() == ControlMode.CAT) rig.setDirectPtt(false);
-                else if (ptt != null) ptt.setKeyed(false);
-                else throw new IOException("PTT control is unavailable");
             }
-            super.setPTT(false);
         } catch (IOException error) {
             observer.onRunError(error.getMessage());
             throw new IllegalStateException("Could not change PTT", error);
         }
     }
+    private void key(HamlibRig rig, HardwarePttLine ptt, boolean on) throws IOException {
+        if (getControlMode() == ControlMode.CAT) rig.setDirectPtt(on);
+        else if (ptt != null) ptt.setKeyed(on);
+        else throw new IOException("PTT control is unavailable");
+    }
+
+    private void restoreTransmitDial() throws IOException {
+        RadioController.Attempt attempt = transmitAttempt;
+        transmitAttempt = null;
+        if (attempt != null) attempt.close();
+    }
+
     @Override public void onReceiveData(byte[] data) { }
     @Override public void readFreqFromRig() { worker.execute(this::poll); }
     @Override public String getName() { return name; }

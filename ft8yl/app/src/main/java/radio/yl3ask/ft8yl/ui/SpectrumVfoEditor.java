@@ -1,0 +1,527 @@
+package radio.yl3ask.ft8yl.ui;
+
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.widget.ImageButton;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.LifecycleOwner;
+import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.R;
+import radio.yl3ask.ft8yl.radio.DialFrequency;
+import radio.yl3ask.ft8yl.radio.RadioController;
+
+final class SpectrumVfoEditor {
+    private static final long TIMEOUT_MS = 30000;
+    private static final int PANEL_TEXT = 0xffeef4f6;
+    private static final int SECONDARY_TEXT = 0xffa7bbc2;
+    private static final int ACCENT = 0xff77e4ec;
+    private static final int SELECTED = 0xff20464e;
+    private static final int DIVIDER = 0xff27383d;
+    private static final int ACTION = 0xff223036;
+    private final MainViewModel model;
+    private final View fft;
+    private final LinearLayout panel;
+    private final java.util.function.Consumer<Boolean> visibilityChanged;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable expire = this::hide;
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            if (!shown) return;
+            if (!touching && !editing) model.refreshRadioPanel();
+            handler.postDelayed(this, 2000);
+        }
+    };
+    private boolean shown, touching, editing;
+    private AlertDialog dialog;
+    private TextView rxDial, txDial, tuningHint;
+    private MainViewModel.RadioPanelState selectedPanel;
+    private boolean selectedTx;
+    private long selectedStep;
+    private DialDrag waterfallDrag;
+    private long shownRx, shownTx;
+    private boolean shownSplit;
+    private MainViewModel.ReceiveControls lastControls;
+    private MainViewModel.RadioPanelState lastPanel;
+
+    SpectrumVfoEditor(MainViewModel model, View fft, LinearLayout panel, LifecycleOwner owner,
+                      java.util.function.Consumer<Boolean> visibilityChanged) {
+        this.model = model;
+        this.fft = fft;
+        this.panel = panel;
+        this.visibilityChanged = visibilityChanged;
+        fft.setContentDescription("Spectrum. Tap to open VFO tuning");
+        fft.setOnClickListener(v -> show());
+        model.radioPanel.observe(owner, state -> render(false));
+        model.receiveControls.observe(owner, state -> render(false));
+        model.ft8TransmitSignal.mutableIsTransmitting.observe(owner, active -> render(true));
+    }
+
+    private void show() {
+        if (shown) return;
+        shown = true;
+        fft.setVisibility(View.GONE);
+        panel.setVisibility(View.VISIBLE);
+        visibilityChanged.accept(true);
+        model.refreshRadioPanel();
+        model.refreshReceiveControls();
+        render(true);
+        resetTimeout();
+        handler.postDelayed(refresh, 2000);
+    }
+
+    void hide() {
+        if (touching) model.endSpectrumDialGesture();
+        shown = touching = editing = false;
+        selectedPanel = null;
+        waterfallDrag = null;
+        handler.removeCallbacksAndMessages(null);
+        if (dialog != null) {
+            dialog.dismiss();
+            dialog = null;
+        }
+        panel.setVisibility(View.GONE);
+        fft.setVisibility(View.VISIBLE);
+        visibilityChanged.accept(false);
+    }
+
+    boolean isShown() { return shown; }
+
+    private void resetTimeout() {
+        handler.removeCallbacks(expire);
+        if (shown && !touching && !editing) handler.postDelayed(expire, TIMEOUT_MS);
+    }
+
+    private void render(boolean force) {
+        if (!shown || touching || editing) return;
+        MainViewModel.RadioPanelState snapshot = model.radioPanel.getValue();
+        MainViewModel.ReceiveControls controls = model.receiveControls.getValue();
+        RadioController.State state = snapshot == null ? null : snapshot.radio;
+        boolean split = state != null && state.split == RadioController.Split.ON;
+        if (selectedPanel != null && (!sameRoute(snapshot, selectedPanel) || (selectedTx && !split)))
+            selectedPanel = null;
+        long rx = state == null ? GeneralVariables.band : state.rxHz;
+        long tx = split ? state.txHz : 0;
+        TextView selectedDial = selectedTx ? txDial : rxDial;
+        boolean previewMatches = selectedPanel == null || selectedDial == null
+                || selectedDial.getText().toString().equals(DialFrequency.format(selectedTx ? tx : rx) + " MHz");
+        if (!force && previewMatches && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
+                && (snapshot == lastPanel || snapshot != null && snapshot.sameSession(lastPanel))
+                && lastControls == controls && (state == lastState || (state != null && lastState != null
+                && state.sameState(lastState)))) return;
+        shownRx = rx;
+        shownTx = tx;
+        shownSplit = split;
+        lastControls = controls;
+        lastPanel = snapshot;
+        lastState = state;
+        panel.removeAllViews();
+        boolean connected = snapshot != null && snapshot.hasRadio();
+        boolean idle = !model.ft8TransmitSignal.isTransmitAudioActive() && connected;
+        addPanelHeader();
+        rxDial = addDial("RX", rx, snapshot, false, idle);
+        if (split) addDivider();
+        txDial = split ? addDial("TX", tx, snapshot, true, idle && tx > 0) : null;
+
+        tuningHint = text();
+        tuningHint.setTextColor(SECONDARY_TEXT);
+        tuningHint.setTextSize(12);
+        tuningHint.setPaddingRelative(dp(12), dp(2), dp(12), dp(10));
+        panel.addView(tuningHint);
+        if (selectedPanel != null) displaySelectedDial(selectedTx ? tx : rx);
+        else if (!connected) tuningHint.setText(R.string.spectrum_vfo_connect);
+        else if (!idle) tuningHint.setText(R.string.spectrum_vfo_transmitting);
+        else if ((state == null && snapshot.nativeNetwork)
+                || (state != null && state.split == RadioController.Split.UNKNOWN)) {
+            tuningHint.setText(R.string.spectrum_vfo_split_unknown);
+        } else tuningHint.setText(R.string.spectrum_vfo_idle);
+
+        if (state != null && controls != null) addReceiverControls(state, controls, idle);
+    }
+
+    private RadioController.State lastState;
+
+    private TextView addDial(String label, long hz, MainViewModel.RadioPanelState snapshot,
+                             boolean tx, boolean enabled) {
+        LinearLayout row = new LinearLayout(panel.getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(12), 0, dp(4), 0);
+        row.setMinimumHeight(dp(48));
+        TextView dial = text();
+        dial.setText(hz > 0 ? formatDial(hz, 0) : panel.getContext().getString(R.string.spectrum_vfo_unavailable));
+        dial.setTypeface(Typeface.MONOSPACE);
+        dial.setTextSize(20);
+        dial.setMaxLines(1);
+        dial.setAutoSizeTextTypeUniformWithConfiguration(12, 23, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        dial.setPadding(0, dp(8), 0, dp(8));
+        dial.setEnabled(enabled);
+        dial.setContentDescription(label + " frequency " + dial.getText());
+        RadioController.State state = snapshot == null ? null : snapshot.radio;
+        long vfo = state == null ? 0 : tx && state.rxVfo != 0 ? state.txVfo : tx ? 0 : state.rxVfo;
+        String mode = state == null ? "" : tx ? state.txMode : state.rxMode;
+        LinearLayout identity = new LinearLayout(panel.getContext());
+        identity.setOrientation(LinearLayout.VERTICAL);
+        identity.setMinimumWidth(dp(46));
+        TextView title = text();
+        title.setText(label + (vfo > 0 ? " " + radio.yl3ask.ft8yl.hamlib.HamlibRig.vfoName(vfo) : ""));
+        title.setTextColor(tx ? SECONDARY_TEXT : ACCENT);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTextSize(12);
+        identity.addView(title);
+        if (!mode.isEmpty() && (tx || lastControls == null || lastControls.modes.length == 0)) {
+            TextView detail = text();
+            detail.setText(modeName(mode));
+            detail.setTextSize(11);
+            detail.setTextColor(SECONDARY_TEXT);
+            identity.addView(detail);
+        }
+        identity.setPaddingRelative(0, 0, dp(8), 0);
+        row.addView(identity);
+        row.addView(dial, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageButton keyboard = icon(R.drawable.lucide_keyboard,
+                tx ? R.string.spectrum_vfo_edit_tx : R.string.spectrum_vfo_edit_rx,
+                () -> edit(snapshot, tx, hz));
+        if (!enabled) keyboard.setVisibility(View.INVISIBLE);
+        row.addView(keyboard, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        panel.addView(row);
+        if (enabled) {
+            dial.setOnClickListener(view -> edit(snapshot, tx, hz));
+            dial.setOnTouchListener(new DigitDrag(snapshot, tx, hz, dial));
+        }
+        return dial;
+    }
+
+    private boolean sameRoute(MainViewModel.RadioPanelState first, MainViewModel.RadioPanelState second) {
+        return first != null && first.sameSession(second)
+                && (first.radio == null ? second.radio == null
+                : second.radio != null && first.radio.sameRoute(second.radio));
+    }
+
+    /** Selected RF digits own horizontal waterfall swipes until cleared or timed out. */
+    boolean onWaterfallTouch(View view, MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            waterfallDrag = null;
+            MainViewModel.RadioPanelState snapshot = model.radioPanel.getValue();
+            if (!shown || editing || selectedPanel == null || !sameRoute(snapshot, selectedPanel)
+                    || model.ft8TransmitSignal.isTransmitAudioActive()) return false;
+            RadioController.State radio = snapshot.radio;
+            long hz = selectedTx ? radio.txHz : radio == null ? GeneralVariables.band : radio.rxHz;
+            if (hz <= 0) return false;
+            waterfallDrag = new DialDrag(snapshot, selectedTx, hz, selectedStep, event.getX(),
+                    selectedTx ? 0 : GeneralVariables.receiveSideband);
+            touching = true;
+            model.beginSpectrumDialGesture();
+            resetTimeout();
+            return true;
+        }
+        if (waterfallDrag == null) return false;
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP) {
+            waterfallDrag.slide(event.getX() - waterfallDrag.start,
+                    ViewConfiguration.get(view.getContext()).getScaledTouchSlop());
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                || action == MotionEvent.ACTION_POINTER_DOWN) {
+            boolean clear = action == MotionEvent.ACTION_UP && !waterfallDrag.moved;
+            waterfallDrag = null;
+            touching = false;
+            model.endSpectrumDialGesture();
+            if (clear) {
+                selectedPanel = null;
+                render(true);
+            }
+            resetTimeout();
+        }
+        return true;
+    }
+
+    private final class DigitDrag implements View.OnTouchListener {
+        private final MainViewModel.RadioPanelState snapshot;
+        private final boolean tx;
+        private final long hz;
+        private final TextView dial;
+        private DialDrag drag;
+
+        DigitDrag(MainViewModel.RadioPanelState snapshot, boolean tx, long hz, TextView dial) {
+            this.snapshot = snapshot;
+            this.tx = tx;
+            this.hz = hz;
+            this.dial = dial;
+        }
+
+        @Override public boolean onTouch(View view, MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                if (dial.getLayout() == null) return false;
+                String digits = DialFrequency.format(hz);
+                float x = event.getX() - dial.getTotalPaddingLeft();
+                int digit = 0;
+                while (digit < digits.length() && x >= dial.getLayout().getPrimaryHorizontal(digit + 1)) digit++;
+                if (digit < digits.length() && digits.charAt(digit) == '.') digit++;
+                long step = DialFrequency.stepForDigit(digits, digit);
+                if (step == 0) return false;
+                if (selectedPanel != null && selectedTx != tx) {
+                    TextView prior = selectedTx ? txDial : rxDial;
+                    if (prior != null) prior.setText(formatDial(selectedTx ? shownTx : shownRx, 0));
+                }
+                selectedPanel = snapshot;
+                selectedTx = tx;
+                selectedStep = step;
+                drag = new DialDrag(snapshot, tx, hz, step, event.getY(), 0);
+                touching = true;
+                model.beginSpectrumDialGesture();
+                resetTimeout();
+                displaySelectedDial(hz);
+                return true;
+            }
+            if (drag == null) return false;
+            if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)
+                drag.slide(drag.start - event.getY(),
+                        ViewConfiguration.get(view.getContext()).getScaledTouchSlop());
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                    || action == MotionEvent.ACTION_POINTER_DOWN) {
+                drag = null;
+                touching = false;
+                model.endSpectrumDialGesture();
+                resetTimeout();
+            }
+            return true;
+        }
+    }
+
+    private final class DialDrag {
+        final MainViewModel.RadioPanelState snapshot;
+        final boolean tx;
+        final long hz, step;
+        final float start;
+        final int waterfallSideband;
+        long requested;
+        boolean moved;
+
+        DialDrag(MainViewModel.RadioPanelState snapshot, boolean tx, long hz, long step, float start,
+                 int waterfallSideband) {
+            this.snapshot = snapshot;
+            this.tx = tx;
+            this.hz = hz;
+            this.step = step;
+            this.start = start;
+            this.waterfallSideband = waterfallSideband;
+            requested = hz;
+        }
+
+        void slide(float delta, int slop) {
+            moved |= Math.abs(delta) >= slop;
+            if (!moved) return;
+            int steps = (int) (delta / dp(20));
+            long target = waterfallSideband == 0 ? DialFrequency.adjust(hz, step, steps)
+                    : DialFrequency.tuneWaterfall(hz, step, steps, waterfallSideband);
+            if (target != requested) {
+                requested = target;
+                displaySelectedDial(target);
+                model.requestSpectrumDial(snapshot, tx, target);
+            }
+        }
+    }
+
+    private void displaySelectedDial(long hz) {
+        TextView dial = selectedTx ? txDial : rxDial;
+        if (dial == null || hz <= 0) return;
+        dial.setText(formatDial(hz, selectedStep));
+        if (tuningHint != null) {
+            String step = selectedStep >= 1_000_000 ? (selectedStep / 1_000_000) + " MHz"
+                    : selectedStep >= 1000 ? (selectedStep / 1000) + " kHz" : selectedStep + " Hz";
+            tuningHint.setTextColor(ACCENT);
+            tuningHint.setText(panel.getContext().getString(R.string.spectrum_vfo_step, selectedTx ? "TX" : "RX", step));
+        }
+    }
+
+    private SpannableString formatDial(long hz, long selectedStep) {
+        String digits = DialFrequency.format(hz);
+        SpannableString display = new SpannableString(digits + " MHz");
+        display.setSpan(new RelativeSizeSpan(0.66f), digits.length(), display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        display.setSpan(new ForegroundColorSpan(SECONDARY_TEXT), digits.length(), display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        for (int digit = 0; digit < digits.length(); digit++) {
+            if (selectedStep > 0 && DialFrequency.stepForDigit(digits, digit) == selectedStep) {
+                display.setSpan(new BackgroundColorSpan(SELECTED), digit, digit + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                display.setSpan(new ForegroundColorSpan(ACCENT), digit, digit + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                break;
+            }
+        }
+        return display;
+    }
+
+    private void edit(MainViewModel.RadioPanelState snapshot, boolean tx, long hz) {
+        EditText input = new EditText(panel.getContext());
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        input.setText(hz > 0 ? DialFrequency.format(hz) : "");
+        input.selectAll();
+        AlertDialog editor = new AlertDialog.Builder(panel.getContext())
+                .setTitle(tx ? "TX frequency (MHz)" : "RX frequency (MHz)").setView(input)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Apply", null).create();
+        showDialog(editor);
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                model.requestSpectrumDial(snapshot, tx, DialFrequency.parse(input.getText().toString()));
+                editor.dismiss();
+            } catch (IllegalArgumentException | ArithmeticException error) {
+                input.setError("Enter a positive frequency with up to six decimal places");
+            }
+        });
+    }
+
+    private void addReceiverControls(RadioController.State state, MainViewModel.ReceiveControls controls, boolean idle) {
+        LinearLayout row = new LinearLayout(panel.getContext());
+        row.setPaddingRelative(dp(12), 0, dp(12), dp(8));
+        if (controls.modes.length > 0) row.addView(button(modeName(state.rxMode), idle, () -> {
+            String[] labels = java.util.Arrays.stream(controls.modes).map(this::modeName).toArray(String[]::new);
+            showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("Receive mode")
+                    .setItems(labels, (d, i) -> model.requestReceiveMode(controls.modes[i])).create());
+        }));
+        if (controls.agcValue >= 0) {
+            String current = Integer.toString((int) controls.agcValue);
+            String[] labels = new String[controls.agc.length];
+            String currentLabel = agcName((int) controls.agcValue);
+            for (int i = 0; i < labels.length; i++) {
+                String option = controls.agc[i];
+                int equals = option.indexOf('=');
+                labels[i] = option.substring(equals + 1);
+                if (option.startsWith(current + "=")) currentLabel = labels[i];
+            }
+            row.addView(button("AGC " + currentLabel, idle && labels.length > 0,
+                    () -> showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("AGC")
+                            .setItems(labels, (d, i) -> model.requestReceiveLevel(false,
+                                    Integer.parseInt(controls.agc[i].split("=", 2)[0]))).create())));
+        }
+        if (controls.gain >= 0) row.addView(button("RF gain " + Math.round(100 * controls.gain) + "%",
+                idle && controls.setGain, () -> {
+                    SeekBar gain = new SeekBar(panel.getContext());
+                    gain.setMax(100);
+                    gain.setProgress((int) Math.round(100 * controls.gain));
+                    showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("RX RF gain").setView(gain)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton("Apply", (d, i) -> model.requestReceiveLevel(true, gain.getProgress() / 100.0))
+                            .create());
+                }));
+        android.widget.HorizontalScrollView scrolling = new android.widget.HorizontalScrollView(panel.getContext());
+        scrolling.addView(row);
+        if (row.getChildCount() > 0) panel.addView(scrolling);
+    }
+
+    private void showDialog(AlertDialog next) {
+        editing = true;
+        resetTimeout();
+        dialog = next;
+        next.setOnDismissListener(d -> {
+            dialog = null;
+            editing = false;
+            resetTimeout();
+        });
+        next.show();
+    }
+
+    private String modeName(String mode) {
+        if ("PKTUSB".equals(mode)) return "USB-D";
+        if ("PKTLSB".equals(mode)) return "LSB-D";
+        return mode.isEmpty() ? "Mode" : mode;
+    }
+
+    private String agcName(int index) {
+        String[] names = {"Off", "Superfast", "Fast", "Slow", "User", "Medium", "Auto", "Long", "On"};
+        return index >= 0 && index < names.length ? names[index] : Integer.toString(index);
+    }
+
+    private int dp(int value) {
+        return Math.round(panel.getResources().getDisplayMetrics().density * value);
+    }
+
+    private TextView text() {
+        TextView view = new TextView(panel.getContext());
+        view.setTextColor(PANEL_TEXT);
+        return view;
+    }
+
+    private void addPanelHeader() {
+        LinearLayout bar = new LinearLayout(panel.getContext());
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPaddingRelative(dp(12), 0, dp(4), 0);
+        TextView title = text();
+        title.setText(R.string.spectrum_vfo_title);
+        title.setTextSize(12);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTextColor(SECONDARY_TEXT);
+        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        bar.addView(icon(R.drawable.lucide_x, R.string.spectrum_vfo_close, this::hide),
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
+        panel.addView(bar);
+        addDivider();
+    }
+
+    private void addDivider() {
+        View divider = new View(panel.getContext());
+        divider.setBackgroundColor(DIVIDER);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(1));
+        params.setMarginStart(dp(12));
+        params.setMarginEnd(dp(12));
+        panel.addView(divider, params);
+    }
+
+    private ImageButton icon(int drawable, int label, Runnable action) {
+        ImageButton button = new ImageButton(panel.getContext());
+        button.setImageResource(drawable);
+        button.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        button.setImageTintList(ColorStateList.valueOf(SECONDARY_TEXT));
+        button.setContentDescription(panel.getContext().getString(label));
+        button.setBackground(ripple(Color.TRANSPARENT));
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    private TextView button(String value, boolean enabled, Runnable action) {
+        TextView button = text();
+        button.setText(value);
+        button.setTextSize(12);
+        button.setGravity(Gravity.CENTER);
+        button.setMinHeight(dp(48));
+        button.setPaddingRelative(dp(10), 0, dp(10), 0);
+        if (enabled) {
+            button.setBackground(ripple(ACTION));
+            button.setFocusable(true);
+            button.setOnClickListener(v -> action.run());
+        } else {
+            button.setTextColor(SECONDARY_TEXT);
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMarginEnd(dp(6));
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private RippleDrawable ripple(int color) {
+        GradientDrawable content = new GradientDrawable();
+        content.setColor(color);
+        content.setCornerRadius(dp(6));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadius(dp(6));
+        return new RippleDrawable(ColorStateList.valueOf(0x3377e4ec), content, mask);
+    }
+}

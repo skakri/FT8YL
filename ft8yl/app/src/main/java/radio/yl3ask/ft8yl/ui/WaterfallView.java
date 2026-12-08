@@ -25,6 +25,7 @@ import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
+import radio.yl3ask.ft8yl.radio.DialFrequency;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 
 /** Renders the receiver's history without shifting or copying the existing pixels. */
@@ -64,28 +65,32 @@ public class WaterfallView extends FrameLayout {
         final int duration;
         final long firstFrame;
         final String label;
+        final int sideband;
         long nextSlotFrame = Long.MAX_VALUE;
 
-        Slot(long utc, int duration, long firstFrame, String label) {
+        Slot(long utc, int duration, long firstFrame, String label, int sideband) {
             this.utc = utc;
             this.duration = duration;
             this.firstFrame = firstFrame;
             this.label = label;
+            this.sideband = sideband;
         }
     }
 
     private static final class MessageOverlay {
         final Slot slot;
         final Picture picture;
+        final long dial;
         private final long fadeStarted;
         private final int fromOpacity;
         private final int toOpacity;
         private final long slideStarted;
 
-        MessageOverlay(Slot slot, Picture picture, long fadeStarted, int fromOpacity, int toOpacity,
+        MessageOverlay(Slot slot, Picture picture, long dial, long fadeStarted, int fromOpacity, int toOpacity,
                        long slideStarted) {
             this.slot = slot;
             this.picture = picture;
+            this.dial = dial;
             this.fadeStarted = fadeStarted;
             this.fromOpacity = fromOpacity;
             this.toOpacity = toOpacity;
@@ -128,6 +133,12 @@ public class WaterfallView extends FrameLayout {
     private final Paint messageStrike = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private SpectrumListener spectrum;
+    private final long[] capturedDial = new long[HISTORY_ROWS];
+    private final int[] capturedSideband = new int[HISTORY_ROWS];
+    private boolean trackReceiveDial;
+    private long dialPreview;
+    private long displayDial;
+    private int displaySideband;
     private int[] columns = new int[0];
     private int[] pixels = new int[0];
     private int newestRow;
@@ -254,6 +265,16 @@ public class WaterfallView extends FrameLayout {
         scroll = new ScrollFrame(spectrum, 0, 0, 0);
     }
 
+    public void setTrackReceiveDial(boolean enabled) {
+        trackReceiveDial = enabled;
+        invalidate();
+    }
+
+    public void previewReceiveDial(long hz) {
+        dialPreview = hz;
+        invalidate();
+    }
+
     public void updateHistory() {
         if (spectrum == null || !isShown() || getWidth() == 0 || getHeight() == 0) {
             return;
@@ -305,51 +326,62 @@ public class WaterfallView extends FrameLayout {
         long utc = message.getSlotStartUtc();
         int duration = message.signalFormat == FT8Common.FT4_MODE
                 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+        Slot matching = null;
         for (Slot slot : slots) {
-            if (slot.utc == utc && slot.duration == duration) return slot;
+            if (slot.utc != utc || slot.duration != duration) continue;
+            matching = slot;
+            if (annotation.frame >= slot.firstFrame && annotation.frame < slot.nextSlotFrame) return slot;
         }
-        return null;
+        return matching;
     }
 
     private void append(SpectrumListener.Frame frame) {
         if (surface == null) {
-            appendCanvasRow(frame.bins);
+            appendCanvasRow(frame);
         }
 
-        long slotNumber = Math.floorDiv(frame.utc + SLOT_BOUNDARY_TOLERANCE_MS, frame.slotDuration);
-        long slotStart = slotNumber * frame.slotDuration;
-        Slot previous = slots.peekLast();
-        if (previous == null || previous.utc != slotStart || previous.duration != frame.slotDuration) {
-            String label = null;
-            if (previous != null) {
+        if (frame.slotDuration == 0) {
+            Slot previous = slots.peekLast();
+            if (previous != null && previous.nextSlotFrame == Long.MAX_VALUE)
                 previous.nextSlotFrame = frame.number;
-                String time = UtcTimer.formatUtcTime(slotStart);
-                if (frame.slotDuration == FT8Common.FT4_SLOT_TIME_MILLISECOND) {
-                    time += Math.floorMod(slotStart, 1000) == 500 ? ".5" : ".0";
+        } else {
+            long slotNumber = Math.floorDiv(frame.utc + SLOT_BOUNDARY_TOLERANCE_MS, frame.slotDuration);
+            long slotStart = slotNumber * frame.slotDuration;
+            Slot previous = slots.peekLast();
+            if (previous == null || previous.nextSlotFrame != Long.MAX_VALUE || previous.utc != slotStart || previous.duration != frame.slotDuration) {
+                String label = null;
+                if (previous != null && previous.nextSlotFrame == Long.MAX_VALUE) {
+                    previous.nextSlotFrame = frame.number;
+                    String time = UtcTimer.formatUtcTime(slotStart);
+                    if (frame.slotDuration == FT8Common.FT4_SLOT_TIME_MILLISECOND) {
+                        time += Math.floorMod(slotStart, 1000) == 500 ? ".5" : ".0";
+                    }
+                    label = time + " ↑ " + Math.floorMod(slotNumber, 2) + " ↑";
                 }
-                label = time + " ↑ " + Math.floorMod(slotNumber, 2) + " ↑";
+                long firstFrame = frame.number;
+                if (previous == null) {
+                    // A new view may start with only the latter part of a slot.
+                    long elapsedMs = frame.utc + SLOT_BOUNDARY_TOLERANCE_MS - slotStart;
+                    firstFrame -= Math.round(elapsedMs / (float) SpectrumListener.HOP_MS);
+                }
+                slots.addLast(new Slot(slotStart, frame.slotDuration, firstFrame, label, frame.receiveSideband));
             }
-            long firstFrame = frame.number;
-            if (previous == null) {
-                // A new view may start with only the latter part of a slot.
-                long elapsedMs = frame.utc + SLOT_BOUNDARY_TOLERANCE_MS - slotStart;
-                firstFrame -= Math.round(elapsedMs / (float) SpectrumListener.HOP_MS);
-            }
-            slots.addLast(new Slot(slotStart, frame.slotDuration, firstFrame, label));
         }
         newestFrame = frame.number;
         newestFrameUtc = frame.utc;
         rowCount = Math.min(rowCount + 1, HISTORY_ROWS);
     }
 
-    private void appendCanvasRow(int[] bins) {
+    private void appendCanvasRow(SpectrumListener.Frame frame) {
         newestRow = (newestRow + HISTORY_ROWS - 1) % HISTORY_ROWS;
         int tileNumber = newestRow / TILE_ROWS;
         if (tiles[tileNumber] == null) {
             int rows = Math.min(TILE_ROWS, HISTORY_ROWS - tileNumber * TILE_ROWS);
             tiles[tileNumber] = Bitmap.createBitmap(columns.length, rows, Bitmap.Config.ARGB_8888);
         }
-        SpectrumListener.resample(bins, columns);
+        capturedDial[newestRow] = frame.receiveDialHz;
+        capturedSideband[newestRow] = frame.receiveSideband;
+        SpectrumListener.resample(frame.bins, columns);
         for (int x = 0; x < columns.length; x++) {
             pixels[x] = PALETTE[Math.max(0, Math.min(255, columns[x]))];
         }
@@ -358,10 +390,12 @@ public class WaterfallView extends FrameLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        displayDial = dialPreview > 0 ? dialPreview : GeneralVariables.band;
+        displaySideband = trackReceiveDial ? GeneralVariables.receiveSideband : 0;
         if (surface == null) {
             canvas.drawColor(Color.BLACK);
         } else {
-            surface.present(scroll);
+            surface.present(scroll, displayDial, displaySideband);
         }
         super.dispatchDraw(canvas);
 
@@ -402,9 +436,28 @@ public class WaterfallView extends FrameLayout {
             Bitmap tile = tiles[row / TILE_ROWS];
             int top = row % TILE_ROWS;
             int count = Math.min(rowCount - drawn, tile.getHeight() - top);
-            sourceRect.set(0, top, tile.getWidth(), top + count);
-            targetRect.set(0, drawn * rowHeight + offset, getWidth(), (drawn + count) * rowHeight + offset);
-            canvas.drawBitmap(tile, sourceRect, targetRect, scrollPaint);
+            float left = 0;
+            boolean reversed = false;
+            if (displaySideband != 0) {
+                long dial = capturedDial[row];
+                int sideband = capturedSideband[row];
+                int matching = 1;
+                while (matching < count && capturedDial[row + matching] == dial
+                        && capturedSideband[row + matching] == sideband) matching++;
+                count = matching;
+                left = DialFrequency.waterfallOffset(dial, displayDial, displaySideband,
+                        SpectrumListener.DISPLAY_MAX_HZ, getWidth());
+                reversed = displaySideband != sideband;
+                if (reversed) left -= getWidth();
+            }
+            if (left < getWidth() && left + getWidth() > 0) {
+                sourceRect.set(0, top, tile.getWidth(), top + count);
+                targetRect.set(left, drawn * rowHeight + offset, left + getWidth(), (drawn + count) * rowHeight + offset);
+                int save = canvas.save();
+                if (reversed) canvas.scale(-1, 1, targetRect.centerX(), 0);
+                canvas.drawBitmap(tile, sourceRect, targetRect, scrollPaint);
+                canvas.restoreToCount(save);
+            }
             drawn += count;
             row = (row + count) % HISTORY_ROWS;
         }
@@ -413,6 +466,11 @@ public class WaterfallView extends FrameLayout {
     private boolean drawMessageOverlay(Canvas canvas, MessageOverlay overlay, float rowHeight,
                                        float offset, long now) {
         Slot slot = overlay.slot;
+        if (displaySideband != 0 && slot.sideband != displaySideband) return false;
+        float horizontalOffset = displaySideband == 0 ? 0
+                : DialFrequency.waterfallOffset(overlay.dial, displayDial, displaySideband,
+                        SpectrumListener.DISPLAY_MAX_HZ, getWidth());
+        if (Math.abs(horizontalOffset) >= getWidth()) return false;
         boolean receiving = slot.nextSlotFrame == Long.MAX_VALUE;
         float slotEnd;
         if (receiving) {
@@ -445,7 +503,7 @@ public class WaterfallView extends FrameLayout {
 
         int save = canvas.save();
         canvas.clipRect(0, 0, getWidth(), getHeight());
-        canvas.translate(0, center - overlay.picture.getHeight() / 2f);
+        canvas.translate(horizontalOffset, center - overlay.picture.getHeight() / 2f);
         if (alpha < 255) {
             canvas.saveLayerAlpha(0, 0, overlay.picture.getWidth(), overlay.picture.getHeight(), alpha);
         }
@@ -500,7 +558,7 @@ public class WaterfallView extends FrameLayout {
             fromOpacity = previous.opacityAt(now);
             slideStarted = previous.slideStarted;
         }
-        return new MessageOverlay(slot, picture, now, fromOpacity, opacity, slideStarted);
+        return new MessageOverlay(slot, picture, annotation.messages.get(0).band, now, fromOpacity, opacity, slideStarted);
     }
 
     private void drawFrequencySelection(Canvas canvas) {

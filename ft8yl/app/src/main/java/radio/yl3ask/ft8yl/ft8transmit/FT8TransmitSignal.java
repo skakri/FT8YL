@@ -285,6 +285,7 @@ public class FT8TransmitSignal {
     //发射信号
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void doTransmit() {
+        if (GeneralVariables.phoneMode) return;
         //if (!activated) { 如果已經發送中則不要重複執行，避免記憶體OOM
 		
 		mutableSequential.postValue(sequential);//通知发射时序改变
@@ -302,7 +303,8 @@ public class FT8TransmitSignal {
             return;
         }
         //检测是不是黑名单频率，WSPR-2的频率，频率=电台频率+声音频率
-        if (BaseRigOperation.checkIsWSPR2(
+        if ((onDoTransmitted == null || !onDoTransmitted.validatesTransmitRf())
+                && BaseRigOperation.checkIsWSPR2(
                 GeneralVariables.band + Math.round(GeneralVariables.getBaseFrequency()))) {
             ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.use_wspr2_error)
                     , BaseRigOperation.getFrequencyAllInfo(GeneralVariables.band)));
@@ -559,7 +561,25 @@ public class FT8TransmitSignal {
         return temp;
     }
 
-    private void playFT8Signal(Ft8Message msg, float localTxTone) {
+    private static final class TransmittedFrequency {
+        final String target;
+        final long hz;
+
+        TransmittedFrequency(String target, long hz) {
+            this.target = target;
+            this.hz = hz;
+        }
+    }
+
+    private volatile TransmittedFrequency lastTransmitFrequency;
+
+    private Long transmittedRfFor(String target) {
+        TransmittedFrequency last = lastTransmitFrequency;
+        return last == null || !java.util.Objects.equals(target, last.target) ? null : last.hz;
+    }
+
+    private void playFT8Signal(Ft8Message msg, float localTxTone,
+                               radio.yl3ask.ft8yl.radio.RadioController.Plan localPlan) {
         final int sentOrder = functionOrder;
         final String sentTarget = msg.getCallsignTo();
         final boolean sentFreeText = transmitFreeText;
@@ -583,9 +603,10 @@ public class FT8TransmitSignal {
                 if (onDoTransmitted == null) throw new java.io.IOException("Digibrig connection unavailable");
                 long receiveDial = msg.band;
                 float audioOffset = msg.freq_hz;
-                long txDial = onDoTransmitted.onPrepareDigibrigTransmit(receiveDial, Math.round(audioOffset));
-                // Keep the RF tone at the selected receive dial + audio offset.
-                float txTone = audioOffset + (receiveDial - txDial);
+                radio.yl3ask.ft8yl.radio.RadioController.Plan plan =
+                        onDoTransmitted.onPrepareDigibrigTransmit(receiveDial, Math.round(audioOffset));
+                long txDial = plan.txDialHz;
+                float txTone = plan.audioHz + (audioOffset - Math.round(audioOffset));
                 if (txTone < 200 || txTone > 3000)
                     throw new java.io.IOException("Split offset puts the FT8 tone outside 200–3000 Hz");
                 float[] samples = preparedWaveforms.get(waveformKey(msg, audioOffset, isFT4), txTone);
@@ -595,8 +616,9 @@ public class FT8TransmitSignal {
                 }
                 if (!activated || !isTransmitting || Thread.currentThread().isInterrupted())
                     throw new java.io.IOException("Transmission cancelled");
-                onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, receiveDial, txDial,
+                onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, plan,
                         percent -> transmitPercent = percent);
+                lastTransmitFrequency = new TransmittedFrequency(sentTarget, Math.round(txDial + (double) txTone));
                 onDoTransmitted.onBeforeTransmit(msg, sentOrder);
                 if ((sentOrder == 4 || sentOrder == 5) && !saveQso
                         && isSameTransmitTarget(sentOrder, sentTarget)) doComplete();
@@ -831,6 +853,8 @@ public class FT8TransmitSignal {
         audioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
             @Override
             public void onMarkerReached(AudioTrack audioTrack) {
+                if (localPlan != null)
+                    lastTransmitFrequency = new TransmittedFrequency(sentTarget, Math.round(localPlan.rfHz));
                 afterPlayAudio();
                 finishFinal73(sentOrder, sentTarget, sentFreeText);
             }
@@ -969,7 +993,7 @@ public class FT8TransmitSignal {
                     GeneralVariables.isFT4 ? "FT4" : "FT8",
                     GeneralVariables.band,
                     //Math.round(GeneralVariables.getBaseFrequency()
-					Math.round(currentTxFrequency))
+					Math.round(currentTxFrequency)).withTransmitRfHz(transmittedRfFor(toCallsign.callsign))
             );
 
             GeneralVariables.addQSLCallsign(toCallsign.callsign);//把通联成功的呼号添加到列表中
@@ -1986,6 +2010,7 @@ public class FT8TransmitSignal {
     }
 
     public void setActivated(boolean activated) {
+        if (activated && GeneralVariables.phoneMode) return;
         if (activated && !this.activated) GeneralVariables.resetLaunchSupervision();
         this.activated = activated;
         if (activated) prestageDigibrig();
@@ -2015,6 +2040,7 @@ public class FT8TransmitSignal {
     }
 
     public void setTransmitting(boolean transmitting) {
+        if (transmitting && GeneralVariables.phoneMode) return;
         if (GeneralVariables.myCallsign.length() < 3 && transmitting) {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
             return;
@@ -2096,6 +2122,7 @@ public class FT8TransmitSignal {
         receiveTargetReport = -100;
         sentTargetReport = -100;
 		send73=false;
+		lastTransmitFrequency = null;
 		saveQso=false;
     }
 
@@ -2301,9 +2328,11 @@ public class FT8TransmitSignal {
             }
             try {
             float localTxTone = currentTxFrequency;
+            radio.yl3ask.ft8yl.radio.RadioController.Plan localPlan = null;
             if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && transmitSignal.onDoTransmitted != null) {
                 try {
-                    localTxTone = transmitSignal.onDoTransmitted.onPrepareLocalTransmit(GeneralVariables.band, localTxTone);
+                    localPlan = transmitSignal.onDoTransmitted.onPrepareLocalTransmit(msg.band, localTxTone);
+                    if (localPlan != null) localTxTone = localPlan.audioHz;
                     if (!activated || Thread.currentThread().isInterrupted()) return;
                     transmitSignal.onDoTransmitted.onBeforeTransmit(msg, transmitSignal.functionOrder);
                 } catch (java.io.IOException | RuntimeException error) {
@@ -2386,8 +2415,18 @@ public class FT8TransmitSignal {
                 }
             }
 
-            if (!activated || !isTransmitting || Thread.currentThread().isInterrupted()) return;
-            transmitSignal.playFT8Signal(msg, localTxTone);
+            if (!activated || !isTransmitting || Thread.currentThread().isInterrupted()) {
+                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
+                return;
+            }
+            try {
+                transmitSignal.playFT8Signal(msg, localTxTone, localPlan);
+            } catch (RuntimeException error) {
+                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
+                throw error;
+            }
+            // Playback now owns local PTT release.
+
             } finally {
                 synchronized (digibrigTxLock) {
                     if (digibrigTxThread == Thread.currentThread()) digibrigTxThread = null;

@@ -8,6 +8,8 @@ ft8yl\app\src\main\asset\country_en2cn.old
 ft8yl/.gradle/
 ft8yl/build/
 ft8yl/app/build/
+ft8yl/app/.cxx/
+ft8yl/radio-core/build/
 ft8yl/local.properties
 *.jks
 *.keystore

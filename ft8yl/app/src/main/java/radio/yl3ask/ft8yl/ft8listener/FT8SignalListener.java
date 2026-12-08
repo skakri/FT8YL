@@ -105,7 +105,7 @@ public class FT8SignalListener {
     }
 
     public synchronized void startListen() {
-        if (listening) return;
+        if (listening || GeneralVariables.phoneMode) return;
         listening = true;
         restartTimer();
         if (GeneralVariables.js8call) startJs8SlidingDecode();
@@ -152,6 +152,7 @@ public class FT8SignalListener {
 
         long captureGeneration = dspWorker.generation();
         BooleanSupplier slotIsCurrent = () -> timerGeneration.get() == ticket
+                && dspWorker.isCurrent(captureGeneration)
                 && GeneralVariables.isFT4 == scheduledFt4
                 && GeneralVariables.band == recordedBand;
         if (scheduledFt4 || onFt8Listen == null || GeneralVariables.ft8TransmitSignal.isTransmitting()) {
@@ -164,7 +165,7 @@ public class FT8SignalListener {
         AtomicBoolean finalCaptureReady = new AtomicBoolean();
         long earlyDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(duration - 500);
         BooleanSupplier canPreview = () -> slotIsCurrent.getAsBoolean()
-                && dspWorker.isCurrent(captureGeneration) && !finalCaptureReady.get()
+                && !finalCaptureReady.get()
                 && System.nanoTime() < earlyDeadline
                 && !GeneralVariables.ft8TransmitSignal.isTransmitting();
         onWaveDataListener.captureSlot(duration, FT8_EARLY_CAPTURE_MS,
@@ -200,6 +201,7 @@ public class FT8SignalListener {
     }
 
     public void decodeFt8(long utc, float[] voiceData) {
+        if (GeneralVariables.phoneMode) return;
 
         //此处是测试用代码-------------------------
 //        String fileName = getCacheFileName("test_01.wav");
@@ -666,6 +668,7 @@ public class FT8SignalListener {
     }
 
     public synchronized void restartTimer() {
+        if (GeneralVariables.phoneMode) return;
         long ticket = timerGeneration.incrementAndGet();
         cancelNextCapture();
         invalidateDsp();
@@ -717,6 +720,7 @@ public class FT8SignalListener {
 	
 	// 解碼JS8
 	public void startJs8SlidingDecode() {
+        if (GeneralVariables.phoneMode) return;
 		if (js8DecodeRunning) return;
 		js8DecodeRunning = true;
         final long js8Ticket = js8Generation.incrementAndGet();

@@ -1,11 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout android:id="@id/frameLayout3" android:tag="layout/fragment_spectrum_0" android:background="@color/black" android:layout_width="match_parent" android:layout_height="match_parent"
   xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <androidx.constraintlayout.widget.Guideline android:orientation="horizontal" android:id="@id/guideline14" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.15321477" />
-    <radio.yl3ask.ft8yl.ui.ColumnarView android:id="@id/columnarView" android:layout_width="0.0dp" android:layout_height="0.0dp" android:contentDescription="@string/spectrum" app:layout_constraintBottom_toTopOf="@id/guideline14" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/rulerFrequencyView" />
-    <TextView android:textSize="10.0sp" android:textColor="@color/spectrum_text_color" android:id="@id/timersTextView" android:background="@drawable/spectrum_text_back_ground" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="32.0dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="@id/columnarView" />
-    <radio.yl3ask.ft8yl.ui.RulerFrequencyView android:id="@id/rulerFrequencyView" android:background="@color/black" android:layout_width="wrap_content" android:layout_height="29.0dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
-    <radio.yl3ask.ft8yl.ui.WaterfallView android:id="@id/waterfallView" android:layout_width="0.0dp" android:layout_height="0.0dp" android:contentDescription="@string/spectrum" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="@id/guideline14" />
+    <radio.yl3ask.ft8yl.ui.ColumnarView android:id="@id/columnarView" android:layout_width="0.0dp" android:layout_height="72dp" android:contentDescription="@string/spectrum" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/rulerFrequencyView" />
+    <LinearLayout android:id="@+id/spectrumHeader" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp"
+        android:layout_width="0dp" android:layout_height="wrap_content"
+        app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <TextView android:id="@+id/spectrumOperatingMode" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp"
+            android:paddingStart="10dp" android:paddingEnd="10dp" android:gravity="center" android:textSize="12sp"
+            android:textColor="#EEF4F6" android:background="@drawable/spectrum_header_action"
+            android:drawableEnd="@drawable/lucide_chevron_down" android:drawablePadding="4dp"
+            android:drawableTint="#A7BBC2" android:text="@string/spectrum_mgm" />
+        <TextView android:id="@+id/spectrumListen" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:layout_marginStart="4dp" android:gravity="center"
+            android:paddingStart="8dp" android:paddingEnd="8dp" android:textSize="12sp"
+            android:textColor="#EEF4F6" android:background="@drawable/spectrum_header_action"
+            android:visibility="gone" android:text="@string/spectrum_listen" />
+        <TextView android:id="@id/timersTextView" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textColor="#A7BBC2"
+            android:gravity="center" android:textSize="12sp" />
+        <TextView android:id="@id/freqBandTextView" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textColor="@color/spectrum_text_color"
+            android:gravity="center" android:minHeight="48dp" android:minWidth="48dp"
+            android:drawableTint="#A7BBC2" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/spectrumVfo" android:orientation="vertical"
+        android:background="#141E23" android:visibility="gone"
+        android:layout_width="0dp" android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@id/rulerFrequencyView"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />
+    <androidx.constraintlayout.widget.Barrier android:id="@+id/spectrumTopBottom"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        app:barrierDirection="bottom" app:barrierAllowsGoneWidgets="false"
+        app:constraint_referenced_ids="columnarView,spectrumVfo" />
+    <radio.yl3ask.ft8yl.ui.RulerFrequencyView android:id="@id/rulerFrequencyView" android:background="@color/black" android:layout_width="wrap_content" android:layout_height="29.0dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/spectrumHeader" />
+    <radio.yl3ask.ft8yl.ui.WaterfallView android:id="@id/waterfallView" android:layout_width="0.0dp" android:layout_height="0.0dp" android:contentDescription="@string/spectrum" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/spectrumTopBottom" />
     <TextView android:id="@+id/spectrumInputStatus"
         android:layout_width="0dp" android:layout_height="0dp"
         android:background="#B3000000" android:textColor="#FFFFFF"
@@ -17,5 +48,4 @@
     <Switch android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/deNoiseSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:checked="true" android:text="@string/de_noise" android:layout_marginStart="16.0dp" android:thumbTint="@color/spectrum_switch_color" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintStart_toStartOf="@id/waterfallView" />
     <Switch android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/showMessageSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:checked="true" android:text="@string/markMessage" android:layout_marginEnd="16.0dp" android:splitTrack="false" android:thumbTint="@color/spectrum_switch_color" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" />
     <TextView android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/decodeDurationTextView" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintBottom_toTopOf="@id/deNoiseSwitch" app:layout_constraintEnd_toStartOf="@id/showMessageSwitch" app:layout_constraintStart_toEndOf="@id/deNoiseSwitch" />
-    <TextView android:textSize="10.0sp" android:textColor="@color/spectrum_text_color" android:id="@id/freqBandTextView" android:background="@drawable/spectrum_text_back_ground" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="32.0dp" app:layout_constraintBottom_toBottomOf="@id/timersTextView" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="@id/columnarView" />
 </androidx.constraintlayout.widget.ConstraintLayout>

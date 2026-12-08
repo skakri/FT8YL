@@ -16,6 +16,12 @@ import radio.yl3ask.ft8yl.ui.ToastMessage;
  * XieGu6100的ft8cns模式，只支持网络模式，所以在设置baseRig时要做好判断
  */
 public class XieGu6100NetRig extends BaseRig {
+    @Override public boolean tuneNetworkReceive(long hz) {
+        if (!isConnected()) return false;
+        ((X6100Connector)getConnector()).getXieguRadio().commandTuneFreq(hz);
+        return true;
+    }
+
     private static final String TAG = "x6100RigNet";
 
     //private final int ctrAddress = 0xE0;//接收地址，默认0xE0;电台回复命令有时也可以是0x00

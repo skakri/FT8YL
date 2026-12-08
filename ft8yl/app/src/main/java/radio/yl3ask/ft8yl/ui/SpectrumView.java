@@ -209,7 +209,6 @@ public class SpectrumView extends ConstraintLayout {
                 waterfallView, columnarView, rulerFrequencyView,
                 () -> frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS);
         waterfallView.setOnTouchListener(touchListener);
-        columnarView.setOnTouchListener(touchListener);
 		// ⭐ 最後再套用 render options（確保狀態正確）
 		applyRenderOptions();
 		//if (!renderOptions.simpleMode) {

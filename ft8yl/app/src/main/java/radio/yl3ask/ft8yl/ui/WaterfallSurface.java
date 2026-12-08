@@ -8,6 +8,8 @@ import android.os.Trace;
 import android.util.Log;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.util.List;
 
 import javax.microedition.khronos.egl.EGLConfig;
@@ -15,7 +17,7 @@ import javax.microedition.khronos.opengles.GL10;
 
 import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
 
-/** Owns the waterfall's single-channel texture on the OpenGL render thread. */
+/** Owns the waterfall history and per-row tuning textures on the OpenGL thread. */
 final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Renderer {
     private static final String TAG = "WaterfallSurface";
     private static final int ROWS = SpectrumListener.HISTORY_ROWS;
@@ -33,12 +35,27 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             "precision highp float;",
             "precision highp int;",
             "uniform sampler2D history;",
+            "uniform highp isampler2D rowTuning;",
+            "uniform ivec3 viewTuning;",
+            "uniform float spanHz;",
             "uniform float newestRow;",
             "uniform float visibleRows;",
             "uniform float scrollRows;",
             "uniform float validRows;",
             "in vec2 screen;",
             "out vec4 color;",
+            "",
+            "ivec3 tuningAt(float row, vec2 size) {",
+            "    return texelFetch(rowTuning, ivec2(0, int(mod(row, size.y))), 0).xyz;",
+            "}",
+            "",
+            "float tunedSample(float row, vec2 size, ivec3 captured) {",
+            "    float dialDelta = float(viewTuning.x - captured.x) * 1000000.0 + float(viewTuning.y - captured.y);",
+            "    float bin = (dialDelta / spanHz + screen.x * float(viewTuning.z)) * float(captured.z);",
+            "    if (bin < 0.0 || bin > 1.0) return 0.0;",
+            "    float x = (bin * (size.x - 1.0) + 0.5) / size.x;",
+            "    return textureLod(history, vec2(x, (row + 0.5) / size.y), 0.0).r;",
+            "}",
             "",
             "void main() {",
             "    float age = (1.0 - screen.y) * visibleRows + scrollRows;",
@@ -49,9 +66,25 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             "    // Clamp before interpolation at the oldest edge, where the ring wraps.",
             "    float sampleAge = min(age, validRows - 1.0);",
             "    vec2 size = vec2(textureSize(history, 0));",
-            "    float x = (screen.x * (size.x - 1.0) + 0.5) / size.x;",
-            "    float y = (newestRow + sampleAge + 0.5) / size.y;",
-            "    int level = int(round(texture(history, vec2(x, y)).r * 255.0));",
+            "    float levelValue;",
+            "    if (viewTuning.z == 0) {",
+            "        float x = (screen.x * (size.x - 1.0) + 0.5) / size.x;",
+            "        float y = (newestRow + sampleAge + 0.5) / size.y;",
+            "        levelValue = texture(history, vec2(x, y)).r;",
+            "    } else {",
+            "        float row0 = newestRow + floor(sampleAge);",
+            "        float row1 = min(row0 + 1.0, newestRow + validRows - 1.0);",
+            "        ivec3 first = tuningAt(row0, size);",
+            "        ivec3 second = tuningAt(row1, size);",
+            "        if (all(equal(first, second))) {",
+            "            levelValue = tunedSample(newestRow + sampleAge, size, first);",
+            "        } else {",
+            "            float a = tunedSample(row0, size, first);",
+            "            float b = tunedSample(row1, size, second);",
+            "            levelValue = mix(a, b, fract(sampleAge));",
+            "        }",
+            "    }",
+            "    int level = int(round(levelValue * 255.0));",
             "    uint rgb;",
             "    if (level < 128) {",
             "        rgb = uint(level) << 1u;",
@@ -65,13 +98,28 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             "}");
 
     private final Runnable onFailure;
-    private volatile WaterfallView.ScrollFrame requested = WaterfallView.ScrollFrame.EMPTY;
+    private volatile Presentation requested = new Presentation(WaterfallView.ScrollFrame.EMPTY, 0, 0);
+
+    private static final class Presentation {
+        final WaterfallView.ScrollFrame scroll;
+        final long dial;
+        final int sideband;
+
+        Presentation(WaterfallView.ScrollFrame scroll, long dial, int sideband) {
+            this.scroll = scroll;
+            this.dial = dial;
+            this.sideband = sideband;
+        }
+    }
     private WaterfallView.ScrollFrame lastRequest = WaterfallView.ScrollFrame.EMPTY;
     private boolean wasScrolling;
     private volatile boolean failed;
     private SpectrumListener textureSource;
     private ByteBuffer rowBytes;
-    private final int[] textures = new int[1];
+    private final IntBuffer rowTuning = ByteBuffer.allocateDirect(4 * Integer.BYTES)
+            .order(ByteOrder.nativeOrder()).asIntBuffer();
+    private final int[] textures = new int[2];
+    private int tuningUniform;
     private int program;
     private int newestRowUniform;
     private int scrollRowsUniform;
@@ -89,11 +137,12 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
         setRenderMode(RENDERMODE_WHEN_DIRTY);
     }
 
-    void present(WaterfallView.ScrollFrame frame) {
+    void present(WaterfallView.ScrollFrame frame, long dial, int sideband) {
         boolean scrolling = frame.remainingRows(SystemClock.uptimeMillis()) > 0;
-        if (!failed && (frame != lastRequest || scrolling || wasScrolling)) {
+        if (!failed && (frame != lastRequest || scrolling || wasScrolling
+                || requested.dial != dial || requested.sideband != sideband)) {
             lastRequest = frame;
-            requested = frame;
+            requested = new Presentation(frame, dial, sideband);
             requestRender();
         }
         wasScrolling = scrolling;
@@ -101,7 +150,7 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
 
     @Override
     public void onSurfaceCreated(GL10 unused, EGLConfig config) {
-        textures[0] = 0;
+        textures[0] = textures[1] = 0;
         textureSource = null;
         rowBytes = null;
         uploadedFrame = 0;
@@ -126,6 +175,9 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             validRowsUniform = GLES30.glGetUniformLocation(program, "validRows");
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "visibleRows"), SpectrumListener.VISIBLE_ROWS);
             GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "history"), 0);
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "rowTuning"), 1);
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "spanHz"), SpectrumListener.DISPLAY_MAX_HZ);
+            tuningUniform = GLES30.glGetUniformLocation(program, "viewTuning");
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1);
             GLES30.glClearColor(0, 0, 0, 1);
             checkGl();
@@ -144,7 +196,8 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
         if (failed) {
             return;
         }
-        WaterfallView.ScrollFrame frame = requested;
+        Presentation presentation = requested;
+        WaterfallView.ScrollFrame frame = presentation.scroll;
         if (frame.source != textureSource) {
             textureSource = frame.source;
             uploadedFrame = 0;
@@ -166,6 +219,8 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             GLES30.glUniform1f(newestRowUniform, textureRow(uploadedFrame));
             GLES30.glUniform1f(scrollRowsUniform, frame.remainingRows(SystemClock.uptimeMillis()));
             GLES30.glUniform1f(validRowsUniform, rowCount);
+            GLES30.glUniform3i(tuningUniform, (int) (presentation.dial / 1_000_000),
+                    (int) (presentation.dial % 1_000_000), presentation.sideband);
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3);
             checkGl();
         } catch (RuntimeException error) {
@@ -186,8 +241,19 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
                 rowBytes.put((byte) Math.max(0, Math.min(255, bin)));
             }
             rowBytes.flip();
-            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, textureRow(frame.number),
+            int row = textureRow(frame.number);
+            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, row,
                     frame.bins.length, 1, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, rowBytes);
+            rowTuning.clear();
+            rowTuning.put((int) (frame.receiveDialHz / 1_000_000));
+            rowTuning.put((int) (frame.receiveDialHz % 1_000_000));
+            rowTuning.put(frame.receiveSideband);
+            rowTuning.put(0);
+            rowTuning.flip();
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1);
+            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, row, 1, 1,
+                    GLES30.GL_RGBA_INTEGER, GLES30.GL_INT, rowTuning);
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
             uploadedFrame = frame.number;
             rowCount = Math.min(rowCount + 1, ROWS);
         }
@@ -195,15 +261,21 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
 
     private void allocateTexture(int columns) {
         if (textures[0] != 0) {
-            GLES30.glDeleteTextures(1, textures, 0);
+            GLES30.glDeleteTextures(2, textures, 0);
         }
-        GLES30.glGenTextures(1, textures, 0);
+        GLES30.glGenTextures(2, textures, 0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[0]);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
         GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_R8, columns, ROWS);
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1);
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[1]);
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST);
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST);
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA32I, 1, ROWS);
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
         checkGl();
         rowBytes = ByteBuffer.allocateDirect(columns);
         rowCount = 0;

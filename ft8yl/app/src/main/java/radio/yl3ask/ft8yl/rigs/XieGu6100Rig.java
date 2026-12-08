@@ -21,6 +21,13 @@ import java.util.Timer;
 import java.util.TimerTask;
 
 public class XieGu6100Rig extends BaseRig {
+    @Override public boolean tuneNetworkReceive(long hz) {
+        if (!isConnected()) return false;
+        getConnector().sendData(IcomRigConstant.setOperationFrequency(ctrAddress, getCivAddress(), hz));
+        readFreqFromRig();
+        return true;
+    }
+
     private static final String TAG = "x6100Rig";
 
     private final int ctrAddress = 0xE0;//接收地址，默认0xE0;电台回复命令有时也可以是0x00

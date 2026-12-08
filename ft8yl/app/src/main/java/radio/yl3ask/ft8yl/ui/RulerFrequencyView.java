@@ -111,6 +111,7 @@ public class RulerFrequencyView extends View {
         canvas.drawRect(rect, paint);
 
         //当前频率范围标记。红色块
+        if (radio.yl3ask.ft8yl.GeneralVariables.phoneMode) return;
         Rect mark = new Rect();
         paint.setColor(0xffff0000);
         mark.top = 1;

@@ -30,7 +30,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
-import android.view.MenuItem;
+
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.AnimationUtils;
@@ -46,6 +46,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.lifecycle.Observer;
 import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
+import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
@@ -78,7 +79,7 @@ import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 import radio.yl3ask.ft8yl.ui.ErrorActivity;
 
-import com.google.android.material.bottomnavigation.BottomNavigationView;
+
 
 import java.io.IOException;
 import java.io.File;
@@ -191,15 +192,6 @@ public class MainActivity extends AppCompatActivity {
 	
 	
 	// 忽略第一次回呼
-	private boolean debugObserverInitialized = false;
-	
-	// 2026/1/5 BV6LC
-	/*
-	@Override
-	protected void onSaveInstanceState(@NonNull Bundle outState) {
-		// ❌ 刻意不呼叫 super
-		// 避免 Fragment / Navigation state 存進 Binder 造成 TransactionTooLargeException
-	}*/
 
 
 
@@ -361,10 +353,7 @@ public class MainActivity extends AppCompatActivity {
 		binding.getRoot().setSaveEnabled(false);
 		//------------------------------------------
 		
-		// ✅ 保險：一進來先把 debug 畫面關掉
-		binding.debugLayout.setVisibility(View.GONE);
-		binding.debugMessageTextView.setText("");
-		
+
 	}
 	
 	// ─────────────────────────────────────
@@ -440,24 +429,42 @@ public class MainActivity extends AppCompatActivity {
 		
         navController = navHostFragment.getNavController();
 
-        NavigationUI.setupWithNavController(binding.navView, navController);
-		
-		
-		//此处增加回调是因为当APP主动navigation后，无法回到解码的界面
-        binding.navView.setOnNavigationItemSelectedListener(new BottomNavigationView.OnNavigationItemSelectedListener() {
-            @Override
-            public boolean onNavigationItemSelected(@NonNull MenuItem item) {
-                NavDestination destination = navController.getCurrentDestination();
-                if (destination == null || destination.getId() != item.getItemId()) {
-                    navController.navigate(item.getItemId());
-                }
-                return true;
-            }
+        navController.addOnDestinationChangedListener((controller, destination, args) -> updatePhoneStopAction());
+        binding.phoneStopListening.setOnClickListener(v -> {
+            if (mainViewModel != null) mainViewModel.stopListening();
         });
-		
-		
-	}
-	
+
+        NavigationUI.setupWithNavController(binding.navView, navController);
+        binding.navView.setOnItemSelectedListener(item -> {
+            openTab(item.getItemId());
+            return true;
+        });
+    }
+
+    /** Keep Decode as the back destination for every top-level page. */
+    public void openTab(int tabId) {
+        NavDestination current = navController.getCurrentDestination();
+        if (current == null || current.getId() == tabId) return;
+
+        int startId = navController.getGraph().getStartDestinationId();
+        navController.popBackStack(startId, false);
+        if (navController.getPreviousBackStackEntry() != null) {
+            // Older versions could push Decode itself many times. Drop those restored copies too.
+            NavOptions reset = new NavOptions.Builder()
+                    .setPopUpTo(navController.getGraph().getId(), false).build();
+            navController.navigate(startId, null, reset);
+        }
+        if (tabId != startId) navController.navigate(tabId);
+    }
+
+    private void openRadioInfo(int id) {
+        NavDestination current = navController.getCurrentDestination();
+        if (current == null || current.getId() == id) return;
+        if (current.getId() == R.id.flexRadioInfoFragment || current.getId() == R.id.xieguInfoFragment)
+            navController.popBackStack();
+        navController.navigate(id);
+    }
+
 	private boolean isFloatViewReady() {
 		return floatView != null;
 	}
@@ -504,10 +511,6 @@ public class MainActivity extends AppCompatActivity {
 	private void startMainProgram() {
 		
 		LogExt.e("BOOT", ">>> startMainProgram() ENTER <<<");
-		
-		 // ✅ 先清空，避免前一次殘留訊息或早期 init 時打的 debug 直接跳出來
-		LogExt.e("BOOT", "1) clear debug");
-		GeneralVariables.mutableDebugMessage.postValue("");
 		
 		LogExt.e("BOOT", "2) initRuntimeEnvironment");
 		initRuntimeEnvironment(); 	// 初始化 App 作為「一個 Process」的執行環境
@@ -558,7 +561,6 @@ public class MainActivity extends AppCompatActivity {
             //mainViewModel.setBlueToothOn(); // BV6LC 這邊會造成翻轉螢幕時重新藍牙連線造成錯誤
         }
         
-		initDebugUiBehavior();
         
 
 		initWelcomeUi();
@@ -578,7 +580,7 @@ public class MainActivity extends AppCompatActivity {
                             , new View.OnClickListener() {
                                 @Override
                                 public void onClick(View view) {
-                                    navController.navigate(R.id.flexRadioInfoFragment);
+                                    openRadioInfo(R.id.flexRadioInfoFragment);
                                 }
                             });
                 } else {//删除flex配置按钮
@@ -597,7 +599,7 @@ public class MainActivity extends AppCompatActivity {
                             , new View.OnClickListener() {
                                 @Override
                                 public void onClick(View view) {
-                                    navController.navigate(R.id.xieguInfoFragment);
+                                    openRadioInfo(R.id.xieguInfoFragment);
                                 }
                             });
                 } else {//删除xiegu配置按钮
@@ -991,6 +993,7 @@ public class MainActivity extends AppCompatActivity {
 	private void initViewModelAndCore(){
 		
 		mainViewModel = new ViewModelProvider(this).get(MainViewModel.class);
+        mainViewModel.listening.observe(this, active -> updatePhoneStopAction());
 		MainViewModel.setMainInstance(mainViewModel); // 供 GridTrackerMainActivity 跨 Activity 共用
 		
 		
@@ -1011,31 +1014,6 @@ public class MainActivity extends AppCompatActivity {
 	// 負責畫面顯示、文字、顏色、可見性等同步。
 	// ❌ 不初始化核心物件、不做系統資源存取。
 	private void initUiObservers(){
-		
-		//观察DEBUG信息
-        GeneralVariables.mutableDebugMessage.observe(this, new Observer<String>() {
-			
-			@Override
-            public void onChanged(String s) {
-				
-				// ⭐ 忽略第一次（attach 時的舊值）
-				if (!debugObserverInitialized) {
-					debugObserverInitialized = true;
-					return;
-				}	
-					
-			
-				
-				
-                if (s.length() > 1) {
-                    binding.debugLayout.setVisibility(View.VISIBLE);
-                } else {
-                    binding.debugLayout.setVisibility(View.GONE);
-                }
-                binding.debugMessageTextView.setText(s);
-            }
-        });
-		
 		
 		mainViewModel.mutableIsRecording.observe(this, new Observer<Boolean>() {
             @Override
@@ -1081,6 +1059,10 @@ public class MainActivity extends AppCompatActivity {
         mainViewModel.timerSec.observe(this, new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
+                if (GeneralVariables.phoneMode) {
+                    binding.utcProgressBar.setProgress(0);
+                    return;
+                }
                 if (mainViewModel.ft8TransmitSignal != null &&
 						mainViewModel.ft8TransmitSignal.sequential == UtcTimer.getNowSequential()
                         && mainViewModel.ft8TransmitSignal.isActivated()) {
@@ -1156,16 +1138,6 @@ public class MainActivity extends AppCompatActivity {
 		   return insets;
 	    });
 	}
-	
-	
-	private void initDebugUiBehavior(){
-		binding.debugLayout.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                binding.debugLayout.setVisibility(View.GONE);
-            }
-        });
-	}	
 	
 	
 	private void initWelcomeUi(){
@@ -1393,7 +1365,7 @@ public class MainActivity extends AppCompatActivity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {//导航到设置页面
-                            navController.navigate(R.id.menu_nav_config);
+                            openTab(R.id.menu_nav_config);
                         }
                     });
                 }
@@ -1715,7 +1687,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		//回到第一個頁籤
 		int startId = navController.getGraph().getStartDestinationId();
-        navController.popBackStack(startId, false);
+        openTab(startId);
         return;
 		
 		//if (!navController.popBackStack()) {
@@ -1832,8 +1804,22 @@ public class MainActivity extends AppCompatActivity {
         GeneralVariables.resetLaunchSupervision();
     }
 
+    private void updatePhoneStopAction() {
+        if (binding == null) return;
+        NavDestination destination = navController == null ? null : navController.getCurrentDestination();
+        boolean spectrum = destination != null && destination.getId() == R.id.menu_nav_spectrum;
+        binding.phoneStopListening.setVisibility(!spectrum && mainViewModel != null
+                && Boolean.TRUE.equals(mainViewModel.listening.getValue()) ? View.VISIBLE : View.GONE);
+    }
+
+    @Override protected void onStop() {
+        if (mainViewModel != null && !isChangingConfigurations()) mainViewModel.stopListening();
+        super.onStop();
+    }
+
 	@Override
 	protected void onPause() {
+		if (binding != null) ToastMessage.detach(binding.getRoot());
 		super.onPause();
 		// 取得目前方向並儲存
 		int orientation = getResources().getConfiguration().orientation;
@@ -1846,6 +1832,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		super.onResume();
+		if (binding != null) ToastMessage.attach(binding.getRoot(), binding.navView);
 		
 		if (audioPermissionGranted && !mainProgramStarted) {
 			LogExt.e("BOOT", "onResume() → startMainProgram()");

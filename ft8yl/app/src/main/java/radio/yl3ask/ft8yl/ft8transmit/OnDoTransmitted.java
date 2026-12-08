@@ -12,9 +12,10 @@ public interface OnDoTransmitted {
     void onAfterTransmit(Ft8Message message, int functionOder);
     void onTransmitByWifi(Ft8Message message);
     void onPrestageDigibrig(long receiveHz, int audioHz);
-    float onPrepareLocalTransmit(long receiveHz, float audioHz) throws java.io.IOException;
-    long onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException;
-    void onTransmitDigibrig(float[] samples, int pttDelayMillis, long receiveHz, long expectedTxDial,
+    default boolean validatesTransmitRf() { return false; }
+    radio.yl3ask.ft8yl.radio.RadioController.Plan onPrepareLocalTransmit(long receiveHz, float audioHz) throws java.io.IOException;
+    radio.yl3ask.ft8yl.radio.RadioController.Plan onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException;
+    void onTransmitDigibrig(float[] samples, int pttDelayMillis, radio.yl3ask.ft8yl.radio.RadioController.Plan plan,
                                    java.util.function.IntConsumer progress) throws java.io.IOException;
 
     //2023-08-16 由DS1UFX提交修改（基于0.9版），增加(tr)uSDX audio over cat的支持。

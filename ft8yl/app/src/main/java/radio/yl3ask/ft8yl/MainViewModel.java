@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl;
+
+import radio.yl3ask.ft8yl.radio.RadioController;
 /**
  * -----2022.5.6-----fGetQTHRunnable
  * MainViewModel类，用于解码FT8信号以及保存与解码有关的变量数据。生存于APP的整个生命周期。
@@ -62,37 +64,18 @@ import radio.yl3ask.ft8yl.log.SWLQsoList;
 import radio.yl3ask.ft8yl.log.ThirdPartyService;
 import radio.yl3ask.ft8yl.rigs.BaseRig;
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
-import radio.yl3ask.ft8yl.rigs.ElecraftRig;
-import radio.yl3ask.ft8yl.rigs.Flex6000Rig;
 import radio.yl3ask.ft8yl.rigs.FlexNetworkRig;
-import radio.yl3ask.ft8yl.rigs.GuoHeQ900Rig;
 import radio.yl3ask.ft8yl.rigs.IcomRig;
 import radio.yl3ask.ft8yl.rigs.InstructionSet;
-import radio.yl3ask.ft8yl.rigs.KenwoodKT90Rig;
-import radio.yl3ask.ft8yl.rigs.KenwoodTS2000Rig;
-import radio.yl3ask.ft8yl.rigs.KenwoodTS570Rig;
-import radio.yl3ask.ft8yl.rigs.KenwoodTS590Rig;
 import radio.yl3ask.ft8yl.rigs.OnRigStateChanged;
-import radio.yl3ask.ft8yl.rigs.TrUSDXRig;
-import radio.yl3ask.ft8yl.rigs.Wolf_sdr_450Rig;
 import radio.yl3ask.ft8yl.rigs.XieGu6100NetRig;
 import radio.yl3ask.ft8yl.rigs.XieGu6100Rig;
-import radio.yl3ask.ft8yl.rigs.XieGuRig;
-import radio.yl3ask.ft8yl.rigs.Yaesu2Rig;
-import radio.yl3ask.ft8yl.rigs.Yaesu2_847Rig;
-import radio.yl3ask.ft8yl.rigs.Yaesu38Rig;
-import radio.yl3ask.ft8yl.rigs.Yaesu38_450Rig;
-import radio.yl3ask.ft8yl.rigs.Yaesu39Rig;
-import radio.yl3ask.ft8yl.rigs.YaesuDX10Rig;
-import radio.yl3ask.ft8yl.rigs.QrpQmxRig; // BV6LC
 import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
 import radio.yl3ask.ft8yl.timer.OnUtcTimer;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 import radio.yl3ask.ft8yl.wave.HamRecorder;
 import radio.yl3ask.ft8yl.x6100.X6100Radio;
-import radio.yl3ask.ft8yl.rigs.TX500MPRig;
-import radio.yl3ask.ft8yl.rigs.YaesuFTX1Rig;
 
 import java.io.File;
 import java.io.IOException;
@@ -353,12 +336,15 @@ public class MainViewModel extends AndroidViewModel {
 
     public MutableLiveData<ArrayList<CableSerialPort.SerialPort>> mutableSerialPorts = new MutableLiveData<>();
     private ArrayList<CableSerialPort.SerialPort> serialPorts;//串口列表
-    public BaseRig baseRig;//电台
+    public volatile BaseRig baseRig;//电台
 	
     private final OnRigStateChanged onRigStateChanged = new OnRigStateChanged() {
 	//private final OnRigStateChanged baseRigCallback = new OnRigStateChanged() {	
         @Override
         public void onDisconnected() {
+            stopListening();
+            confirmedNetworkSimplex = null;
+            radioPanel.postValue(null);
             //与电台连接中断
 			LogExt.d(TAG, getStringFromResource(R.string.disconnect_rig) +" " + GeneralVariables.btListen);
 			
@@ -386,8 +372,10 @@ public class MainViewModel extends AndroidViewModel {
 			
 			
             BaseRig connectedRig = baseRig;
+            confirmedNetworkSimplex = null;
             if (connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig)
-                connectedRig.setUsbModeToRig();
+                ((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) connectedRig).readInitialState();
+            refreshRadioPanel();
 			baseRig.SSE_connect(TAG ); //"ℹ️與電台連線 "
 			if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) GeneralVariables.btListen=true;
 			ToastMessage.show(getStringFromResource(R.string.connected_rig));
@@ -412,16 +400,18 @@ public class MainViewModel extends AndroidViewModel {
 			baseRig.SSE_onFreqChanged(TAG ,freq );
 					
             //当前频率:%s
-            ToastMessage.show(String.format(getStringFromResource(R.string.current_frequency)
-                    , BaseRigOperation.getFrequencyAllInfo(freq)));
+            synchronized (dialUpdates) {
+                if (spectrumGesture || spectrumTuning) {
+                    spectrumTuning = true;
+                    settledSpectrumDial = freq;
+                    if (!spectrumGesture) scheduleSpectrumDialSettled();
+                } else showFrequencyChange(freq);
+            }
             //把频率的变化写回到全局变量中
-            if (GeneralVariables.band != freq && ft8SignalListener != null) ft8SignalListener.invalidateDsp();
-            GeneralVariables.band = freq;
-            GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(freq,GeneralVariables.isFT4);
-            GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
-			GeneralVariables.btListen=true;
-
-            databaseOpr.getAllQSLCallsigns();//通联成功的呼号读出来
+            onOperatingFrequency(freq);
+            GeneralVariables.btListen = true;
+            if (!(baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
+                    && !(baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig)) refreshRadioPanel();
 
         }
 
@@ -599,11 +589,12 @@ public class MainViewModel extends AndroidViewModel {
         ft8SignalListener = new FT8SignalListener(databaseOpr, new OnFt8Listen() {
             @Override
             public void beforeListen(long utc) {
-                mutableIsDecoding.postValue(true);
+                if (!GeneralVariables.phoneMode) mutableIsDecoding.postValue(true);
             }
 
             @Override
             public void onEarlyDecode(ArrayList<Ft8Message> messages) {
+                if (GeneralVariables.phoneMode && !messages.isEmpty()) return;
                 synchronized (ft8Messages) {
                     if (earlyFt8Messages.isEmpty() && messages.isEmpty()) return;
                     for (Ft8Message message : messages) message.isEarlyDecode = true;
@@ -617,7 +608,7 @@ public class MainViewModel extends AndroidViewModel {
             @Override
             public void afterDecode(long utc, float time_sec, int sequential
                     , ArrayList<Ft8Message> messages, boolean isDeep) {
-                if (messages.isEmpty()) {
+                if (GeneralVariables.phoneMode || messages.isEmpty()) {
                     onEarlyDecode(new ArrayList<>());
                     return;
                 }
@@ -784,7 +775,7 @@ public class MainViewModel extends AndroidViewModel {
 						}
 					}
 					if(pskReport.firstTime() || GeneralVariables.enablePskSpotChange){
-						 ToastMessage.show("Start PSK Report...");
+						 Log.d(TAG, "Started PSK Reporter");
 						 GeneralVariables.sendToSSE(TAG , "I", "ℹ️ Send Report to Psk Async");
 						 //GeneralVariables.sseServer.addMonitorMessage("Send Report to Psk Async");
 						
@@ -839,6 +830,9 @@ public class MainViewModel extends AndroidViewModel {
                                     .getSystemService(Context.AUDIO_SERVICE);
                             if (am != null) am.setMode(AudioManager.MODE_IN_COMMUNICATION);
                         }
+                        if (GeneralVariables.connectMode == ConnectMode.NETWORK
+                                && (confirmedNetworkSimplex != baseRig || baseRig.getFreq() != message.band))
+                            throw new IllegalStateException("Radio connection or RX dial changed before transmit");
                         baseRig.setPTT(true);
                     }
                 }
@@ -884,15 +878,20 @@ public class MainViewModel extends AndroidViewModel {
                 }
             }
 
+            @Override public boolean validatesTransmitRf() {
+                return baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig
+                        || GeneralVariables.connectMode == ConnectMode.DIGIBRIG;
+            }
+
             @Override
-            public float onPrepareLocalTransmit(long receiveHz, float audioHz) throws java.io.IOException {
+            public RadioController.Plan onPrepareLocalTransmit(long receiveHz, float audioHz) throws java.io.IOException {
                 BaseRig rig = baseRig;
-                if (!(rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)) return audioHz;
-                long tx = ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig)
-                        .prepareForTransmit(receiveHz, Math.round(audioHz));
-                float adjusted = audioHz + (receiveHz - tx);
-                if (adjusted < 200 || adjusted > 3000) throw new java.io.IOException("Split offset puts the FT8 tone outside 200-3000 Hz");
-                return adjusted;
+                if (GeneralVariables.connectMode == ConnectMode.NETWORK
+                        && (rig == null || confirmedNetworkSimplex != rig || !rig.isConnected()))
+                    throw new java.io.IOException("Confirm simplex in the radio panel before transmitting");
+                if (!(rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)) return null;
+                return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig)
+                        .prepareForTransmit(receiveHz, audioHz);
             }
 
             @Override
@@ -906,7 +905,7 @@ public class MainViewModel extends AndroidViewModel {
             }
 
             @Override
-            public long onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException {
+            public RadioController.Plan onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException {
                 if (baseRig == null || !(baseRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector))
                     throw new java.io.IOException("Digibrig connection unavailable");
                 radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
@@ -919,7 +918,7 @@ public class MainViewModel extends AndroidViewModel {
             }
 
             @Override
-            public void onTransmitDigibrig(float[] samples, int pttDelayMillis, long receiveHz, long expectedTxDial,
+            public void onTransmitDigibrig(float[] samples, int pttDelayMillis, radio.yl3ask.ft8yl.radio.RadioController.Plan plan,
                                    java.util.function.IntConsumer progress) throws java.io.IOException {
                 if (baseRig == null || !(baseRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector))
                     throw new java.io.IOException("Digibrig connection unavailable");
@@ -930,7 +929,7 @@ public class MainViewModel extends AndroidViewModel {
                 radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig selectedRig =
                         (radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) baseRig;
                 connector.transmitHamlib(samples, GeneralVariables.volumePercent, pttDelayMillis,
-                        receiveHz, expectedTxDial, progress, action -> selectedRig.runIfModeReady(() -> {
+                        plan, progress, action -> selectedRig.runIfModeReady(() -> {
                             if (baseRig != selectedRig || selectedRig.getConnector() != connector)
                                 throw new java.io.IOException("Radio connection changed");
                             action.check();
@@ -1184,6 +1183,462 @@ public class MainViewModel extends AndroidViewModel {
     /**
      * 设置操作载波频率。如果电台没有连接，就有操作
      */
+    public final MutableLiveData<Boolean> phoneMode = new MutableLiveData<>(GeneralVariables.phoneMode);
+    public final MutableLiveData<Boolean> listening = new MutableLiveData<>(false);
+    private final radio.yl3ask.ft8yl.wave.ReceiveMonitor receiveMonitor =
+            new radio.yl3ask.ft8yl.wave.ReceiveMonitor();
+    private volatile BaseRig monitoredRig;
+    private final java.util.concurrent.atomic.AtomicLong networkAudioGeneration =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    public void setOperatingMode(boolean phone, boolean ft4) {
+        if (ft8TransmitSignal == null || ft8TransmitSignal.isTransmitAudioActive()) return;
+        boolean changed = phone != GeneralVariables.phoneMode;
+        ft8TransmitSignal.setActivated(false);
+        GeneralVariables.phoneMode = phone;
+        GeneralVariables.receiveContext.incrementAndGet();
+        phoneMode.setValue(phone);
+        if (phone) {
+            ft8SignalListener.stopListen();
+            mutableIsDecoding.postValue(false);
+        } else {
+            stopListening();
+            GeneralVariables.setIsFT4(ft4);
+            if (ft8SignalListener.isListening()) ft8SignalListener.restartTimer();
+            else ft8SignalListener.startListen();
+            ft8TransmitSignal.restartTimer();
+        }
+        if (changed && isRigConnected()) {
+            String modulation = application.getSharedPreferences("radio_modes", 0)
+                    .getString(phone ? "phone" : "mgm", phone ? "USB" : "PKTUSB");
+            requestReceiveMode(modulation);
+        }
+    }
+
+    public DigibrigConnector receiveDigibrig() {
+        BaseRig rig = baseRig;
+        BaseRigConnector connector = rig == null ? null : rig.getConnector();
+        return connector instanceof DigibrigConnector ? (DigibrigConnector) connector : null;
+    }
+
+    private boolean hasReceiveInput() {
+        if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) return true;
+        DigibrigConnector connector = receiveDigibrig();
+        return connector != null && connector.hasRecentAudio();
+    }
+
+    public boolean canListen() {
+        return GeneralVariables.phoneMode && isRigConnected()
+                && (GeneralVariables.connectMode == ConnectMode.DIGIBRIG
+                || GeneralVariables.connectMode == ConnectMode.NETWORK);
+    }
+
+    public void startListening() {
+        if (!canListen()) return;
+        monitoredRig = baseRig;
+        receiveMonitor.start(() -> {
+            monitoredRig = null;
+            listening.postValue(false);
+            ToastMessage.show("Could not play radio audio");
+        });
+        listening.setValue(true);
+    }
+
+    public void stopListening() {
+        monitoredRig = null;
+        receiveMonitor.stop();
+        listening.postValue(false);
+    }
+
+    private void receiveNetworkAudio(long generation, int count, float[] samples) {
+        if (generation != networkAudioGeneration.get()) return;
+        hamRecorder.doOnWaveDataReceived(count, samples);
+        if (monitoredRig != null && monitoredRig == baseRig && GeneralVariables.phoneMode)
+            receiveMonitor.offer(count, samples);
+    }
+
+    public void requestReceiveMode(String mode) {
+        String profile = GeneralVariables.phoneMode ? "phone" : "mgm";
+        queueRadioCommand(rig -> {
+            rig.setReceiveMode(mode);
+            GeneralVariables.receiveContext.incrementAndGet();
+            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+            application.getSharedPreferences("radio_modes", 0).edit().putString(profile, mode).apply();
+        }, false);
+    }
+
+    public final MutableLiveData<RadioPanelState> radioPanel = new MutableLiveData<>();
+    private final java.util.concurrent.ScheduledExecutorService radioCommands =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+    private volatile BaseRig confirmedNetworkSimplex;
+    private BaseRig observedRadioOwner;
+    private RadioController.State observedRadio;
+    private volatile RadioController.Policy txPolicy = RadioController.Policy.FIXED_DIAL;
+
+    public static final class RadioPanelState {
+        public final RadioController.State radio;
+        public final long[] vfos;
+        public final boolean canSetSplit, nativeNetwork;
+        public final RadioController.Policy policy;
+        final BaseRig owner;
+        final radio.yl3ask.ft8yl.hamlib.HamlibRig backend;
+
+        public boolean hasRadio() { return owner != null && owner.isConnected(); }
+
+        public boolean sameSession(RadioPanelState other) {
+            return other != null && owner == other.owner && backend == other.backend;
+        }
+
+        RadioPanelState(RadioController.State radio, long[] vfos, boolean canSetSplit,
+                        boolean nativeNetwork, RadioController.Policy policy, BaseRig owner,
+                        radio.yl3ask.ft8yl.hamlib.HamlibRig backend) {
+            this.radio = radio;
+            this.vfos = vfos;
+            this.canSetSplit = canSetSplit;
+            this.nativeNetwork = nativeNetwork;
+            this.policy = policy;
+            this.owner = owner;
+            this.backend = backend;
+        }
+    }
+
+    private radio.yl3ask.ft8yl.hamlib.HamlibRig hamlib(BaseRig rig) throws java.io.IOException {
+        if (rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
+            return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig).rig();
+        if (rig != null && rig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+            return ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) rig.getConnector()).hamlibRig();
+        return null;
+    }
+
+    private interface RadioCommand {
+        void run(radio.yl3ask.ft8yl.hamlib.HamlibRig rig) throws java.io.IOException;
+    }
+
+    private void publishRadio(BaseRig owner, radio.yl3ask.ft8yl.hamlib.HamlibRig rig)
+            throws java.io.IOException {
+        if (baseRig != owner) return;
+        if (rig == null) {
+            radioPanel.postValue(new RadioPanelState(null, new long[0], false,
+                    owner != null && GeneralVariables.connectMode == ConnectMode.NETWORK, txPolicy, owner, null));
+            return;
+        }
+        publishRadio(owner, rig, rig.read(false));
+    }
+
+    private void publishRadio(BaseRig owner, radio.yl3ask.ft8yl.hamlib.HamlibRig rig,
+                              RadioController.State state) throws java.io.IOException {
+        if (owner != baseRig || hamlib(owner) != rig) return;
+        if (owner != observedRadioOwner || observedRadio == null || observedRadio.rxVfo != state.rxVfo
+                || observedRadio.rxHz != state.rxHz || !observedRadio.rxMode.equals(state.rxMode)) {
+            GeneralVariables.receiveContext.incrementAndGet();
+            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+        }
+        GeneralVariables.receiveSideband = "LSB".equals(state.rxMode) || "PKTLSB".equals(state.rxMode) ? -1 : 1;
+        observedRadioOwner = owner;
+        observedRadio = state;
+        if (owner.getFreq() != state.rxHz) owner.setFreq(state.rxHz);
+        radioPanel.postValue(new RadioPanelState(state, rig.listVfos(), rig.canSetSplit(), false, txPolicy, owner, rig));
+    }
+
+    private void queueRadioCommand(RadioCommand command, boolean readOnly) {
+        BaseRig owner = baseRig;
+        if (cleared) return;
+        radioCommands.execute(() -> {
+            if (owner != baseRig || (!readOnly && ft8TransmitSignal.isTransmitAudioActive())) return;
+            if (readOnly && command == null && dialUpdates.hasWork()) return;
+            try {
+                if (owner != null && owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector
+                        && !((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).receiveCatSettled()) {
+                    if (!readOnly) onRigStateChanged.onRunError("Radio is returning to receive");
+                    return;
+                }
+                radio.yl3ask.ft8yl.hamlib.HamlibRig rig = hamlib(owner);
+                if (rig == null) {
+                    if (readOnly) publishRadio(owner, null);
+                    else if (owner != null && owner.isConnected())
+                        ToastMessage.show("This connection does not expose that radio control");
+                    return;
+                }
+                synchronized (rig) {
+                    if (owner != baseRig || hamlib(owner) != rig || ft8TransmitSignal.isTransmitAudioActive()) return;
+                    if (readOnly && command != null) {
+                        command.run(rig);
+                        return;
+                    }
+                    if (!readOnly) {
+                        rig.controller().invalidatePlans();
+                        command.run(rig);
+                        if (owner instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
+                            ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) owner).setTxPolicy(txPolicy);
+                        if (owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                            ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).setTxPolicy(txPolicy);
+                    }
+                    publishRadio(owner, rig);
+                }
+            } catch (java.io.IOException | RuntimeException error) {
+                if (owner == baseRig && !readOnly) {
+                    onRigStateChanged.onRunError(error.getMessage());
+                    GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
+                }
+                if (owner == baseRig) radioPanel.postValue(null);
+            }
+        });
+    }
+
+    public final MutableLiveData<ReceiveControls> receiveControls = new MutableLiveData<>();
+
+    public static final class ReceiveControls {
+        public final String[] modes, agc;
+        public final double gain, agcValue;
+        public final boolean setGain;
+
+        ReceiveControls(String[] modes, String[] agc, double gain, double agcValue, boolean setGain) {
+            this.modes = modes;
+            this.agc = agc;
+            this.gain = gain;
+            this.agcValue = agcValue;
+            this.setGain = setGain;
+        }
+    }
+
+    public void refreshReceiveControls() {
+        receiveControls.setValue(null);
+        readReceiveControls();
+    }
+
+    private void readReceiveControls() {
+        queueRadioCommand(rig -> receiveControls.postValue(new ReceiveControls(
+                rig.receiveModes(), rig.agcOptions(), rig.receiveLevel(true),
+                rig.receiveLevel(false), rig.canSetReceiveLevel(true))), true);
+    }
+
+    public void requestReceiveLevel(boolean gain, double value) {
+        queueRadioCommand(rig -> rig.setReceiveLevel(gain, value), false);
+        readReceiveControls();
+    }
+
+    private static final class DialRequest {
+        final RadioPanelState panel;
+        final boolean tx;
+        final long hz;
+        DialRequest(RadioPanelState panel, boolean tx, long hz) {
+            this.panel = panel;
+            this.tx = tx;
+            this.hz = hz;
+        }
+    }
+
+    public final MutableLiveData<Long> spectrumDialPreview = new MutableLiveData<>(0L);
+    private boolean spectrumGesture;
+    private boolean spectrumTuning;
+    private long settledSpectrumDial;
+    private final Runnable finishSpectrumDialTask = this::finishSpectrumDial;
+    private final radio.yl3ask.ft8yl.radio.DialUpdates<DialRequest> dialUpdates =
+            new radio.yl3ask.ft8yl.radio.DialUpdates<>();
+
+    public void beginSpectrumDialGesture() {
+        synchronized (dialUpdates) {
+            spectrumGesture = true;
+            ToastMessage.clearFrequency();
+            handler.removeCallbacks(finishSpectrumDialTask);
+        }
+    }
+
+    public void endSpectrumDialGesture() {
+        synchronized (dialUpdates) {
+            spectrumGesture = false;
+            scheduleSpectrumDialSettled();
+        }
+    }
+
+    private void showFrequencyChange(long hz) {
+        ToastMessage.show(String.format(getStringFromResource(R.string.current_frequency),
+                BaseRigOperation.getFrequencyAllInfo(hz)));
+    }
+
+    private void scheduleSpectrumDialSettled() {
+        handler.removeCallbacks(finishSpectrumDialTask);
+        handler.postDelayed(finishSpectrumDialTask, 250);
+    }
+
+    private void finishSpectrumDial() {
+        synchronized (dialUpdates) {
+            if (spectrumGesture || dialUpdates.hasWork() || !spectrumTuning) return;
+            spectrumTuning = false;
+            spectrumDialPreview.setValue(0L);
+            if (settledSpectrumDial > 0) {
+                String dial = radio.yl3ask.ft8yl.radio.DialFrequency.format(settledSpectrumDial) + " MHz";
+                ToastMessage.showFrequency(application.getString(R.string.spectrum_rx_tuned, dial));
+            }
+            settledSpectrumDial = 0;
+        }
+    }
+
+    public void requestSpectrumDial(RadioPanelState panel, boolean tx, long hz) {
+        if (cleared || hz <= 0 || panel == null || panel.owner == null) return;
+        synchronized (dialUpdates) {
+            if (spectrumGesture && !tx) {
+                spectrumTuning = true;
+                if (Looper.myLooper() == Looper.getMainLooper()) spectrumDialPreview.setValue(hz);
+                else spectrumDialPreview.postValue(hz);
+            }
+            scheduleDial(dialUpdates.offer(new DialRequest(panel, tx, hz),
+                    android.os.SystemClock.elapsedRealtime()));
+        }
+    }
+
+    private void scheduleDial(long delay) {
+        if (cleared || delay < 0) return;
+        try { radioCommands.schedule(this::drainSpectrumDial, delay, java.util.concurrent.TimeUnit.MILLISECONDS); }
+        catch (java.util.concurrent.RejectedExecutionException closed) { dialUpdates.discard(); }
+    }
+
+    private void drainSpectrumDial() {
+        DialRequest request = dialUpdates.take(android.os.SystemClock.elapsedRealtime());
+        boolean refresh = false;
+        try {
+            if (request != null) applySpectrumDial(request);
+        } catch (java.io.IOException | RuntimeException error) {
+            synchronized (dialUpdates) {
+                if (!dialUpdates.hasPending()) {
+                    ToastMessage.show(error.getMessage());
+                    settledSpectrumDial = 0;
+                    spectrumDialPreview.postValue(0L);
+                    refresh = true;
+                }
+            }
+        } finally {
+            synchronized (dialUpdates) {
+                long delay = dialUpdates.complete(android.os.SystemClock.elapsedRealtime());
+                if (delay < 0) {
+                    if (!spectrumGesture) scheduleSpectrumDialSettled();
+                } else {
+                    scheduleDial(delay);
+                }
+            }
+            if (refresh) refreshRadioPanel();
+        }
+    }
+
+    private void applySpectrumDial(DialRequest request) throws java.io.IOException {
+        RadioPanelState panel = request.panel;
+        if (panel.owner != baseRig || !panel.owner.isConnected() || ft8TransmitSignal.isTransmitAudioActive())
+            throw new java.io.IOException("Radio tuning is unavailable");
+        if (panel.backend == null) {
+            if (request.tx || !panel.owner.tuneNetworkReceive(request.hz))
+                throw new java.io.IOException("This connection cannot tune the selected VFO");
+            return;
+        }
+        synchronized (panel.backend) {
+            if (panel.owner != baseRig || panel.backend != hamlib(panel.owner)
+                    || ft8TransmitSignal.isTransmitAudioActive())
+                throw new java.io.IOException("Radio session changed");
+            if (panel.owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector
+                    && !((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) panel.owner.getConnector()).receiveCatSettled())
+                throw new java.io.IOException("Radio is returning to receive");
+            RadioController.State current = request.tx ? panel.backend.read(false)
+                    : panel.backend.readReceiveTuneRoute();
+            if (!panel.radio.sameRoute(current)) throw new java.io.IOException("Radio VFO route changed");
+            // A CAT read can outlast several drag positions. Write the latest target on this route.
+            DialRequest latest = dialUpdates.takeMatching(candidate -> candidate.tx == request.tx
+                    && panel.sameSession(candidate.panel) && candidate.panel.radio.sameRoute(current));
+            long target = latest == null ? request.hz : latest.hz;
+            panel.backend.controller().invalidatePlans();
+            if (panel.owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) panel.owner.getConnector()).invalidatePreparedTransmit();
+            RadioController.State confirmed;
+            if (request.tx) {
+                if (current.split != RadioController.Split.ON || current.txVfo == 0)
+                    throw new java.io.IOException("TX VFO is unavailable");
+                if (target != current.txHz) panel.backend.writeTx(current, target);
+                confirmed = target == current.txHz ? current : panel.backend.read(false);
+                if (!current.sameRoute(confirmed) || confirmed.txHz != target)
+                    throw new java.io.IOException("Transmit route or dial did not match");
+            } else {
+                if (target != current.rxHz && ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+                confirmed = panel.backend.tuneReceive(current, target);
+            }
+            publishRadio(panel.owner, panel.backend, confirmed);
+        }
+    }
+
+    public void refreshRadioPanel() { queueRadioCommand(null, true); }
+
+    public void configureRadioUsbMode() {
+        boolean digital = application.getSharedPreferences(
+                radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0)
+                .getBoolean(radio.yl3ask.ft8yl.digibrig.HamlibModels.DIGITAL_MODE, true);
+        queueRadioCommand(rig -> {
+            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+            rig.setUsbMode(digital);
+        }, false);
+    }
+
+    public void selectReceiveVfo(long vfo) {
+        queueRadioCommand(rig -> {
+            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+            rig.selectVfo(vfo);
+        }, false);
+    }
+
+    public void requestSplit(boolean enabled, long txVfo) {
+        queueRadioCommand(rig -> rig.setSplit(enabled, txVfo), false);
+    }
+
+    public void requestTransmitDial(long hz) {
+        if (hz <= 0) return;
+        queueRadioCommand(rig -> {
+            RadioController.State state = rig.read(false);
+            if (txPolicy != RadioController.Policy.FIXED_DIAL
+                    || state.split != RadioController.Split.ON || state.txVfo == 0)
+                throw new java.io.IOException("No writable fixed split dial");
+            rig.writeTx(state, hz);
+            if (rig.read(false).txHz != hz) throw new java.io.IOException("Transmit dial did not match");
+        }, false);
+    }
+
+    public void setTxPolicy(RadioController.Policy value) {
+        if (ft8TransmitSignal.isTransmitAudioActive()) return;
+        queueRadioCommand(rig -> txPolicy = value, false);
+    }
+
+    public void confirmNetworkSimplex() {
+        if (GeneralVariables.connectMode == ConnectMode.NETWORK && isRigConnected())
+            confirmedNetworkSimplex = baseRig;
+    }
+
+    public void requestReceiveDial(long hz) {
+        if (hz <= 0 || ft8TransmitSignal.isTransmitAudioActive()) {
+            GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
+            return;
+        }
+        long request = bandRequestGeneration.incrementAndGet();
+        BaseRig rig = baseRig;
+        if ((rig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
+                || rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) && isRigConnected()) {
+            queueRadioCommand(cat -> {
+                if (bandRequestGeneration.get() == request) cat.tuneReceive(hz);
+            }, false);
+        } else if (rig != null && rig.isConnected() && GeneralVariables.connectMode == ConnectMode.NETWORK) {
+            requestSpectrumDial(new RadioPanelState(null, new long[0], false, true, txPolicy, rig, null), false, hz);
+        } else if (GeneralVariables.band != hz) {
+            onOperatingFrequency(hz);
+            setOperationBand();
+        }
+        databaseOpr.writeConfig("bandFreq", String.valueOf(hz), null);
+    }
+
+    private void onOperatingFrequency(long hz) {
+        if (GeneralVariables.band != hz) {
+            GeneralVariables.receiveContext.incrementAndGet();
+            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+        }
+        GeneralVariables.band = hz;
+        GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(hz, GeneralVariables.isFT4);
+        GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
+        databaseOpr.getAllQSLCallsigns();
+    }
+
     private final java.util.concurrent.atomic.AtomicLong bandRequestGeneration =
             new java.util.concurrent.atomic.AtomicLong();
 
@@ -1192,19 +1647,16 @@ public class MainViewModel extends AndroidViewModel {
         final BaseRig requestedRig = baseRig;
         final long requestedFrequency = GeneralVariables.band;
         if (requestedRig == null || !isRigConnected()) return;
-        if (requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) {
-            ((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) requestedRig).configureBand(requestedFrequency);
+        if (requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
+                || requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) {
+            queueRadioCommand(cat -> {
+                if (bandRequestGeneration.get() == request) cat.tuneReceive(requestedFrequency);
+            }, false);
             return;
         }
 
-        requestedRig.setUsbModeToRig();
-        // Some rigs require a delay between mode and frequency commands.
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (bandRequestGeneration.get() != request || baseRig != requestedRig
-                    || GeneralVariables.band != requestedFrequency || !isRigConnected()) return;
-            requestedRig.setFreq(requestedFrequency);
-            requestedRig.setFreqToRig();
-        }, 800);
+        requestSpectrumDial(new RadioPanelState(null, new long[0], false, true, txPolicy, requestedRig, null),
+                false, requestedFrequency);
     }
 
     public void setCivAddress() {
@@ -1256,8 +1708,9 @@ public class MainViewModel extends AndroidViewModel {
         radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
                 model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1,
                 digital, model.toString(), GeneralVariables.controlMode, onRigStateChanged,
-                ready -> handler.post(() -> { if (baseRig == ready) setOperationBand(); }),
+                ready -> handler.post(() -> { if (baseRig == ready) ready.readFreqFromRig(); }),
                 lost -> handler.post(() -> { if (baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
+        rig.setTxPolicy(txPolicy);
         baseRig = rig;
         CableConnector connector = new CableConnector(context, port, GeneralVariables.baudRate,
                 GeneralVariables.controlMode, rig);
@@ -1279,6 +1732,9 @@ public class MainViewModel extends AndroidViewModel {
 	}
 	
 	public synchronized void disconnectRig() {
+        stopListening();
+        confirmedNetworkSimplex = null;
+        radioPanel.postValue(null);
         if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
 		LogExt.d(TAG, "### disconnectRig() called");
 		// 印出呼叫堆疊
@@ -1354,8 +1810,9 @@ public class MainViewModel extends AndroidViewModel {
         radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
                 model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1,
                 digital, model.toString(), GeneralVariables.controlMode, onRigStateChanged,
-                ready -> handler.post(() -> { if (baseRig == ready) { setBlueToothOn(); setOperationBand(); } }),
+                ready -> handler.post(() -> { if (baseRig == ready) { setBlueToothOn(); ready.readFreqFromRig(); } }),
                 lost -> handler.post(() -> { if (baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
+        rig.setTxPolicy(txPolicy);
         baseRig = rig;
         BluetoothRigConnector connector = new BluetoothRigConnector(context, device.getAddress(), GeneralVariables.controlMode);
         rig.attachTransport(connector);
@@ -1385,12 +1842,10 @@ public class MainViewModel extends AndroidViewModel {
         }
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();
+        long audioGeneration = networkAudioGeneration.get();
         GeneralVariables.connectMode = ConnectMode.DIGIBRIG;
         GeneralVariables.controlMode = ControlMode.CAT;
-        boolean digital = application.getSharedPreferences(
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0).getBoolean(
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.DIGITAL_MODE, true);
-        baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, digital, model.toString());
+        baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString());
         hamRecorder.setDataFromLan();
         mutableIsFlexRadio.postValue(false);
         mutableIsXieguRadio.postValue(false);
@@ -1399,7 +1854,7 @@ public class MainViewModel extends AndroidViewModel {
                         address, pairing.certificateDer(), pairing.token(),
                         GeneralVariables.baudRate, model.id,
                         model.usesCivAddress() ? GeneralVariables.civAddress : -1,
-                        samples -> hamRecorder.doOnWaveDataReceived(samples.length, samples),
+                        samples -> receiveNetworkAudio(audioGeneration, samples.length, samples),
                         () -> {
                             try {
                                 new radio.yl3ask.ft8yl.digibrig.PairingStore(application).save(address, pairing);
@@ -1410,9 +1865,11 @@ public class MainViewModel extends AndroidViewModel {
                             }
                         }, () -> {
                             lastDecodeAt = 0;
+                            GeneralVariables.receiveContext.incrementAndGet();
                             if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
                             if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
                         });
+        connector.setTxPolicy(txPolicy);
         baseRig.setControlMode(ControlMode.CAT);
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(connector);
@@ -1425,6 +1882,7 @@ public class MainViewModel extends AndroidViewModel {
 		
 		// BV6LC 2025/5/30
 		disconnectRig();
+        long audioGeneration = networkAudioGeneration.get();
 		
         if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
             if (baseRig != null) {
@@ -1441,7 +1899,7 @@ public class MainViewModel extends AndroidViewModel {
         iComWifiConnector.setOnWifiDataReceived(new IComWifiConnector.OnWifiDataReceived() {
             @Override
             public void OnWaveReceived(int bufferLen, float[] buffer) {
-                hamRecorder.doOnWaveDataReceived(bufferLen, buffer);
+                receiveNetworkAudio(audioGeneration, bufferLen, buffer);
             }
 
             @Override
@@ -1460,7 +1918,7 @@ public class MainViewModel extends AndroidViewModel {
         new Handler().postDelayed(new Runnable() {//蓝牙连接是需要时间的，等2秒再设置频率
             @Override
             public void run() {
-                setOperationBand();//设置载波频率
+                if (baseRig != null) baseRig.readFreqFromRig();
             }
         }, 1000);
     }
@@ -1475,6 +1933,7 @@ public class MainViewModel extends AndroidViewModel {
 		
 		//BV6LC 2025/5/30
 		disconnectRig();
+        long audioGeneration = networkAudioGeneration.get();
 		
         if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
             if (baseRig != null) {
@@ -1488,7 +1947,7 @@ public class MainViewModel extends AndroidViewModel {
         flexConnector.setOnWaveDataReceived(new FlexConnector.OnWaveDataReceived() {
             @Override
             public void OnDataReceived(int bufferLen, float[] buffer) {
-                hamRecorder.doOnWaveDataReceived(bufferLen, buffer);
+                receiveNetworkAudio(audioGeneration, bufferLen, buffer);
             }
         });
         flexConnector.connect();
@@ -1500,7 +1959,7 @@ public class MainViewModel extends AndroidViewModel {
         new Handler().postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
             @Override
             public void run() {
-                setOperationBand();//设置载波频率
+                if (baseRig != null) baseRig.readFreqFromRig();
             }
         }, 3000);
     }
@@ -1512,20 +1971,15 @@ public class MainViewModel extends AndroidViewModel {
      * @param xieguRadio X6100Radio对象
      */
     public void connectXieguRadioRig(Context context, X6100Radio xieguRadio) {
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-            if (baseRig != null) {
-                if (baseRig.getConnector() != null) {
-                    baseRig.getConnector().disconnect();
-                }
-            }
-        }
+        disconnectRig();
+        long audioGeneration = networkAudioGeneration.get();
         GeneralVariables.controlMode = ControlMode.CAT;//网络控制模式
         X6100Connector xieguConnector = new X6100Connector(context, xieguRadio, GeneralVariables.controlMode);
         xieguConnector.setOnWaveDataReceived(new X6100Connector.OnWaveDataReceived() {
             @Override
             public void OnDataReceived(int bufferLen, float[] buffer) {
                 //Log.e(TAG,String.format("data len:%d",bufferLen));
-                hamRecorder.doOnWaveDataReceived(bufferLen, buffer);
+                receiveNetworkAudio(audioGeneration, bufferLen, buffer);
             }
         });
 
@@ -1548,7 +2002,7 @@ public class MainViewModel extends AndroidViewModel {
         new Handler().postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
             @Override
             public void run() {
-                setOperationBand();//设置载波频率
+                if (baseRig != null) baseRig.readFreqFromRig();
             }
         }, 3000);
     }
@@ -1562,139 +2016,26 @@ public class MainViewModel extends AndroidViewModel {
         baseRig = null;
         //此处判断是用什么类型的电台，ICOM,YAESU 2,YAESU 3
 
-		try{
-			LogExt.d(TAG, "### InstructionSet=" + GeneralVariables.instructionSet);
-			switch (GeneralVariables.instructionSet) {
-				case InstructionSet.ICOM:
-					BaseRig.SSE_rigModel(TAG , "IcomRig,civAddres,true");
-					baseRig = new IcomRig(GeneralVariables.civAddress,true);
-					break;
-				case InstructionSet.ICOM_756:
-					BaseRig.SSE_rigModel(TAG , "IcomRig,civAddres,false(ICOM_756)");
-					baseRig = new IcomRig(GeneralVariables.civAddress,false);
-					break;
-				case InstructionSet.YAESU_2: //FT-818
-					BaseRig.SSE_rigModel(TAG , "Yaesu2Rig(FT-818)");
-					baseRig = new Yaesu2Rig();
-					break;
-				case InstructionSet.YAESU_847:
-					BaseRig.SSE_rigModel(TAG , "Yaesu2_847Rig");
-					baseRig = new Yaesu2_847Rig();
-					break;
-				case InstructionSet.YAESU_3_9:
-					BaseRig.SSE_rigModel(TAG , "Yaesu39Rig(false)");
-					baseRig = new Yaesu39Rig(false);//yaesu3代指令，9位频率,usb模式
-					break;
-				case InstructionSet.YAESU_3_9_U_DIG:
-					BaseRig.SSE_rigModel(TAG , "Yaesu39Rig(true)(U_DIG)");
-					baseRig = new Yaesu39Rig(true);//yaesu3代指令，9位频率,data-usb模式
-					break;
-				case InstructionSet.YAESU_3_8:
-					BaseRig.SSE_rigModel(TAG , "YAESU_3_8");
-					baseRig = new Yaesu38Rig();//yaesu3代指令，8位频率
-					break;
-				case InstructionSet.YAESU_3_450:
-					BaseRig.SSE_rigModel(TAG , "Yaesu38_450Rig(YAESU_3_450)");
-					baseRig = new Yaesu38_450Rig();//yaesu3代指令，8位频率
-					break;
-				case InstructionSet.KENWOOD_TK90:
-					BaseRig.SSE_rigModel(TAG , "KenwoodKT90Rig(KENWOOD_TK90)");
-					baseRig = new KenwoodKT90Rig();//建伍TK90
-					break;
-				case InstructionSet.YAESU_DX10: // 6
-					BaseRig.SSE_rigModel(TAG , "YaesuDX10Rig");
-					baseRig = new YaesuDX10Rig();//YAESU DX10 DX101
-					break;
-				case InstructionSet.KENWOOD_TS590: // 7
-					BaseRig.SSE_rigModel(TAG , "KenwoodTS590Rig");
-					baseRig = new KenwoodTS590Rig();//KENWOOD TS590
-					break;
-				case InstructionSet.GUOHE_Q900: // 8
-					BaseRig.SSE_rigModel(TAG , "GuoHeQ900Rig");
-					baseRig = new GuoHeQ900Rig();//国赫Q900
-					break;
-				case InstructionSet.XIEGUG90S://协谷，USB模式
-					BaseRig.SSE_rigModel(TAG , "XieGuRig(XIEGUG90S)");
-					baseRig = new XieGuRig(GeneralVariables.civAddress);//协谷G90S
-					break;
-				case InstructionSet.ELECRAFT:
-					BaseRig.SSE_rigModel(TAG , "ElecraftRig");
-					baseRig = new ElecraftRig();//ELECRAFT
-					break;
-				case InstructionSet.FLEX_CABLE:
-					BaseRig.SSE_rigModel(TAG , "Flex6000Rig(CABLE)");
-					baseRig = new Flex6000Rig();//FLEX6000
-					break;
-				case InstructionSet.FLEX_NETWORK:
-					BaseRig.SSE_rigModel(TAG , "FlexNetworkRig");
-					baseRig = new FlexNetworkRig();
-					break;
-				case InstructionSet.XIEGU_6100_FT8CNS:
-					if (GeneralVariables.connectMode == ConnectMode.NETWORK) {//只在网络模式下工作
-						BaseRig.SSE_rigModel(TAG , "XieGu6100NetRig");
-						baseRig = new XieGu6100NetRig(GeneralVariables.civAddress);//协谷6100ft8cns模式
-					}else{//否则使用传统的模式
-						BaseRig.SSE_rigModel(TAG , "XieGu6100Rig");
-						baseRig = new XieGu6100Rig(GeneralVariables.civAddress);//协谷6100
-					}
-					break;
-				case InstructionSet.XIEGU_6100:
-					BaseRig.SSE_rigModel(TAG , "XieGu6100Rig");
-					baseRig = new XieGu6100Rig(GeneralVariables.civAddress);//协谷6100
-					break;
-				case InstructionSet.KENWOOD_TS2000:
-					BaseRig.SSE_rigModel(TAG , "KenwoodTS2000Rig(KENWOOD_TS2000)");
-					baseRig = new KenwoodTS2000Rig();//建伍TS2000
-					break;
-				case InstructionSet.WOLF_SDR_DIGU:
-					BaseRig.SSE_rigModel(TAG , "Wolf_sdr_450Rig(WOLF_SDR_DIGU)");
-					baseRig = new Wolf_sdr_450Rig(false);
-					break;
-				case InstructionSet.WOLF_SDR_USB:
-					BaseRig.SSE_rigModel(TAG , "Wolf_sdr_450Rig(WOLF_SDR_USB)");
-					baseRig = new Wolf_sdr_450Rig(true);
-					break;
-				case InstructionSet.TRUSDX:
-					BaseRig.SSE_rigModel(TAG , "TrUSDXRig");
-					baseRig = new TrUSDXRig();//(tr)uSDX
-					break;
-				case InstructionSet.KENWOOD_TS570:
-					BaseRig.SSE_rigModel(TAG , "KenwoodTS570Rig");
-					baseRig = new KenwoodTS570Rig();//KENWOOD TS-570D
-					break;
-				case InstructionSet.QRPLAB_QMX:
-					BaseRig.SSE_rigModel(TAG , "QrpQmxRig");
-					baseRig = new QrpQmxRig();// 
-					break;	
-				case InstructionSet.TX_500MP:
-					BaseRig.SSE_rigModel(TAG , "TX_500MP");
-					baseRig = new TX500MPRig();// 
-					break;		
-				
-				case InstructionSet.YAESU_FTX1: // 25
-					BaseRig.SSE_rigModel(TAG , "Yaesu_FTX1");
-					baseRig = new YaesuFTX1Rig();//YAESU FTX1
-					break;				
-				 default:
-					BaseRig.SSE_rigModel(TAG , "Unknown value,no baseRig created");
-					LogExt.d(TAG, "### InstructionSet: unknown value, no baseRig created");
-					break;
-			}
-			
-			if (baseRig == null) {
-				LogExt.d(TAG, "### baseRig still null after switch!");
-			} else {
-				Log.d(TAG, "### baseRig created: " + baseRig.getClass().getSimpleName());
-			}
-			
-			
-			
-			
-			
-		}catch (Exception e) {
-			LogExt.e(TAG, "### Exception in connectRig(): " + e.getMessage(), e);
-		}
-		
+        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
+            switch (GeneralVariables.instructionSet) {
+                case InstructionSet.ICOM:
+                case InstructionSet.ICOM_756:
+                    baseRig = new IcomRig(GeneralVariables.civAddress,
+                            GeneralVariables.instructionSet == InstructionSet.ICOM);
+                    break;
+                case InstructionSet.FLEX_NETWORK:
+                    baseRig = new FlexNetworkRig();
+                    break;
+                case InstructionSet.XIEGU_6100_FT8CNS:
+                    baseRig = new XieGu6100NetRig(GeneralVariables.civAddress);
+                    break;
+                case InstructionSet.XIEGU_6100:
+                    baseRig = new XieGu6100Rig(GeneralVariables.civAddress);
+                    break;
+                default:
+                    break;
+            }
+        }
 
         if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG
                 || (GeneralVariables.instructionSet == InstructionSet.FLEX_NETWORK)
@@ -1717,18 +2058,6 @@ public class MainViewModel extends AndroidViewModel {
 
     }
 
-
-    public DigibrigConnector receiveDigibrig() {
-        BaseRig rig = baseRig;
-        BaseRigConnector connector = rig == null ? null : rig.getConnector();
-        return connector instanceof DigibrigConnector ? (DigibrigConnector) connector : null;
-    }
-
-    private boolean hasReceiveInput() {
-        if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) return true;
-        DigibrigConnector connector = receiveDigibrig();
-        return connector != null && connector.hasRecentAudio();
-    }
 
     /**
      * 检察电台是否处于连接状态,两种情况：rigBaseClass没建立，串口没连接成功
@@ -1965,6 +2294,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	protected void onCleared() {
         cleared = true;
+        radioCommands.shutdownNow();
         super.onCleared();
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();

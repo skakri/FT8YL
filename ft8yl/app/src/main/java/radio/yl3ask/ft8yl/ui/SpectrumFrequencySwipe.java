@@ -40,8 +40,14 @@ final class SpectrumFrequencySwipe implements View.OnTouchListener {
 
     @SuppressLint("ClickableViewAccessibility")
     @Override public boolean onTouch(View view, MotionEvent event) {
+        if (GeneralVariables.phoneMode) {
+            if (tracking) showGuide(-1);
+            tracking = dragging = false;
+            return false;
+        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                ToastMessage.clearFrequency();
                 tracking = view.getWidth() > 0 && viewModel.ft8TransmitSignal != null;
                 dragging = false;
                 startX = event.getX();
@@ -59,7 +65,7 @@ final class SpectrumFrequencySwipe implements View.OnTouchListener {
                     if (viewModel.ft8TransmitSignal != null && frequency != Math.round(GeneralVariables.getBaseFrequency())) {
                         viewModel.ft8TransmitSignal.setBaseFrequency(frequency);
                         if (ruler != null) ruler.setFreq(frequency);
-                        ToastMessage.show(view.getContext().getString(R.string.sound_frequency_is_set_to, frequency), true);
+                        ToastMessage.showFrequency(view.getContext().getString(R.string.sound_frequency_is_set_to, frequency));
                     }
                 } else if (tracking) {
                     view.performClick();

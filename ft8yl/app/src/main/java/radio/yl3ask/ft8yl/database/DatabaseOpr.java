@@ -55,7 +55,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
     public static DatabaseOpr getInstance(@Nullable Context context, @Nullable String databaseName) {
         if (instance == null) {
-            instance = new DatabaseOpr(context, databaseName, null, 15);
+            instance = new DatabaseOpr(context, databaseName, null, 16);
         }
         return instance;
     }
@@ -213,6 +213,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             alterTable(sqLiteDatabase, "QSLTable", "isLotW_QSL"
                     , "isLotW_QSL INTEGER DEFAULT 0");
 
+            alterTable(sqLiteDatabase, "QSLTable", "tx_rf_hz", "tx_rf_hz INTEGER");
         } else {
             sqLiteDatabase.execSQL("CREATE TABLE QSLTable (\n" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT,\n" +
@@ -231,6 +232,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     "qso_date_off TEXT,\n" +
                     "time_off TEXT,\n" +
                     "band TEXT,\n" +
+                    "tx_rf_hz INTEGER,\n" +
                     "freq TEXT,\n" +
                     "station_callsign TEXT,\n" +
                     "my_gridsquare TEXT,\n" +
@@ -1045,9 +1047,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         if (!checkIsQSL(record)) {//如果不存在日志数据就添加
             querySQL = "INSERT INTO QSLTable(call, isQSL,isLotW_import,isLotW_QSL,gridsquare, mode, rst_sent, rst_rcvd, qso_date, " +
                     "time_on, qso_date_off, time_off, band, freq, station_callsign, my_gridsquare," +
-                    "comment)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                    "comment, tx_rf_hz)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
-            db.execSQL(querySQL, new String[]{record.getToCallsign()
+            db.execSQL(querySQL, new Object[]{record.getToCallsign()
                     , String.valueOf(record.isQSL ? 1 : 0)
                     , String.valueOf(record.isLotW_import ? 1 : 0)
                     , String.valueOf(record.isLotW_QSL ? 1 : 0)
@@ -1064,7 +1066,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     , BaseRigOperation.getFrequencyFloat(record.getBandFreq())
                     , record.getMyCallsign()
                     , record.getMyMaidenGrid()
-                    , record.getComment()});
+                    , record.getComment(), record.getTransmitRfHz()});
             if (afterInsertQSLData!=null){
                 afterInsertQSLData.doAfterInsert(false,true);//说明是新的QSL
             }

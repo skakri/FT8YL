@@ -36,8 +36,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 
-import androidx.navigation.NavController;
-import androidx.navigation.Navigation;
+import radio.yl3ask.ft8yl.MainActivity;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -243,9 +242,7 @@ public class MyCallingFragment extends Fragment {
      */
     private void navigateToLogFragment(String callsign){
         mainViewModel.queryKey=callsign;//把呼号作为关键字提交
-        NavController navController = Navigation.findNavController(requireActivity()
-                , R.id.fragmentContainerView);
-        navController.navigate(R.id.action_menu_nav_mycalling_to_menu_nav_history);//跳转到日志
+        ((MainActivity) requireActivity()).openTab(R.id.menu_nav_history);//跳转到日志
     }
     /**
      * 查询QRZ信息

@@ -1,0 +1,138 @@
+package radio.yl3ask.ft8yl.radio;
+
+import java.io.IOException;
+import radio.yl3ask.ft8yl.radio.RadioController.Policy;
+import radio.yl3ask.ft8yl.radio.RadioController.Split;
+import radio.yl3ask.ft8yl.radio.RadioController.State;
+
+public final class RadioControllerTest {
+    private static final long RX = 7074000;
+    private static final long TX = 7075000;
+
+    static final class Fake implements RadioController.Backend {
+        State state = new State(1, 2, RX, TX, Split.ON);
+        int writes;
+        boolean rejectNextWrite;
+
+        @Override public State read(boolean preparing) { return state; }
+        @Override public void writeTx(State route, long hz) throws IOException {
+            writes++;
+            state = new State(route.rxVfo, route.txVfo, route.rxHz, hz, route.split);
+            if (rejectNextWrite) {
+                rejectNextWrite = false;
+                throw new IOException("Acknowledgement lost after write");
+            }
+        }
+    }
+
+    private static void check(boolean condition, String reason) {
+        if (!condition) throw new AssertionError(reason);
+    }
+
+    private static void rejects(RadioController.Work work) throws IOException {
+        try {
+            work.run();
+            throw new AssertionError("Unexpected success");
+        } catch (IOException expected) { }
+    }
+
+    public static void main(String[] args) throws IOException {
+        Fake rig = new Fake();
+        RadioController radio = new RadioController(rig);
+        RadioController.Plan simplex;
+        rig.state = new State(1, 0, RX, 0, Split.OFF);
+        simplex = radio.prepare(RX, 700.25f, Policy.CENTER_TONE);
+        check(simplex.rfHz == RX + 700.25, "simplex RF");
+        radio.transmit(simplex, () -> check(rig.writes == 0, "simplex write"));
+
+        for (long rxVfo : new long[]{1, 2}) {
+            long txVfo = 3 - rxVfo;
+            rig.state = new State(rxVfo, txVfo, RX, TX, Split.ON);
+            RadioController.Plan fixed = radio.prepare(RX, 700.25f, Policy.FIXED_DIAL);
+            check(fixed.rfHz == TX + 700.25, "fixed split RF");
+            int writes = rig.writes;
+            radio.transmit(fixed, () -> check(rig.writes == writes, "fixed split write"));
+            rejects(() -> radio.begin(fixed));
+
+            RadioController.Plan center = radio.prepare(RX, 700.25f, Policy.CENTER_TONE);
+            check(center.rfHz == RX + 700.25, "centered split RF");
+            check(rig.state.txHz == TX, "temporary write before begin");
+            radio.transmit(center, () -> check(rig.state.txHz == 7073000, "centered split dial"));
+            check(rig.state.txHz == TX, "restore after transmit");
+
+            RadioController.Plan canceled = radio.prepare(RX, 700, Policy.CENTER_TONE);
+            rejects(() -> radio.transmit(canceled, () -> { throw new IOException("Canceled"); }));
+            check(rig.state.txHz == TX, "restore after cancellation");
+
+            RadioController.Plan partial = radio.prepare(RX, 700, Policy.CENTER_TONE);
+            rig.rejectNextWrite = true;
+            rejects(() -> radio.begin(partial));
+            check(rig.state.txHz == TX, "restore after lost acknowledgement");
+
+            RadioController.Plan changed = radio.prepare(RX, 700, Policy.CENTER_TONE);
+            radio.transmit(changed, () -> rig.state = new State(rxVfo, txVfo, RX, TX + 100, Split.ON));
+            check(rig.state.txHz == TX + 100, "front panel was overwritten");
+
+            RadioController.Plan swapped = radio.prepare(RX, 700, Policy.FIXED_DIAL);
+            rig.state = new State(txVfo, rxVfo, RX, TX + 100, Split.ON);
+            rejects(() -> radio.begin(swapped));
+            rejects(() -> new RadioController(rig).begin(radio.prepare(RX, 700, Policy.FIXED_DIAL)));
+        }
+        rig.state = new State(1, 2, RX, TX, Split.ON);
+        RadioController.Plan stale = radio.prepare(RX, 700, Policy.FIXED_DIAL);
+        radio.invalidatePlans();
+        rejects(() -> radio.begin(stale));
+
+        RadioController.Plan delayed = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        try (RadioController.Attempt attempt = radio.begin(delayed)) {
+            rig.state = new State(2, 1, RX, delayed.txDialHz, Split.ON);
+            rejects(attempt::verify);
+        }
+        check(rig.state.rxVfo == 2 && rig.state.txHz == delayed.txDialHz,
+                "a changed route must not be restored using the old VFOs");
+
+        rig.state = new State(0, 0, RX, 0, Split.UNKNOWN);
+        rejects(() -> radio.prepare(RX, 700, Policy.FIXED_DIAL));
+        rig.state = new State(1, 2, RX, TX, Split.ON, "USB", "LSB");
+        rejects(() -> radio.prepare(RX, 700, Policy.FIXED_DIAL));
+        check(DialFrequency.format(7074000).equals("07.074000"), "dial formatting");
+        check(DialFrequency.parse("14.074005") == 14074005, "manual tuning precision");
+        check(DialFrequency.stepForDigit("07.074000", 3) == 100000, "tenths of MHz");
+        check(DialFrequency.adjust(7099000, 1000, 1) == 7100000, "dial carry");
+        check(DialFrequency.adjust(7100000, 1000, -1) == 7099000, "dial borrow");
+        check(DialFrequency.waterfallOffset(7074000, 7074100, 1, 3000, 600) == -20,
+                "a 100 Hz USB tune moves history 20 px left");
+        check(DialFrequency.waterfallOffset(7074000, 7074100, -1, 3000, 600) == 20,
+                "a 100 Hz LSB tune moves history 20 px right");
+        check(DialFrequency.waterfallOffset(7074100, 7074100, 1, 3000, 600) == 0,
+                "rows already at the current dial stay in place");
+        for (int sideband : new int[]{1, -1}) {
+            long right = DialFrequency.tuneWaterfall(7074000, 100, 1, sideband);
+            long left = DialFrequency.tuneWaterfall(7074000, 100, -1, sideband);
+            check(DialFrequency.waterfallOffset(7074000, right, sideband, 3000, 600) == 20,
+                    "rightward drag moves traces right");
+            check(DialFrequency.waterfallOffset(7074000, left, sideband, 3000, 600) == -20,
+                    "leftward drag moves traces left");
+        }
+        DialUpdates<Long> updates = new DialUpdates<>();
+        check(updates.offer(7074000L, 10) == 0, "initial update");
+        check(updates.take(10) == 7074000L, "initial value");
+        check(updates.offer(7074010L, 30) == -1, "one CAT worker");
+        check(updates.offer(7074050L, 35) == -1, "newest value replaces queued value");
+        check(updates.complete(40) == 70, "rate limit");
+        check(updates.take(110) == 7074050L, "trailing value");
+        check(updates.complete(130) == -1, "idle completion");
+        check(updates.offer(7074070L, 150) == 60, "rate limit across separate gestures");
+        updates.discard();
+        check(updates.take(210) == null, "session cancellation");
+        updates.offer(7074100L, 220);
+        check(updates.takeMatching(hz -> hz < 7074000) == null && updates.hasPending(),
+                "a target on a different route waits for its own preflight");
+        updates.offer(7074200L, 225);
+        check(updates.takeMatching(hz -> hz >= 7074000) == 7074200L && !updates.hasPending(),
+                "the newest compatible target reuses the preflight");
+        check(updates.complete(230) == -1, "an adopted target is not written twice");
+
+        System.out.println("Radio controller tests passed");
+    }
+}

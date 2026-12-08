@@ -1,150 +1,180 @@
 package radio.yl3ask.ft8yl.ui;
-/**
- * 快速切换频率的对话框。
- * @author BGY70Z
- * @date 2023-03-20
- */
 
 import android.app.Dialog;
 import android.content.Context;
 import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.WindowManager;
+import android.text.InputType;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
-
-import androidx.annotation.NonNull;
-import androidx.constraintlayout.widget.ConstraintLayout;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
+import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
-import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.database.OperationBand;
+import radio.yl3ask.ft8yl.hamlib.HamlibRig;
+import radio.yl3ask.ft8yl.radio.RadioController;
 
-public class FreqDialog extends Dialog {
-    private static final String TAG = "FreqDialog";
+import java.util.ArrayList;
+import java.util.function.LongConsumer;
 
-    private MainViewModel mainViewModel;
-    private RecyclerView freqRecyclerView;
-    private FreqAdapter freqAdapter;
-    //private BandsSpinnerAdapter bandsSpinnerAdapter;
-
-
-    public FreqDialog(Context  context, MainViewModel mainViewModel) {
-        super(context, R.style.HelpDialog);
-        this.mainViewModel=mainViewModel;
-
-    }
-
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.freq_dialog_layout);
-        freqRecyclerView=(RecyclerView) findViewById(R.id.freqDialogRecyclerView);
-        freqRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
-
-        freqAdapter = new FreqAdapter();
-        freqRecyclerView.setAdapter(freqAdapter);
-
-        freqRecyclerView.scrollToPosition(OperationBand.getIndexByFreq(GeneralVariables.band , GeneralVariables.isFT4));
-//
-//        View.OnClickListener onClickListener=new View.OnClickListener() {
-//            @Override
-//            public void onClick(View view) {
-//                FreqDialog.this.dismiss();
-//            }
-//        };
-
-    }
-
-
-    @Override
-    public void show() {
-        super.show();
-        WindowManager.LayoutParams params = getWindow().getAttributes();
-        //设置对话框的大小，以百分比0.6
-        int height=getWindow().getWindowManager().getDefaultDisplay().getHeight();
-        int width=getWindow().getWindowManager().getDefaultDisplay().getWidth();
-        params.height = (int) (height * 0.6);
-        if (width>height) { //直式
-            params.width = (int) (width * (0.5+0.2));
-            params.height = (int) (height * 0.6);
-        }else {
-            params.width= (int) (width * (0.6+0.2));
-            params.height = (int) (height * 0.5);
+public final class FreqDialog extends Dialog {
+    private final MainViewModel model;
+    private LinearLayout controls;
+    private Observer<MainViewModel.RadioPanelState> observer;
+    private final android.os.Handler refresh = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            if (!isShowing()) return;
+            model.refreshRadioPanel();
+            refresh.postDelayed(this, 2000);
         }
-        getWindow().setAttributes(params);
+    };
 
+    public FreqDialog(Context context, MainViewModel model) {
+        super(context);
+        this.model = model;
     }
 
-   public class FreqAdapter  extends RecyclerView.Adapter<FreqAdapter.FreqHolder>{
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        setTitle("Radio");
+        ScrollView scroll = new ScrollView(getContext());
+        controls = new LinearLayout(getContext());
+        controls.setOrientation(LinearLayout.VERTICAL);
+        int padding = Math.round(16 * getContext().getResources().getDisplayMetrics().density);
+        controls.setPadding(padding, padding, padding, padding);
+        scroll.addView(controls);
+        setContentView(scroll);
+    }
 
+    @Override protected void onStart() {
+        super.onStart();
+        observer = this::render;
+        render(model.radioPanel.getValue());
+        model.radioPanel.observeForever(observer);
+        model.refreshRadioPanel();
+        refresh.postDelayed(poll, 2000);
+        getWindow().setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
 
-       @NonNull
-       @Override
-       public FreqHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-           LayoutInflater layoutInflater = LayoutInflater.from(parent.getContext());
-           View view = layoutInflater.inflate(R.layout.operation_band_dialog_item, parent, false);
-           final FreqHolder freqHolder=new FreqHolder(view);
-           return freqHolder;
-       }
+    @Override protected void onStop() {
+        refresh.removeCallbacks(poll);
+        model.radioPanel.removeObserver(observer);
+        super.onStop();
+    }
 
-       @Override
-       public void onBindViewHolder(@NonNull FreqHolder holder, int position) {
-           holder.band=OperationBand.getBandFreq(position);
-           //holder.index=position;
-           holder.operationDialogBandItemTextView.setText(OperationBand.getBandInfo(position));
-           if (holder.band==GeneralVariables.band){
-               holder.operationDialogBandConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_3_style);
-           }else {
-               holder.operationDialogBandConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_style);
-           }
-           holder.operationDialogBandConstraintLayout.setOnClickListener(new View.OnClickListener() {
-               @Override
-               public void onClick(View view) {
-                   GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(holder.band , GeneralVariables.isFT4);
-                   GeneralVariables.band = holder.band;
-
-                   mainViewModel.databaseOpr.getAllQSLCallsigns();//通联成功的呼号读出来
-                   mainViewModel.databaseOpr.writeConfig("bandFreq"
-                           , String.valueOf(GeneralVariables.band)
-                           , null);
-                   if (GeneralVariables.controlMode == ControlMode.CAT//CAT、RTS、DTR模式下控制电台
-                           || GeneralVariables.controlMode == ControlMode.RTS
-                           || GeneralVariables.controlMode == ControlMode.DTR) {
-                       //如果在CAT、RTS模式下，修改电台的频率
-                       mainViewModel.setOperationBand();
-                   }
-                   dismiss();
-               }
-           });
-
-
-           //OperationBand.bandList.get(i)
-       }
-
-       @Override
-       public int getItemCount() {
-           return OperationBand.bandList.size();
-       }
-
-       class  FreqHolder extends RecyclerView.ViewHolder{
-            long band;
-
-            TextView operationDialogBandItemTextView;
-            ConstraintLayout operationDialogBandConstraintLayout;
-            public FreqHolder(@NonNull View itemView) {
-                super(itemView);
-                operationDialogBandItemTextView=itemView.findViewById(R.id.operationDialogBandItemTextView);
-                operationDialogBandConstraintLayout=itemView.findViewById(R.id.operationDialogBandConstraintLayout);
+    private void render(MainViewModel.RadioPanelState panel) {
+        controls.removeAllViews();
+        RadioController.State state = panel == null ? null : panel.radio;
+        boolean idle = !model.ft8TransmitSignal.isTransmitAudioActive();
+        long rx = state == null ? GeneralVariables.band : state.rxHz;
+        label("RX  " + (state == null ? "" : name(state.rxVfo)) + formatDial(rx)
+                + (state == null || state.rxMode.isEmpty() ? "" : "  " + state.rxMode));
+        button("RX dial", idle, () -> enterDial("RX dial (Hz)", rx, model::requestReceiveDial));
+        button("Frequency presets", idle, this::showPresets);
+        if (state == null) {
+            if (panel != null && panel.nativeNetwork) {
+                label("Split readback unavailable");
+                button("Confirm simplex", idle, () -> new AlertDialog.Builder(getContext())
+                        .setMessage("Confirm that split is off on the radio for this connection.")
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton("Confirm simplex", (dialog, which) -> model.confirmNetworkSimplex()).show());
             }
+            return;
         }
-   }
+        label("Split  " + (state.split == RadioController.Split.UNKNOWN ? "Unavailable"
+                : state.split == RadioController.Split.ON ? "On" : "Off"));
+        if (state.split == RadioController.Split.ON) {
+            label("TX  " + name(state.rxVfo == 0 ? 0 : state.txVfo)
+                    + (state.txHz == 0 ? "Dial unavailable" : formatDial(state.txHz))
+                    + (state.txMode.isEmpty() ? "" : "  " + state.txMode));
+            if (state.rxVfo == 0) label("VFO labels unavailable");
+            boolean fixed = panel.policy == RadioController.Policy.FIXED_DIAL;
+            long reference = fixed ? state.txHz : state.rxHz;
+            label(fixed ? "Audio offset from TX dial" : "Audio offset from RX dial");
+            if (reference > 0) label("TX RF  " + formatDial(
+                    reference + Math.round(GeneralVariables.getBaseFrequency())));
+            button(fixed ? "TX policy  Fixed dial" : "TX policy  Center tone", idle,
+                    () -> new AlertDialog.Builder(getContext()).setTitle("TX policy")
+                            .setSingleChoiceItems(new String[] {"Fixed dial", "Center tone"}, fixed ? 0 : 1,
+                                    (dialog, which) -> {
+                                        model.setTxPolicy(RadioController.Policy.values()[which]);
+                                        dialog.dismiss();
+                                    }).show());
+            button("TX dial", idle && fixed && state.txHz > 0,
+                    () -> enterDial("TX dial (Hz)", state.txHz, model::requestTransmitDial));
+        }
+        button("Set USB mode", idle, model::configureRadioUsbMode);
+        if (panel.vfos.length > 0) button("Select RX VFO", idle,
+                () -> chooseVfo("RX VFO", panel.vfos, model::selectReceiveVfo));
+        if (panel.canSetSplit && state.split != RadioController.Split.UNKNOWN) {
+            if (state.split == RadioController.Split.ON) button("Turn split off", idle,
+                    () -> model.requestSplit(false, state.rxVfo));
+            long[] targets = java.util.Arrays.stream(panel.vfos).filter(vfo -> vfo != state.rxVfo).toArray();
+            if (targets.length > 0) button(state.split == RadioController.Split.ON ? "Select TX VFO" : "Turn split on",
+                    idle, () -> chooseVfo("TX VFO", targets, vfo -> model.requestSplit(true, vfo)));
+        }
+    }
 
+    private String formatDial(long hz) {
+        return String.format(java.util.Locale.ROOT, "%d.%06d MHz", hz / 1000000, hz % 1000000);
+    }
 
+    private String name(long vfo) { return vfo == 0 ? "" : HamlibRig.vfoName(vfo) + "  "; }
+
+    private void label(String text) {
+        TextView view = new TextView(getContext());
+        view.setText(text);
+        controls.addView(view);
+    }
+
+    private void button(String text, boolean enabled, Runnable action) {
+        Button view = new Button(getContext());
+        view.setText(text);
+        view.setEnabled(enabled);
+        view.setOnClickListener(v -> action.run());
+        controls.addView(view);
+    }
+
+    private void chooseVfo(String title, long[] vfos, LongConsumer accept) {
+        String[] names = java.util.Arrays.stream(vfos).mapToObj(HamlibRig::vfoName).toArray(String[]::new);
+        new AlertDialog.Builder(getContext()).setTitle(title).setItems(names,
+                (dialog, index) -> accept.accept(vfos[index])).show();
+    }
+
+    private void enterDial(String title, long dial, LongConsumer accept) {
+        EditText input = new EditText(getContext());
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setText(Long.toString(dial));
+        input.selectAll();
+        AlertDialog dialog = new AlertDialog.Builder(getContext()).setTitle(title).setView(input)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Apply", null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            try {
+                long hz = Long.parseLong(input.getText().toString());
+                if (hz <= 0) throw new NumberFormatException();
+                accept.accept(hz);
+                dialog.dismiss();
+            } catch (NumberFormatException error) {
+                input.setError("Enter a positive frequency in Hz");
+            }
+        });
+    }
+
+    private void showPresets() {
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<Long> frequencies = new ArrayList<>();
+        for (int i = 0; i < OperationBand.bandList.size(); i++) {
+            labels.add(OperationBand.getBandInfo(i));
+            frequencies.add(OperationBand.getBandFreq(i));
+        }
+        new AlertDialog.Builder(getContext()).setTitle("RX frequency presets")
+                .setItems(labels.toArray(new String[0]), (dialog, index) -> model.requestReceiveDial(frequencies.get(index)))
+                .show();
+    }
 }

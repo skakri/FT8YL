@@ -1,0 +1,158 @@
+package radio.yl3ask.ft8yl.radio;
+
+import java.io.IOException;
+import java.util.Objects;
+
+/** Frequency planning and CAT transactions for one physical radio session. */
+public final class RadioController {
+    public enum Policy { FIXED_DIAL, CENTER_TONE }
+    public enum Split { OFF, ON, UNKNOWN }
+
+    public static final class State {
+        public final long rxVfo, txVfo, rxHz, txHz;
+        public final Split split;
+        public final String rxMode, txMode;
+
+        public State(long rxVfo, long txVfo, long rxHz, long txHz, Split split) {
+            this(rxVfo, txVfo, rxHz, txHz, split, "", "");
+        }
+
+        public State(long rxVfo, long txVfo, long rxHz, long txHz, Split split,
+                     String rxMode, String txMode) {
+            this.rxVfo = rxVfo;
+            this.txVfo = split == Split.OFF ? rxVfo : txVfo;
+            this.rxHz = rxHz;
+            this.txHz = split == Split.OFF ? rxHz : txHz;
+            this.split = Objects.requireNonNull(split);
+            this.rxMode = Objects.requireNonNull(rxMode);
+            this.txMode = split == Split.OFF ? rxMode : Objects.requireNonNull(txMode);
+        }
+
+        public boolean sameRoute(State other) {
+            return split == other.split && rxVfo == other.rxVfo && txVfo == other.txVfo;
+        }
+
+        public boolean sameState(State other) {
+            return sameRoute(other) && rxHz == other.rxHz && txHz == other.txHz
+                    && rxMode.equals(other.rxMode) && txMode.equals(other.txMode);
+        }
+    }
+
+    public interface Backend {
+        State read(boolean preparing) throws IOException;
+        void writeTx(State route, long hz) throws IOException;
+    }
+
+    public static final class Plan {
+        public final State state;
+        public final Policy policy;
+        public final long txDialHz;
+        public final float audioHz;
+        public final double rfHz;
+        private final RadioController owner;
+        private final long revision;
+        private boolean consumed;
+
+        private Plan(RadioController owner, State state, Policy policy, long dial, float audioHz) {
+            this.owner = owner;
+            revision = owner.revision;
+            this.state = state;
+            this.policy = policy;
+            txDialHz = dial;
+            this.audioHz = audioHz;
+            rfHz = dial + (double) audioHz;
+        }
+    }
+
+    public interface Work { void run() throws IOException; }
+
+    private final Backend radio;
+    private long revision;
+
+    public RadioController(Backend radio) { this.radio = Objects.requireNonNull(radio); }
+
+    public void invalidatePlans() {
+        synchronized (radio) { revision++; }
+    }
+
+    public Plan prepare(long rxHz, float offset, Policy policy) throws IOException {
+        synchronized (radio) {
+            State state = radio.read(true);
+            if (rxHz <= 0 || state.rxHz != rxHz) throw new IOException("Radio receive frequency changed");
+            if (state.split == Split.UNKNOWN || state.txHz <= 0
+                    || (state.split == Split.ON && state.txVfo == 0))
+                throw new IOException("Radio transmit route could not be verified");
+            if (!state.txMode.isEmpty() && !"USB".equals(state.txMode) && !"PKTUSB".equals(state.txMode))
+                throw new IOException("Set the radio to USB or data USB before transmitting");
+            long tx = state.txHz;
+            float audio = offset;
+            if (state.split == Split.ON && policy == Policy.CENTER_TONE) {
+                tx = rxHz + (Math.round(offset) / 500) * 500L - 1500;
+                audio = offset + (rxHz - tx);
+            }
+            if (tx <= 0 || !Float.isFinite(audio) || audio < 200 || audio > 3000)
+                throw new IOException("Transmit tone is outside 200–3000 Hz");
+            return new Plan(this, state, policy, tx, audio);
+        }
+    }
+
+    /** Verify the route and apply any temporary dial immediately before keying. */
+    public Attempt begin(Plan plan) throws IOException {
+        synchronized (radio) {
+            if (plan.owner != this || plan.revision != revision || plan.consumed) throw new IOException("Transmit preparation expired");
+            plan.consumed = true;
+            if (!plan.state.sameState(radio.read(false)))
+                throw new IOException("Radio route or dial changed before transmit");
+            Attempt attempt = new Attempt(plan);
+            try {
+                if (plan.txDialHz != plan.state.txHz) {
+                    radio.writeTx(plan.state, plan.txDialHz);
+                    attempt.verify();
+                }
+                return attempt;
+            } catch (IOException | RuntimeException error) {
+                try { attempt.close(); } catch (IOException restoreError) { error.addSuppressed(restoreError); }
+                throw error;
+            }
+        }
+    }
+
+    public final class Attempt implements AutoCloseable {
+        private final Plan plan;
+        private boolean closed;
+
+        private Attempt(Plan plan) { this.plan = plan; }
+
+        public void verify() throws IOException {
+            synchronized (radio) {
+                State expected = new State(plan.state.rxVfo, plan.state.txVfo, plan.state.rxHz,
+                        plan.txDialHz, plan.state.split, plan.state.rxMode, plan.state.txMode);
+                if (closed || plan.revision != revision || !expected.sameState(radio.read(false)))
+                    throw new IOException("Radio transmit route or dial did not match");
+            }
+        }
+
+        @Override public void close() throws IOException {
+            synchronized (radio) {
+                if (closed) return;
+                closed = true;
+                if (plan.txDialHz == plan.state.txHz) return;
+                State current = radio.read(false);
+                if (!plan.state.sameRoute(current) || current.rxHz != plan.state.rxHz) return;
+                if (current.txHz != plan.txDialHz) return;
+                radio.writeTx(plan.state, plan.state.txHz);
+                if (!plan.state.sameState(radio.read(false)))
+                    throw new IOException("Original transmit dial could not be restored");
+            }
+        }
+    }
+
+    public void transmit(Plan plan, Work work) throws IOException {
+        synchronized (radio) {
+            Attempt attempt = begin(plan);
+            try (attempt) {
+                work.run();
+            }
+        }
+    }
+}

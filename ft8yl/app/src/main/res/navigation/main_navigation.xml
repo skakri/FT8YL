@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <navigation android:id="@id/main_navigation" app:startDestination="@id/menu_nav_calling_list"
   xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <fragment android:label="@string/nav_menu_title_decode_list" android:name="radio.yl3ask.ft8yl.ui.CallingListFragment" android:id="@id/menu_nav_calling_list">
-        <action android:id="@id/action_menu_nav_calling_list_to_menu_nav_mycalling" app:destination="@id/menu_nav_mycalling" />
-        <action android:id="@id/action_menu_nav_calling_list_to_menu_nav_history" app:destination="@id/menu_nav_history" />
-    </fragment>
-    <fragment android:label="@string/nav_menu_title_my_calling" android:name="radio.yl3ask.ft8yl.ui.MyCallingFragment" android:id="@id/menu_nav_mycalling">
-        <action android:id="@id/action_menu_nav_mycalling_to_menu_nav_history" app:destination="@id/menu_nav_history" />
-    </fragment>
+    <fragment android:label="@string/nav_menu_title_decode_list" android:name="radio.yl3ask.ft8yl.ui.CallingListFragment" android:id="@id/menu_nav_calling_list" />
+    <fragment android:label="@string/nav_menu_title_my_calling" android:name="radio.yl3ask.ft8yl.ui.MyCallingFragment" android:id="@id/menu_nav_mycalling" />
     <fragment android:label="@string/nav_menu_title_config" android:name="radio.yl3ask.ft8yl.ui.ConfigFragment" android:id="@id/menu_nav_config" />
     <fragment android:label="@string/spectrum" android:name="radio.yl3ask.ft8yl.ui.SpectrumFragment" android:id="@id/menu_nav_spectrum" />
     <fragment android:label="@string/nav_menu_title_history" android:name="radio.yl3ask.ft8yl.ui.LogFragment" android:id="@id/menu_nav_history" />

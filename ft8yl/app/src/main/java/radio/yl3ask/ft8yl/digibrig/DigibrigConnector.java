@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.digibrig;
 
+import radio.yl3ask.ft8yl.radio.RadioController;
+
 import radio.yl3ask.ft8yl.connector.BaseRigConnector;
 
 import java.io.IOException;
@@ -25,6 +27,12 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final int modelId;
     private final int civAddress;
     private volatile HamlibCatSession hamlibCat;
+    private volatile RadioController.Policy policy = RadioController.Policy.FIXED_DIAL;
+
+    public void setTxPolicy(RadioController.Policy value) {
+        policy = value;
+        invalidatePreparedTransmit();
+    }
     private final PreparedTransmitCache preparedCache = new PreparedTransmitCache();
     private final Object preparationLock = new Object();
     private final Object prestageLock = new Object();
@@ -201,7 +209,7 @@ public final class DigibrigConnector extends BaseRigConnector {
         if (!snapshot.isEmpty()) android.util.Log.w(TAG, "Recent CAT chunks (TX/RX):\n" + snapshot);
     }
 
-    public long prepareHamlibTransmit(long receiveHz, int audioHz) throws IOException {
+    public RadioController.Plan prepareHamlibTransmit(long receiveHz, int audioHz) throws IOException {
         synchronized (preparationLock) {
             return prepareHamlibTransmitSerial(receiveHz, audioHz);
         }
@@ -268,9 +276,16 @@ public final class DigibrigConnector extends BaseRigConnector {
         }
     }
 
+    public boolean receiveCatSettled() {
+        synchronized (prestageLock) {
+            return settlingSession != handle
+                    || android.os.SystemClock.elapsedRealtime() >= prestageAfterMillis;
+        }
+    }
+
     public void invalidatePreparedTransmit() { preparedCache.invalidate(); }
 
-    private long prepareHamlibTransmitSerial(long receiveHz, int audioHz) throws IOException {
+    private RadioController.Plan prepareHamlibTransmitSerial(long receiveHz, int audioHz) throws IOException {
         final long session;
         final long generation;
         final HamlibCatSession cat;
@@ -280,22 +295,22 @@ public final class DigibrigConnector extends BaseRigConnector {
             if (!active.get() || session == 0 || cat == null) throw new IOException("Digibrig disconnected");
             PreparedTransmitCache.Entry cached = preparedCache.reuse(
                     session, cat, receiveHz, audioHz, android.os.SystemClock.elapsedRealtime());
-            if (cached != null) return cached.txHz;
+            if (cached != null) return cached.plan;
             preparedCache.invalidate();
             generation = preparedCache.generation();
         }
         long start = android.os.SystemClock.elapsedRealtime();
         try {
-            radio.yl3ask.ft8yl.hamlib.SplitController controller =
-                    new radio.yl3ask.ft8yl.hamlib.SplitController(cat.rig());
-            long tx = controller.prepare(receiveHz, audioHz);
+            RadioController.Plan plan = cat.rig().controller().prepare(receiveHz, audioHz, policy);
+            if (radio.yl3ask.ft8yl.rigs.BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))
+                throw new IOException("Transmit RF is in the WSPR segment");
             synchronized (this) {
                 if (!active.get() || handle != session || hamlibCat != cat || !preparedCache.publish(
-                        generation, session, cat, receiveHz, audioHz, tx, controller.preparedSplit(),
+                        generation, session, cat, receiveHz, audioHz, plan,
                         android.os.SystemClock.elapsedRealtime()))
                     throw new IOException("Digibrig state changed during transmit preparation");
             }
-            return tx;
+            return plan;
         } finally {
             android.util.Log.i("Digibrig", "Hamlib TX preparation took " + (android.os.SystemClock.elapsedRealtime() - start) + " ms");
         }
@@ -308,8 +323,9 @@ public final class DigibrigConnector extends BaseRigConnector {
     }
 
     public void transmitHamlib(float[] samples, float gain, int pttDelayMillis,
-                               long receiveHz, long txHz, java.util.function.IntConsumer progress,
+                               RadioController.Plan plan, java.util.function.IntConsumer progress,
                                HamlibCatSession.LeaseGate leaseGate) throws IOException {
+        final long receiveHz = plan.state.rxHz;
         final long session;
         final HamlibCatSession cat;
         final PreparedTransmitCache.Entry prepared;
@@ -317,20 +333,20 @@ public final class DigibrigConnector extends BaseRigConnector {
         synchronized (this) {
             session = handle;
             cat = hamlibCat;
-            prepared = preparedCache.take(session, cat, receiveHz, txHz, android.os.SystemClock.elapsedRealtime());
+            prepared = preparedCache.take(session, cat, plan, android.os.SystemClock.elapsedRealtime());
             keyGeneration = preparedCache.generation();
             if (!active.get() || session == 0 || cat == null || prepared == null)
                 throw new IOException("Digibrig transmit preparation is no longer valid");
         }
         radio.yl3ask.ft8yl.hamlib.HamlibRig rig = cat.rig();
-        final long verifyStart = android.os.SystemClock.elapsedRealtime();
-        new radio.yl3ask.ft8yl.hamlib.SplitController(rig).verifyAndRun(receiveHz, txHz, prepared.split, () -> {
-            android.util.Log.i("Digibrig", "Hamlib TX verification took " + (android.os.SystemClock.elapsedRealtime() - verifyStart) + " ms");
+        synchronized (rig) {
             int previous = android.os.Process.getThreadPriority(android.os.Process.myTid());
             try {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
                 TransmitAudio.send(samples, gain, pttDelayMillis, new TransmitAudio.Sink() {
+                    private RadioController.Attempt attempt;
                     private int sentSamples;
+
                     @Override public boolean hasWatchdog() throws IOException {
                         return active.get() && handle == session && DigibrigNative.supportsCatPtt(session);
                     }
@@ -344,6 +360,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                                 || tx == null || !tx.isActivated() || !tx.isTransmitting()
                                 || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
                             throw new IOException("Transmit slot is no longer safe; wait for the next slot");
+                        long verifyStart = android.os.SystemClock.elapsedRealtime();
+                        attempt = rig.controller().begin(prepared.plan);
+                        android.util.Log.i("Digibrig", "Hamlib TX verification took "
+                                + (android.os.SystemClock.elapsedRealtime() - verifyStart) + " ms");
                         long wait = TxSlotTiming.waitBeforeKey(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot,
                                 radio.yl3ask.ft8yl.GeneralVariables.transmitDelay, pttDelayMillis);
                         if (wait > 1900) throw new IOException("Configured transmit delay is too long for this slot");
@@ -352,21 +372,22 @@ public final class DigibrigConnector extends BaseRigConnector {
                             Thread.currentThread().interrupt();
                             throw new IOException("Transmission cancelled", interrupted);
                         }
+                        if (wait > 0) attempt.verify();
                         cat.keyWithLease(() -> {
-                        long elapsed = Math.floorMod(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot);
-                        android.util.Log.i("Digibrig", "Hamlib PTT check at slot offset " + elapsed + " ms");
-                        if (!active.get() || handle != session || hamlibCat != cat
-                                || !preparedCache.isCurrent(keyGeneration)
-                                || Thread.currentThread().isInterrupted() || tx == null || !tx.isActivated()
-                                || !tx.isTransmitting()
-                                || radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != tx
-                                || radio.yl3ask.ft8yl.GeneralVariables.band != receiveHz
-                                || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4
-                                || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential
-                                || elapsed > 1900)
-                            throw new IOException("Transmit slot is no longer safe; wait for the next slot");
-                        if (!tx.matchesTxAudioOffset(prepared.audioHz))
-                            throw new OffsetChangedException();
+                            long elapsed = Math.floorMod(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot);
+                            android.util.Log.i("Digibrig", "Hamlib PTT check at slot offset " + elapsed + " ms");
+                            if (!active.get() || handle != session || hamlibCat != cat
+                                    || !preparedCache.isCurrent(keyGeneration)
+                                    || Thread.currentThread().isInterrupted() || tx == null || !tx.isActivated()
+                                    || !tx.isTransmitting()
+                                    || radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != tx
+                                    || radio.yl3ask.ft8yl.GeneralVariables.band != receiveHz
+                                    || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4
+                                    || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential
+                                    || elapsed > 1900)
+                                throw new IOException("Transmit slot is no longer safe; wait for the next slot");
+                            if (!tx.matchesTxAudioOffset(prepared.audioHz))
+                                throw new OffsetChangedException();
                         }, leaseGate);
                         android.util.Log.i("Digibrig", "Hamlib acknowledged CAT PTT on");
                     }
@@ -377,11 +398,31 @@ public final class DigibrigConnector extends BaseRigConnector {
                         progress.accept((int) (100L * sentSamples / samples.length));
                     }
                     @Override public void unkey() throws IOException {
-                        cat.releasePtt();
-                        // The router acknowledges the serial write. Give the rig time to return to RX before CAT prestaging.
+                        try {
+                            cat.releasePtt();
+                        } catch (IOException error) {
+                            if (attempt != null && prepared.plan.txDialHz != prepared.plan.state.txHz)
+                                android.util.Log.w(TAG, "Temporary transmit dial may remain set");
+                            throw error;
+                        }
+                        long settle = android.os.SystemClock.elapsedRealtime() + CAT_RX_SETTLE_MILLIS;
                         synchronized (prestageLock) {
                             settlingSession = session;
-                            prestageAfterMillis = android.os.SystemClock.elapsedRealtime() + CAT_RX_SETTLE_MILLIS;
+                            prestageAfterMillis = settle;
+                        }
+                        if (attempt != null && prepared.plan.txDialHz != prepared.plan.state.txHz) {
+                            boolean interrupted = Thread.interrupted();
+                            try {
+                                long remaining;
+                                while ((remaining = settle - android.os.SystemClock.elapsedRealtime()) > 0) {
+                                    try { Thread.sleep(remaining); }
+                                    catch (InterruptedException stopped) { interrupted = true; }
+                                }
+                                if (active.get() && handle == session) attempt.close();
+                                else android.util.Log.w(TAG, "Temporary transmit dial may remain set");
+                            } finally {
+                                if (interrupted) Thread.currentThread().interrupt();
+                            }
                         }
                     }
                 }, (frames, wake, convert, send) -> android.util.Log.i("Digibrig",
@@ -389,7 +430,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                                 + " max_convert_ms=" + convert / 1_000_000.0
                                 + " max_send_ms=" + send / 1_000_000.0));
             } finally { android.os.Process.setThreadPriority(previous); }
-        });
+        }
     }
 
     @Override public void disconnect() {

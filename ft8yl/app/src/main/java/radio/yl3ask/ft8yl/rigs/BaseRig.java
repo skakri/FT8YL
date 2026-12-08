@@ -23,6 +23,8 @@ import radio.yl3ask.ft8yl.rigs.policy.YaesuCatPolicy;
  * @date 2023-03-20
  */
 public abstract class BaseRig {
+    public boolean tuneNetworkReceive(long hz) { return false; }
+
 	static final String  TAG = "BaseRig";
     private long freq;//当前频率值
     public MutableLiveData<Long> mutableFrequency = new MutableLiveData<>();

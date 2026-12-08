@@ -39,6 +39,15 @@ public class QSLRecord {
     private int receivedReport;//我收到对方的报告（也就是SNR）
     private String mode = "FT8";
     private String bandLength = "";
+    private Long transmitRfHz;
+
+    public Long getTransmitRfHz() { return transmitRfHz; }
+
+    public QSLRecord withTransmitRfHz(Long hz) {
+        transmitRfHz = hz;
+        return this;
+    }
+
     private long bandFreq;//发射的波段
     private int wavFrequency;//发射的频率
     private String comment;

@@ -8,8 +8,10 @@ import textwrap
 
 ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / "ft8yl/app/src/main/java"
-HAMLIB = ROOT / "hamlib-android/java"
+CORE = ROOT / "ft8yl/radio-core/src/main/java/radio/yl3ask/ft8yl/radio/RadioController.java"
 STUBS = {
+    "radio/yl3ask/ft8yl/rigs/BaseRigOperation.java": """package radio.yl3ask.ft8yl.rigs;
+        public class BaseRigOperation { public static boolean checkIsWSPR2(long hz) { return false; } }""",
     "radio/yl3ask/ft8yl/BuildConfig.java": "package radio.yl3ask.ft8yl; public class BuildConfig { public static final boolean DEBUG = true; }",
     "android/os/SystemClock.java": """package android.os; public class SystemClock {
         public static long elapsedRealtime() { return System.nanoTime() / 1_000_000L; }
@@ -60,22 +62,26 @@ STUBS = {
     "radio/yl3ask/ft8yl/hamlib/HamlibRig.java": """package radio.yl3ask.ft8yl.hamlib;
         import java.io.IOException;
         import java.util.concurrent.CountDownLatch;
-        public class HamlibRig implements SplitController.Rig {
-            public long rx = 7074000, tx; public boolean split = true;
-            public int writes, reads; public CountDownLatch begin, resume;
+        import radio.yl3ask.ft8yl.radio.RadioController;
+        public class HamlibRig implements RadioController.Backend {
+            public long rx = 7074000, tx = 7075000;
+            public int writes, reads;
+            public CountDownLatch begin, resume;
             public long lastSplitCheckMillis;
-            public boolean isSplit() {
+            private final RadioController controller = new RadioController(this);
+            public RadioController controller() { return controller; }
+            public RadioController.State read(boolean preparing) throws IOException {
                 lastSplitCheckMillis = android.os.SystemClock.elapsedRealtime();
-                return split;
+                reads++;
+                if (preparing && begin != null) {
+                    begin.countDown();
+                    try { resume.await(); }
+                    catch (InterruptedException error) { throw new IOException(error); }
+                }
+                return new RadioController.State(1, 2, rx, tx, RadioController.Split.ON);
             }
-            public void enableSplit() { split = true; }
-            public long readHz() { return rx; }
-            public void setSplitHz(long value) throws IOException {
-                writes++;
-                if (begin != null) { begin.countDown(); try { resume.await(); } catch (InterruptedException e) { throw new IOException(e); } }
-                tx = value;
-            }
-            public long readSplitHz() { reads++; return tx; }
+            public void writeTx(RadioController.State route, long value) { writes++; tx = value; }
+            public void restoreRoute(RadioController.State route) { }
         }
     """,
     "radio/yl3ask/ft8yl/digibrig/HamlibCatSession.java": """package radio.yl3ask.ft8yl.digibrig;
@@ -94,7 +100,7 @@ STUBS = {
                 if (beforeKey != null) beforeKey.run();
                 gate.run(() -> { guard.check(); keyed++; });
             }
-            public void releasePtt() {
+            public void releasePtt() throws IOException {
                 released++;
                 lastReleaseMillis = android.os.SystemClock.elapsedRealtime();
             }
@@ -137,7 +143,7 @@ def main():
             APP / "radio/yl3ask/ft8yl/digibrig/DigibrigConnector.java",
             APP / "radio/yl3ask/ft8yl/digibrig/PreparedTransmitCache.java",
             APP / "radio/yl3ask/ft8yl/digibrig/TxSlotTiming.java",
-            HAMLIB / "radio/yl3ask/ft8yl/hamlib/SplitController.java",
+            CORE,
             Path(__file__).with_name("PrestageTest.java"),
         ]
         subprocess.run(

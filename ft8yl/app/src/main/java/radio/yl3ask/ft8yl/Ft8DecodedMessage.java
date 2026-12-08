@@ -38,6 +38,7 @@ public class Ft8DecodedMessage {
 	static {
         //System.loadLibrary("ft8cn");
 		System.loadLibrary("ft8tw");
+		System.loadLibrary("ft8yl_callsigns");
     }
 	
 	

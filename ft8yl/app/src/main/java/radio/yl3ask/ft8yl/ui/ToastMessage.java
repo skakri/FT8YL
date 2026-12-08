@@ -1,99 +1,140 @@
 package radio.yl3ask.ft8yl.ui;
-/**
- * 提示消息。
- * @author BGY70Z
- * @date 2023-03-20
- */
 
-import android.annotation.SuppressLint;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
+import com.google.android.material.snackbar.BaseTransientBottomBar;
+import com.google.android.material.snackbar.Snackbar;
 
-import java.util.ArrayList;
+import java.lang.ref.WeakReference;
+import java.util.ArrayDeque;
 
-public class ToastMessage {
-    private static final String TAG="ToastMessage";
-	
-	private static final ArrayList<String> debugList = new ArrayList<>();
-	private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
-	
-    //private static Activity activity;
-    /*private static ToastMessage toastMessage=null;
-    private static final ArrayList<String> debugList=new ArrayList<>();
-    public static ToastMessage getInstance(){
-        if (toastMessage==null){
-            toastMessage=new ToastMessage();
-        }
-        return toastMessage;
-    }*/
+/** Displays one app notice at a time in the active screen. */
+public final class ToastMessage {
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final int MAX_PENDING = 3;
+    private static final int NOTICE_MS = 3500;
+    private static final int FREQUENCY_MS = 1900;
 
-    //public ToastMessage(Activity activity) {
-    //    this.activity = activity;
-    //}
-    private ToastMessage() {
-        //this.activity = activity;
+    // All presentation and queue state is confined to the main thread.
+    private static final ArrayDeque<String> pending = new ArrayDeque<>();
+    private static WeakReference<View> host = new WeakReference<>(null);
+    private static WeakReference<View> anchor = new WeakReference<>(null);
+    private static Snackbar visible;
+    private static String visibleMessage;
+    private static boolean visibleFrequency;
+    private static boolean dismissing;
+
+    private ToastMessage() { }
+
+    public static void attach(View root, View bottomNavigation) {
+        onMain(() -> {
+            if (host.get() == root) return;
+            reset();
+            host = new WeakReference<>(root);
+            anchor = new WeakReference<>(bottomNavigation);
+            root.post(() -> {
+                if (host.get() == root && visible == null) showNext();
+            });
+        });
     }
 
-    public static void show(String message){
-        addDebugInfo(message);
+    public static void detach(View root) {
+        onMain(() -> {
+            if (host.get() != root) return;
+            reset();
+            host.clear();
+            anchor.clear();
+        });
     }
-    public static synchronized void show(String message,boolean clearMessage){
-        if (clearMessage) {
-            debugList.clear();
-        }
-        show(message);
-    }
-    @SuppressLint("DefaultLocale")
-    private static synchronized void addDebugInfo(String s){
-        if (debugList.size()>5){
-        //if (debugList.size()>20){
-            debugList.remove(0);
-        }
-        final String info=s;
-        debugList.add(info);
-        GeneralVariables.mutableDebugMessage.postValue(getDebugMessage());
 
-		/*
-        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                for (int i = 0; i <debugList.size() ; i++) {
-                    if (debugList.get(i).equals(info)){
-                        debugList.remove(i);
-                        GeneralVariables.mutableDebugMessage.postValue(getDebugMessage());
-                        break;
-                    }
-                }
+    public static void show(String message) { show(message, false); }
+
+    public static void show(String message, boolean replace) {
+        if (message == null || message.trim().isEmpty()) return;
+        onMain(() -> {
+            if (host.get() == null) return;
+            if (replace) pending.clear();
+            if (!visibleFrequency && !dismissing && message.equals(visibleMessage)) return;
+            if (!pending.contains(message)) {
+                if (pending.size() >= MAX_PENDING) pending.removeFirst();
+                pending.addLast(message);
             }
-        //},10000);
-        },5000);*/
-		
-		MAIN_HANDLER.postDelayed(() -> {
-			for (int i = 0; i < debugList.size(); i++) {
-				if (debugList.get(i).equals(info)) {
-					debugList.remove(i);
-					GeneralVariables.mutableDebugMessage.postValue(getDebugMessage());
-					break;
-				}
-			}
-		}, 5000);
-		
-		
-
-
+            if (visible == null) showNext();
+            else if (replace || visibleFrequency) dismissVisible();
+        });
     }
-    private static synchronized String getDebugMessage(){
-        StringBuilder builder=new StringBuilder();
-        for (int i = 0; i <debugList.size() ; i++) {
-            if (i==debugList.size()-1){
-                builder.append(debugList.get(i));
-            }else {
-                builder.append(debugList.get(i)+"\n");
+
+    public static void showFrequency(String message) {
+        onMain(() -> {
+            if (dismissing || !pending.isEmpty() || (visible != null && !visibleFrequency)) return;
+            if (visible == null) present(message, true);
+            else {
+                visibleMessage = message;
+                visible.setText(message).show();
             }
-        }
-        return builder.toString();
+        });
     }
 
+    public static void clearFrequency() {
+        onMain(() -> {
+            if (visibleFrequency) dismissVisible();
+        });
+    }
+
+    private static void dismissVisible() {
+        if (visible == null || dismissing) return;
+        dismissing = true;
+        visible.dismiss();
+    }
+
+    private static void showNext() {
+        View root = host.get();
+        if (root == null || !root.isAttachedToWindow()) return;
+        String next = pending.pollFirst();
+        if (next != null) present(next, false);
+    }
+
+    private static void present(String message, boolean frequency) {
+        View root = host.get();
+        if (root == null || !root.isAttachedToWindow()) return;
+        Snackbar notice = Snackbar.make(root, message, frequency ? FREQUENCY_MS : NOTICE_MS);
+        notice.setAnimationMode(BaseTransientBottomBar.ANIMATION_MODE_FADE);
+        notice.setBackgroundTint(0xff26343d);
+        notice.setTextColor(0xfff0f5f7);
+        notice.setTextMaxLines(4);
+        notice.getView().setOnClickListener(v -> notice.dismiss());
+        View bottomNavigation = anchor.get();
+        if (bottomNavigation != null && bottomNavigation.isShown()) notice.setAnchorView(bottomNavigation);
+        notice.addCallback(new Snackbar.Callback() {
+            @Override public void onDismissed(Snackbar dismissed, int event) {
+                if (visible != dismissed) return;
+                visible = null;
+                visibleMessage = null;
+                visibleFrequency = false;
+                dismissing = false;
+                showNext();
+            }
+        });
+        visible = notice;
+        visibleMessage = message;
+        visibleFrequency = frequency;
+        notice.show();
+    }
+
+    private static void reset() {
+        pending.clear();
+        Snackbar old = visible;
+        visible = null;
+        visibleMessage = null;
+        visibleFrequency = false;
+        dismissing = false;
+        if (old != null) old.dismiss();
+    }
+
+    private static void onMain(Runnable operation) {
+        if (Looper.myLooper() == MAIN.getLooper()) operation.run();
+        else MAIN.post(operation);
+    }
 }

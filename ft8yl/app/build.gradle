@@ -9,11 +9,15 @@ android {
  ndkVersion = rootProject.file('ndk-version.txt').text.trim()
  defaultConfig {
      applicationId = 'radio.yl3ask.ft8yl'
+     ndk { abiFilters 'arm64-v8a' }
      minSdk = 28
      targetSdk = 35
      versionCode = 1
      versionName = 'dev'
      buildConfigField 'String', 'apkBuildTime', '"local"'
+ }
+ externalNativeBuild {
+     cmake { path = file('src/main/cpp/CMakeLists.txt'); version = '3.22.1' }
  }
  buildFeatures {
      viewBinding = true
@@ -22,6 +26,7 @@ android {
  sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs', 'build/generated/digibrig-jni', 'build/generated/hamlib-jni'] } }
 }
 dependencies {
+ implementation project(':radio-core')
  implementation 'com.getkeepsafe.taptargetview:taptargetview:1.15.0'
  implementation 'androidx.appcompat:appcompat:1.8.0'
  implementation 'com.google.android.material:material:1.14.0'

@@ -38,13 +38,17 @@ public class SpectrumListener {
     public static final class Frame {
         public final long number;
         public final long utc;
+        public final long receiveDialHz;
+        public final int receiveSideband;
         public final int slotDuration;
         // The worker never mutates a published row.
         public final int[] bins;
 
-        private Frame(long number, long utc, int slotDuration, int[] bins) {
+        private Frame(long number, long utc, long receiveDialHz, int receiveSideband, int slotDuration, int[] bins) {
             this.number = number;
             this.utc = utc;
+            this.receiveDialHz = receiveDialHz;
+            this.receiveSideband = receiveSideband;
             this.slotDuration = slotDuration;
             this.bins = bins;
         }
@@ -96,6 +100,7 @@ public class SpectrumListener {
             task -> new Thread(task, "spectrum-fft"), new ThreadPoolExecutor.DiscardOldestPolicy());
 
     private int samplesBuffered;
+    private long receiveContext;
     private long lastAudioAt;
     private long frameNumber;
     private long annotationNumber;
@@ -111,7 +116,9 @@ public class SpectrumListener {
         long now = SystemClock.elapsedRealtime();
         FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
         boolean transmitting = tx != null && tx.isTransmitAudioActive();
-        if (now - lastAudioAt > WINDOW_MS || transmitting) {
+        long context = GeneralVariables.receiveContext.get();
+        if (receiveContext != context || now - lastAudioAt > WINDOW_MS || transmitting) {
+            receiveContext = context;
             samplesBuffered = 0;
         }
         lastAudioAt = now;
@@ -128,13 +135,15 @@ public class SpectrumListener {
         if (samplesBuffered == audio.length) {
             float[] window = audio.clone();
             long utc = UtcTimer.getSystemTime();
-            int slotDuration = GeneralVariables.isFT4
+            int slotDuration = GeneralVariables.phoneMode ? 0 : GeneralVariables.isFT4
                     ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
-            worker.execute(() -> addFrame(window, utc, slotDuration, now));
+            long dial = GeneralVariables.band;
+            int sideband = GeneralVariables.receiveSideband;
+            worker.execute(() -> addFrame(window, utc, dial, sideband, slotDuration, now));
         }
     }
 
-    private void addFrame(float[] window, long utc, int slotDuration, long capturedAt) {
+    private void addFrame(float[] window, long utc, long dial, int sideband, int slotDuration, long capturedAt) {
         int[] bins = new int[LAST_BIN + 1];
         // Digital silence has no spectrum to normalize.
         for (float sample : window) {
@@ -143,7 +152,7 @@ public class SpectrumListener {
             break;
         }
         lastFrameAt = capturedAt;
-        Frame frame = new Frame(++frameNumber, utc, slotDuration, bins);
+        Frame frame = new Frame(++frameNumber, utc, dial, sideband, slotDuration, bins);
         synchronized (this) {
             history.addLast(frame);
             if (history.size() > HISTORY_ROWS) {
@@ -186,7 +195,7 @@ public class SpectrumListener {
 
     public synchronized void setEarlyMessages(List<Ft8Message> messages) {
         Frame frame = history.peekLast();
-        Annotation preview = frame == null || messages.isEmpty() ? null
+        Annotation preview = frame == null || frame.slotDuration == 0 || messages.isEmpty() ? null
                 : new Annotation(0, frame.number, messages);
         if (preview == null && earlyAnnotation == null) return;
         earlyAnnotation = preview;
@@ -195,7 +204,7 @@ public class SpectrumListener {
 
     public synchronized void addMessages(List<Ft8Message> messages) {
         Frame frame = history.peekLast();
-        if (frame == null || messages.isEmpty()) return;
+        if (frame == null || frame.slotDuration == 0 || messages.isEmpty()) return;
         Ft8Message first = messages.get(0);
         long anchor = frame.number;
         if (earlyAnnotation != null) {

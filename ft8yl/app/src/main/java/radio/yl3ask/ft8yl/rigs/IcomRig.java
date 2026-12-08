@@ -27,6 +27,13 @@ import radio.yl3ask.ft8yl.LogExt;
 import radio.yl3ask.ft8yl.rigs.common.SWRConverter;
 
 public class IcomRig extends BaseRig {
+    @Override public boolean tuneNetworkReceive(long hz) {
+        if (!isConnected()) return false;
+        sendCivData(IcomRigConstant.setOperationFrequency(ctrAddress, getCivAddress(), hz));
+        readFreqFromRig();
+        return true;
+    }
+
     private static final String TAG = "IcomRig";
 
     private final int ctrAddress = 0xE0;//接收地址，默认0xE0;电台回复命令有时也可以是0x00
