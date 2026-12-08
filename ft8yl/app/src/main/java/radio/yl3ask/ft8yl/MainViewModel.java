@@ -39,6 +39,8 @@ import radio.yl3ask.ft8yl.connector.BluetoothRigConnector;
 import radio.yl3ask.ft8yl.connector.CableConnector;
 import radio.yl3ask.ft8yl.connector.CableSerialPort;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
+import radio.yl3ask.ft8yl.connector.BaseRigConnector;
+import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 import radio.yl3ask.ft8yl.connector.FlexConnector;
 import radio.yl3ask.ft8yl.connector.IComWifiConnector;
 import radio.yl3ask.ft8yl.connector.X6100Connector;
@@ -303,6 +305,11 @@ public class MainViewModel extends AndroidViewModel {
     private final SendWaveDataRunnable sendWaveDataRunnable = new SendWaveDataRunnable();
 	
 	// 解碼耗時（毫秒）
+    private volatile long lastDecodeAt;
+    public boolean hasRecentDecode() {
+        long at = lastDecodeAt;
+        return at != 0 && android.os.SystemClock.elapsedRealtime() - at < (GeneralVariables.isFT4 ? 22500 : 45000);
+    }
 	private final MutableLiveData<Long> decodeDurationMs = new MutableLiveData<>(0L);
 	public LiveData<Long> getDecodeDurationMs() {
 		return decodeDurationMs;
@@ -789,18 +796,20 @@ public class MainViewModel extends AndroidViewModel {
         });
 		
 		ft8SignalListener.setOnDecodeTimingListener(costMs -> {
+            lastDecodeAt = android.os.SystemClock.elapsedRealtime();
 			decodeDurationMs.postValue(costMs);
 		});
 
 
 
-        ft8SignalListener.setOnWaveDataListener((duration, checkpointMs, onCheckpoint, onDone) ->
-                hamRecorder.getVoiceData(duration, true, checkpointMs, onCheckpoint, onDone));
+        ft8SignalListener.setOnWaveDataListener((duration, checkpointMs, onCheckpoint, onDone) -> {
+            if (hasReceiveInput()) hamRecorder.getVoiceData(duration, true, checkpointMs, onCheckpoint, onDone);
+        });
 
         ft8SignalListener.startListen(); 
 
         //频谱监听对象
-        spectrumListener = new SpectrumListener(hamRecorder, () -> deNoise);
+        spectrumListener = new SpectrumListener(hamRecorder, () -> deNoise, this::hasReceiveInput);
 
 
         //创建发射对象，回调：发射前，发射后、QSL成功后。
@@ -910,7 +919,8 @@ public class MainViewModel extends AndroidViewModel {
             }
 
             @Override
-            public void onTransmitDigibrig(float[] samples, int pttDelayMillis, long receiveHz, long expectedTxDial) throws java.io.IOException {
+            public void onTransmitDigibrig(float[] samples, int pttDelayMillis, long receiveHz, long expectedTxDial,
+                                   java.util.function.IntConsumer progress) throws java.io.IOException {
                 if (baseRig == null || !(baseRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector))
                     throw new java.io.IOException("Digibrig connection unavailable");
                 radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
@@ -920,7 +930,7 @@ public class MainViewModel extends AndroidViewModel {
                 radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig selectedRig =
                         (radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) baseRig;
                 connector.transmitHamlib(samples, GeneralVariables.volumePercent, pttDelayMillis,
-                        receiveHz, expectedTxDial, action -> selectedRig.runIfModeReady(() -> {
+                        receiveHz, expectedTxDial, progress, action -> selectedRig.runIfModeReady(() -> {
                             if (baseRig != selectedRig || selectedRig.getConnector() != connector)
                                 throw new java.io.IOException("Radio connection changed");
                             action.check();
@@ -1399,6 +1409,8 @@ public class MainViewModel extends AndroidViewModel {
                                 ToastMessage.show("Connected; Digibrig pairing could not be saved");
                             }
                         }, () -> {
+                            lastDecodeAt = 0;
+                            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
                             if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
                         });
         baseRig.setControlMode(ControlMode.CAT);
@@ -1705,6 +1717,18 @@ public class MainViewModel extends AndroidViewModel {
 
     }
 
+
+    public DigibrigConnector receiveDigibrig() {
+        BaseRig rig = baseRig;
+        BaseRigConnector connector = rig == null ? null : rig.getConnector();
+        return connector instanceof DigibrigConnector ? (DigibrigConnector) connector : null;
+    }
+
+    private boolean hasReceiveInput() {
+        if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) return true;
+        DigibrigConnector connector = receiveDigibrig();
+        return connector != null && connector.hasRecentAudio();
+    }
 
     /**
      * 检察电台是否处于连接状态,两种情况：rigBaseClass没建立，串口没连接成功

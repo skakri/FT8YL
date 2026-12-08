@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="4dp">
+    <Spinner
+        android:id="@id/functionOrderSpinner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:dropDownWidth="match_parent"
+        android:spinnerMode="dropdown" />
+    <EditText
+        android:id="@id/transFreeTextEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:hint="@string/transmit_freeText"
+        android:inputType="text"
+        android:maxLength="13"
+        android:maxLines="1"
+        android:visibility="gone" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal">
+        <Button
+            android:id="@id/pauseTransmittingImageButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:text="@string/calling_pause_tx"
+            android:visibility="gone" />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <Button
+            android:id="@id/resetToCQImageView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:text="@string/tracker_cq_text" />
+        <ToggleButton
+            android:id="@+id/callingAutoFollowToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="72dp"
+            android:minHeight="48dp"
+            android:textOn="@string/calling_auto_follow_on"
+            android:textOff="@string/calling_auto_follow_off"
+            android:contentDescription="@string/calling_auto_follow_description" />
+    </LinearLayout>
+</LinearLayout>

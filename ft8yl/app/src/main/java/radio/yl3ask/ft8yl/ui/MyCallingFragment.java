@@ -285,7 +285,7 @@ public class MyCallingFragment extends Fragment {
 
         //发射消息的列表
         functionOrderSpinnerAdapter = new FunctionOrderSpinnerAdapter(requireContext(), mainViewModel);
-        binding.functionOrderSpinner.setAdapter(functionOrderSpinnerAdapter);
+        binding.callingTransmitControls.functionOrderSpinner.setAdapter(functionOrderSpinnerAdapter);
         functionOrderSpinnerAdapter.notifyDataSetChanged();
 		
 
@@ -336,13 +336,13 @@ public class MyCallingFragment extends Fragment {
                 label = transmitting ? R.string.calling_stop_tx : R.string.calling_disable_tx;
             }
             binding.mycallToolsBar.setTransmitImageButton.setText(label);
-            binding.pauseTransmittingImageButton.setVisibility(transmitting ? View.VISIBLE : View.GONE);
+            binding.callingTransmitControls.pauseTransmittingImageButton.setVisibility(transmitting ? View.VISIBLE : View.GONE);
         };
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), transmittingObserver);
         mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(getViewLifecycleOwner(), transmittingObserver);
 
         //暂停按钮
-        binding.pauseTransmittingImageButton.setOnClickListener(new View.OnClickListener() {
+        binding.callingTransmitControls.pauseTransmittingImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 mainViewModel.ft8TransmitSignal.setTransmitting(false);
@@ -368,9 +368,9 @@ public class MyCallingFragment extends Fragment {
                 if (mainViewModel.ft8TransmitSignal == null
 					|| mainViewModel.ft8TransmitSignal.functionList == null
 					||mainViewModel.ft8TransmitSignal.functionList.size() < 6) {
-                    binding.functionOrderSpinner.setSelection(0);
+                    binding.callingTransmitControls.functionOrderSpinner.setSelection(0);
                 } else {
-                    binding.functionOrderSpinner.setSelection(integer - 1);
+                    binding.callingTransmitControls.functionOrderSpinner.setSelection(integer - 1);
                 }
 				//isSystemTriggered = false; // 完成設置後，重置為 false
 
@@ -378,7 +378,7 @@ public class MyCallingFragment extends Fragment {
         });
 
         //设置当指令序号被設定的事件
-        binding.functionOrderSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+        binding.callingTransmitControls.functionOrderSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView, View view, int position, long l) {
 				//Log.d(TAG, "================Command============ " + position );
@@ -425,7 +425,7 @@ public class MyCallingFragment extends Fragment {
         });
 		
 		
-		binding.functionOrderSpinner.setOnTouchListener(new View.OnTouchListener() {
+		binding.callingTransmitControls.functionOrderSpinner.setOnTouchListener(new View.OnTouchListener() {
 		@Override
 		public boolean onTouch(View v, MotionEvent event) {
 				if (event.getAction() == MotionEvent.ACTION_DOWN) { // 確保是點擊事件
@@ -492,22 +492,12 @@ public class MyCallingFragment extends Fragment {
             }
         });
 
-        //显示当前发射的SWR
-        GeneralVariables.mutableSwr.observe(getViewLifecycleOwner(), new Observer<Float>() {
-            @Override
-            public void onChanged(Float Swr) {
-				if(binding.mycallToolsBar.transmittingSwrTextView!=null)
-					if(Swr>=0.2f){
-						binding.mycallToolsBar.transmittingSwrTextView.setText(
-						String.format("SWR:%.1f"
-									, Swr) ) ;
-					}
-						
-            }
+        GeneralVariables.mutableSwr.observe(getViewLifecycleOwner(), swr -> {
+            boolean available = swr != null && Float.isFinite(swr) && swr >= 1f;
+            binding.mycallToolsBar.transmittingSwrTextView.setVisibility(available ? View.VISIBLE : View.GONE);
+            if (available) binding.mycallToolsBar.transmittingSwrTextView.setText(
+                    getString(R.string.calling_swr_reading, swr));
         });
-		
-		binding.mycallToolsBar.transmittingSwrTextView.setText("<SWR>");
-
 
         //開始發射按鈕
         binding.mycallToolsBar.setTransmitImageButton.setOnClickListener(new View.OnClickListener() {
@@ -628,14 +618,14 @@ public class MyCallingFragment extends Fragment {
         });
 		
 
-        binding.callingAutoFollowToggle.setChecked(GeneralVariables.autoFollowCQ);
-        binding.callingAutoFollowToggle.setOnCheckedChangeListener((button, checked) -> {
+        binding.callingTransmitControls.callingAutoFollowToggle.setChecked(GeneralVariables.autoFollowCQ);
+        binding.callingTransmitControls.callingAutoFollowToggle.setOnCheckedChangeListener((button, checked) -> {
             GeneralVariables.autoFollowCQ = checked;
             mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", checked ? "1" : "0", null);
         });
 
         //复位到CQ按键
-        binding.resetToCQImageView.setOnClickListener(new View.OnClickListener() {
+        binding.callingTransmitControls.resetToCQImageView.setOnClickListener(new View.OnClickListener() {
             //@RequiresApi(api = Build.VERSION_CODES.N)
             @Override
             public void onClick(View view) {
@@ -645,7 +635,7 @@ public class MyCallingFragment extends Fragment {
             }
         });
         //自由文本输入框的限定操作
-        binding.transFreeTextEdit.addTextChangedListener(new TextWatcher() {
+        binding.callingTransmitControls.transFreeTextEdit.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
 
@@ -676,22 +666,22 @@ public class MyCallingFragment extends Fragment {
 				}
 				
 				
-				binding.transFreeTextEdit.removeTextChangedListener(this);
+				binding.callingTransmitControls.transFreeTextEdit.removeTextChangedListener(this);
 				// 如果輸入內容與過濾後的內容不一致，更新文字
 				if (!editable.toString().equals(filtered.toString())) {
 					// 停止 TextWatcher，避免重複觸發
-					//binding.transFreeTextEdit.removeTextChangedListener(this);
+					//binding.callingTransmitControls.transFreeTextEdit.removeTextChangedListener(this);
 					
 					// 更新文字，保持光標位置
-					binding.transFreeTextEdit.setText(filtered.toString());
-					binding.transFreeTextEdit.setSelection(filtered.length()); // 光標移動到最後
+					binding.callingTransmitControls.transFreeTextEdit.setText(filtered.toString());
+					binding.callingTransmitControls.transFreeTextEdit.setSelection(filtered.length()); // 光標移動到最後
 
 					// 恢復 TextWatcher
-					//binding.transFreeTextEdit.addTextChangedListener(this);
-					mainViewModel.ft8TransmitSignal.setFreeText(binding.transFreeTextEdit.getText().toString());
+					//binding.callingTransmitControls.transFreeTextEdit.addTextChangedListener(this);
+					mainViewModel.ft8TransmitSignal.setFreeText(binding.callingTransmitControls.transFreeTextEdit.getText().toString());
 				}
-				binding.transFreeTextEdit.addTextChangedListener(this);
-				mainViewModel.ft8TransmitSignal.setFreeText(binding.transFreeTextEdit.getText().toString());
+				binding.callingTransmitControls.transFreeTextEdit.addTextChangedListener(this);
+				mainViewModel.ft8TransmitSignal.setFreeText(binding.callingTransmitControls.transFreeTextEdit.getText().toString());
 				
 				
 				
@@ -700,19 +690,19 @@ public class MyCallingFragment extends Fragment {
             }
         });
 		
-		//binding.transFreeTextEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT); // 設置為文本輸入
-		//binding.transFreeTextEdit.setInputType(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-		binding.transFreeTextEdit.setInputType(InputType.TYPE_CLASS_TEXT);
+		//binding.callingTransmitControls.transFreeTextEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT); // 設置為文本輸入
+		//binding.callingTransmitControls.transFreeTextEdit.setInputType(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+		binding.callingTransmitControls.transFreeTextEdit.setInputType(InputType.TYPE_CLASS_TEXT);
 														
-		//binding.transFreeTextEdit.setKeyListener(DigitsKeyListener.getInstance("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-./? "));
+		//binding.callingTransmitControls.transFreeTextEdit.setKeyListener(DigitsKeyListener.getInstance("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-./? "));
 														 
-		//binding.transFreeTextEdit.setKeyListener(
+		//binding.callingTransmitControls.transFreeTextEdit.setKeyListener(
         //DigitsKeyListener.getInstance(" 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?")
 		//);
 		
 		
-        binding.resetToCQImageView.setLongClickable(true);
-        binding.resetToCQImageView.setOnLongClickListener(new View.OnLongClickListener() {
+        binding.callingTransmitControls.resetToCQImageView.setLongClickable(true);
+        binding.callingTransmitControls.resetToCQImageView.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View view) {
                 mainViewModel.setTransmitIsFreeText(!mainViewModel.getTransitIsFreeText());
@@ -757,8 +747,8 @@ public class MyCallingFragment extends Fragment {
 
 		// 確保 binding 和 transFreeTextEdit 正確初始化後，重新設置輸入限制
 		
-		if (binding != null && binding.transFreeTextEdit != null) {
-			binding.transFreeTextEdit.setKeyListener(
+		if (binding != null && binding.callingTransmitControls.transFreeTextEdit != null) {
+			binding.callingTransmitControls.transFreeTextEdit.setKeyListener(
 				DigitsKeyListener.getInstance(" 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?")
 			);
 		}
@@ -769,12 +759,12 @@ public class MyCallingFragment extends Fragment {
 
     private void showFreeTextEdit() {
         if (mainViewModel.getTransitIsFreeText()) {
-			binding.transFreeTextEdit.setText(GeneralVariables.sotamat);
-            binding.transFreeTextEdit.setVisibility(View.VISIBLE);
-            binding.functionOrderSpinner.setVisibility(View.GONE);
+			binding.callingTransmitControls.transFreeTextEdit.setText(GeneralVariables.sotamat);
+            binding.callingTransmitControls.transFreeTextEdit.setVisibility(View.VISIBLE);
+            binding.callingTransmitControls.functionOrderSpinner.setVisibility(View.GONE);
         } else {
-            binding.transFreeTextEdit.setVisibility(View.GONE);
-            binding.functionOrderSpinner.setVisibility(View.VISIBLE);
+            binding.callingTransmitControls.transFreeTextEdit.setVisibility(View.GONE);
+            binding.callingTransmitControls.functionOrderSpinner.setVisibility(View.VISIBLE);
         }
     }
 

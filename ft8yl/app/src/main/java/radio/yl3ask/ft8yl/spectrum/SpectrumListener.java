@@ -6,7 +6,6 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -85,6 +84,13 @@ public class SpectrumListener {
     private final HamRecorder recorder;
     private final HamRecorder.VoiceDataMonitor monitor;
     private final BooleanSupplier denoise;
+    private final BooleanSupplier receiveInput;
+    private volatile long lastFrameAt;
+
+    public boolean hasRecentFrame() {
+        long at = lastFrameAt;
+        return at != 0 && SystemClock.elapsedRealtime() - at < 1500;
+    }
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0,
             TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(2),
             task -> new Thread(task, "spectrum-fft"), new ThreadPoolExecutor.DiscardOldestPolicy());
@@ -94,7 +100,8 @@ public class SpectrumListener {
     private long frameNumber;
     private long annotationNumber;
 
-    public SpectrumListener(HamRecorder recorder, BooleanSupplier denoise) {
+    public SpectrumListener(HamRecorder recorder, BooleanSupplier denoise, BooleanSupplier receiveInput) {
+        this.receiveInput = receiveInput;
         this.recorder = recorder;
         this.denoise = denoise;
         monitor = recorder.getVoiceData(HOP_MS, false, this::onAudio);
@@ -108,7 +115,8 @@ public class SpectrumListener {
             samplesBuffered = 0;
         }
         lastAudioAt = now;
-        if (transmitting) {
+        if (transmitting || !receiveInput.getAsBoolean()) {
+            samplesBuffered = 0;
             return;
         }
         if (samplesBuffered == audio.length) {
@@ -122,16 +130,20 @@ public class SpectrumListener {
             long utc = UtcTimer.getSystemTime();
             int slotDuration = GeneralVariables.isFT4
                     ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
-            worker.execute(() -> addFrame(window, utc, slotDuration));
+            worker.execute(() -> addFrame(window, utc, slotDuration, now));
         }
     }
 
-    private void addFrame(float[] window, long utc, int slotDuration) {
-        // The bundled FFT shares its workspace between invocations.
-        synchronized (SpectrumListener.class) {
-            Ft8DecodedMessage.getFFTDataInt(window, fft, denoise.getAsBoolean());
+    private void addFrame(float[] window, long utc, int slotDuration, long capturedAt) {
+        int[] bins = new int[LAST_BIN + 1];
+        // Digital silence has no spectrum to normalize.
+        for (float sample : window) {
+            if (sample == 0f) continue;
+            computeBins(window, bins);
+            break;
         }
-        Frame frame = new Frame(++frameNumber, utc, slotDuration, Arrays.copyOf(fft, LAST_BIN + 1));
+        lastFrameAt = capturedAt;
+        Frame frame = new Frame(++frameNumber, utc, slotDuration, bins);
         synchronized (this) {
             history.addLast(frame);
             if (history.size() > HISTORY_ROWS) {
@@ -142,6 +154,14 @@ public class SpectrumListener {
             }
         }
         latest.postValue(frame);
+    }
+
+    private void computeBins(float[] window, int[] bins) {
+        // The bundled FFT shares its workspace between invocations.
+        synchronized (SpectrumListener.class) {
+            Ft8DecodedMessage.getFFTDataInt(window, fft, denoise.getAsBoolean());
+        }
+        System.arraycopy(fft, 0, bins, 0, bins.length);
     }
 
     public List<Frame> framesAfter(long number) {

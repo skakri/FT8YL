@@ -18,6 +18,8 @@ import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.connector.ConnectMode;
+import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.FragmentSpectrumBinding;
@@ -37,6 +39,7 @@ public class SpectrumFragment extends Fragment {
     private static final String TAG = "SpectrumFragment";
     private FragmentSpectrumBinding binding;
     private MainViewModel mainViewModel;
+    private int inputStatus;
 
 
     private int frequencyLineTimeOut = 0;//画频率线的时间量
@@ -58,6 +61,7 @@ public class SpectrumFragment extends Fragment {
 	public void onDestroyView() {
 		super.onDestroyView();
 		spectrumInited = false;
+        inputStatus = 0;
 		binding = null; 
 	}
 
@@ -133,6 +137,7 @@ public class SpectrumFragment extends Fragment {
             public void onChanged(Long aLong) {
                 binding.timersTextView.setText((GeneralVariables.isFT4? "4️⃣" :"8️⃣" ) + UtcTimer.formatUtcTime(aLong));
                 binding.freqBandTextView.setText(GeneralVariables.getBandString());
+                updateInputStatus();
             }
         });
 
@@ -175,6 +180,32 @@ public class SpectrumFragment extends Fragment {
 
 
 
+    private void updateInputStatus() {
+        int status = receiveStatus();
+        if (status != inputStatus) {
+            inputStatus = status;
+            if (status != 0) {
+                binding.columnarView.setWaveData(null);
+                binding.spectrumInputStatus.setText(status);
+            }
+            binding.spectrumInputStatus.setVisibility(status == 0 ? View.GONE : View.VISIBLE);
+        }
+        binding.decodeDurationTextView.setVisibility(status == 0 && mainViewModel.hasRecentDecode()
+                ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    private int receiveStatus() {
+        if (!mainViewModel.hamRecorder.isRunning()) return R.string.spectrum_paused;
+        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+            DigibrigConnector connector = mainViewModel.receiveDigibrig();
+            if (connector == null) return R.string.spectrum_disconnected;
+            if (connector.isRetryingConnection()) return R.string.spectrum_reconnecting;
+            if (!connector.hasRecentAudio()) return R.string.spectrum_waiting;
+        }
+        if (mainViewModel.ft8TransmitSignal.isTransmitAudioActive()) return 0;
+        return mainViewModel.spectrumListener.hasRecentFrame() ? 0 : R.string.spectrum_waiting;
+    }
+
     public void drawSpectrum(SpectrumListener.Frame frame) {
         if (binding == null || frame == null) {
             return;
@@ -183,7 +214,7 @@ public class SpectrumFragment extends Fragment {
             binding.waterfallView.showFrequencyGuide(-1);
             binding.columnarView.showFrequencyGuide(-1);
         }
-        binding.columnarView.setWaveData(frame.bins);
+        if (inputStatus == 0) binding.columnarView.setWaveData(frame.bins);
         binding.waterfallView.updateHistory();
     }
 

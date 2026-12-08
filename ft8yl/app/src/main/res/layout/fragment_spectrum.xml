@@ -6,6 +6,14 @@
     <TextView android:textSize="10.0sp" android:textColor="@color/spectrum_text_color" android:id="@id/timersTextView" android:background="@drawable/spectrum_text_back_ground" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="32.0dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="@id/columnarView" />
     <radio.yl3ask.ft8yl.ui.RulerFrequencyView android:id="@id/rulerFrequencyView" android:background="@color/black" android:layout_width="wrap_content" android:layout_height="29.0dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
     <radio.yl3ask.ft8yl.ui.WaterfallView android:id="@id/waterfallView" android:layout_width="0.0dp" android:layout_height="0.0dp" android:contentDescription="@string/spectrum" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="@id/guideline14" />
+    <TextView android:id="@+id/spectrumInputStatus"
+        android:layout_width="0dp" android:layout_height="0dp"
+        android:background="#B3000000" android:textColor="#FFFFFF"
+        android:gravity="center" android:textSize="16sp" android:visibility="gone"
+        android:accessibilityLiveRegion="polite"
+        app:layout_constraintTop_toTopOf="@id/waterfallView"
+        app:layout_constraintBottom_toBottomOf="@id/waterfallView"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />
     <Switch android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/deNoiseSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:checked="true" android:text="@string/de_noise" android:layout_marginStart="16.0dp" android:thumbTint="@color/spectrum_switch_color" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintStart_toStartOf="@id/waterfallView" />
     <Switch android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/showMessageSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:checked="true" android:text="@string/markMessage" android:layout_marginEnd="16.0dp" android:splitTrack="false" android:thumbTint="@color/spectrum_switch_color" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" />
     <TextView android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/decodeDurationTextView" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintBottom_toTopOf="@id/deNoiseSwitch" app:layout_constraintEnd_toStartOf="@id/showMessageSwitch" app:layout_constraintStart_toEndOf="@id/deNoiseSwitch" />

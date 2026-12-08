@@ -50,6 +50,28 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final AtomicBoolean started = new AtomicBoolean();
     private final ScheduledExecutorService playout = Executors.newSingleThreadScheduledExecutor();
     private volatile long handle;
+    private volatile ReceiveStream receiveStream;
+    private static final long AUDIO_GAP_MS = 1000;
+    private static final long AUDIO_TIMEOUT_MS = 5000;
+
+    private static final class ReceiveStream {
+        final long session;
+        final long openedAt = android.os.SystemClock.uptimeMillis();
+        volatile long lastPacketAt;
+
+        ReceiveStream(long session) { this.session = session; }
+    }
+
+    public boolean hasRecentAudio() {
+        ReceiveStream stream = receiveStream;
+        if (stream == null || handle != stream.session) return false;
+        long last = stream.lastPacketAt;
+        return last != 0 && android.os.SystemClock.uptimeMillis() - last < AUDIO_GAP_MS;
+    }
+
+    public boolean isRetryingConnection() {
+        return active.get() && !isConnected();
+    }
 
     public DigibrigConnector(int controlMode, String address, byte[] certificate, String token,
                               int baud, int modelId, int civAddress, AudioListener audioListener, Runnable onAuthenticated, Runnable onSessionLost) {
@@ -96,7 +118,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                 if (active.get() && onAuthenticated != null) onAuthenticated.run();
                 synchronized (this) {
                     if (!active.get() || handle != session) continue;
-                    startReader("digibrig-audio", () -> readAudio(session));
+                    ReceiveStream stream = new ReceiveStream(session);
+                    receiveStream = stream;
+                    startReader("digibrig-audio", () -> readAudio(stream));
                     android.util.Log.i(TAG, "Authenticated Digibrig session established");
                     getOnConnectorStateChanged().onConnected();
                     retryMillis = 1000;
@@ -122,11 +146,13 @@ public final class DigibrigConnector extends BaseRigConnector {
         new Thread(work, name).start();
     }
 
-    private void readAudio(long session) {
+    private void readAudio(ReceiveStream stream) {
+        long session = stream.session;
         try {
             boolean first = true;
             while (active.get() && handle == session) {
                 DigibrigNative.bufferAudio(session);
+                stream.lastPacketAt = android.os.SystemClock.uptimeMillis();
                 if (first) {
                     android.util.Log.i(TAG, "Receiving Digibrig audio datagrams");
                     first = false;
@@ -140,6 +166,11 @@ public final class DigibrigConnector extends BaseRigConnector {
     private void renderAudio(long session) {
         if (!active.get() || handle != session) return;
         try {
+            ReceiveStream stream = receiveStream;
+            if (stream == null || stream.session != session) return;
+            long last = stream.lastPacketAt;
+            if (android.os.SystemClock.uptimeMillis() - (last == 0 ? stream.openedAt : last) >= AUDIO_TIMEOUT_MS)
+                throw new IOException("No receive audio packets for 5 seconds");
             float[] samples = DigibrigNative.renderAudio(session);
             // Keep decoder timing continuous without feeding it TX leakage.
             if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
@@ -277,7 +308,8 @@ public final class DigibrigConnector extends BaseRigConnector {
     }
 
     public void transmitHamlib(float[] samples, float gain, int pttDelayMillis,
-                               long receiveHz, long txHz, HamlibCatSession.LeaseGate leaseGate) throws IOException {
+                               long receiveHz, long txHz, java.util.function.IntConsumer progress,
+                               HamlibCatSession.LeaseGate leaseGate) throws IOException {
         final long session;
         final HamlibCatSession cat;
         final PreparedTransmitCache.Entry prepared;
@@ -298,6 +330,7 @@ public final class DigibrigConnector extends BaseRigConnector {
             try {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
                 TransmitAudio.send(samples, gain, pttDelayMillis, new TransmitAudio.Sink() {
+                    private int sentSamples;
                     @Override public boolean hasWatchdog() throws IOException {
                         return active.get() && handle == session && DigibrigNative.supportsCatPtt(session);
                     }
@@ -340,6 +373,8 @@ public final class DigibrigConnector extends BaseRigConnector {
                     @Override public void send(byte[] pcm) throws IOException {
                         if (!active.get() || handle != session) throw new IOException("Digibrig disconnected");
                         DigibrigNative.sendAudio(session, pcm);
+                        sentSamples = Math.min(samples.length, sentSamples + pcm.length / 2);
+                        progress.accept((int) (100L * sentSamples / samples.length));
                     }
                     @Override public void unkey() throws IOException {
                         cat.releasePtt();

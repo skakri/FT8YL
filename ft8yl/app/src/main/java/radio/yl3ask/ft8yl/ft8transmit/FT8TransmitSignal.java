@@ -81,6 +81,10 @@ public class FT8TransmitSignal {
 	
 	
     private volatile boolean isTransmitting = false;
+    private volatile int transmitPercent = -1;
+
+    /** Audio sent or played for this transmission, when the output reports it. */
+    public int getTransmitPercent() { return transmitPercent; }
     private final Object digibrigTxLock = new Object();
     private final PreparedWaveforms preparedWaveforms = new PreparedWaveforms();
     private Thread digibrigTxThread;
@@ -591,7 +595,8 @@ public class FT8TransmitSignal {
                 }
                 if (!activated || !isTransmitting || Thread.currentThread().isInterrupted())
                     throw new java.io.IOException("Transmission cancelled");
-                onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, receiveDial, txDial);
+                onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, receiveDial, txDial,
+                        percent -> transmitPercent = percent);
                 onDoTransmitted.onBeforeTransmit(msg, sentOrder);
                 if ((sentOrder == 4 || sentOrder == 5) && !saveQso
                         && isSameTransmitTarget(sentOrder, sentTarget)) doComplete();
@@ -820,6 +825,8 @@ public class FT8TransmitSignal {
 		
 
 		
+        final int playbackSamples = Math.min(buffer.length, writeResult);
+        audioTrack.setPositionNotificationPeriod(Math.max(1, sampleRate / 4));
         audioTrack.setNotificationMarkerPosition(buffer.length);
         audioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
             @Override
@@ -829,8 +836,9 @@ public class FT8TransmitSignal {
             }
 
             @Override
-            public void onPeriodicNotification(AudioTrack audioTrack) {
-
+            public void onPeriodicNotification(AudioTrack track) {
+                if (FT8TransmitSignal.this.audioTrack == track && isTransmitting && playbackSamples > 0)
+                    transmitPercent = (int) Math.min(100L, 100L * track.getPlaybackHeadPosition() / playbackSamples);
             }
         });
         if (audioTrack != null && audioTrack.getState() == AudioTrack.STATE_INITIALIZED) {
@@ -2312,7 +2320,10 @@ public class FT8TransmitSignal {
             boolean cancelled;
             synchronized (digibrigTxLock) {
                 cancelled = !activated;
-                if (!cancelled) transmitSignal.isTransmitting = true;
+                if (!cancelled) {
+                    transmitPercent = -1;
+                    transmitSignal.isTransmitting = true;
+                }
             }
             if (cancelled) {
                 if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && onDoTransmitted != null)

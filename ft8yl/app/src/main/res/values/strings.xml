@@ -830,4 +830,18 @@ TX volume:%7$d%%"</string>
     <string name="calling_auto_follow_on">Auto on</string>
     <string name="calling_auto_follow_off">Auto off</string>
     <string name="calling_auto_follow_description">Automatically follow other stations calling CQ</string>
+    <string name="spectrum_stop_listening">Stop listening</string>
+    <string name="calling_swr_reading">SWR %1$.1f</string>
+    <string name="spectrum_reconnecting">Reconnecting to Digibrig…</string>
+    <string name="spectrum_disconnected">Digibrig disconnected</string>
+    <string name="spectrum_waiting">Waiting for receive audio…</string>
+    <string name="spectrum_paused">Receive paused</string>
+    <string name="session_starting">Starting radio session</string>
+    <string name="session_transmitting">Transmitting</string>
+    <string name="session_transmitting_to">Transmitting to %1$s</string>
+    <string name="session_called_by">Called by %1$s</string>
+    <string name="session_calling">Calling %1$s</string>
+    <string name="session_tx_enabled">Transmit enabled</string>
+    <string name="session_receiving">Receiving</string>
+    <string name="session_stop_transmit">Stop transmit</string>
 </resources>
