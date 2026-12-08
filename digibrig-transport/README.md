@@ -1,11 +1,11 @@
 # Digibrig transport
 
 This crate reuses the pinned Digibrig QUIC protocol for FT8YL. The Android
-client uses it for a separate **Digibrig (RX)** connection mode; the existing
-radio selection supplies the CAT command set. FT8/FT4 transmission and PTT
-are disabled for this mode until the transmit path is implemented and tested.
+client uses it for a separate **Digibrig** connection mode that receives and
+transmits through the router. The selected Hamlib radio model supplies the CAT
+command set; CAT travels over the same authenticated QUIC session.
 
-From Settings, select CAT and a supported radio model, then Digibrig (RX).
+From Settings, select CAT and a Hamlib radio model, then Digibrig.
 Discovery uses Android DNS-SD and the router's `_digibrig._udp` advertisement.
 If discovery fails, enter the router's IP address and port. Import its X.509
 certificate and token using the file picker. Discovery only locates a
@@ -28,6 +28,10 @@ cargo build --manifest-path digibrig-android/Cargo.toml
 cargo test --manifest-path digibrig-android/Cargo.toml
 ```
 
-The router's existing serial-line PTT lease cannot automatically release
-CAT-controlled PTT after a crash or network loss. This needs explicit handling
-and testing as part of transmit support.
+Transmit sends 48 kHz PCM over the same session and keys the radio with CAT
+PTT under the router's watchdog lease (`digibrig-android/src/lib.rs`). Before
+keying, the client hands the router Hamlib's unkey command and waits for the
+lease to be acknowledged. It then refreshes the lease every 200 ms. If the app
+crashes or the network drops, the router sends the unkey command itself once
+the 750 ms lease deadline passes. See the CAT PTT watchdog section of the
+`digibrig-bridge` README in the Digibrig repository.
