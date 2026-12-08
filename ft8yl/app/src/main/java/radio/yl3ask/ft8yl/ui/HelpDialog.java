@@ -69,7 +69,12 @@ public class HelpDialog extends Dialog {
         this.context = context;
         //this.activity=activity;
         if (fromFile) {
-            msg = getTextFromAssets(str);
+            String text = getTextFromAssets(str);
+            // The About text carries the open-source notices that must ship with the app.
+            String notices = "readme.txt".equals(str) ? getTextFromAssets("third-party/THIRD-PARTY-NOTICES.md") : null;
+            if (text != null && notices != null)
+                text += "<hr><small>" + android.text.TextUtils.htmlEncode(notices).replace("\n", "<br>") + "</small>";
+            msg = text;
         } else {
             msg = str;
         }
@@ -108,7 +113,7 @@ public class HelpDialog extends Dialog {
         getNewButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                jumpUriToBrowser(context,"https://github.com/danleetw/FT8TW/releases");
+                jumpUriToBrowser(context,"https://github.com/skakri/FT8YL");
             }
         });
 
@@ -176,12 +181,13 @@ public class HelpDialog extends Dialog {
     public String getTextFromAssets(String fileName) {
         AssetManager assetManager = context.getAssets();
         try {
-            InputStream inputStream = assetManager.open(fileName);
-            byte[] bytes = new byte[inputStream.available()];
-            inputStream.read(bytes);
-            inputStream.close();
-
-            return new String(bytes);
+            try (InputStream inputStream = assetManager.open(fileName)) {
+                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = inputStream.read(buffer)) != -1) bytes.write(buffer, 0, n);
+                return bytes.toString("UTF-8");
+            }
 
         } catch (IOException e) {
             e.printStackTrace();

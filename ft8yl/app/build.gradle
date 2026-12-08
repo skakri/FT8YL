@@ -58,4 +58,9 @@ tasks.register('stageHamlibNotices', Sync) {
 }
 android.sourceSets.main.java.srcDir rootProject.file('../hamlib-android/java')
 android.sourceSets.main.assets.srcDir file('build/generated/hamlib-assets')
-tasks.named('preBuild').configure { dependsOn 'buildDigibrigNative', 'buildHamlibNative', 'stageHamlibNotices' }
+tasks.register('stageThirdPartyNotices', Sync) {
+    into layout.buildDirectory.dir('generated/notice-assets/third-party')
+    from rootProject.file('../THIRD-PARTY-NOTICES.md')
+}
+android.sourceSets.main.assets.srcDir file('build/generated/notice-assets')
+tasks.named('preBuild').configure { dependsOn 'buildDigibrigNative', 'buildHamlibNative', 'stageHamlibNotices', 'stageThirdPartyNotices' }
