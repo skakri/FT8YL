@@ -1639,13 +1639,14 @@ public class MainViewModel extends AndroidViewModel {
             onOperatingFrequency(hz);
             setOperationBand();
         }
-        databaseOpr.writeConfig("bandFreq", String.valueOf(hz), null);
     }
 
+    /** Called with a frequency the radio confirmed (or chosen offline); only that is restored on the next start. */
     private void onOperatingFrequency(long hz) {
         if (GeneralVariables.band != hz) {
             GeneralVariables.receiveContext.incrementAndGet();
             if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+            databaseOpr.writeConfig("bandFreq", String.valueOf(hz), null);
         }
         GeneralVariables.band = hz;
         GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(hz, GeneralVariables.isFT4);
