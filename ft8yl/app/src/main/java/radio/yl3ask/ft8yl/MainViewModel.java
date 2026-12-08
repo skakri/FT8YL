@@ -1385,7 +1385,14 @@ public class MainViewModel extends AndroidViewModel {
                     onRigStateChanged.onRunError(error.getMessage());
                     GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
                 }
-                if (owner == baseRig) radioPanel.postValue(null);
+                // Only a lost session blanks the panel; one rejected command keeps the last known state.
+                if (owner == baseRig) {
+                    boolean sessionLost;
+                    try { sessionLost = owner == null || !owner.isConnected() || hamlib(owner) == null; }
+                    catch (java.io.IOException gone) { sessionLost = true; }
+                    if (sessionLost) radioPanel.postValue(null);
+                    else if (!readOnly) refreshRadioPanel();
+                }
             }
         });
     }
