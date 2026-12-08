@@ -1,0 +1,57 @@
+# Operating
+
+## The screens
+
+- **Decode**: every decoded message, grouped by slot, with SNR, time offset,
+  audio frequency and the sender's country and distance. Tap a station to call it.
+- **Calling**: your QSO in progress, the messages you send, and the controls
+  for auto CQ, pause and stop.
+- **Spectrum**: spectrum and waterfall with decoded messages drawn on the traces.
+  Tap or drag to tune; the mode button switches between *MGM FT8*, *MGM FT4* and
+  *Phone*.
+- **QSO Logs**: your log. See [Logging](logging.md).
+- **Settings**: station, radio, automation and upload options.
+
+## Receiving
+
+Decoding runs when the app is listening; each slot's decodes appear when the slot
+ends. For good reception:
+
+- Use USB or data USB, never LSB, AM or FM. In MGM mode the app selects data USB for you.
+- Keep receive audio out of clipping. Lower the radio's or phone's audio level if
+  the waterfall is saturated.
+- Keep the clock in sync (Settings → **Sync**). Decodes with large time offsets mean
+  your clock is off.
+
+## Making a contact
+
+The easiest first contact is answering a CQ:
+
+1. On **Decode**, tap a station calling CQ.
+2. The app runs the standard exchange (grid, report, RR73 or 73) in the following
+   slots and logs the QSO when it completes.
+3. If the station stops answering, the app gives up after the **No response** count
+   and returns to CQ.
+
+To call CQ yourself, start transmitting from **Calling** with no target selected.
+**Auto response CQ** answers CQs automatically; **CQ method** picks which station to
+prefer, and the exclude settings skip stations worked recently.
+
+Safety limits:
+
+- **TX watchdog** stops transmitting after the set number of minutes. Set it to 0 to
+  disable it.
+- **Stop TX** on the Calling tab ends the current transmission at once.
+- Do not leave the radio unattended. If the phone fails while transmitting, only a
+  Digibrig router can release PTT on its own.
+
+## Phone mode
+
+Choose *Phone* with the Spectrum mode button to use the app as a receive monitor for
+SSB: the waterfall stays live and decoding stops. The radio's mode is left as it is.
+Switching back to *MGM FT8* or *MGM FT4* resumes decoding.
+
+## Grid tracker
+
+The map button opens the grid tracker: worked and heard grids and QSO lines on an
+offline USGS map, or OpenStreetMap when online.

@@ -26,14 +26,12 @@ source (see below).
 
 - FT8 (15 s) and FT4 (7.5 s) decode and transmit, with auto CQ response and the
   usual QSO sequence
-- Phone (SSB) mode with spectrum and waterfall
+- Phone (SSB) mode: spectrum and waterfall as a receive monitor
 - Connections: Digibrig, USB serial CAT (CAT, RTS or DTR PTT), Bluetooth serial,
   Icom network (RS-BA1), FlexRadio, Xiegu X6100, and audio only (VOX)
-- QSO log with ADIF import and export; QRZ.com, Cloudlog/Wavelog and PSKReporter
-- SOTA/POTA activation logging
+- QSO log with ADIF import and export; QRZ.com, Cloudlog and PSKReporter
+- SOTA/POTA callers highlighted, SOTA CSV export
 - Grid tracker map (offline USGS imagery, OpenStreetMap when online)
-- A local HTTP [plugin API](api/) for your own tools, with a
-  [Python SDK](sdk/python)
 
 ## Documentation
 
