@@ -375,6 +375,9 @@ public class MainViewModel extends AndroidViewModel {
             confirmedNetworkSimplex = null;
             if (connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig)
                 ((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) connectedRig).readInitialState();
+            if (connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
+                    || connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
+                queueRadioCommand(MainViewModel.this::applyMgmMode, false);
             refreshRadioPanel();
 			baseRig.SSE_connect(TAG ); //"ℹ️與電台連線 "
 			if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) GeneralVariables.btListen=true;
@@ -1619,7 +1622,9 @@ public class MainViewModel extends AndroidViewModel {
         if ((rig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
                 || rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) && isRigConnected()) {
             queueRadioCommand(cat -> {
-                if (bandRequestGeneration.get() == request) cat.tuneReceive(hz);
+                if (bandRequestGeneration.get() != request) return;
+                cat.tuneReceive(hz);
+                applyMgmMode(cat);
             }, false);
         } else if (rig != null && rig.isConnected() && GeneralVariables.connectMode == ConnectMode.NETWORK) {
             requestSpectrumDial(new RadioPanelState(null, new long[0], false, true, txPolicy, rig, null), false, hz);
@@ -1652,13 +1657,32 @@ public class MainViewModel extends AndroidViewModel {
         if (requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
                 || requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) {
             queueRadioCommand(cat -> {
-                if (bandRequestGeneration.get() == request) cat.tuneReceive(requestedFrequency);
+                if (bandRequestGeneration.get() != request) return;
+                cat.tuneReceive(requestedFrequency);
+                applyMgmMode(cat);
             }, false);
             return;
         }
 
-        requestSpectrumDial(new RadioPanelState(null, new long[0], false, true, txPolicy, requestedRig, null),
-                false, requestedFrequency);
+        Runnable tune = () -> {
+            if (bandRequestGeneration.get() != request || baseRig != requestedRig
+                    || GeneralVariables.band != requestedFrequency || !isRigConnected()) return;
+            requestSpectrumDial(new RadioPanelState(null, new long[0], false, true, txPolicy, requestedRig, null),
+                    false, requestedFrequency);
+        };
+        if (GeneralVariables.phoneMode) { tune.run(); return; }
+        requestedRig.setUsbModeToRig();
+        // Some rigs require a delay between mode and frequency commands.
+        new Handler(Looper.getMainLooper()).postDelayed(tune, 800);
+    }
+
+    /** MGM keeps the radio on the saved data mode (PKTUSB by default); phone mode leaves the mode alone. */
+    private void applyMgmMode(radio.yl3ask.ft8yl.hamlib.HamlibRig rig) {
+        if (GeneralVariables.phoneMode) return;
+        String mode = application.getSharedPreferences("radio_modes", 0).getString("mgm", "PKTUSB");
+        // A mode failure must not undo a band change that already succeeded.
+        try { rig.setReceiveMode(mode); }
+        catch (java.io.IOException error) { ToastMessage.show("Could not set " + mode + ": " + error.getMessage()); }
     }
 
     public void setCivAddress() {
