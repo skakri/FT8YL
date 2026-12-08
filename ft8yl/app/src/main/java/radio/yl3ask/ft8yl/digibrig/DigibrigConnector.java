@@ -372,7 +372,8 @@ public final class DigibrigConnector extends BaseRigConnector {
                             Thread.currentThread().interrupt();
                             throw new IOException("Transmission cancelled", interrupted);
                         }
-                        if (wait > 0) attempt.verify();
+                        // No re-read here: begin() just verified the route and we hold the rig lock;
+                        // a full read costs 8-10 CAT round trips and would key late in the slot.
                         cat.keyWithLease(() -> {
                             long elapsed = Math.floorMod(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot);
                             android.util.Log.i("Digibrig", "Hamlib PTT check at slot offset " + elapsed + " ms");
