@@ -1913,6 +1913,7 @@ public class MainViewModel extends AndroidViewModel {
 
         iComWifiConnector.connect();
         connectRig();//给baseRig赋值
+        if (!networkRigReady(iComWifiConnector)) return;
 
         baseRig.setControlMode(GeneralVariables.controlMode);
         baseRig.setOnRigStateChanged(onRigStateChanged);
@@ -1955,6 +1956,7 @@ public class MainViewModel extends AndroidViewModel {
         });
         flexConnector.connect();
         connectRig();
+        if (!networkRigReady(flexConnector)) return;
 
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(flexConnector);
@@ -1989,6 +1991,7 @@ public class MainViewModel extends AndroidViewModel {
 
         xieguConnector.connect();
         connectRig();
+        if (!networkRigReady(xieguConnector)) return;
         xieguConnector.setBaseRig(baseRig);
         //接收电台发回的数据
         xieguRadio.setOnReceiveDataListener(new X6100Radio.OnReceiveDataListener() {
@@ -2014,6 +2017,14 @@ public class MainViewModel extends AndroidViewModel {
     /**
      * 根据指令集创建不同型号的电台
      */
+    /** connectRig() only builds network rigs for Icom, Flex and X6100 instruction sets. */
+    private boolean networkRigReady(BaseRigConnector connector) {
+        if (baseRig != null) return true;
+        connector.disconnect();
+        ToastMessage.show("Select an Icom, Flex or Xiegu X6100 radio model for network connections");
+        return false;
+    }
+
     public void connectRig() {
 		LogExt.d(TAG, "###   connectRig(): called");
         baseRig = null;
