@@ -254,15 +254,22 @@ public class SpectrumFragment extends Fragment {
                 ? R.string.spectrum_stop_listening : R.string.spectrum_listen));
     }
 
+    // Digibrig pauses receive audio while transmitting; packets and spectrum frames need a moment to resume.
+    private static final long RECEIVE_RESUME_GRACE_MS = 3000; // ponytail: fixed grace, measure router resume time if it still flashes
+    private long transmitAudioSeenAt;
+
     private int receiveStatus() {
         if (!mainViewModel.hamRecorder.isRunning()) return R.string.spectrum_paused;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (mainViewModel.isTransmitAudioActive()) transmitAudioSeenAt = now;
+        boolean resumingAfterTransmit = transmitAudioSeenAt != 0 && now - transmitAudioSeenAt < RECEIVE_RESUME_GRACE_MS;
         if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
             DigibrigConnector connector = mainViewModel.receiveDigibrig();
             if (connector == null) return R.string.spectrum_disconnected;
             if (connector.isRetryingConnection()) return R.string.spectrum_reconnecting;
-            if (!connector.hasRecentAudio()) return R.string.spectrum_waiting;
+            if (!connector.hasRecentAudio() && !resumingAfterTransmit) return R.string.spectrum_waiting;
         }
-        if (mainViewModel.isTransmitAudioActive()) return 0;
+        if (resumingAfterTransmit) return 0;
         return mainViewModel.spectrumListener.hasRecentFrame() ? 0 : R.string.spectrum_waiting;
     }
 
