@@ -290,7 +290,7 @@ public class LogFragment extends Fragment {
             public void run() {
 
                 File adiFile = GeneralVariables.writeToTempFile(requireContext()
-                        , "FT8TW"
+                        , GeneralVariables.APP_NAME
                         , ".txt"
                         , "");
 

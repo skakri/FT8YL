@@ -85,7 +85,7 @@ public class ShareLogs {
         int position = 0;
         try {
             fileOutputStream = new FileOutputStream(adiFile, true);
-            fileOutputStream.write("FT8TW ADIF Export<eoh>\n".getBytes());
+            fileOutputStream.write(GeneralVariables.adifHeader().getBytes());
             cursor.moveToPosition(-1);
             while (cursor.moveToNext()) {
                 position++;

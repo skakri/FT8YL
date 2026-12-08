@@ -727,13 +727,12 @@ public class MainViewModel extends AndroidViewModel {
 					if (pskReport == null) { // Init Psk Class
 						try {
 							pskReport = new PSKReporter(
-								GeneralVariables.myCallsign,  // 接收呼號
-								GeneralVariables.getMyGridBySetting(),   // 接收網格
-								3,                          // 發送模式
-								//"EFHW",           // 天線資訊
-								GeneralVariables.antenna,           // 天線資訊
-								"FT8TW "+GeneralVariables.VERSION,                // 軟體名稱,
-								GeneralVariables.rigName						// 設備名稱
+								GeneralVariables.myCallsign,  // receiver callsign
+								GeneralVariables.getMyGridBySetting(),   // receiver grid
+								3,                          // transmit mode
+																GeneralVariables.antenna,           // antenna
+								GeneralVariables.APP_NAME + " " + GeneralVariables.VERSION, // software name
+								GeneralVariables.rigName // device name
 							);
 							//Log.d(TAG, "PSKReporter initialized successfully.#############################################");
 						} catch (Exception e) {

@@ -681,7 +681,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				
 				Intent intent=new Intent();
 				intent.setAction(Intent.ACTION_VIEW);
-				Uri uri=Uri.parse("https://github.com/danleetw/FT8TW/discussions/categories/q-a");
+				Uri uri=Uri.parse("https://github.com/skakri/FT8YL/tree/main/docs");
 				intent.setData(uri);
 				requireContext().startActivity(intent);
     

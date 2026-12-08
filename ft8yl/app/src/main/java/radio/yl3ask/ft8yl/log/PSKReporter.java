@@ -1,6 +1,7 @@
 package radio.yl3ask.ft8yl.log;
 
 import android.util.Log;
+import radio.yl3ask.ft8yl.GeneralVariables;
 
 import java.io.*;
 import java.net.DatagramPacket;
@@ -93,7 +94,7 @@ public class PSKReporter {
 	
 	Queue<byte[]> byteQueue = new ArrayDeque<>();
 	
-	// 測試用主程式
+	// Manual test entry point
     public static void main(String[] args) throws Exception {
 		String receiverCallsign = "BU2GF";
 		String senderCallsign = "BU2GF";
@@ -101,10 +102,10 @@ public class PSKReporter {
 		double frequency = 14.074; // in MHz
 		long epochTime = System.currentTimeMillis() / 1000;
 		String mode = "PSK";
-		PSKReporter pskReport = new PSKReporter(receiverCallsign,"PL05ra",3,"EFHW","FT8TW v0.925");
+		PSKReporter pskReport = new PSKReporter(receiverCallsign,"PL05ra",3,"EFHW",GeneralVariables.APP_NAME);
 		
 		
-		// 添加报告
+		// Add a report
 		new Thread(() -> {
 			try {
 				//pskReport.addReport("BU2GF", (int) (14.074 * 1000000.0), System.currentTimeMillis() / 1000, "CW");

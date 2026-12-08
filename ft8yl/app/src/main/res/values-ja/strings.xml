@@ -32,7 +32,7 @@
     <string name="abc_shareactionprovider_share_with">共有</string>
     <string name="abc_shareactionprovider_share_with_application">%sと共有</string>
     <string name="abc_toolbar_collapse_description">折りたたむ</string>
-    <string name="about_me">FT8TWについて</string>
+    <string name="about_me">FT8YLについて</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">新增關注</string>
     <string name="added_followcallsign">新增關注呼號%s</string>
@@ -392,7 +392,7 @@ ITUゾーン:%4$d
     <string name="login_icom_help">IComの無線機にログイン</string>
     <string name="login_succeed">ログイン成功</string>
     <string name="loging_failed">ログイン失敗 無効なユーザー名もしくはパスワード</string>
-    <string name="logo_image">FT8CN</string>
+    <string name="logo_image">FT8YL</string>
     <string name="logs_cache">キャッシュされたログ</string>
     <string name="lotw_confirmation">確認方法:LoTW</string>
     <string name="m3_loading_indicator_content_description">読み込んでいます</string>

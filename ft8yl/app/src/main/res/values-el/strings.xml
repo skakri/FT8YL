@@ -32,7 +32,7 @@
     <string name="abc_shareactionprovider_share_with">Κοινοποίηση σε</string>
     <string name="abc_shareactionprovider_share_with_application">Κοινοποίηση στην εφαρμογή %s</string>
     <string name="abc_toolbar_collapse_description">Σύμπτυξη</string>
-    <string name="about_me">Σχετικά με το FT8TW</string>
+    <string name="about_me">Σχετικά με το FT8YL</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">Follow callsigns</string>
     <string name="added_followcallsign">Followed callsigns %s</string>
@@ -391,7 +391,7 @@ Please connect to a valid Wi-Fi"</string>
     <string name="login_icom_help">Login to the ICom</string>
     <string name="login_succeed">Login succeeded !</string>
     <string name="loging_failed">Login failed, invalid user name or password.</string>
-    <string name="logo_image">FT8CN</string>
+    <string name="logo_image">FT8YL</string>
     <string name="logs_cache">Decoded Msg</string>
     <string name="lotw_confirmation">Επιβεβαίωση LoTW</string>
     <string name="m3_loading_indicator_content_description">Γίνεται φόρτωση</string>

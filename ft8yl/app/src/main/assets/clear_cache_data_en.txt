@@ -1,5 +1,5 @@
 Clear Cache Data: 
-FT8TW keeps a list of followed callsign and decoded messages in the cache file. You can permanently delete those using empty cache option. 
+FT8YL keeps a list of followed callsign and decoded messages in the cache file. You can permanently delete those using empty cache option. 
 
 Note that clearing cache won't delete any QSO log.
 
@@ -9,4 +9,4 @@ This list contains all your followed callsigns. When a followed callsign shows u
 Note that clearing the list of tracked callsign will remove all saved favorite callsigns.
 
 Clean "cached QSO decoding":
-FT8TW can save all decoded messages. You review them from Web UI. (Not on main UI yet)
+FT8YL can save all decoded messages. You review them from Web UI. (Not on main UI yet)

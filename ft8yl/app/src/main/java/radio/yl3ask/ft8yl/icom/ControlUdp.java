@@ -14,12 +14,12 @@ import java.util.TimerTask;
 
 public class ControlUdp extends IcomUdpBase {
     private static final String TAG = "ControlUdp";
-    public final String APP_NAME = "FT8CN";
+    public final String APP_NAME = "FT8YL"; // client name sent in the Icom network login
 
-    //与采样率有关，每20ms发送的样本数12000/50=240=F0，实际字节数是（16bit），还要乘以2，也就是480字节
+    // Depends on the sample rate: 12000/50 = 240 samples per 20 ms, 16-bit, so 480 bytes
 
 
-    public Timer tokenTimer;//续订令牌的时钟
+    public Timer tokenTimer; // renews the login token
 
     public String userName;
     public String password;

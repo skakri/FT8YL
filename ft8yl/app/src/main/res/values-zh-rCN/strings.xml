@@ -372,7 +372,7 @@ http://%1$s:%2$d"</string>
     <string name="login_icom_help">登录到ICom电台</string>
     <string name="login_succeed">登录成功！</string>
     <string name="loging_failed">登录失败，无效的用户名或密码。</string>
-    <string name="logo_image">FT8CN</string>
+    <string name="logo_image">FT8YL</string>
     <string name="logs_cache">解码的消息</string>
     <string name="lotw_confirmation">确认途径:LoTW</string>
     <string name="m3_loading_indicator_content_description">正在加载</string>

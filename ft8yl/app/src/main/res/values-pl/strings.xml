@@ -49,7 +49,7 @@
     <string name="abc_shareactionprovider_share_with">Udostępnij przez:</string>
     <string name="abc_shareactionprovider_share_with_application">Udostępnij przez: %s</string>
     <string name="abc_toolbar_collapse_description">Zwiń</string>
-    <string name="about_me">O FT8TW</string>
+    <string name="about_me">O FT8YL</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">Add follow</string>
     <string name="added_followcallsign">Add follow callsign %s</string>
@@ -417,7 +417,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="login_icom_help">Login to the ICom</string>
     <string name="login_succeed">Login succeeded !</string>
     <string name="loging_failed">Login failed, invalid user name or password.</string>
-    <string name="logo_image">FT8CN</string>
+    <string name="logo_image">FT8YL</string>
     <string name="logs_cache">Decoded Msg</string>
     <string name="lotw_confirmation">LoTW confirmed</string>
     <string name="m3_loading_indicator_content_description">Wczytuję</string>

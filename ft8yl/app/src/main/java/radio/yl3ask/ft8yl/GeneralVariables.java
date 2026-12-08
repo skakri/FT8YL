@@ -65,11 +65,17 @@ import android.os.Looper;
 
 public class GeneralVariables {
     private static final String TAG = "GeneralVariables";
-    public static String VERSION = BuildConfig.VERSION_NAME;//版本号"0.62（Beta 4）";
-    public static String BUILD_DATE = BuildConfig.apkBuildTime;//编译的时间
-    public static int MESSAGE_COUNT = 3000;//消息的最大缓存数量
-	//public static int MESSAGE_COUNT = 50000;//消息的最大缓存数量
-    public static boolean saveSWLMessage=false;//保存解码消息开关
+    /** How the app names itself to other software: PSKReporter, HTTP User-Agent, ADIF. */
+    public static final String APP_NAME = "FT8YL";
+    public static String VERSION = BuildConfig.VERSION_NAME;
+    /** ADIF file header naming this app (PROGRAMID / PROGRAMVERSION). */
+    public static String adifHeader() {
+        return APP_NAME + " ADIF Export\n<PROGRAMID:" + APP_NAME.length() + ">" + APP_NAME
+                + "\n<PROGRAMVERSION:" + VERSION.length() + ">" + VERSION + "\n<eoh>\n";
+    }
+    public static String BUILD_DATE = BuildConfig.apkBuildTime; // build time
+    public static int MESSAGE_COUNT = 3000; // maximum number of cached messages
+    public static boolean saveSWLMessage=false; // save decoded messages
     public static boolean saveSWL_QSO=false;//保存解码消息消息中的QSO开关
 	public static boolean enableCloudlog=false;//是否启用Cloudlog自动同步
 	public static boolean enableQRZ=false;//是否启用qrz自动同步

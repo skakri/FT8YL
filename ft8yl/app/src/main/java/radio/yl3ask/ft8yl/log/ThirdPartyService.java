@@ -165,7 +165,7 @@ public class ThirdPartyService {
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/x-www-form-urlencoded");
-            conn.setRequestProperty(HttpHeaders.USER_AGENT, "FT8TW/" + GeneralVariables.VERSION + " (BV6LC)");
+            conn.setRequestProperty(HttpHeaders.USER_AGENT, GeneralVariables.APP_NAME + "/" + GeneralVariables.VERSION);
             conn.setDoOutput(true);
             OutputStream os = conn.getOutputStream();
             try {
@@ -345,7 +345,7 @@ public class ThirdPartyService {
             conn = (HttpURLConnection) urlObj.openConnection();
             conn.setRequestMethod("POST");
             conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/json");
-            conn.setRequestProperty(HttpHeaders.USER_AGENT, "FT8TW/0.92c.1 (BV6LC)");
+            conn.setRequestProperty(HttpHeaders.USER_AGENT, GeneralVariables.APP_NAME + "/" + GeneralVariables.VERSION);
             OutputStream os = conn.getOutputStream();
             os.write(json.getBytes());
             os.flush();
