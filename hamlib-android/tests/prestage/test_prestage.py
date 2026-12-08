@@ -15,6 +15,7 @@ STUBS = {
     "radio/yl3ask/ft8yl/BuildConfig.java": "package radio.yl3ask.ft8yl; public class BuildConfig { public static final boolean DEBUG = true; }",
     "android/os/SystemClock.java": """package android.os; public class SystemClock {
         public static long elapsedRealtime() { return System.nanoTime() / 1_000_000L; }
+        public static long uptimeMillis() { return elapsedRealtime(); }
     }""",
     "android/os/Process.java": """package android.os; public class Process {
         public static final int THREAD_PRIORITY_AUDIO = -16;
@@ -31,6 +32,7 @@ STUBS = {
         public class BaseRigConnector {
             public BaseRigConnector(int mode) { }
             public void connect() { } public void disconnect() { }
+            public boolean isConnected() { return true; }
             protected void onSendData(byte[] data) { }
             public Status getOnConnectorStateChanged() { return new Status(); }
             public static class Status { public void onConnected() { } public void onDisconnected() { } }
