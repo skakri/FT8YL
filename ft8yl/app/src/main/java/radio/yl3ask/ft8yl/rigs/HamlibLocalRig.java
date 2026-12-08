@@ -175,6 +175,16 @@ public final class HamlibLocalRig extends BaseRig {
     @Override public void setPTT(boolean on) {
         try {
             HardwarePttLine ptt = hardwarePtt;
+            if (!on && getControlMode() != ControlMode.CAT) {
+                // Drop RTS/DTR before touching CAT: a dead or busy session must not keep the radio keyed.
+                prepared = null;
+                if (ptt == null) throw new IOException("PTT control is unavailable");
+                ptt.setKeyed(false);
+                super.setPTT(false);
+                try { HamlibRig rig = rig(); synchronized (rig) { restoreTransmitDial(); } }
+                catch (IOException restoreError) { observer.onRunError(restoreError.getMessage()); }
+                return;
+            }
             HamlibRig rig = rig();
             synchronized (rig) {
                 if (on) {
