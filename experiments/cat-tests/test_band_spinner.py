@@ -6,18 +6,23 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "ft8yl/app/src/main/java/radio/yl3ask/ft8yl/ui/ConfigFragment.java"
-text = SOURCE.read_text()
-start = text.index("    private void setBandsSpinner() {")
-opening = text.index("{", start)
-level = 1
-end = opening + 1
-while level:
-    if text[end] == "{":
-        level += 1
-    elif text[end] == "}":
-        level -= 1
-    end += 1
-method = text[start:end]
+def method_from(source, signature):
+    text = source.read_text()
+    start = text.index(signature)
+    opening = text.index("{", start)
+    level = 1
+    end = opening + 1
+    while level:
+        if text[end] == "{":
+            level += 1
+        elif text[end] == "}":
+            level -= 1
+        end += 1
+    return text[start:end]
+
+method = method_from(SOURCE, "    private void setBandsSpinner() {")
+lookup = method_from(SOURCE.parent.parent / "database/OperationBand.java",
+                     "public static int getIndexByFreq(long freq	,boolean isFT4 , boolean autoadd)")
 
 harness = r'''
 class BandSpinnerTest {
@@ -49,7 +54,7 @@ class BandSpinnerTest {
     static class Binding { Spinner operationBandSpinner = new Spinner(); }
     static class BandsSpinnerAdapter {
         BandsSpinnerAdapter(Object context) { }
-        int getCount() { return OperationBand.values.length; }
+        int getCount() { return OperationBand.bandList.size(); }
     }
     static class ControlMode { static final int CAT=1, RTS=2, DTR=3; }
     static class MutableBand { void postValue(int i) { } }
@@ -59,13 +64,19 @@ class BandSpinnerTest {
         static int bandListIndex = 0, controlMode = ControlMode.CAT;
         static MutableBand mutableBandChange = new MutableBand();
     }
+    static class BaseRigOperation { static String getMeterFromFreq(long hz) { return ""; } }
     static class OperationBand {
-        static long[] values = {14074000, 7074000, 21074000};
-        static int getIndexByFreq(long hz, boolean ft4, boolean add) {
-            for (int i=0; i<values.length; i++) if (values[i] == hz) return i;
-            return -1;
+        static class Band {
+            long band;
+            Band(long band, String name) { this.band = band; }
         }
-        static long getBandFreq(int index) { return values[index]; }
+        static java.util.ArrayList<Band> bandList = new java.util.ArrayList<>();
+        static void load(long... values) {
+            bandList.clear();
+            for (long value : values) bandList.add(new Band(value, ""));
+        }
+        __LOOKUP__
+        static long getBandFreq(int index) { return bandList.get(index).band; }
     }
     static class Database { void getAllQSLCallsigns() { } }
     static class ViewModel {
@@ -75,12 +86,14 @@ class BandSpinnerTest {
     }
     Binding binding = new Binding();
     BandsSpinnerAdapter bandsSpinnerAdapter;
+    int displayedBandIndex = -1;
     ViewModel mainViewModel = new ViewModel();
     Object requireContext() { return this; }
     void writeConfig(String key, String value) { }
     void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
 __METHOD__
     void run() {
+        OperationBand.load(14074000, 7074000, 21074000);
         setBandsSpinner();
         check(GeneralVariables.band == 7074000 && GeneralVariables.bandListIndex == 1, "initial dial changed");
         check(mainViewModel.catWrites == 0, "opening settings sent CAT");
@@ -94,18 +107,22 @@ __METHOD__
         check(mainViewModel.catWrites == 1, "CAT frequency update echoed to radio");
         GeneralVariables.band = 7047500;
         GeneralVariables.isFT4 = true;
-        OperationBand.values = new long[]{14080000, 7047500, 21080000};
+        OperationBand.load(14080000, 7047500, 21080000);
         setBandsSpinner();
         check(GeneralVariables.band == 7047500 && mainViewModel.catWrites == 1, "mode adapter rebuild changed dial");
         GeneralVariables.band = 7035000;
         setBandsSpinner();
-        check(GeneralVariables.bandListIndex == -1 && mainViewModel.catWrites == 1, "unlisted dial changed");
+        check(GeneralVariables.band == 7035000 && GeneralVariables.bandListIndex == 3
+            && mainViewModel.catWrites == 1, "unlisted dial changed");
+        setBandsSpinner();
+        check(OperationBand.bandList.size() == 4 && mainViewModel.catWrites == 1,
+            "reopening settings duplicated the live dial frequency or sent CAT");
         binding.operationBandSpinner.setSelection(0);
         check(GeneralVariables.band == 14080000 && mainViewModel.catWrites == 2, "user could not select from unlisted dial");
     }
     public static void main(String[] args) { new BandSpinnerTest().run(); }
 }
-'''.replace("__METHOD__", method)
+'''.replace("__METHOD__", method).replace("__LOOKUP__", lookup)
 
 with tempfile.TemporaryDirectory(prefix="ft8yl-band-spinner-") as temporary:
     directory = Path(temporary)

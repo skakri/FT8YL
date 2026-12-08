@@ -1367,6 +1367,8 @@ public class MainViewModel extends AndroidViewModel {
                     }
                     if (!readOnly) {
                         rig.controller().invalidatePlans();
+                        if (owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                            ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).invalidatePreparedTransmit();
                         command.run(rig);
                         if (owner instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
                             ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) owner).setTxPolicy(txPolicy);

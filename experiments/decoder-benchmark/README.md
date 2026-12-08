@@ -26,17 +26,17 @@ adb shell /data/local/tmp/ft8yl-mfsk-eval /data/local/tmp/ft8yl-bench.pcm
 ```
 
 The Java harness loads a temporary copy of the app's current native library
-under `app_process`, independently of the running app. It reports native time
+under `app_process`, independently of the running app. It reports median native wall time, median CPU time on the calling thread,
 and the number of distinct messages for Fast, Standard and Deep. Build with a
 JDK and the Android SDK's `d8`; `ANDROID_HOME` must point to the SDK:
 
 ```sh
 mkdir -p /tmp/ft8yl-bench-classes /tmp/ft8yl-bench-dex
-javac -d /tmp/ft8yl-bench-classes experiments/decoder-benchmark/android/radio/yl3ask/ft8yl/*.java
-"$ANDROID_HOME/build-tools/36.0.0/d8" --output /tmp/ft8yl-bench-dex /tmp/ft8yl-bench-classes/radio/yl3ask/ft8yl/*.class
+javac --release 11 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d /tmp/ft8yl-bench-classes experiments/decoder-benchmark/android/com/bg7yoz/ft8cn/*.java
+"$ANDROID_HOME/build-tools/36.0.0/d8" --output /tmp/ft8yl-bench-dex /tmp/ft8yl-bench-classes/com/bg7yoz/ft8cn/*.class
 adb push /tmp/ft8yl-bench-dex/classes.dex /data/local/tmp/ft8yl-native-bench.dex
 adb push ft8yl/app/src/main/jniLibs/arm64-v8a/libft8tw.so /data/local/tmp/ft8yl-libft8tw.so
-adb shell 'CLASSPATH=/data/local/tmp/ft8yl-native-bench.dex app_process /system/bin radio.yl3ask.ft8yl.Bench /data/local/tmp/ft8yl-bench.pcm'
+adb shell 'CLASSPATH=/data/local/tmp/ft8yl-native-bench.dex app_process /system/bin com.bg7yoz.ft8cn.Bench /data/local/tmp/ft8yl-bench.pcm'
 ```
 
 The native harness accepts `ft4` after the PCM path. It uses a small test-only
@@ -46,3 +46,9 @@ synthetic `ft4-clean.pcm` at 12 kHz; to match FT8YL's current FT4 capture, take
 the first 5.9 seconds. Reference results are not infallible ground truth. Compare
 message contents, false decodes, time and signal conditions across many slots;
 the two decoders can produce different messages and use different processing.
+
+To profile decoding in the running app with Perfetto, capture the
+`radio.yl3ask.ft8yl` app trace and filter for `FT8YL FT8 decode`,
+`FT8YL FT4 decode`, or `FT8YL JS8 native decode` on `ft8yl-dsp`. The
+FT8 and FT4 slices include Java input preparation and result conversion.
+Their nested `FT8YL native decode` slice measures the bundled decoder call.

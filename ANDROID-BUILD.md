@@ -32,6 +32,14 @@ Only the `arm64-v8a` native libraries were present in that release. The native
 DSP sources are unavailable here and are not rebuilt. Android x86_64 emulators
 need ARM translation to load the libraries.
 
+FT8YL compiles its FT8/FT4 callsign cache with CMake 3.22.1 and the pinned
+NDK. It registers lookup and save callbacks through the bundled decoder's
+exported `hash_if` when the Java codec loads. Both operations are bounded
+to 550 entries. Hearing a callsign again refreshes it, and ambiguous short
+hashes resolve to the most recently heard matching callsign. After building
+the debug APK, run `sh ft8yl/app/src/testNative/run.sh` with an ARM64 Android
+device attached to exercise the packaged cache at and beyond capacity.
+
 `SseServer` and `ThirdPartyService` were recovered from the APK and adjusted to
 compile against NanoHTTPD. `PSKReporter` comes from the 2024 FT8TW history and
 has a compatibility adapter for the current call sites; its reporting behavior

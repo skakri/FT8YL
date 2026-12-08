@@ -22,6 +22,18 @@ public class RecorderTest {
   recorder.getVoiceData(1,true,data->{if(data.length!=12||data[11]!=11)throw new AssertionError("second monitor");completed[0]++;});
   float[] frame=new float[12];for(int i=0;i<frame.length;i++)frame[i]=i;recorder.doOnWaveDataReceived(frame.length,frame);
   if(completed[0]!=2||recorder.getVoiceMonitorCount()!=0)throw new AssertionError("self-removing monitors");
+  recorder.getVoiceData(3, true, 1, data -> {
+    if(data.length!=36||data[11]!=12||data[12]!=0||data[35]!=0)throw new AssertionError("checkpoint padding");
+    completed[0]++;
+  }, data -> {
+    if(data.length!=36||data[11]!=12||data[12]!=13||data[35]!=36)throw new AssertionError("full capture");
+    completed[0]++;
+  });
+  float[] slot=new float[36];for(int i=0;i<slot.length;i++)slot[i]=i+1;
+  recorder.doOnWaveDataReceived(18,slot);
+  if(completed[0]!=3)throw new AssertionError("checkpoint was not emitted before completion");
+  recorder.doOnWaveDataReceived(18,java.util.Arrays.copyOfRange(slot,18,36));
+  if(completed[0]!=4||recorder.getVoiceMonitorCount()!=0)throw new AssertionError("checkpoint repeated");
   GeneralVariables.js8call=true;float[] longFrame=new float[250000];for(int i=0;i<longFrame.length;i++)longFrame[i]=i;
   recorder.doOnWaveDataReceived(longFrame.length,longFrame);float[] last=recorder.getLatestAudioSegment(1);
   if(last.length!=12000||last[0]!=238000||last[11999]!=249999)throw new AssertionError("ring wrap");
