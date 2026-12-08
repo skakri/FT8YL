@@ -12,7 +12,6 @@ import android.location.LocationManager;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
-import com.google.android.gms.maps.model.LatLng;
 
 import java.util.List;
 

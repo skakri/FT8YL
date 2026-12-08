@@ -29,7 +29,7 @@ import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
-import com.google.android.gms.maps.model.LatLng;
+import radio.yl3ask.ft8yl.maidenhead.LatLng;
 
 import org.osmdroid.tileprovider.IRegisterReceiver;
 import org.osmdroid.tileprovider.modules.IArchiveFile;

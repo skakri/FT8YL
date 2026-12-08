@@ -20,7 +20,7 @@ import androidx.annotation.Nullable;
 
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
-import com.google.android.gms.maps.model.LatLng;
+import radio.yl3ask.ft8yl.maidenhead.LatLng;
 
 import java.util.ArrayList;
 import java.util.Set;

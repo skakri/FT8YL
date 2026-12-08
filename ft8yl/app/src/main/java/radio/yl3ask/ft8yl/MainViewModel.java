@@ -112,7 +112,7 @@ import android.os.Build;
 
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.timer.GprmcUdpReceiver;
-import com.google.android.gms.maps.model.LatLng;
+import radio.yl3ask.ft8yl.maidenhead.LatLng;
 import java.net.DatagramSocket;
 import java.util.concurrent.atomic.AtomicBoolean;
 

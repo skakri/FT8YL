@@ -21,7 +21,7 @@ import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
-import com.google.android.gms.maps.model.LatLng;
+import radio.yl3ask.ft8yl.maidenhead.LatLng;
 
 import java.text.SimpleDateFormat;
 
