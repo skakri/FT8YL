@@ -1734,6 +1734,7 @@ public class MainViewModel extends AndroidViewModel {
 	}
 	
 	public synchronized void disconnectRig() {
+        networkAudioGeneration.incrementAndGet(); // drop late audio from the old connector
         stopListening();
         confirmedNetworkSimplex = null;
         radioPanel.postValue(null);
