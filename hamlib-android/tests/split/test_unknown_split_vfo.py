@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tune and change mode on a rig that reports split on but no readable TX VFO."""
+"""HamlibRig against a fake Hamlib: unreadable split TX VFO, and input flush after a router write."""
 
 from pathlib import Path
 import subprocess
@@ -22,6 +22,7 @@ final class HamlibNative {
  static long getVfo(long h)throws IOException{return 1;} static long[] listVfos(long h)throws IOException{return new long[]{1,2};} static String vfoName(long v){return "VFO";}
  static void selectVfo(long h,long v)throws IOException{} static int splitCapabilities(long h)throws IOException{return 1;}
  static void setSplit(long h,boolean e,long v)throws IOException{} static void enableSplit(long h,long v)throws IOException{split=true;}
+ static int flushes; static void flushInput(long h){flushes++;}
  static long getSplitFrequency(long h)throws IOException{throw new IOException("unreadable");} static void setSplitFrequency(long h,long f)throws IOException{}
 }"""
 TEST = """import radio.yl3ask.ft8yl.hamlib.*; import java.io.IOException;
@@ -33,7 +34,11 @@ public class SplitUnknownTest {
   rig.setReceiveMode("PKTUSB"); check("PKTUSB".equals(rig.receiveModes()[1]),"mode change with unreadable TX VFO");
   Class<?> n=Class.forName("radio.yl3ask.ft8yl.hamlib.HamlibNative"); java.lang.reflect.Field drop=n.getDeclaredField("dropSplitOnWrite"); drop.setAccessible(true); drop.setBoolean(null,true);
   try{rig.tuneReceive(7074000);throw new AssertionError("dropped split not reported");}catch(IOException expected){check(expected.getMessage().contains("split"),expected.getMessage());}
-  System.out.println("Unknown split VFO tests passed");
+  java.lang.reflect.Field flushes=n.getDeclaredField("flushes"); flushes.setAccessible(true); drop.setBoolean(null,false);
+  rig.getFrequency(); check(flushes.getInt(null)==0,"flushed without a router write");
+  rig.discardInputBeforeNextCommand(); rig.getFrequency(); rig.getFrequency();
+  check(flushes.getInt(null)==1,"router write must flush exactly once before the next command");
+  System.out.println("HamlibRig fake tests passed");
  }
 }"""
 

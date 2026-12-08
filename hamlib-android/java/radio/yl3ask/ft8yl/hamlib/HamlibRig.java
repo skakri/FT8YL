@@ -208,8 +208,19 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
     private long checkedHandle() throws IOException {
         if (handle == 0) throw new IOException("Hamlib rig is closed");
+        if (staleInput) {
+            staleInput = false;
+            HamlibNative.flushInput(handle);
+        }
         return handle;
     }
+    private volatile boolean staleInput;
+    /**
+     * Another writer (the Digibrig router releasing PTT) used the CAT bus. Icom backends do not
+     * flush before a transaction, so its echo and ACK would be read as replies to the next
+     * command; discard pending input before that command instead.
+     */
+    public void discardInputBeforeNextCommand() { staleInput = true; }
     public synchronized void setUsbMode(boolean digital) throws IOException {
         HamlibNative.setUsbMode(checkedHandle(), digital);
     }

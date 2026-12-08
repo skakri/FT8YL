@@ -102,10 +102,19 @@ public final class HamlibCatSession implements Closeable {
             }
             @Override public void stop() throws IOException {
                 DigibrigNative.stopCatPtt(connection);
+                markRouterWrite();
             }
         });
     }
-    public void releasePtt() throws IOException { DigibrigNative.stopCatPtt(connection); }
+    public void releasePtt() throws IOException {
+        DigibrigNative.stopCatPtt(connection);
+        markRouterWrite();
+    }
+    /** The router wrote the PTT release itself; Hamlib must not read its echo as a reply. */
+    private void markRouterWrite() {
+        HamlibRig current = rig;
+        if (current != null) current.discardInputBeforeNextCommand();
+    }
 
     /** The transport owner must close the QUIC connection to unblock readSerial. */
     @Override public void close() throws IOException {
