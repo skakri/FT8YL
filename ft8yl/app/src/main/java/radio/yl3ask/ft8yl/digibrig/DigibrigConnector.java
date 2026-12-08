@@ -34,6 +34,8 @@ public final class DigibrigConnector extends BaseRigConnector {
         invalidatePreparedTransmit();
     }
     private final PreparedTransmitCache preparedCache = new PreparedTransmitCache();
+    /** A temporary TX dial whose restore failed or was cut off; retried, also by a later session, before the next preparation. */
+    private volatile RadioController.Plan unrestored;
     private final Object preparationLock = new Object();
     private final Object prestageLock = new Object();
     private final ScheduledExecutorService prestageExecutor = Executors.newSingleThreadScheduledExecutor();
@@ -301,7 +303,16 @@ public final class DigibrigConnector extends BaseRigConnector {
         }
         long start = android.os.SystemClock.elapsedRealtime();
         try {
-            RadioController.Plan plan = cat.rig().controller().prepare(receiveHz, audioHz, policy);
+            radio.yl3ask.ft8yl.hamlib.HamlibRig rig = cat.rig();
+            RadioController.Plan plan;
+            synchronized (rig) {
+                RadioController.Plan pending = unrestored;
+                if (pending != null) {
+                    rig.controller().restoreDial(pending.state, pending.txDialHz);
+                    unrestored = null;
+                }
+                plan = rig.controller().prepare(receiveHz, audioHz, policy);
+            }
             if (radio.yl3ask.ft8yl.rigs.BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))
                 throw new IOException("Transmit RF is in the WSPR segment");
             synchronized (this) {
@@ -361,7 +372,8 @@ public final class DigibrigConnector extends BaseRigConnector {
                                 || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
                             throw new IOException("Transmit slot is no longer safe; wait for the next slot");
                         long verifyStart = android.os.SystemClock.elapsedRealtime();
-                        attempt = rig.controller().begin(prepared.plan);
+                        try { attempt = rig.controller().begin(prepared.plan); }
+                        catch (IOException | RuntimeException error) { unrestored = prepared.plan; throw error; }
                         android.util.Log.i("Digibrig", "Hamlib TX verification took "
                                 + (android.os.SystemClock.elapsedRealtime() - verifyStart) + " ms");
                         long wait = TxSlotTiming.waitBeforeKey(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot,
@@ -399,11 +411,11 @@ public final class DigibrigConnector extends BaseRigConnector {
                         progress.accept((int) (100L * sentSamples / samples.length));
                     }
                     @Override public void unkey() throws IOException {
+                        boolean temporaryDial = attempt != null && prepared.plan.txDialHz != prepared.plan.state.txHz;
                         try {
                             cat.releasePtt();
                         } catch (IOException error) {
-                            if (attempt != null && prepared.plan.txDialHz != prepared.plan.state.txHz)
-                                android.util.Log.w(TAG, "Temporary transmit dial may remain set");
+                            if (temporaryDial) unrestored = prepared.plan;
                             throw error;
                         }
                         long settle = android.os.SystemClock.elapsedRealtime() + CAT_RX_SETTLE_MILLIS;
@@ -411,7 +423,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                             settlingSession = session;
                             prestageAfterMillis = settle;
                         }
-                        if (attempt != null && prepared.plan.txDialHz != prepared.plan.state.txHz) {
+                        if (temporaryDial) {
                             boolean interrupted = Thread.interrupted();
                             try {
                                 long remaining;
@@ -419,8 +431,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                                     try { Thread.sleep(remaining); }
                                     catch (InterruptedException stopped) { interrupted = true; }
                                 }
-                                if (active.get() && handle == session) attempt.close();
-                                else android.util.Log.w(TAG, "Temporary transmit dial may remain set");
+                                if (!active.get() || handle != session) unrestored = prepared.plan;
+                                else try { attempt.close(); }
+                                catch (IOException error) { unrestored = prepared.plan; throw error; }
                             } finally {
                                 if (interrupted) Thread.currentThread().interrupt();
                             }

@@ -36,6 +36,8 @@ public final class HamlibLocalRig extends BaseRig {
 
     private volatile RadioController.Policy policy = RadioController.Policy.FIXED_DIAL;
     private RadioController.Attempt transmitAttempt;
+    /** A temporary TX dial whose restore failed; retried before the next preparation. */
+    private volatile RadioController.Plan unrestored;
 
     public void setTxPolicy(RadioController.Policy value) {
         policy = value;
@@ -162,6 +164,11 @@ public final class HamlibLocalRig extends BaseRig {
         if (closed.get() || current == null) throw new IOException("Hamlib CAT session unavailable");
         HamlibRig rig = current.rig();
         synchronized (rig) {
+            RadioController.Plan pending = unrestored;
+            if (pending != null) {
+                rig.controller().restoreDial(pending.state, pending.txDialHz);
+                unrestored = null;
+            }
             RadioController.Plan plan = rig.controller().prepare(receiveHz, audioHz, policy);
             if (BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))
                 throw new IOException("Transmit RF is in the WSPR segment");
@@ -182,7 +189,12 @@ public final class HamlibLocalRig extends BaseRig {
                 ptt.setKeyed(false);
                 super.setPTT(false);
                 try { HamlibRig rig = rig(); synchronized (rig) { restoreTransmitDial(); } }
-                catch (IOException restoreError) { observer.onRunError(restoreError.getMessage()); }
+                catch (IOException restoreError) {
+                    RadioController.Attempt orphan = transmitAttempt;
+                    transmitAttempt = null;
+                    if (orphan != null) unrestored = orphan.plan();
+                    observer.onRunError(restoreError.getMessage());
+                }
                 return;
             }
             HamlibRig rig = rig();
@@ -193,15 +205,16 @@ public final class HamlibLocalRig extends BaseRig {
                     if (candidate == null || closed.get() || session != candidate.session
                             || candidate.plan.policy != policy)
                         throw new IOException("Transmit frequency has not been prepared");
-                    transmitAttempt = rig.controller().begin(candidate.plan);
+                    try { transmitAttempt = rig.controller().begin(candidate.plan); }
+                    catch (IOException | RuntimeException error) { unrestored = candidate.plan; throw error; }
                     try {
                         key(rig, ptt, true);
                         super.setPTT(true);
                     } catch (IOException | RuntimeException error) {
-                        try {
-                            key(rig, ptt, false);
-                            restoreTransmitDial();
-                        } catch (IOException releaseError) { error.addSuppressed(releaseError); }
+                        try { key(rig, ptt, false); }
+                        catch (IOException releaseError) { error.addSuppressed(releaseError); }
+                        try { restoreTransmitDial(); }
+                        catch (IOException restoreError) { error.addSuppressed(restoreError); }
                         throw error;
                     }
                 } else {
@@ -225,7 +238,9 @@ public final class HamlibLocalRig extends BaseRig {
     private void restoreTransmitDial() throws IOException {
         RadioController.Attempt attempt = transmitAttempt;
         transmitAttempt = null;
-        if (attempt != null) attempt.close();
+        if (attempt == null) return;
+        try { attempt.close(); }
+        catch (IOException error) { unrestored = attempt.plan(); throw error; }
     }
 
     @Override public void onReceiveData(byte[] data) { }

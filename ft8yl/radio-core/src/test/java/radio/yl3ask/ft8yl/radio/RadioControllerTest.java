@@ -13,8 +13,12 @@ public final class RadioControllerTest {
         State state = new State(1, 2, RX, TX, Split.ON);
         int writes;
         boolean rejectNextWrite;
+        int failReads;
 
-        @Override public State read(boolean preparing) { return state; }
+        @Override public State read(boolean preparing) throws IOException {
+            if (failReads > 0) { failReads--; throw new IOException("No CAT reply after unkey"); }
+            return state;
+        }
         @Override public void writeTx(State route, long hz) throws IOException {
             writes++;
             state = new State(route.rxVfo, route.txVfo, route.rxHz, hz, route.split);
@@ -90,6 +94,20 @@ public final class RadioControllerTest {
         }
         check(rig.state.rxVfo == 2 && rig.state.txHz == delayed.txDialHz,
                 "a changed route must not be restored using the old VFOs");
+
+        rig.state = new State(1, 2, RX, TX, Split.ON);
+        RadioController.Plan unanswered = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        RadioController.Attempt retry = radio.begin(unanswered);
+        rig.failReads = 1;
+        rejects(retry::close);
+        check(rig.state.txHz == unanswered.txDialHz, "failed restore leaves the temporary dial");
+        retry.close();
+        check(rig.state.txHz == TX, "a failed restore can be retried");
+
+        RadioController.Plan orphaned = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        radio.begin(orphaned);
+        new RadioController(rig).restoreDial(orphaned.state, orphaned.txDialHz);
+        check(rig.state.txHz == TX, "a new session restores an orphaned temporary dial");
 
         rig.state = new State(0, 0, RX, 0, Split.UNKNOWN);
         rejects(() -> radio.prepare(RX, 700, Policy.FIXED_DIAL));

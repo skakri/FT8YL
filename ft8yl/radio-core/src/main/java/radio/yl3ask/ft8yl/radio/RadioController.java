@@ -132,18 +132,31 @@ public final class RadioController {
             }
         }
 
+        public Plan plan() { return plan; }
+
+        /** Stays open if the restore fails, so it can be retried. */
         @Override public void close() throws IOException {
             synchronized (radio) {
                 if (closed) return;
+                restoreDial(plan.state, plan.txDialHz);
                 closed = true;
-                if (plan.txDialHz == plan.state.txHz) return;
-                State current = radio.read(false);
-                if (!plan.state.sameRoute(current) || current.rxHz != plan.state.rxHz) return;
-                if (current.txHz != plan.txDialHz) return;
-                radio.writeTx(plan.state, plan.state.txHz);
-                if (!plan.state.sameState(radio.read(false)))
-                    throw new IOException("Original transmit dial could not be restored");
             }
+        }
+    }
+
+    /**
+     * Put back the original TX dial if the radio still shows the temporary one on the
+     * original route. Works from any controller of the same radio, e.g. after a reconnect.
+     */
+    public void restoreDial(State original, long temporaryHz) throws IOException {
+        synchronized (radio) {
+            if (temporaryHz == original.txHz) return;
+            State current = radio.read(false);
+            if (!original.sameRoute(current) || current.rxHz != original.rxHz) return;
+            if (current.txHz != temporaryHz) return;
+            radio.writeTx(original, original.txHz);
+            if (!original.sameState(radio.read(false)))
+                throw new IOException("Original transmit dial could not be restored");
         }
     }
 
