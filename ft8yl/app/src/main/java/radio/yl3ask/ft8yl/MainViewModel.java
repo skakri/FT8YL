@@ -319,7 +319,13 @@ public class MainViewModel extends AndroidViewModel {
 
     public HamRecorder hamRecorder;//用于录音的对象
     public FT8SignalListener ft8SignalListener;//用于监听FT8信号并解码的对象
-    public FT8TransmitSignal ft8TransmitSignal;//用于发射信号用的对象
+    public FT8TransmitSignal ft8TransmitSignal; // transmit signal; null after onCleared()
+
+    /** Null-safe: the signal is cleared with the ViewModel while observers may still run. */
+    public boolean isTransmitAudioActive() {
+        FT8TransmitSignal signal = ft8TransmitSignal;
+        return signal != null && signal.isTransmitAudioActive();
+    }
     public SpectrumListener spectrumListener;//用于画频谱的对象
     public boolean markMessage = true;//是否标记消息开关
 
@@ -1195,7 +1201,7 @@ public class MainViewModel extends AndroidViewModel {
             new java.util.concurrent.atomic.AtomicLong();
 
     public void setOperatingMode(boolean phone, boolean ft4) {
-        if (ft8TransmitSignal == null || ft8TransmitSignal.isTransmitAudioActive()) return;
+        if (ft8TransmitSignal == null || isTransmitAudioActive()) return;
         boolean changed = phone != GeneralVariables.phoneMode;
         ft8TransmitSignal.setActivated(false);
         GeneralVariables.phoneMode = phone;
@@ -1347,7 +1353,7 @@ public class MainViewModel extends AndroidViewModel {
         BaseRig owner = baseRig;
         if (cleared) return;
         radioCommands.execute(() -> {
-            if (owner != baseRig || (!readOnly && ft8TransmitSignal.isTransmitAudioActive())) return;
+            if (owner != baseRig || (!readOnly && isTransmitAudioActive())) return;
             if (readOnly && command == null && dialUpdates.hasWork()) return;
             try {
                 if (owner != null && owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector
@@ -1363,7 +1369,7 @@ public class MainViewModel extends AndroidViewModel {
                     return;
                 }
                 synchronized (rig) {
-                    if (owner != baseRig || hamlib(owner) != rig || ft8TransmitSignal.isTransmitAudioActive()) return;
+                    if (owner != baseRig || hamlib(owner) != rig || isTransmitAudioActive()) return;
                     if (readOnly && command != null) {
                         command.run(rig);
                         return;
@@ -1534,7 +1540,7 @@ public class MainViewModel extends AndroidViewModel {
 
     private void applySpectrumDial(DialRequest request) throws java.io.IOException {
         RadioPanelState panel = request.panel;
-        if (panel.owner != baseRig || !panel.owner.isConnected() || ft8TransmitSignal.isTransmitAudioActive())
+        if (panel.owner != baseRig || !panel.owner.isConnected() || isTransmitAudioActive())
             throw new java.io.IOException("Radio tuning is unavailable");
         if (panel.backend == null) {
             if (request.tx || !panel.owner.tuneNetworkReceive(request.hz))
@@ -1543,7 +1549,7 @@ public class MainViewModel extends AndroidViewModel {
         }
         synchronized (panel.backend) {
             if (panel.owner != baseRig || panel.backend != hamlib(panel.owner)
-                    || ft8TransmitSignal.isTransmitAudioActive())
+                    || isTransmitAudioActive())
                 throw new java.io.IOException("Radio session changed");
             if (panel.owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector
                     && !((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) panel.owner.getConnector()).receiveCatSettled())
@@ -1610,7 +1616,7 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     public void setTxPolicy(RadioController.Policy value) {
-        if (ft8TransmitSignal.isTransmitAudioActive()) return;
+        if (isTransmitAudioActive()) return;
         queueRadioCommand(rig -> txPolicy = value, false);
     }
 
@@ -1620,7 +1626,7 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     public void requestReceiveDial(long hz) {
-        if (hz <= 0 || ft8TransmitSignal.isTransmitAudioActive()) {
+        if (hz <= 0 || isTransmitAudioActive()) {
             GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
             return;
         }
@@ -1723,7 +1729,7 @@ public class MainViewModel extends AndroidViewModel {
      * @param port    串口
      */
     public void connectCableRig(Context context, CableSerialPort.SerialPort port) {
-        if (ft8TransmitSignal != null && ft8TransmitSignal.isTransmitAudioActive()) {
+        if (isTransmitAudioActive()) {
             ToastMessage.show("Wait for transmission to end before connecting a radio");
             return;
         }
@@ -1826,7 +1832,7 @@ public class MainViewModel extends AndroidViewModel {
         }
 	}
     public void connectBluetoothRig(Context context, BluetoothDevice device) {
-        if (ft8TransmitSignal != null && ft8TransmitSignal.isTransmitAudioActive()) {
+        if (isTransmitAudioActive()) {
             ToastMessage.show("Wait for transmission to end before connecting a radio");
             return;
         }

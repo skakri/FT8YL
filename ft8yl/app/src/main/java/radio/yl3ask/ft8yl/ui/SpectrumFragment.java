@@ -246,7 +246,7 @@ public class SpectrumFragment extends Fragment {
         binding.decodeDurationTextView.setVisibility(status == 0 && mainViewModel.hasRecentDecode()
                 ? digitalVisibility : View.INVISIBLE);
         binding.showMessageSwitch.setVisibility(digitalVisibility);
-        binding.spectrumOperatingMode.setEnabled(!mainViewModel.ft8TransmitSignal.isTransmitAudioActive());
+        binding.spectrumOperatingMode.setEnabled(!mainViewModel.isTransmitAudioActive());
         binding.spectrumListen.setVisibility(mainViewModel.canListen() ? View.VISIBLE : View.GONE);
         boolean listening = Boolean.TRUE.equals(mainViewModel.listening.getValue());
         binding.spectrumListen.setText(listening ? R.string.spectrum_stop : R.string.spectrum_listen);
@@ -262,7 +262,7 @@ public class SpectrumFragment extends Fragment {
             if (connector.isRetryingConnection()) return R.string.spectrum_reconnecting;
             if (!connector.hasRecentAudio()) return R.string.spectrum_waiting;
         }
-        if (mainViewModel.ft8TransmitSignal.isTransmitAudioActive()) return 0;
+        if (mainViewModel.isTransmitAudioActive()) return 0;
         return mainViewModel.spectrumListener.hasRecentFrame() ? 0 : R.string.spectrum_waiting;
     }
 

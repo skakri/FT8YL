@@ -70,7 +70,7 @@ public final class FreqDialog extends Dialog {
     private void render(MainViewModel.RadioPanelState panel) {
         controls.removeAllViews();
         RadioController.State state = panel == null ? null : panel.radio;
-        boolean idle = !model.ft8TransmitSignal.isTransmitAudioActive();
+        boolean idle = !model.isTransmitAudioActive();
         long rx = state == null ? GeneralVariables.band : state.rxHz;
         label("RX  " + (state == null ? "" : name(state.rxVfo)) + formatDial(rx)
                 + (state == null || state.rxMode.isEmpty() ? "" : "  " + state.rxMode));

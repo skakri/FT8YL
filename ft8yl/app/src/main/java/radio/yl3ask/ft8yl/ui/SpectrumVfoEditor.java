@@ -136,7 +136,7 @@ final class SpectrumVfoEditor {
         lastState = state;
         panel.removeAllViews();
         boolean connected = snapshot != null && snapshot.hasRadio();
-        boolean idle = !model.ft8TransmitSignal.isTransmitAudioActive() && connected;
+        boolean idle = !model.isTransmitAudioActive() && connected;
         addPanelHeader();
         rxDial = addDial("RX", rx, snapshot, false, idle);
         if (split) addDivider();
@@ -222,7 +222,7 @@ final class SpectrumVfoEditor {
             waterfallDrag = null;
             MainViewModel.RadioPanelState snapshot = model.radioPanel.getValue();
             if (!shown || editing || selectedPanel == null || !sameRoute(snapshot, selectedPanel)
-                    || model.ft8TransmitSignal.isTransmitAudioActive()) return false;
+                    || model.isTransmitAudioActive()) return false;
             RadioController.State radio = snapshot.radio;
             long hz = selectedTx ? radio.txHz : radio == null ? GeneralVariables.band : radio.rxHz;
             if (hz <= 0) return false;
