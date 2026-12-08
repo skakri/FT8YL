@@ -332,7 +332,7 @@ dependencies = [
 [[package]]
 name = "digirig_bridge"
 version = "0.1.0"
-source = "git+https://github.com/skakri/digibrig.git?rev=c678a8baa0d8cb057caf1a94a75c1860d76e7d35#c678a8baa0d8cb057caf1a94a75c1860d76e7d35"
+source = "git+https://github.com/skakri/digibrig.git?rev=b960a8e69f5f933323d98abe5f78f346452c7132#b960a8e69f5f933323d98abe5f78f346452c7132"
 dependencies = [
  "anyhow",
  "bytes",
