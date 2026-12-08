@@ -46,12 +46,6 @@ public class HamRecorder {
     private volatile boolean isMicRecord=true;
     private MicRecorder micRecorder=new MicRecorder();
 	
-	// 循環錄音 (JS8)
-	private static final int CIRCULAR_SECONDS = 20;
-	private static final int CIRCULAR_SIZE = sampleRateInHz * CIRCULAR_SECONDS; // 240000
-	private final float[] circularBuffer = new float[CIRCULAR_SIZE];
-	private int circularWritePos = 0;
-	// 循環錄音 js8call
 	
 
 
@@ -79,15 +73,6 @@ public class HamRecorder {
 
 		
 		
-		// -------------循環錄音
-		// 寫入循環錄音 circular buffer
-		if(GeneralVariables.js8call){
-			LogExt.d(TAG, "寫入循環錄音...###");
-			for (int i = 0; i < bufferLen; i++) {
-				circularBuffer[circularWritePos] = buffer[i];
-				circularWritePos = (circularWritePos + 1) % CIRCULAR_SIZE;
-			}
-		}
 		
 		
 		
@@ -99,27 +84,6 @@ public class HamRecorder {
         //doDataMonitorChanged();
     }
 
-	// 讀取循環錄音
-	public synchronized float[] getLatestAudioSegment(int seconds) {
-		int segmentLen = seconds * sampleRateInHz; // 13 * 12000
-		
-		if (segmentLen > CIRCULAR_SIZE) {
-			Log.e(TAG, "要求讀取長度超過環狀錄音緩衝區大小");
-			segmentLen = CIRCULAR_SIZE; // 自動降為最大長度
-		}
-		
-		
-		
-		float[] output = new float[segmentLen];
-		int readPos = (circularWritePos - segmentLen + CIRCULAR_SIZE) % CIRCULAR_SIZE;
-
-        int first = Math.min(segmentLen, CIRCULAR_SIZE - readPos);
-        System.arraycopy(circularBuffer, readPos, output, 0, first);
-        System.arraycopy(circularBuffer, 0, output, first, segmentLen - first);
-		return output;
-	}
-	//float[] latest13s = hamRecorder.getLatestAudioSegment(13);
-	//Ft8DecodedMessage.decodeFromVoice(latest13s, ...); // 傳入你的解碼邏輯
 	
 	
 

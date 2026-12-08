@@ -7,7 +7,6 @@ import androidx.lifecycle.MutableLiveData;
 
 import radio.yl3ask.ft8yl.FT8Common;
 import radio.yl3ask.ft8yl.Ft8Message;
-import radio.yl3ask.ft8yl.Js8Message;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
@@ -15,7 +14,6 @@ import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone;
 
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
-import radio.yl3ask.ft8yl.Js8DecodedMessage;
 
 
 import java.util.ArrayList;
@@ -63,7 +61,6 @@ public class FT8SignalListener {
     private final radio.yl3ask.ft8yl.dsp.DspWorker dspWorker = new radio.yl3ask.ft8yl.dsp.DspWorker();
     // These buffers are owned exclusively by the DSP worker.
     private ByteBuffer ft8Buffer;
-    private ByteBuffer js8Buffer;
     //private HamRecorder hamRecorder;
     private final OnFt8Listen onFt8Listen;//当开始监听，解码结束后触发的事件
     //private long band;
@@ -80,12 +77,6 @@ public class FT8SignalListener {
     private final A91List a91List = new A91List();//a91列表
 
 	
-	// JS8CALL
-	private final Handler js8Handler = new Handler(Looper.getMainLooper());
-	private volatile boolean js8DecodeRunning = false;
-    private final java.util.concurrent.atomic.AtomicLong js8Generation = new java.util.concurrent.atomic.AtomicLong();
-	private Runnable js8DecodeTask;
-	// JS8CALL
 	
 
 
@@ -108,7 +99,6 @@ public class FT8SignalListener {
         if (listening || GeneralVariables.phoneMode) return;
         listening = true;
         restartTimer();
-        if (GeneralVariables.js8call) startJs8SlidingDecode();
     }
 
     /** Discard work captured for an obsolete radio session or frequency. */
@@ -122,7 +112,6 @@ public class FT8SignalListener {
         timerGeneration.incrementAndGet();
         cancelNextCapture();
         invalidateDsp();
-        if (js8DecodeRunning) stopJs8SlidingDecode();
     }
 
     /** Permanently release the listener after its owner is destroyed. */
@@ -530,42 +519,6 @@ public class FT8SignalListener {
     }
 	
 	
-	//private ArrayList<Ft8Message> runDecodejs8(float[] voiceData, long utc, boolean isDeep) {	
-	private Js8DecodedMessage runDecodejs8(float[] voiceData, long utc, boolean isDeep) {	
-        
-
-		
-		LogExt.d(TAG+"_JS8" , "runDecode JS8---------------------");
-		
-		
-		String[] output = new String[50]; // 假設最多解出 50 筆
-		
-		int bufBytes = voiceData.length * 4;
-        if (js8Buffer == null || js8Buffer.capacity() != bufBytes)
-            js8Buffer = ByteBuffer.allocateDirect(bufBytes).order(ByteOrder.nativeOrder());
-        ByteBuffer buf = js8Buffer;
-        buf.clear();
-        buf.asFloatBuffer().put(voiceData);
-
-		LogExt.i(TAG+"_JS8" , "JS8 DecodedMessage[] messages = decodeFromVoice(voiceData,output,50);"+GeneralVariables.deepDecodeMode);
-		
-		
-		//Ft8DecodedMessage[] messages=null;
-		//Ft8DecodedMessage[] messages = Js8DecodedMessage.decodeFromVoice(buf,256,GeneralVariables.deepDecodeMode,GeneralVariables.isFT4);// 113->150, decodeFromVoice
-		Js8DecodedMessage messages;
-        Trace.beginSection("FT8YL JS8 native decode");
-        try {
-            messages = Js8DecodedMessage.decodeFromVoice(buf);
-        } finally {
-            Trace.endSection();
-        }
-		LogExt.d(TAG+"_JS8" , "runDecode JS8----------------- ok----");
-		
-		return messages;
-		
-
-        
-    }
 	
 	
 	
@@ -718,46 +671,6 @@ public class FT8SignalListener {
         mainHandler.postDelayed(nextCapture, Math.max(0, captureUtc - UtcTimer.getSystemTime()));
     }
 	
-	// 解碼JS8
-	public void startJs8SlidingDecode() {
-        if (GeneralVariables.phoneMode) return;
-		if (js8DecodeRunning) return;
-		js8DecodeRunning = true;
-        final long js8Ticket = js8Generation.incrementAndGet();
-
-
-		LogExt.d(TAG+"_JS8", "startJs8SlidingDecode");
-		
-		js8DecodeTask = new Runnable() {
-			@Override
-			public void run() {
-				LogExt.d(TAG+"_JS8", "startJs8SlidingDecode-Run");
-				if (!js8DecodeRunning) return;
-
-				LogExt.d(TAG+"_JS8", "onWaveDataListener=" + onWaveDataListener==null ? "NULL" : "Not Null");
-                if (onWaveDataListener != null) {
-                    dspWorker.submit(ticket -> {
-                        if (!js8DecodeRunning || js8Generation.get() != js8Ticket || !dspWorker.isCurrent(ticket) || GeneralVariables.hamRecorder == null) return;
-                        float[] latest = GeneralVariables.hamRecorder.getLatestAudioSegment(13);
-                        if (latest == null) return;
-                        Js8DecodedMessage message = runDecodejs8(latest, System.currentTimeMillis(), false);
-                        if (js8DecodeRunning && js8Generation.get() == js8Ticket && dspWorker.isCurrent(ticket) && message != null)
-                            LogExt.d(TAG + "JS8", message.getMessageText());
-                    }, false);
-                }
-
-				js8Handler.postDelayed(this, 1000); // 每秒解一次
-			}
-		};
-
-		js8Handler.post(js8DecodeTask);
-	}
-
-	public void stopJs8SlidingDecode() {
-		js8DecodeRunning = false;
-        js8Generation.incrementAndGet();
-		js8Handler.removeCallbacks(js8DecodeTask);
-	}
 	
 	
 	

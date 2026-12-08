@@ -409,7 +409,6 @@ public class GeneralVariables {
 
     public static ArrayList<Ft8Message> transmitMessages = new ArrayList<>();//放在呼叫界面，关注的列表
 	
-	public static boolean js8call = false;//是否開始測試JS8
 	
 
     public static void setMyMaidenheadGrid(String grid) {
