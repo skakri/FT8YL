@@ -97,6 +97,8 @@ public class GridOsmMapView {
 
     public void initMap(String grid, boolean offset) {
         mapViewOtherData(gridMapView);//设置内部源
+        // Tile sources require attribution, e.g. "© OpenStreetMap contributors"; the overlay shows the active source's notice.
+        gridMapView.getOverlays().add(new org.osmdroid.views.overlay.CopyrightOverlay(context));
         gridMapView.setMultiTouchControls(true);
         gridMapView.setBuiltInZoomControls(true);//显示缩放按钮
         gridMapView.getZoomController().getDisplay().setPositions(true
