@@ -76,7 +76,7 @@ public class CallingListFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState) {
-		Log.e(TAG, "進入 onCreateView");						 
+		Log.d(TAG, "onCreateView");						 
         // Inflate the layout for this fragment
         //mainViewModel = MainViewModel.getInstance(this);
 		//mainViewModel = MainViewModel.getInstance();

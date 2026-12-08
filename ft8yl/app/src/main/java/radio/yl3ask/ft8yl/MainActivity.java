@@ -268,16 +268,16 @@ public class MainActivity extends AppCompatActivity {
         permissionManager.checkAndRequestPermissions(new PermissionManager.PermissionCallback() {
             @Override
 				public void onPermissionGranted() {
-					LogExt.e("BOOT", "onPermissionGranted()");
+					LogExt.d("BOOT", "onPermissionGranted()");
 					audioPermissionGranted = true;
 					
 					
 					if (mainProgramStarted) {
-						LogExt.e("BOOT", "startMainProgram already started, skip");
+						LogExt.i("BOOT", "startMainProgram already started, skip");
 						return;
 					}
 					mainProgramStarted = true;
-					LogExt.e("BOOT", "onPermissionGranted()");
+					LogExt.d("BOOT", "onPermissionGranted()");
 					
 					// ⭐ 通知 ViewModel「錄音權限已就緒」
 					//if (mainViewModel != null) {
@@ -510,35 +510,35 @@ public class MainActivity extends AppCompatActivity {
 		
 	private void startMainProgram() {
 		
-		LogExt.e("BOOT", ">>> startMainProgram() ENTER <<<");
+		LogExt.d("BOOT", ">>> startMainProgram() ENTER <<<");
 		
-		LogExt.e("BOOT", "2) initRuntimeEnvironment");
+		LogExt.d("BOOT", "2) initRuntimeEnvironment");
 		initRuntimeEnvironment(); 	// 初始化 App 作為「一個 Process」的執行環境
 		
-		LogExt.e("BOOT", "3) initSystemServices");
+		LogExt.d("BOOT", "3) initSystemServices");
 		initSystemServices(); 		// 初始化與 Android System Service 相關的元件。
 		
-		LogExt.e("BOOT", "4) initViewModelAndCore");
+		LogExt.d("BOOT", "4) initViewModelAndCore");
 		initViewModelAndCore();   	// 建立並初始化 App 的核心邏輯層 ← mainViewModel 在這裡建立
 		
-		LogExt.e("BOOT", "5) initUiObservers");
+		LogExt.d("BOOT", "5) initUiObservers");
 		initUiObservers(); //將「資料狀態」繫結到「畫面反應」
 		
-		LogExt.e("BOOT", "6) initDataLoading");
+		LogExt.d("BOOT", "6) initDataLoading");
 		initDataLoading();     // 原 InitData()
 		
-		LogExt.e("BOOT", "7) initUiBehaviors");
+		LogExt.d("BOOT", "7) initUiBehaviors");
 		initUiBehaviors();     // FloatView / Animation / Insets (殘留)
 		
-		LogExt.e("BOOT", "8) initTimeSync");
+		LogExt.d("BOOT", "8) initTimeSync");
 		initTimeSync();        // GPS / NTP
 
 
-		LogExt.e("BOOT", "9) initUiInsetsForContent");
+		LogExt.d("BOOT", "9) initUiInsetsForContent");
 		initUiInsetsForContent();
 		
 		
-		LogExt.e("BOOT", ">>> startMainProgram() DONE <<<");
+		LogExt.d("BOOT", ">>> startMainProgram() DONE <<<");
         androidx.core.content.ContextCompat.startForegroundService(this,
                 new android.content.Intent(this, FT8ForegroundService.class));
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -1001,7 +1001,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		if (audioPermissionGranted) {
-			LogExt.e("BOOT", "deliver audioPermissionGranted to ViewModel");
+			LogExt.d("BOOT", "deliver audioPermissionGranted to ViewModel");
 			mainViewModel.onAudioPermissionGranted();
 		}
 		
@@ -1038,11 +1038,11 @@ public class MainActivity extends AppCompatActivity {
 		    // ✅ 防護：核心物件還沒準備好就不要動 timer
 			if (mainViewModel == null) return;
 			if (mainViewModel.ft8SignalListener == null) {
-				LogExt.e("BOOT", "ft8SignalListener is null, skip restartTimer");
+				LogExt.i("BOOT", "ft8SignalListener is null, skip restartTimer");
 				return;
 			}
 			if (mainViewModel.ft8TransmitSignal == null) {
-				LogExt.e("BOOT", "ft8TransmitSignal is null, skip restartTimer");
+				LogExt.i("BOOT", "ft8TransmitSignal is null, skip restartTimer");
 				return;
 			}
 		   
@@ -1093,7 +1093,7 @@ public class MainActivity extends AppCompatActivity {
 		/*
 		//观察发射内容的变化
 		if (mainViewModel.ft8TransmitSignal == null) {
-			LogExt.e("BOOT", "ft8TransmitSignal is null in initUiObservers(), skip transmit observers");
+			LogExt.i("BOOT", "ft8TransmitSignal is null in initUiObservers(), skip transmit observers");
 		} else {
 			mainViewModel.ft8TransmitSignal.mutableTransmittingMessage.observe(this,
 					new Observer<String>() {
@@ -1287,11 +1287,11 @@ public class MainActivity extends AppCompatActivity {
                 });
             } catch (IOException e) {
                 mainViewModel.mutableImportShareRunning.postValue(false);
-                Log.e(TAG,String.format("错误：%s",e.getMessage()));
+                Log.e(TAG, "Shared file import failed: " + e.getMessage());
                 ToastMessage.show(e.getMessage());
             }
         } else {
-            Log.e(TAG, "读文件类型时，文件没有找到。");
+            Log.w(TAG, "Shared file not found while reading its type");
         }
     }
 	
@@ -1353,7 +1353,7 @@ public class MainActivity extends AppCompatActivity {
 
 
 				if (mainViewModel.ft8TransmitSignal == null) {
-					LogExt.e("BOOT", "ft8TransmitSignal is null, skip setTimer_sec");
+					LogExt.i("BOOT", "ft8TransmitSignal is null, skip setTimer_sec");
 					return;
 				}
                 mainViewModel.ft8TransmitSignal.setTimer_sec(GeneralVariables.transmitDelay);
@@ -1835,7 +1835,7 @@ public class MainActivity extends AppCompatActivity {
 		if (binding != null) ToastMessage.attach(binding.getRoot(), binding.navView);
 		
 		if (audioPermissionGranted && !mainProgramStarted) {
-			LogExt.e("BOOT", "onResume() → startMainProgram()");
+			LogExt.d("BOOT", "onResume() → startMainProgram()");
 			mainProgramStarted = true;
 			startMainProgram();
 		}
@@ -2028,14 +2028,14 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 
-		LogExt.e("UI", "✅ Transmit UI observers bound");
+		LogExt.d("UI", "Transmit UI observers bound");
 	}
 	
 	
 	private void observeCoreInitialized() {
 		mainViewModel.coreInitialized.observe(this, ready -> {
 			if (Boolean.TRUE.equals(ready)) {
-				Log.e("BOOT", "coreInitialized observed → bind FT8 observers again");
+				LogExt.d("BOOT", "coreInitialized observed → bind FT8 observers again");
 				bindFt8SignalObservers(); // ⭐補綁一次
 				bindTransmitUiObservers();
 				

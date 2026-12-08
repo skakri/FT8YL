@@ -79,11 +79,11 @@ public class GprmcUdpReceiver {
                 callback.onFailed("Timeout: 未收到有效 GPRMC/GNRMC");
 
             } catch (SocketException e) {
-                // socket 被外部 close() 中斷（正常取消，不視為錯誤）
-                Log.d(TAG, "Socket 關閉（正常取消）: " + e.getMessage());
+                // close() from outside interrupts the socket: a normal cancel, not an error
+                Log.d(TAG, "Socket closed (cancelled): " + e.getMessage());
                 callback.onFailed("Cancelled");
             } catch (Exception e) {
-                Log.e(TAG, "接收錯誤: " + e.getMessage());
+                Log.w(TAG, "GPRMC receive failed: " + e.getMessage());
                 callback.onFailed(e.getMessage());
             } finally {
                 if (!finalSocket.isClosed()) finalSocket.close();

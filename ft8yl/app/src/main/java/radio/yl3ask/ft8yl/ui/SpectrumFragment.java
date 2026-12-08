@@ -70,12 +70,12 @@ public class SpectrumFragment extends Fragment {
 
 
 	private void initSpectrum() {
-		Log.e("SpectrumFragment", "🔥 initSpectrum()");
+		Log.d("SpectrumFragment", "initSpectrum()");
 		
 		if (binding == null || mainViewModel == null) return;
 		
 		SpectrumListener listener = mainViewModel.spectrumListener;
-		Log.e("SpectrumFragment",
+		Log.d("SpectrumFragment",
 			"listener=" + listener +
 			", buffer=" + (listener != null ? listener.spectra : null));
 		

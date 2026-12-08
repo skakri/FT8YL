@@ -523,13 +523,13 @@ public class MainViewModel extends AndroidViewModel {
         //databaseOpr = DatabaseOpr.getInstance(GeneralVariables.getMainContext()
         //        , "data.db");
 		
-		LogExt.e("BOOT", ">>> initAll() ENTER");
+		LogExt.d("BOOT", ">>> initAll() ENTER");
 		//UiUtcClockTimer.start();
 		
 		if (UiUtcClockTimer != null) {
 			UiUtcClockTimer.start();
 		} else {
-			LogExt.e("BOOT", "❌ utcTimer is null, skip start()");
+			LogExt.i("BOOT", "❌ utcTimer is null, skip start()");
 		}
 		
 		
@@ -1046,7 +1046,7 @@ public class MainViewModel extends AndroidViewModel {
         }
 
 		coreInitialized.postValue(true);
-		LogExt.e("BOOT", "coreInitialized = true");
+		LogExt.d("BOOT", "coreInitialized = true");
 		
     }
 	
@@ -2578,7 +2578,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	public void notifyConfigLoaded() {
 		LogExt.d("MainViewModel", "notifyConfigLoaded()");
-		LogExt.e("BOOT", "notifyConfigLoaded() CALLED");
+		LogExt.d("BOOT", "notifyConfigLoaded() CALLED");
 		
 		
 		
@@ -2586,7 +2586,7 @@ public class MainViewModel extends AndroidViewModel {
 		
 		
 		/*if (!Boolean.TRUE.equals(coreInitialized.getValue())) {
-			Log.e("BOOT", "core not ready, delay notifyConfigLoaded");
+			LogExt.i("BOOT", "core not ready, delay notifyConfigLoaded");
 			return;
 		}*/
 		

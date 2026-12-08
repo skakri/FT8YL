@@ -91,7 +91,7 @@ public class SpectrumView extends ConstraintLayout {
 
     @SuppressLint("ClickableViewAccessibility")
     public void run(MainViewModel mainViewModel , Fragment fragment,SpectrumRenderOptions options){
-		Log.e("SPECTRUM_FLOW", "SpectrumView.run() CALLED"); // 
+		Log.d("SPECTRUM_FLOW", "SpectrumView.run() called");
 		this.viewModel = mainViewModel;
 		
 		LifecycleOwner owner = ViewTreeLifecycleOwner.get(this);
@@ -115,7 +115,7 @@ public class SpectrumView extends ConstraintLayout {
         //this.mainViewModel = MainViewModel.getInstance(null);
 		//this.mainViewModel = MainViewModel.getInstance();
 		
-		Log.e(TAG, "run() 開始");
+		Log.d(TAG, "run() started");
 		
 		// ===== 防止 MainViewModel / SpectrumListener 尚未初始化就 crash =====
 		if (mainViewModel == null) {
@@ -198,7 +198,7 @@ public class SpectrumView extends ConstraintLayout {
 			
 
 			
-			Log.e("SpectrumView", "-----------drawSpectrum--------------");
+			Log.d("SpectrumView", "drawSpectrum");
 		} else {
 			Log.e("SpectrumView", "Fragment is null!!!");
 		}

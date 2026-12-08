@@ -106,15 +106,14 @@ public class SseServer extends NanoHTTPD {
     public SseServer(int port) {
         super(port);
         sseRunning = true;
-        Log.e(TAG, "SSE SseServer Start..");
-        Log.e(TAG, "SSE SseServer Start..in port " + port);
+                Log.i(TAG, "SSE server starting on port " + port);
         String version = NanoHTTPD.class.getPackage().getImplementationVersion();
-        Log.e(TAG, "SSE NanoHTTPD loaded from: " + version + "");
+        Log.d(TAG, "NanoHTTPD version: " + version);
         try {
             start(DEFAULT_PORT, true);
             addMonitorMessage(TAG, "I", "SSE Start...");
         } catch (IOException e) {
-            Log.e(TAG, "SSE SseServer Fail!!!" + e.getMessage());
+            Log.e(TAG, "SSE server failed to start: " + e.getMessage());
         }
     }
 

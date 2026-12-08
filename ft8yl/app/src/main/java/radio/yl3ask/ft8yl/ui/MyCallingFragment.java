@@ -264,7 +264,7 @@ public class MyCallingFragment extends Fragment {
 	{
         //mainViewModel = MainViewModel.getInstance(this);
 		//mainViewModel = MainViewModel.getInstance();
-		Log.e(TAG, "進入 onCreateView");	
+		Log.d(TAG, "onCreateView");	
 		
 		
 		
