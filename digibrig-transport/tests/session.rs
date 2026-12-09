@@ -57,7 +57,6 @@ async fn transfers_cat_and_audio_with_a_pinned_local_server() {
     });
     let mut client = Session::connect(address, cert, token).await.unwrap();
     assert!(!client.control_send.supports_cat_ptt());
-    assert!(client.control_send.start_cat_ptt(&[1], &[2]).await.is_err());
     client
         .control_send
         .send(&Control::Serial {
@@ -107,7 +106,7 @@ async fn rejects_untrusted_server_before_authentication() {
 }
 
 #[tokio::test]
-async fn watchdog_capability_is_required_for_cat_ptt_messages() {
+async fn teardown_messages_reach_the_router_in_order() {
     let generated = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
     let cert = generated.cert.der().clone();
     let key = PrivatePkcs8KeyDer::from(generated.signing_key.serialize_der());
@@ -135,25 +134,26 @@ async fn watchdog_capability_is_required_for_cat_ptt_messages() {
         .await
         .unwrap();
         for expected in [
-            Control::CatPttStart {
-                on: vec![1, 2],
-                off: vec![3, 4],
+            Control::TeardownRegister {
+                steps: vec![vec![3, 4], vec![5]],
             },
-            Control::CatPttKeepalive,
-            Control::CatPttStop,
+            Control::TeardownArm,
+            Control::TeardownKeepalive,
+            Control::TeardownRun,
         ] {
             assert_eq!(protocol::read_control(&mut recv).await.unwrap(), expected);
         }
     });
     let mut client = Session::connect(address, cert, token).await.unwrap();
-    assert!(client.control_send.supports_cat_ptt());
-    assert!(client.control_send.start_cat_ptt(&[], &[1]).await.is_err());
+    assert!(client.control_send.supports_teardown());
+    assert!(client.control_send.register_teardown(&[]).await.is_err());
     client
         .control_send
-        .start_cat_ptt(&[1, 2], &[3, 4])
+        .register_teardown(&[vec![3, 4], vec![5]])
         .await
         .unwrap();
-    client.control_send.refresh_cat_ptt().await.unwrap();
-    client.control_send.stop_cat_ptt().await.unwrap();
+    client.control_send.arm_teardown().await.unwrap();
+    client.control_send.refresh_teardown().await.unwrap();
+    client.control_send.run_teardown().await.unwrap();
     server_task.await.unwrap();
 }

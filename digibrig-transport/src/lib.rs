@@ -94,7 +94,6 @@ pub struct AudioReceiver(quinn::Connection);
 #[derive(Debug, PartialEq, Eq)]
 pub enum ControlEvent {
     Message(Control),
-    CatPttState { keyed: bool },
     TeardownState { armed: bool },
 }
 
@@ -102,7 +101,6 @@ impl ControlReceiver {
     /// Do not cancel part-way through a frame; use a dedicated reader task.
     pub async fn read_event(&mut self) -> Result<ControlEvent> {
         match protocol::read_control(&mut self.0).await? {
-            Control::CatPttState { keyed } => Ok(ControlEvent::CatPttState { keyed }),
             Control::TeardownState { armed } => Ok(ControlEvent::TeardownState { armed }),
             message => Ok(ControlEvent::Message(message)),
         }
@@ -132,40 +130,6 @@ impl ControlSender {
     /// CAT PTT must never be attempted against a router that lacks the watchdog.
     pub fn supports_cat_ptt(&self) -> bool {
         self.cat_ptt_watchdog
-    }
-
-    pub async fn start_cat_ptt(&mut self, on: &[u8], off: &[u8]) -> Result<()> {
-        if !self.cat_ptt_watchdog {
-            bail!("router does not support the CAT PTT watchdog");
-        }
-        if on.is_empty() || on.len() > 256 || off.is_empty() || off.len() > 256 {
-            bail!("invalid CAT PTT command length");
-        }
-        protocol::write_control(
-            &mut self.stream,
-            &Control::CatPttStart {
-                on: on.to_vec(),
-                off: off.to_vec(),
-            },
-        )
-        .await?;
-        Ok(())
-    }
-
-    pub async fn refresh_cat_ptt(&mut self) -> Result<()> {
-        if !self.cat_ptt_watchdog {
-            bail!("router does not support the CAT PTT watchdog");
-        }
-        protocol::write_control(&mut self.stream, &Control::CatPttKeepalive).await?;
-        Ok(())
-    }
-
-    pub async fn stop_cat_ptt(&mut self) -> Result<()> {
-        if !self.cat_ptt_watchdog {
-            bail!("router does not support the CAT PTT watchdog");
-        }
-        protocol::write_control(&mut self.stream, &Control::CatPttStop).await?;
-        Ok(())
     }
 
     pub fn supports_teardown(&self) -> bool {
