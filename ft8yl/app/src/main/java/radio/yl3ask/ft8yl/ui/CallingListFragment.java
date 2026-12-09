@@ -496,17 +496,8 @@ public class CallingListFragment extends Fragment {
                 GeneralVariables.resetLaunchSupervision();//复位自动监管
                 navigateToMyCallFragment();//跳转到发射界面
                 break;
-            case 5://to 的QRZ
-                CallingListActions.showQrzFragment(this, ft8Message.getCallsignTo());
-                break;
-            case 6://from 的QRZ
-                CallingListActions.showQrzFragment(this, ft8Message.getCallsignFrom());
-                break;
-            case 7://查to的日志
-                CallingListActions.navigateToLogFragment(this, mainViewModel, ft8Message.getCallsignTo());
-                break;
-            case 8://查from的日志
-                CallingListActions.navigateToLogFragment(this, mainViewModel, ft8Message.getCallsignFrom());
+            default:
+                CallingListActions.onLookupItemSelected(this, mainViewModel, item.getItemId(), ft8Message);
                 break;
 
         }

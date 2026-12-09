@@ -23,8 +23,29 @@ import radio.yl3ask.ft8yl.R;
 final class CallingListActions {
     private CallingListActions() {}
 
+    /**
+     * Handle the QRZ (5, 6) and log (7, 8) lookup items of the calling list context menu,
+     * for the message's target (to) and sender (from). Other item ids are ignored.
+     */
+    static void onLookupItemSelected(Fragment fragment, MainViewModel mainViewModel, int itemId, Ft8Message message) {
+        switch (itemId) {
+            case 5:
+                showQrzFragment(fragment, message.getCallsignTo());
+                break;
+            case 6:
+                showQrzFragment(fragment, message.getCallsignFrom());
+                break;
+            case 7:
+                navigateToLogFragment(fragment, mainViewModel, message.getCallsignTo());
+                break;
+            case 8:
+                navigateToLogFragment(fragment, mainViewModel, message.getCallsignFrom());
+                break;
+        }
+    }
+
     /** Open the QRZ lookup screen for a callsign. */
-    static void showQrzFragment(Fragment fragment, String callsign) {
+    private static void showQrzFragment(Fragment fragment, String callsign) {
         NavHostFragment navHostFragment = (NavHostFragment) fragment.requireActivity().getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
         assert navHostFragment != null;
         Bundle bundle = new Bundle();
@@ -33,7 +54,7 @@ final class CallingListActions {
     }
 
     /** Open the log tab filtered by a callsign. */
-    static void navigateToLogFragment(Fragment fragment, MainViewModel mainViewModel, String callsign) {
+    private static void navigateToLogFragment(Fragment fragment, MainViewModel mainViewModel, String callsign) {
         mainViewModel.queryKey = callsign;
         ((MainActivity) fragment.requireActivity()).openTab(R.id.menu_nav_history);
     }

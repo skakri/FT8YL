@@ -178,17 +178,8 @@ public class MyCallingFragment extends Fragment {
                 mainViewModel.ft8TransmitSignal.transmitNow();
                 break;
 
-            case 5://to 的QRZ
-                CallingListActions.showQrzFragment(this, ft8Message.getCallsignTo());
-                break;
-            case 6://from 的QRZ
-                CallingListActions.showQrzFragment(this, ft8Message.getCallsignFrom());
-                break;
-            case 7://查to的日志
-                CallingListActions.navigateToLogFragment(this, mainViewModel, ft8Message.getCallsignTo());
-                break;
-            case 8://查from的日志
-                CallingListActions.navigateToLogFragment(this, mainViewModel, ft8Message.getCallsignFrom());
+            default:
+                CallingListActions.onLookupItemSelected(this, mainViewModel, item.getItemId(), ft8Message);
                 break;
 
 
