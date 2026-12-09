@@ -762,7 +762,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 						View targetView = callListCardView;
 
-						Ft8Message ft8Message = ft8MessageArrayList.get(position);
 
 						// ✅ 確保視覺焦點
 						callListCardView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
