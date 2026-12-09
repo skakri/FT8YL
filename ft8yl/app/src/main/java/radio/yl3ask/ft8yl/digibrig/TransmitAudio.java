@@ -12,10 +12,10 @@ public final class TransmitAudio {
     // A stall this long means the phone froze.
     private static final long MAX_LATENESS_NANOS = 1_000_000_000L;
     // Android throttles a backgrounded app now and then. A stall the router's buffer can absorb is
-    // caught up by sending the late frames at once, keeping the waveform continuous. A longer one
-    // would overflow it (160 ms) and force resyncs, so its frames are skipped instead: the router
-    // runs dry, then resumes on time.
-    private static final long MAX_CATCH_UP_NANOS = 100_000_000L;
+    // caught up by sending the late frames at once, keeping the waveform continuous. The router
+    // holds only 30-40 ms, so a longer stall drains it and a catch-up would only shift the rest
+    // late; its frames are skipped instead and the router resumes on time.
+    private static final long MAX_CATCH_UP_NANOS = 30_000_000L;
 
     public interface Sink {
         boolean hasWatchdog() throws IOException;

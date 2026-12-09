@@ -73,7 +73,7 @@ public class TransmitAudioTest {
         TransmitAudio.Clock stallClock = new TransmitAudio.Clock() {
             long time; int waits;
             public long now() { return time; }
-            public void await(long deadline) { time = Math.max(time, deadline) + (++waits == 3 ? 35_000_000L : 0); }
+            public void await(long deadline) { time = Math.max(time, deadline) + (++waits == 3 ? 25_000_000L : 0); }
         };
         TransmitAudio.send(longer, 1, 0, stalled, stallClock);
         if (stalled.frames.size() != 10) throw new AssertionError("stall dropped " + (10 - stalled.frames.size()) + " frames");
