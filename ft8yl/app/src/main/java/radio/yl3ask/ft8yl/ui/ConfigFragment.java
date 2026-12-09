@@ -2510,6 +2510,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                         new Handler(Looper.getMainLooper()).post(new Runnable() {
                             @Override
                             public void run() {
+                                if (binding == null || !isAdded()) return; // Settings may be closed by now
                                 if (result) {
                                     binding.testQrzButton.setText(getResources().getString(R.string.pass));
                                 } else {
@@ -2519,6 +2520,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                                 new Handler().postDelayed(new Runnable() {
                                     @Override
                                     public void run() {
+                                        if (binding == null || !isAdded()) return; // Settings may be closed by now
                                         binding.testQrzButton.setEnabled(true);
                                         binding.testQrzButton.setText(getResources().getString(R.string.test));
                                     }
@@ -2567,6 +2569,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                         new Handler(Looper.getMainLooper()).post(new Runnable() {
                             @Override
                             public void run() {
+                                if (binding == null || !isAdded()) return; // Settings may be closed by now
                                 if (result) {
                                     binding.UploadQrzButton.setText(getResources().getString(R.string.qrz_uploaded)); //上傳結束
                                 } else {
@@ -2576,6 +2579,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                                 new Handler().postDelayed(new Runnable() {
                                     @Override
                                     public void run() {
+                                        if (binding == null || !isAdded()) return; // Settings may be closed by now
                                         binding.UploadQrzButton.setEnabled(true);
                                         binding.UploadQrzButton.setText(getResources().getString(R.string.qrz_upload)); //上傳本日QSO(X)
                                     }
