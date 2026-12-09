@@ -340,8 +340,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		holder.itemView.setTag(position);
 		
         holder.ft8Message = getMessageByPosition(position);
-        // Fade the card, never itemView: RecyclerView's item animator owns itemView's animations.
-        cardView.animate().cancel();
         cardView.setStrokeWidth(0);
         holder.showMode = showMode; // decode list or followed-messages list
 
@@ -606,9 +604,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.otherBandIsQso = GeneralVariables.checkQSLCallsign_OtherBand(holder.ft8Message.getCallsignFrom());
     }
 
-    private static final float SENT_ALPHA = 0.6f;
-
-    /** Style our own transmission: not tappable, outlined in the accent colour while on air, dimmed once sent. */
+    /** Style our own transmission: not tappable, outlined in the accent colour while on air, amber once sent. */
     private void bindTransmitRow(CallingListItemHolder holder) {
         Context rowContext = holder.itemView.getContext();
         int accent = rowContext.getColor(R.color.ui_accent);
@@ -627,13 +623,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.callingListDistTextView.setText(sent ? "Sent" : "Transmitting…");
         if (holder.slotHeader.getVisibility() == View.VISIBLE)
             holder.slotHeader.setText(holder.slotHeader.getText() + ", TX");
-        if (sent) { // dim from full to SENT_ALPHA over the fade time, then stay
-            long elapsed = android.os.SystemClock.elapsedRealtime() - row.transmitDoneAt;
-            long remaining = Math.max(0, MainViewModel.TRANSMIT_ROW_FADE_MS - elapsed);
-            float progress = 1f - remaining / (float) MainViewModel.TRANSMIT_ROW_FADE_MS;
-            holder.callListCardView.setAlpha(1f - (1f - SENT_ALPHA) * progress);
-            holder.callListCardView.animate().alpha(SENT_ALPHA).setDuration(remaining);
-        }
     }
 
     @Override

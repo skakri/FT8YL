@@ -252,10 +252,9 @@ public class MainViewModel extends AndroidViewModel {
 
     /**
      * Our transmission while on air, shown as the last row of the Decode and Calling lists.
-     * When it ends it moves into both lists as a dimmed "Sent" row. Null when not transmitting.
+     * When it ends it moves into both lists as a "Sent" row. Null when not transmitting.
      */
     public final MutableLiveData<Ft8Message> transmitRow = new MutableLiveData<>();
-    public static final long TRANSMIT_ROW_FADE_MS = 1500;
     private final androidx.lifecycle.Observer<Boolean> transmittingObserver = on -> {
         if (Boolean.TRUE.equals(on)) showTransmitRow(); else finishTransmitRow();
     };
