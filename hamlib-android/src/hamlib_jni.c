@@ -417,7 +417,6 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setUsbMode(
     int rc = ft8yl_set_usb_mode(get_rig(handle), mode, &stage);
     if (rc != RIG_OK) fail(env, stage, rc);
 }
-/* Drop CAT input the app did not request, e.g. the echo and ACK of a PTT release the router sent itself. */
 /* Exported by libhamlib but declared only in its private cache.h. */
 extern void rig_set_cache_ptt(RIG *rig, ptt_t ptt);
 
@@ -433,6 +432,7 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_pttReleasedEx
     if (rig) rig_set_cache_ptt(rig, RIG_PTT_OFF);
 }
 
+/* Drop CAT input the app did not request, e.g. the echo and ACK of a PTT release the router sent itself. */
 JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_flushInput(
         JNIEnv *env, jclass cls, jlong handle) {
     (void)env;
