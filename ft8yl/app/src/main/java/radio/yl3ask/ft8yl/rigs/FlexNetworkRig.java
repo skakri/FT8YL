@@ -52,7 +52,9 @@ public class FlexNetworkRig extends BaseRig {
 
     @Override
     public void setPTT(boolean on) {
+        if (getConnector() == null) throw new IllegalStateException("Flex radio is not connected");
         getConnector().setPttOn(on);
+        super.setPTT(on);
 
     }
 

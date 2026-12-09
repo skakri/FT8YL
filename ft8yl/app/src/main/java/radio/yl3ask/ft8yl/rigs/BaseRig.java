@@ -257,7 +257,11 @@ public abstract class BaseRig {
         return false;
     }
 
+    /** Rigs without their own teardown are unkeyed here, before the connector closes. */
     public void onDisconnecting() {
+        if (!isPttOn()) return;
+        try { setPTT(false); }
+        catch (RuntimeException error) { LogExt.e(TAG, "Could not release PTT on disconnect: " + error.getMessage()); }
     }
 	
 	/* 2025/1/1 BV6LC */

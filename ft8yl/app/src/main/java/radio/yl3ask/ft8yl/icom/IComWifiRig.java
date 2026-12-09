@@ -97,6 +97,10 @@ public class IComWifiRig extends WifiRig{
      */
     @Override
     public void close(){
+        // Also reached from a UDP send error mid-transmit; unkey while the sockets are still open.
+        if (opened && isPttOn) {
+            try { setPttOn(false); } catch (RuntimeException ignored) { }
+        }
         opened=false;
         controlUdp.closeAll();
         closeAudio();
