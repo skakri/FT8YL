@@ -121,20 +121,28 @@ public final class DigibrigConnector extends BaseRigConnector {
                 final long session = opened;
                 HamlibCatSession cat = new HamlibCatSession(session, error -> failSession(session, error));
                 synchronized (this) {
-                    if (!active.get() || handle != session) { cat.close(); continue; }
+                    if (!active.get() || handle != session) {
+                        cat.close();
+                        throw new IOException("Digibrig session ended during setup");
+                    }
                     hamlibCat = cat;
                 }
                 cat.open(modelId, civAddress);
                 if (active.get() && onAuthenticated != null) onAuthenticated.run();
                 synchronized (this) {
-                    if (!active.get() || handle != session) continue;
+                    // Fall through to the retry wait: an immediate reconnect would reopen the serial
+                    // port, and with it pulse the G90's PTT line, about once a second.
+                    if (!active.get() || handle != session)
+                        throw new IOException("Digibrig session ended during setup");
                     ReceiveStream stream = new ReceiveStream(session);
                     receiveStream = stream;
                     startReader("digibrig-audio", () -> readAudio(stream));
                     android.util.Log.i(TAG, "Authenticated Digibrig session established");
                     getOnConnectorStateChanged().onConnected();
-                    retryMillis = 1000;
+                    long establishedAt = android.os.SystemClock.elapsedRealtime();
                     while (active.get() && handle == session) wait();
+                    // Only a session that lasted resets the backoff, not one the router drops at once.
+                    if (android.os.SystemClock.elapsedRealtime() - establishedAt >= 30_000) retryMillis = 1000;
                 }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
