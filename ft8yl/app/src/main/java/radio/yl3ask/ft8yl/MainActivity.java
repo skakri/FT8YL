@@ -1200,7 +1200,8 @@ public class MainActivity extends AppCompatActivity {
         Uri uri = (Uri) intent.getData();
 
         if (uri != null ) { 
-			if (uri ==lastUri){
+			// equals, not ==: a recreated activity (rotation) may hold a new Uri for the same file.
+			if (uri.equals(lastUri)){
 				Log.e(TAG,"!!!! 已導入。。。");
 				return;
 			} 
@@ -1252,8 +1253,6 @@ public class MainActivity extends AppCompatActivity {
                 Log.e(TAG, "Shared file import failed: " + e.getMessage());
                 ToastMessage.show(e.getMessage());
             }
-        } else {
-            Log.w(TAG, "Shared file not found while reading its type");
         }
     }
 	
