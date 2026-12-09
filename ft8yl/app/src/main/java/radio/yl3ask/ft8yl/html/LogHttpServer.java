@@ -78,6 +78,24 @@ public class LogHttpServer extends NanoHTTPD {
 
     }
 
+    private static final java.util.Set<String> CHANGES_DATA = new java.util.HashSet<>(Arrays.asList(
+            "ADDFOLLOW", "DELFOLLOW", "DELQSL", "DELQSLCALLSIGN", "IMPORTLOGDATA", "CANCELTASK"));
+
+    /**
+     * Any web page the phone opens can make it fetch http://127.0.0.1:7050/DELQSL/...; only accept
+     * changes linked or posted from this server's own pages. A missing Referer is refused too.
+     */
+    private static boolean fromOwnPage(IHTTPSession session) {
+        String referer = session.getHeaders().get("referer");
+        String host = session.getHeaders().get("host");
+        if (referer == null || host == null) return false;
+        try {
+            return host.equalsIgnoreCase(new java.net.URI(referer).getRawAuthority());
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+    }
+
     @Override
     public Response serve(IHTTPSession session) {
 		
@@ -100,6 +118,10 @@ public class LogHttpServer extends NanoHTTPD {
 
         if (uriList.length >= 2) {
             uri = uriList[1];
+        }
+        if (CHANGES_DATA.contains(uri.toUpperCase(java.util.Locale.ROOT)) && !fromOwnPage(session)) {
+            return Response.newFixedLengthResponse(Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT,
+                    "Open this from the log server's own pages.");
         }
 		
 		
@@ -403,7 +425,9 @@ public class LogHttpServer extends NanoHTTPD {
      */
     private String getConfig() {
         Cursor cursor = mainViewModel.databaseOpr.getDb()
-                .rawQuery("select KeyName,Value from config order by KeyName", null);
+                .rawQuery("select KeyName, case when KeyName in ('icomPassword','cloudlogApiKey','qrzApiKey')"
+                        + " and Value <> '' then '(hidden)' else Value end as Value"
+                        + " from config order by KeyName", null);
         return HtmlContext.ListTableContext(cursor, true, 4, false);
     }
 
