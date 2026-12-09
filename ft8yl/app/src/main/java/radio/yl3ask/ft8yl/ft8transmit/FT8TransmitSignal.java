@@ -2127,9 +2127,16 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 复位发射程序到6，不会改变时序
+     * Reset the transmit sequence to step 6 (CQ); does not change the slot.
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
+    /** Choose the transmit slot by hand. A slot picked by hand means calling CQ in it. */
+    public void selectSlot(int slot) {
+        sequential = slot & 1;
+        mutableSequential.postValue(sequential);
+        resetToCQ();
+    }
+
     public void resetToCQ() {
 		
 		

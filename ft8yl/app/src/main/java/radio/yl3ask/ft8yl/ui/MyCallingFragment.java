@@ -312,9 +312,10 @@ public class MyCallingFragment extends Fragment {
             public void onChanged(Long aLong) {
                 //binding.mycallToolsBar.timerTextView.setText((GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) + UtcTimer.getTimeStr(aLong) );
 				binding.mycallToolsBar.timerTextView.setText( UtcTimer.getTimeStr(aLong) );
+                updateWatchdog();
             }
         });
-        //显示发射频率
+        // Show the transmit audio frequency
         GeneralVariables.mutableBaseFrequency.observe(getViewLifecycleOwner(), new Observer<Float>() {
             @SuppressLint("DefaultLocale")
             @Override
@@ -334,6 +335,7 @@ public class MyCallingFragment extends Fragment {
             }
             binding.mycallToolsBar.setTransmitImageButton.setText(label);
             binding.callingTransmitControls.pauseTransmittingImageButton.setVisibility(transmitting ? View.VISIBLE : View.GONE);
+            updateWatchdog();
         };
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), transmittingObserver);
         mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(getViewLifecycleOwner(), transmittingObserver);
@@ -484,6 +486,7 @@ public class MyCallingFragment extends Fragment {
                 binding.mycallToolsBar.transmittingSequentialTextView.setText(
                         String.format((GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) + GeneralVariables.getStringFromResource(R.string.transmission_sequence)
                                 , sequential ,UtcTimer.getNowSequential()  ));
+                binding.callingTransmitControls.callingSlotButton.setText(getString(R.string.calling_slot, sequential));
 								
 								
             }
@@ -626,7 +629,14 @@ public class MyCallingFragment extends Fragment {
             mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", checked ? "1" : "0", null);
         });
 
-        //复位到CQ按键
+        binding.callingTransmitControls.callingSlotButton.setText(
+                getString(R.string.calling_slot, mainViewModel.ft8TransmitSignal.sequential));
+        binding.callingTransmitControls.callingSlotButton.setOnClickListener(view -> {
+            mainViewModel.ft8TransmitSignal.selectSlot(1 - mainViewModel.ft8TransmitSignal.sequential);
+            GeneralVariables.resetLaunchSupervision();
+        });
+
+        // Reset to CQ
         binding.callingTransmitControls.resetToCQImageView.setOnClickListener(new View.OnClickListener() {
             //@RequiresApi(api = Build.VERSION_CODES.N)
             @Override
@@ -758,6 +768,19 @@ public class MyCallingFragment extends Fragment {
 	
 
 
+
+    /** Time left before the TX watchdog stops transmitting; shown only while TX is armed and the watchdog is on. */
+    private void updateWatchdog() {
+        android.widget.TextView view = binding.callingTransmitControls.callingWatchdogText;
+        int limitMs = GeneralVariables.launchSupervision;
+        if (limitMs <= 0 || !mainViewModel.ft8TransmitSignal.isActivated()) {
+            view.setVisibility(View.GONE);
+            return;
+        }
+        long left = Math.max(0, limitMs - GeneralVariables.launchSupervisionCount()) / 1000;
+        view.setText(String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60));
+        view.setVisibility(View.VISIBLE);
+    }
 
     private void showFreeTextEdit() {
         if (mainViewModel.getTransitIsFreeText()) {
