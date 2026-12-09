@@ -51,6 +51,9 @@ struct ControlState {
 const PTT_REFRESH: Duration = Duration::from_millis(200);
 const CONTROL_TIMEOUT: Duration = Duration::from_millis(300);
 const PTT_ACK_TIMEOUT: Duration = Duration::from_millis(750);
+/// Longer than any FT8 or FT4 transmission. Past it the transmit thread is presumed hung,
+/// and refreshes stop so the router's lease unkeys the radio.
+const MAX_PTT_HOLD: Duration = Duration::from_secs(20);
 
 static CLIENTS: OnceLock<Mutex<HashMap<i64, Arc<Client>>>> = OnceLock::new();
 static NEXT_ID: AtomicI64 = AtomicI64::new(1);
@@ -286,8 +289,12 @@ fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
     std::thread::Builder::new()
         .name("digibrig-ptt-lease".into())
         .spawn(move || {
+            let keyed_at = std::time::Instant::now();
             loop {
                 std::thread::sleep(PTT_REFRESH);
+                if keyed_at.elapsed() > MAX_PTT_HOLD {
+                    break;
+                }
                 let Some(client) = weak.upgrade() else {
                     break;
                 };
