@@ -161,6 +161,8 @@ public class LogHttpServer extends NanoHTTPD {
         final String callsign, startDate, endDate, exportFile;
         /** LIKE pattern for the callsign columns. */
         final String like;
+        /** Set by pageRows(). */
+        int pageCount;
 
         LogQuery(IHTTPSession session) {
             pars = session.getParms();
@@ -181,6 +183,23 @@ public class LogHttpServer extends NanoHTTPD {
         if (!q.startDate.isEmpty()) name.append('_').append(q.startDate);
         if (!q.endDate.isEmpty()) name.append('_').append(q.endDate);
         return name.append('.').append(q.exportFile).toString();
+    }
+
+    /**
+     * Counts the rows matching the callsign and extra WHERE terms, clamps q.page to the last page
+     * (setting q.pageCount) and returns that page's rows, HTML-escaped.
+     */
+    private Cursor pageRows(LogQuery q, String table, String callsignWhere, String where, String order) {
+        android.database.sqlite.SQLiteDatabase db = mainViewModel.databaseOpr.getDb();
+        String filter = " from " + table + " where " + callsignWhere + " " + where;
+        String[] args = {q.like, q.like};
+        try (Cursor count = db.rawQuery("select count(*)" + filter, args)) {
+            count.moveToFirst();
+            q.pageCount = Math.round(((float) count.getInt(0) / q.pageSize) + 0.5f);
+        }
+        if (q.page > q.pageCount) q.page = q.pageCount;
+        return html(db.rawQuery("select *" + filter + " order by " + order
+                + " LIMIT(" + (q.page - 1) * q.pageSize + ")," + q.pageSize, args));
     }
 
     private static Response attachment(String fileName, String body) {
@@ -1256,17 +1275,7 @@ public class LogHttpServer extends NanoHTTPD {
                 , q.callsign, q.startDate, q.endDate, GeneralVariables.getStringFromResource(R.string.html_export_csv)
                 , q.callsign, q.startDate, q.endDate, GeneralVariables.getStringFromResource(R.string.html_export_text)));
 
-        Cursor cursor;
-        StringBuilder dateSql = new StringBuilder(dateFilter("UTC", q.startDate, q.endDate));
-        //计算总的记录数
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
-                "select count(*) as rc from SWLMessages " +
-                        "where ((CALL_TO LIKE ?)OR(CALL_FROM LIKE ?))" + dateSql
-                , new String[]{q.like, q.like});
-        cursor.moveToFirst();
-        int pageCount = Math.round(((float) cursor.getInt(cursor.getColumnIndex("rc")) / q.pageSize) + 0.5f);
-        if (q.page > pageCount) q.page = pageCount;
-        cursor.close();
+        Cursor cursor = pageRows(q, "SWLMessages", "((CALL_TO LIKE ?)OR(CALL_FROM LIKE ?))", dateFilter("UTC", q.startDate, q.endDate), "ID");
 
         //查询、每页消息数设定
         result.append(String.format("<form >%s , %s" +
@@ -1276,7 +1285,7 @@ public class LogHttpServer extends NanoHTTPD {
                         "<br>\n%s&nbsp;<input type=date name=\"start_date\" value=\"%s\" onchange=\"javascript:form.submit();\">" +//起始时间
                         "&nbsp;\n%s&nbsp;<input type=date name=end_date value=\"%s\" onchange=\"javascript:form.submit();\"><br>" //结束时间
 
-                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), pageCount)
+                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), q.pageCount)
                 , GeneralVariables.getStringFromResource(R.string.html_message_page_size)
                 , q.pageSize
                 , GeneralVariables.getStringFromResource(R.string.html_callsign)
@@ -1297,19 +1306,12 @@ public class LogHttpServer extends NanoHTTPD {
                 , 1, q.pageSize, q.callsign, q.startDate, q.endDate
                 , q.page - 1 == 0 ? 1 : q.page - 1, q.pageSize, q.callsign, q.startDate, q.endDate
                 , q.page
-                , q.page == pageCount ? pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , pageCount, q.pageSize, q.callsign, q.startDate, q.endDate));
+                , q.page == q.pageCount ? q.pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate
+                , q.pageCount, q.pageSize, q.callsign, q.startDate, q.endDate));
         result.append("</td>");
         HtmlContext.tableRowEnd(result);
         HtmlContext.tableEnd(result).append("\n");
 
-
-        cursor = html(mainViewModel.databaseOpr.getDb().rawQuery(
-                String.format(
-                        "select * from SWLMessages where ((CALL_TO LIKE ?)OR(CALL_FROM LIKE ?)) " +
-                                dateSql +
-                                " order by ID LIMIT(%d),%d "
-                        , (q.page - 1) * q.pageSize, q.pageSize), new String[]{q.like, q.like}));
 
         HtmlContext.tableBegin(result, false, true).append("\n");
         HtmlContext.tableRowBegin(result).append("\n");
@@ -1391,17 +1393,7 @@ public class LogHttpServer extends NanoHTTPD {
         result.append(String.format("<a href=\"QSOSWLMSG?callsign=%s&start_date=%s&end_date=%s&exportFile=adi\">%s</a>"
                 , q.callsign, q.startDate, q.endDate, GeneralVariables.getStringFromResource(R.string.html_export_adi)));
 
-        Cursor cursor;
-        StringBuilder dateSql = new StringBuilder(dateFilter("qso_date_off", q.startDate, q.endDate));
-        //计算总的记录数
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
-                "select count(*) as rc from SWLQSOTable " +
-                        "where (([call] LIKE ?)OR(station_callsign LIKE ?))" + dateSql
-                , new String[]{q.like, q.like});
-        cursor.moveToFirst();
-        int pageCount = Math.round(((float) cursor.getInt(cursor.getColumnIndex("rc")) / q.pageSize) + 0.5f);
-        if (q.page > pageCount) q.page = pageCount;
-        cursor.close();
+        Cursor cursor = pageRows(q, "SWLQSOTable", "(([call] LIKE ?)OR(station_callsign LIKE ?))", dateFilter("qso_date_off", q.startDate, q.endDate), "qso_date desc,time_on desc");
 
         //查询、每页消息数设定
         result.append(String.format("<form >%s , %s" +
@@ -1411,7 +1403,7 @@ public class LogHttpServer extends NanoHTTPD {
                         "<br>\n%s&nbsp;<input type=date name=\"start_date\" value=\"%s\" onchange=\"javascript:form.submit();\">" +//起始时间
                         "&nbsp;\n%s&nbsp;<input type=date name=end_date value=\"%s\" onchange=\"javascript:form.submit();\"><br>" //结束时间
 
-                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), pageCount)
+                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), q.pageCount)
                 , GeneralVariables.getStringFromResource(R.string.html_message_page_size)
                 , q.pageSize
                 , GeneralVariables.getStringFromResource(R.string.html_callsign)
@@ -1433,19 +1425,12 @@ public class LogHttpServer extends NanoHTTPD {
                 , 1, q.pageSize, q.callsign, q.startDate, q.endDate
                 , q.page - 1 == 0 ? 1 : q.page - 1, q.pageSize, q.callsign, q.startDate, q.endDate
                 , q.page
-                , q.page == pageCount ? pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , pageCount, q.pageSize, q.callsign, q.startDate, q.endDate));
+                , q.page == q.pageCount ? q.pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate
+                , q.pageCount, q.pageSize, q.callsign, q.startDate, q.endDate));
 
         result.append("</td>");
         HtmlContext.tableRowEnd(result);
         HtmlContext.tableEnd(result).append("\n");
-
-        cursor = html(mainViewModel.databaseOpr.getDb().rawQuery(
-                String.format(
-                        "select * from SWLQSOTable where (([call] LIKE ?)OR(station_callsign LIKE ?)) " +
-                                dateSql +
-                                " order by qso_date desc,time_on desc LIMIT(%d),%d "
-                        , (q.page - 1) * q.pageSize, q.pageSize), new String[]{q.like, q.like}));
 
         HtmlContext.tableBegin(result, false, true).append("\n");
 
@@ -1575,7 +1560,6 @@ public class LogHttpServer extends NanoHTTPD {
         result.append("<form >\n");
         HtmlContext.tableBegin(result, false, 0, true).append("\n");
         HtmlContext.tableRowBegin(result).append("<td>");
-        Cursor cursor;
         StringBuilder dateSql = new StringBuilder(dateFilter("qso_date_off", q.startDate, q.endDate));
         if (!qIsQSL.equals("")) {
             dateSql.append(String.format(" AND ((isQSl = %s) %s (isLotW_QSL = %s))"
@@ -1594,15 +1578,7 @@ public class LogHttpServer extends NanoHTTPD {
             return exportSotaCsv(sotaSummit, q.callsign, q.startDate, q.endDate, dateSql.toString());
         }
 
-        //计算总的记录数
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
-                "select count(*) as rc from QSLTable " +
-                        "where (([call] LIKE ?)OR(station_callsign LIKE ?))" + dateSql
-                , new String[]{q.like, q.like});
-        cursor.moveToFirst();
-        int pageCount = Math.round(((float) cursor.getInt(cursor.getColumnIndex("rc")) / q.pageSize) + 0.5f);
-        if (q.page > pageCount) q.page = pageCount;
-        cursor.close();
+        Cursor cursor = pageRows(q, "QSLTable", "(([call] LIKE ?)OR(station_callsign LIKE ?))", dateSql.toString(), "qso_date desc,time_on desc");
 
         //查询、每页消息数设定
         result.append("</td>");
@@ -1661,7 +1637,7 @@ public class LogHttpServer extends NanoHTTPD {
                         "        <tr><td class=\"default\">"
 
 
-                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), pageCount)
+                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), q.pageCount)
                 , GeneralVariables.getStringFromResource(R.string.html_message_page_size)
                 , q.pageSize
                 , GeneralVariables.getStringFromResource(R.string.html_message_query)
@@ -1694,21 +1670,14 @@ public class LogHttpServer extends NanoHTTPD {
                 , 1, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported
                 , q.page - 1 == 0 ? 1 : q.page - 1, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported
                 , q.page
-                , q.page == pageCount ? pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported
-                , pageCount, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported));
+                , q.page == q.pageCount ? q.pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported
+                , q.pageCount, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported));
         result.append("</td>");
         HtmlContext.tableRowEnd(result);
         HtmlContext.tableEnd(result);
         result.append("</form>");
         //" </td></tr> </table></form>\n"
 
-
-        cursor = html(mainViewModel.databaseOpr.getDb().rawQuery(
-                String.format(
-                        "select * from QSLTable where (([call] LIKE ?)OR(station_callsign LIKE ?)) " +
-                                dateSql +
-                                " order by qso_date desc,time_on desc LIMIT(%d),%d "
-                        , (q.page - 1) * q.pageSize, q.pageSize), new String[]{q.like, q.like}));
 
         HtmlContext.tableBegin(result, false, true).append("\n");
 
