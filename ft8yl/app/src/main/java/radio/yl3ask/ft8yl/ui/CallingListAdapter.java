@@ -606,29 +606,33 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.otherBandIsQso = GeneralVariables.checkQSLCallsign_OtherBand(holder.ft8Message.getCallsignFrom());
     }
 
-    /** Style our own transmission: not tappable, outlined in the alert colour, fading out once sent. */
+    private static final float SENT_ALPHA = 0.6f;
+
+    /** Style our own transmission: not tappable, outlined in the accent colour while on air, dimmed once sent. */
     private void bindTransmitRow(CallingListItemHolder holder) {
         Context rowContext = holder.itemView.getContext();
-        int alert = rowContext.getColor(R.color.ui_alert);
+        int accent = rowContext.getColor(R.color.ui_accent);
         Ft8Message row = holder.ft8Message;
         holder.callListCardView.setOnClickListener(null);
         holder.callListCardView.setClickable(false);
-        holder.callListCardView.setStrokeColor(alert);
-        holder.callListCardView.setStrokeWidth(dpToPx(1));
+        boolean sent = row.transmitDoneAt != 0;
+        holder.callListCardView.setStrokeColor(accent);
+        holder.callListCardView.setStrokeWidth(sent ? 0 : dpToPx(1));
         holder.callingListIdBTextView.setText("TX");
         holder.callListDtTextView.setText("");
-        holder.callListMessageTextView.setTextColor(alert);
+        holder.callListMessageTextView.setTextColor(sent ? rowContext.getColor(R.color.ui_message_related) : accent);
         holder.callListMessageTextView.setPaintFlags(
                 holder.callListMessageTextView.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
         holder.callingListCommandIInfoTextView.setText("");
-        holder.callingListDistTextView.setText(row.transmitDoneAt == 0 ? "Transmitting…" : "Sent");
+        holder.callingListDistTextView.setText(sent ? "Sent" : "Transmitting…");
         if (holder.slotHeader.getVisibility() == View.VISIBLE)
             holder.slotHeader.setText(holder.slotHeader.getText() + " · TX");
-        if (row.transmitDoneAt != 0) {
+        if (sent) { // dim from full to SENT_ALPHA over the fade time, then stay
             long elapsed = android.os.SystemClock.elapsedRealtime() - row.transmitDoneAt;
             long remaining = Math.max(0, MainViewModel.TRANSMIT_ROW_FADE_MS - elapsed);
-            holder.callListCardView.setAlpha(remaining / (float) MainViewModel.TRANSMIT_ROW_FADE_MS);
-            holder.callListCardView.animate().alpha(0f).setDuration(remaining);
+            float progress = 1f - remaining / (float) MainViewModel.TRANSMIT_ROW_FADE_MS;
+            holder.callListCardView.setAlpha(1f - (1f - SENT_ALPHA) * progress);
+            holder.callListCardView.animate().alpha(SENT_ALPHA).setDuration(remaining);
         }
     }
 

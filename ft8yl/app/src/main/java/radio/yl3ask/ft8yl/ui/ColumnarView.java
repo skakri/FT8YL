@@ -36,7 +36,7 @@ public class ColumnarView extends View {
         touchPaint.setColor(Color.CYAN);
         touchPaint.setStrokeWidth(2);
         float density = getResources().getDisplayMetrics().scaledDensity;
-        txLabelPaint.setColor(getResources().getColor(radio.yl3ask.ft8yl.R.color.ui_alert, null));
+        txLabelPaint.setColor(Color.CYAN); // matches the spectrum; the view is always on black
         txLabelPaint.setTextAlign(Paint.Align.CENTER);
         txLabelPaint.setTextSize(12 * density);
         txLabelPaint.setFakeBoldText(true);

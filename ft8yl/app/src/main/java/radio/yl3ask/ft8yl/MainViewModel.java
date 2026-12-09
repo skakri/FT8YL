@@ -251,8 +251,8 @@ public class MainViewModel extends AndroidViewModel {
     private final MutableLiveData<Boolean> earlyFt8RowsChanged = new MutableLiveData<>();
 
     /**
-     * Our transmission as a display-only row for the Decode and Calling lists: shown while on
-     * air, then marked done and removed after a short fade. Null when nothing is shown.
+     * Our transmission while on air, shown as the last row of the Decode and Calling lists.
+     * When it ends it moves into both lists as a dimmed "Sent" row. Null when not transmitting.
      */
     public final MutableLiveData<Ft8Message> transmitRow = new MutableLiveData<>();
     public static final long TRANSMIT_ROW_FADE_MS = 1500;
@@ -274,13 +274,16 @@ public class MainViewModel extends AndroidViewModel {
         handler.postDelayed(() -> { if (transmitRow.getValue() == row) finishTransmitRow(); }, slotMs + 2000);
     }
 
+    /** The transmission ended: keep it in its slot in both lists as a sent record. */
     private void finishTransmitRow() {
         Ft8Message row = transmitRow.getValue();
         if (row == null || row.transmitDoneAt != 0) return;
         row.transmitDoneAt = android.os.SystemClock.elapsedRealtime();
-        transmitRow.setValue(row);
-        handler.postDelayed(() -> { if (transmitRow.getValue() == row) transmitRow.setValue(null); },
-                TRANSMIT_ROW_FADE_MS);
+        synchronized (ft8Messages) { ft8Messages.add(row); }
+        GeneralVariables.transmitMessages.add(row);
+        transmitRow.setValue(null);
+        mutableFt8MessageList.setValue(ft8Messages);
+        mutableTransmitMessagesCount.setValue(1);
     }
 
     public LiveData<Boolean> getEarlyFt8RowsChanged() {
