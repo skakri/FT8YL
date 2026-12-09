@@ -88,6 +88,8 @@ public class FT8TransmitSignal {
     private final Object digibrigTxLock = new Object();
     private final PreparedWaveforms preparedWaveforms = new PreparedWaveforms();
     private Thread digibrigTxThread;
+    /** The worker setTransmitting(false) interrupted; a replacement waits for it to release PTT. */
+    private Thread cancelledTxThread;
     public MutableLiveData<Boolean> mutableIsTransmitting = new MutableLiveData<>();//是否处于发射状态
     public MutableLiveData<String> mutableTransmittingMessage = new MutableLiveData<>();//当前消息的内容
 
@@ -267,7 +269,9 @@ public class FT8TransmitSignal {
 
         if (UtcTimer.getNowSequential() == sequential) {
 			long slotOffset = UtcTimer.getSystemTime() % slotLength;
-            if (slotOffset < 2500) {
+			// FT4 audio is 5.04 s of a 7.5 s slot: a start after about 1.9 s runs into the next slot.
+			long latestStart = GeneralVariables.isFT4 ? 1900 : 2500;
+            if (slotOffset < latestStart) {
                 setTransmitting(false);
                 doTransmit();
             } else {
@@ -652,14 +656,14 @@ public class FT8TransmitSignal {
 
 
             //long now = System.currentTimeMillis();
-			long now = UtcTimer.getSystemTime();
+			long now = android.os.SystemClock.elapsedRealtime();
 			int maxDuration = GeneralVariables.isFT4 ? 5500 : 13100; // FT4 大約 4.5 秒音頻，保險抓 5.5 秒
 			
             while (isTransmitting) {//等待音频数据包发送完毕再退出，以触发afterTransmitting
                 try {
                     Thread.sleep(1);
                     //long current = System.currentTimeMillis() - now;
-					long current = UtcTimer.getSystemTime() - now;
+					long current = android.os.SystemClock.elapsedRealtime() - now;
                     //if (current > 13100) {//实际发射的时长
 					if (current > maxDuration) {//实际发射的时长
                         isTransmitting = false;
@@ -684,14 +688,14 @@ public class FT8TransmitSignal {
                     onDoTransmitted.onTransmitOverCAT(msg);
 
                     //long now = System.currentTimeMillis();
-					long now = UtcTimer.getSystemTime();
+					long now = android.os.SystemClock.elapsedRealtime();
 					int maxDuration = GeneralVariables.isFT4 ? 5500 : 13000; // FT4 大約 4.5 秒音頻，保險抓 5.5 秒
 					
                     while (isTransmitting) {//等待音频数据包发送完毕再退出，以触发afterTransmitting
                         try {
                             Thread.sleep(1);
                             //long current = System.currentTimeMillis() - now;
-							long current = UtcTimer.getSystemTime() - now;
+							long current = android.os.SystemClock.elapsedRealtime() - now;
 							
                             //if (current > 13000) {//实际发射的时长
 							if (current > maxDuration) {//实际发射的时长
@@ -2070,8 +2074,10 @@ public class FT8TransmitSignal {
         synchronized (digibrigTxLock) {
             wasTransmitting = isTransmitting;
             isTransmitting = transmitting;
-            if (!transmitting && digibrigTxThread != null && digibrigTxThread != Thread.currentThread())
+            if (!transmitting && digibrigTxThread != null && digibrigTxThread != Thread.currentThread()) {
                 digibrigTxThread.interrupt();
+                cancelledTxThread = digibrigTxThread;
+            }
         }
         if (!transmitting) {
             playbackId.incrementAndGet();
@@ -2348,6 +2354,14 @@ public class FT8TransmitSignal {
 			msg.band = GeneralVariables.band;
 
             synchronized (digibrigTxLock) {
+                // Picking a new station mid-slot cancels the current worker; give it a moment to
+                // unkey instead of dropping this transmission. A worker still running normally wins.
+                long giveUp = android.os.SystemClock.elapsedRealtime() + 1000;
+                while (digibrigTxThread != null && digibrigTxThread == cancelledTxThread
+                        && android.os.SystemClock.elapsedRealtime() < giveUp) {
+                    try { digibrigTxLock.wait(giveUp - android.os.SystemClock.elapsedRealtime()); }
+                    catch (InterruptedException e) { return; }
+                }
                 if (!activated || digibrigTxThread != null) return;
                 digibrigTxThread = Thread.currentThread();
             }
@@ -2455,6 +2469,8 @@ public class FT8TransmitSignal {
             } finally {
                 synchronized (digibrigTxLock) {
                     if (digibrigTxThread == Thread.currentThread()) digibrigTxThread = null;
+                    if (cancelledTxThread == Thread.currentThread()) cancelledTxThread = null;
+                    digibrigTxLock.notifyAll();
                 }
                 Thread.interrupted();
                 prestageDigibrig();
