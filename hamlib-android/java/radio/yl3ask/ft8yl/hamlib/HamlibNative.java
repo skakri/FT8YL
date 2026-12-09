@@ -33,4 +33,5 @@ final class HamlibNative {
     static native long getSplitFrequency(long handle) throws IOException;
     static native void setSplitFrequency(long handle, long hz) throws IOException;
     static native void flushInput(long handle);
+    static native void pttReleasedExternally(long handle);
 }

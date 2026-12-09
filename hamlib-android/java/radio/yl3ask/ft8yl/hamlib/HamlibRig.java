@@ -211,6 +211,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         if (staleInput) {
             staleInput = false;
             HamlibNative.flushInput(handle);
+            HamlibNative.pttReleasedExternally(handle);
         }
         return handle;
     }
@@ -218,7 +219,8 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     /**
      * Another writer (the Digibrig router releasing PTT) used the CAT bus. Icom backends do not
      * flush before a transaction, so its echo and ACK would be read as replies to the next
-     * command; discard pending input before that command instead.
+     * command; discard pending input before that command instead. The only such write is the
+     * router's PTT release, so Hamlib's cached PTT state is cleared at the same time.
      */
     public void discardInputBeforeNextCommand() { staleInput = true; }
     public synchronized void setUsbMode(boolean digital) throws IOException {

@@ -418,6 +418,21 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setUsbMode(
     if (rc != RIG_OK) fail(env, stage, rc);
 }
 /* Drop CAT input the app did not request, e.g. the echo and ACK of a PTT release the router sent itself. */
+/* Exported by libhamlib but declared only in its private cache.h. */
+extern void rig_set_cache_ptt(RIG *rig, ptt_t ptt);
+
+/*
+ * The Digibrig router sent the PTT release itself, so Hamlib's cache still says ON. While it
+ * does, rig_set_mode, rig_set_split_mode and rig_set_split_vfo silently do nothing.
+ */
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_pttReleasedExternally(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)env;
+    (void)cls;
+    RIG *rig = get_rig(handle);
+    if (rig) rig_set_cache_ptt(rig, RIG_PTT_OFF);
+}
+
 JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_flushInput(
         JNIEnv *env, jclass cls, jlong handle) {
     (void)env;
