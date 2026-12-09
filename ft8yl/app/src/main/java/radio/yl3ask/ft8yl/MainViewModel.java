@@ -2430,10 +2430,12 @@ public class MainViewModel extends AndroidViewModel {
 			DatagramSocket s = udpSocketRef[0];
 			if (s != null && !s.isClosed()) s.close();
 			ToastMessage.show("GPS Timeout.." + GeneralVariables.getStringFromResource(R.string.using_network_time_sync));
+			final int offsetBefore = UtcTimer.total_delay;
 			UtcTimer.syncTime(new UtcTimer.AfterSyncTime() {
 				@Override
 				public void doAfterSyncTimer(int secTime) {
-					restartAllTimersIfNeeded(secTime);
+					// Restart only when this sync moved the clock, not on every sync of an offset phone.
+					restartAllTimersIfNeeded(secTime - offsetBefore);
 					showTimeSyncToast(secTime);
 					setRigTime(UtcTimer.getGPSTimeStr());
 					onSuccess.run();

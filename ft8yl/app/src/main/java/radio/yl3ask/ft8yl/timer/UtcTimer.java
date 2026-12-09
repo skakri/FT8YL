@@ -56,13 +56,11 @@ public class UtcTimer {
 
     private final Timer secTimer = new Timer();
     private final Timer heartBeatTimer = new Timer();
-    private int time_sec = 0;//时间的偏移量；
     private final ExecutorService cachedThreadPool = Executors.newCachedThreadPool();
 	
 	// 新增這行：給 syncTime 用的 thread pool
 	private static final ExecutorService ntpThreadPool = Executors.newCachedThreadPool();
 	
-	private final AtomicBoolean secTaskRunning = new AtomicBoolean(false);
     private final AtomicBoolean heartBeatRunning = new AtomicBoolean(false);
     private final ExecutorService threadPool = new ThreadPoolExecutor(
         2, 2, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(100)
@@ -209,34 +207,27 @@ public class UtcTimer {
 
     private TimerTask secTask() {
         return new TimerTask() {
-            private long lastTriggerSecond = -1;
-
+            // Slot seen on the previous poll. Polls are 10 ms apart plus scheduling lag, so fire on
+            // the first poll of a new slot instead of requiring one to land in the first 10 ms.
+            private long lastSlot = Long.MIN_VALUE;
             @Override
             public void run() {
-                if (!running) return;
-                if (UtcTimer.this.secTaskRunning.compareAndSet(false, true)) {
-                    try {
-                        utc = getSystemTime();
-                        long currentSecond = (utc - time_sec) / 500;
-                        if (currentSecond != lastTriggerSecond) {
-                            lastTriggerSecond = currentSecond;
-                            if ((utc % periodMs) < 10) {
-                                UtcTimer.this.threadPool.execute(() -> {
-                                    if (periodMs != 1000)
-                                        LogExt.d(TAG, " Timer :" + instanceId + " " + periodMs + " 觸發");
-                                    onUtcTimer.doOnSecTimer(utc);
-                                });
-                                if (doOnce) running = false;
-                            }
-                        }
-                    } finally {
-                        UtcTimer.this.secTaskRunning.set(false);
-                    }
-                }
+                long now = getSystemTime();
+                long slot = now / periodMs;
+                boolean newSlot = lastSlot != Long.MIN_VALUE && slot != lastSlot;
+                lastSlot = slot;
+                // A slot that began before start(), or long before a delayed poll, is not fired late.
+                if (!running || !newSlot || now % periodMs >= Math.min(1000, periodMs / 2)) return;
+                utc = now;
+                UtcTimer.this.threadPool.execute(() -> {
+                    if (periodMs != 1000)
+                        LogExt.d(TAG, " Timer :" + instanceId + " " + periodMs + " fired");
+                    onUtcTimer.doOnSecTimer(now);
+                });
+                if (doOnce) running = false;
             }
         };
     }
-
     /**
      * 触发心跳时的动作。由Timer调用，写此函数是方便阅读。动作是在新创建的线程中执行。
      *
@@ -287,24 +278,6 @@ public class UtcTimer {
         // 如果你要同步 NTP 的 pool 也一起關：
         // ntpThreadPool.shutdownNow();
      }
-
-    /**
-     * 设置时间偏移量，正值是向后偏移
-     *
-     * @param time_sec 向前的偏移量
-     */
-    public void setTime_sec(int time_sec) {
-        this.time_sec = time_sec;
-    }
-
-    /**
-     * 获取时间偏移
-     *
-     * @return 时间偏移值（毫秒）
-     */
-    public int getTime_sec() {
-        return time_sec;
-    }
 
     public long getUtc() {
         return utc;

@@ -1315,10 +1315,9 @@ public class MainActivity extends AppCompatActivity {
 
 
 				if (mainViewModel.ft8TransmitSignal == null) {
-					LogExt.i("BOOT", "ft8TransmitSignal is null, skip setTimer_sec");
+					LogExt.i("BOOT", "ft8TransmitSignal is null");
 					return;
 				}
-                mainViewModel.ft8TransmitSignal.setTimer_sec(GeneralVariables.transmitDelay);
 				
 				
                 //如果呼号、网格为空，就进入设置界面

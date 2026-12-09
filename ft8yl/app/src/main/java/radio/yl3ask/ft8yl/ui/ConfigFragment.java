@@ -343,16 +343,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				}
 				GeneralVariables.transmitDelay = transDelay;
 				
-				// ✅ 防止 ft8TransmitSignal 尚未初始化
-				if (mainViewModel != null && mainViewModel.ft8TransmitSignal != null) {
-					mainViewModel.ft8TransmitSignal.setTimer_sec(transDelay);
-				} else {
-					LogExt.d(TAG, "ft8TransmitSignal not ready, skip setTimer_sec");
-				}
-				
-				
-				
-				//mainViewModel.ft8TransmitSignal.setTimer_sec(GeneralVariables.transmitDelay);
 				writeConfig("transDelay", Integer.toString(transDelay));
 			}
 		};

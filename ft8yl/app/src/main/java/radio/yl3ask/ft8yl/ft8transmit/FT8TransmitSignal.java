@@ -122,7 +122,7 @@ public class FT8TransmitSignal {
     private final java.util.concurrent.atomic.AtomicInteger playbackId = new java.util.concurrent.atomic.AtomicInteger();
 
     public UtcTimer transmitSlotTimer;
-	private boolean transmithasFiredInitial = false;
+	private int timerSlotLen;
 
 
     public ArrayList<FunctionOfTransmit> functionList = new ArrayList<>();
@@ -2286,14 +2286,6 @@ public class FT8TransmitSignal {
 		return false;	
 	}
 
-    /**
-     * 设置发射时间延迟，这个延迟时间，也是给上一个周期解码的一个时间
-     *
-     * @param sec 毫秒
-     */
-    public void setTimer_sec(int sec) {
-        transmitSlotTimer.setTime_sec(sec);
-    }
 
     public boolean isTransmitFreeText() {
         return transmitFreeText;
@@ -2470,27 +2462,25 @@ public class FT8TransmitSignal {
         }
     }
 	
+	/**
+	 * Builds the slot timer for the current mode. The timer fires at each slot boundary from the
+	 * live clock, so rotation and clock sync need no rebuild; only an FT8/FT4 switch does, and only
+	 * then is the TX slot picked again (sequence numbers mean different slots per mode).
+	 */
 	public void restartTimer() {
-		
-			// 1. 停止舊 Timer
+			int slotLen = GeneralVariables.isFT4
+					? FT8Common.FT4_SLOT_TIME_MILLISECOND
+					: FT8Common.FT8_SLOT_TIME_MILLISECOND;
+			if (transmitSlotTimer != null && timerSlotLen == slotLen) return;
+
 			if (transmitSlotTimer != null) {
 				transmitSlotTimer.stop();
                 transmitSlotTimer.delete();
 			}
-			
-			// 2. 設定下一個 slot 才發射（安全）
-			int nowSeq = UtcTimer.getNowSequential();
-			sequential = (nowSeq + 1) % 2;
+			sequential = (UtcTimer.getNowSequential() + 1) % 2;
 			mutableSequential.setValue(sequential);
+			timerSlotLen = slotLen;
 
-			// 3. 每個 slot 長度（FT4=7500ms，FT8=15000ms）
-			int slotLen = GeneralVariables.isFT4
-					? FT8Common.FT4_SLOT_TIME_MILLISECOND
-					: FT8Common.FT8_SLOT_TIME_MILLISECOND;
-
-			LogExt.d(TAG, "重新啟動發射 Timer，下一個 slot sequential=" + sequential);
-
-			// 4. 建立 Timer（後續規律每 7.5/15 秒觸發）
 			transmitSlotTimer = new UtcTimer(slotLen, false, new OnUtcTimer() {
 				@Override
 				public void doHeartBeatTimer(long utc) {
@@ -2498,75 +2488,22 @@ public class FT8TransmitSignal {
 
 				@Override
 				public void doOnSecTimer(long utc) {
-
-					LogExt.d(TAG, "Timer!!! Seq=" + sequential +
-							" NowSeq=" + UtcTimer.getNowSequential() +
-							" activated=" + activated);
-
 					if (GeneralVariables.isLaunchSupervisionTimeout()) {
 						setActivated(false);
-						//ToastMessage.show("TX 停止：發射監管超時 (" + GeneralVariables.launchSupervisionCount() / 1000 + "秒)");
-						//LogExt.d(TAG, "發射監管超時!! 停止發射");
-						//GeneralVariables.log(TAG, "TX 停止：發射監管超時 (" + GeneralVariables.launchSupervisionCount() / 1000 + "秒)");
 						return;
 					}
 
-					if (UtcTimer.getNowSequential() == sequential && activated) {
+					if (UtcTimer.sequential(utc) == sequential && activated) {
 						if (GeneralVariables.myCallsign.length() < 3) {
 							ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
 							return;
 						}
-						LogExt.d(TAG, "doTransmit() 定時發射");
 						doTransmit();
 					}
 				}
 			});
-
-			// 5. 計算距離下一個 slot 的剩餘時間
-			long now = UtcTimer.getSystemTime();
-			long offset = now % slotLen;
-			long delayToNext = slotLen - offset;
-			if (delayToNext < 0) delayToNext += slotLen;
-
-			// 加上音頻延遲補償
-			if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) delayToNext += GeneralVariables.transmitDelay;
-
-			// 防止 delay 接近 0ms 造成錯槽
-			if (delayToNext < 10) {
-				delayToNext += slotLen;
-				LogExt.e(TAG, "⚠ slot 邊界過近，強制延後一個 slot");
-			}
-
-			LogExt.d(TAG, String.format("slotLen=%d offset=%d delayToNext=%d",
-					slotLen, offset, delayToNext));
-
-			// ⭐⭐⭐ 6. 對齊 slot → 先發射一次 → 再啟動 Timer ⭐⭐⭐
-			final UtcTimer scheduledTimer = transmitSlotTimer;
-            new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                if (transmitSlotTimer != scheduledTimer) return;
-
-				// 🔥 第一次 slot 對齊 → 立即發射
-				if (activated && !transmithasFiredInitial) {
-					transmithasFiredInitial=true;
-					doTransmit();
-					//mainHandler.postDelayed(() -> {
-					//	LogExt.d(TAG, "⏱ Slot 對齊 → 延遲發射 "+GeneralVariables.transmitDelay);
-					//	doTransmit();
-					//}, GeneralVariables.transmitDelay);  // ★ 加上 pl_trans_delay
-					
-					
-				}
-
-				// 然後啟動週期性 Timer
-				transmitSlotTimer.start();
-				LogExt.d(TAG, "✅ transmitSlotTimer 已啟動，進入週期性發射");
-
-			}, delayToNext);
-			
-			
-			
-
-	}	
+			transmitSlotTimer.start();
+	}
 
     private static Object waveformKey(Ft8Message m, float tone, boolean ft4) {
         return java.util.Arrays.asList(m.i3, m.n3, m.callsignFrom, m.callsignTo,
