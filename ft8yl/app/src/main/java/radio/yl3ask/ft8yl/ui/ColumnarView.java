@@ -23,6 +23,10 @@ public class ColumnarView extends View {
     private float[] peakY = new float[0];
     private boolean showPeaks;
     private int touchX = -1;
+    /** While transmitting there is no receive spectrum; show what we send instead. */
+    private String transmitText;
+    private final Paint txLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint txTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public ColumnarView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -31,6 +35,20 @@ public class ColumnarView extends View {
         peakPaint.setStrokeWidth(1);
         touchPaint.setColor(Color.CYAN);
         touchPaint.setStrokeWidth(2);
+        float density = getResources().getDisplayMetrics().scaledDensity;
+        txLabelPaint.setColor(getResources().getColor(radio.yl3ask.ft8yl.R.color.ui_alert, null));
+        txLabelPaint.setTextAlign(Paint.Align.CENTER);
+        txLabelPaint.setTextSize(12 * density);
+        txLabelPaint.setFakeBoldText(true);
+        txTextPaint.setColor(Color.WHITE);
+        txTextPaint.setTextAlign(Paint.Align.CENTER);
+        txTextPaint.setTextSize(16 * density);
+    }
+
+    public void setTransmitText(String text) {
+        if (java.util.Objects.equals(text, transmitText)) return;
+        transmitText = text;
+        invalidate();
     }
 
     public void setShowBlock(boolean show) {
@@ -82,6 +100,12 @@ public class ColumnarView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (transmitText != null) {
+            float x = getWidth() / 2f, y = getHeight() / 2f;
+            canvas.drawText("TRANSMITTING", x, y - txTextPaint.getTextSize() * 0.6f, txLabelPaint);
+            canvas.drawText(transmitText, x, y + txTextPaint.getTextSize() * 0.7f, txTextPaint);
+            return;
+        }
         canvas.drawPath(spectrum, fill);
         if (showPeaks) {
             canvas.drawPath(peaks, peakPaint);

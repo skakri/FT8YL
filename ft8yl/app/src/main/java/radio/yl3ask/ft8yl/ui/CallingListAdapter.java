@@ -79,6 +79,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
     private final ShowMode showMode;
     private View.OnClickListener onItemClickListener;
+    /** Our transmission, shown after the messages while on air and fading out once sent. */
+    private Ft8Message transmitRow;
+
+    public void setTransmitRow(Ft8Message row) {
+        transmitRow = row;
+        notifyDataSetChanged();
+    }
 
 
 	@Override
@@ -305,6 +312,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     public Ft8Message getMessageByPosition(int position){
         if (ft8MessageArrayList==null) return null;
         if (position<0) return null;
+        if (position == ft8MessageArrayList.size() && transmitRow != null) return transmitRow;
         if (position>ft8MessageArrayList.size()-1) return null;
         return ft8MessageArrayList.get(position);
     }
@@ -329,10 +337,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
         //holder.callListHolderConstraintLayout.setTag(position);//设置layout的tag，为了识别消息的定位
 		holder.callListCardView.setTag(position);
-		holder.itemView.setTag(position);  // 🔴 新增
+		holder.itemView.setTag(position);
 		
-        holder.ft8Message = ft8MessageArrayList.get(position);
-        holder.showMode = showMode;//确定是消息列表还是关注消息的列表
+        holder.ft8Message = getMessageByPosition(position);
+        holder.itemView.animate().cancel();
+        holder.itemView.setAlpha(1f);
+        cardView.setStrokeWidth(0);
+        holder.showMode = showMode; // decode list or followed-messages list
 
 
         Ft8Message message = holder.ft8Message;
@@ -592,12 +603,39 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
                     holder.callListMessageTextView.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
         }
         holder.otherBandIsQso = GeneralVariables.checkQSLCallsign_OtherBand(holder.ft8Message.getCallsignFrom());
+        if (holder.ft8Message.isTransmitRow) bindTransmitRow(holder);
+    }
+
+    /** Style our own transmission: not tappable, outlined in the alert colour, fading out once sent. */
+    private void bindTransmitRow(CallingListItemHolder holder) {
+        Context rowContext = holder.itemView.getContext();
+        int alert = rowContext.getColor(R.color.ui_alert);
+        Ft8Message row = holder.ft8Message;
+        holder.callListCardView.setOnClickListener(null);
+        holder.callListCardView.setClickable(false);
+        holder.callListCardView.setStrokeColor(alert);
+        holder.callListCardView.setStrokeWidth(dpToPx(1));
+        holder.callingListIdBTextView.setText("TX");
+        holder.callListDtTextView.setText("");
+        holder.callListMessageTextView.setTextColor(alert);
+        holder.callListMessageTextView.setPaintFlags(
+                holder.callListMessageTextView.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+        holder.callingListCommandIInfoTextView.setText("");
+        holder.callingListDistTextView.setText(row.transmitDoneAt == 0 ? "Transmitting…" : "Sent");
+        if (holder.slotHeader.getVisibility() == View.VISIBLE)
+            holder.slotHeader.setText(holder.slotHeader.getText() + " · TX");
+        if (row.transmitDoneAt != 0) {
+            long elapsed = android.os.SystemClock.elapsedRealtime() - row.transmitDoneAt;
+            long remaining = Math.max(0, MainViewModel.TRANSMIT_ROW_FADE_MS - elapsed);
+            holder.itemView.setAlpha(remaining / (float) MainViewModel.TRANSMIT_ROW_FADE_MS);
+            holder.itemView.animate().alpha(0f).setDuration(remaining);
+        }
     }
 
     @Override
     public int getItemCount() {
         //return ft8MessageArrayList.size();
-		return ft8MessageArrayList == null ? 0 : ft8MessageArrayList.size();
+		return ft8MessageArrayList == null ? 0 : ft8MessageArrayList.size() + (transmitRow != null ? 1 : 0);
     }
 
     public void setOnItemClickListener(View.OnClickListener onItemClickListener) {

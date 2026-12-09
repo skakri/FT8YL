@@ -33,7 +33,6 @@ import android.view.LayoutInflater;
 
 import android.view.View;
 import android.view.WindowManager;
-import android.view.animation.AnimationUtils;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -649,9 +648,6 @@ public class MainActivity extends AppCompatActivity {
         //列USB设备列表
         mainViewModel.getUsbDevice();
 
-        //设置发射消息框的动画
-        binding.transmittingMessageTextView.setAnimation(AnimationUtils.loadAnimation(this
-                , R.anim.view_blink));
         
 
         
@@ -1082,42 +1078,8 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		
-        //添加点击发射消息提示窗口点击关闭动作
-        binding.transmittingLayout.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                binding.transmittingLayout.setVisibility(View.GONE);
-            }
-        });
 		
-		/*
-		//观察发射内容的变化
-		if (mainViewModel.ft8TransmitSignal == null) {
-			LogExt.i("BOOT", "ft8TransmitSignal is null in initUiObservers(), skip transmit observers");
-		} else {
-			mainViewModel.ft8TransmitSignal.mutableTransmittingMessage.observe(this,
-					new Observer<String>() {
-						@Override
-						public void onChanged(String s) {
-							binding.transmittingMessageTextView.setText(s);
-						}
-					});
-					
-					
-			//观察发射的状态
-			mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(this,
-                new Observer<Boolean>() {
-                    @Override
-                    public void onChanged(Boolean aBoolean) {
-                        if (aBoolean) {
-                            binding.transmittingLayout.setVisibility(View.VISIBLE);
-                        } else {
-                            binding.transmittingLayout.setVisibility(View.GONE);
-                        }
-                    }
-                });				
-					
-		}			*/
+
 					
 				
 		
@@ -2007,39 +1969,15 @@ public class MainActivity extends AppCompatActivity {
 	}
 	
 	
-	private void bindTransmitUiObservers() {
-		if (mainViewModel == null) return;
-		if (mainViewModel.ft8TransmitSignal == null) {
-			LogExt.e("UI", "bindTransmitUiObservers(): ft8TransmitSignal still null");
-			return;
-		}
-
-		// 發射內容（顯示呼叫對象）
-		mainViewModel.ft8TransmitSignal.mutableTransmittingMessage.observe(this, msg -> {
-			binding.transmittingMessageTextView.setText(msg);
-		});
-
-		// 發射狀態（紅喇叭顯示/隱藏）
-		mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(this, isTx -> {
-			if (Boolean.TRUE.equals(isTx)) {
-				binding.transmittingLayout.setVisibility(View.VISIBLE);
-			} else {
-				binding.transmittingLayout.setVisibility(View.GONE);
-			}
-		});
-
-		LogExt.d("UI", "Transmit UI observers bound");
-	}
 	
 	
 	private void observeCoreInitialized() {
 		mainViewModel.coreInitialized.observe(this, ready -> {
 			if (Boolean.TRUE.equals(ready)) {
 				LogExt.d("BOOT", "coreInitialized observed → bind FT8 observers again");
-				bindFt8SignalObservers(); // ⭐補綁一次
-				bindTransmitUiObservers();
+				bindFt8SignalObservers(); // bind once more now that the core exists
 				
-			 // ⭐ 在這裡才可以安全動 timer
+				// Only now is it safe to start the timers
 				mainViewModel.ft8SignalListener.restartTimer();
 				mainViewModel.ft8TransmitSignal.restartTimer();
 				

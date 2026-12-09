@@ -250,6 +250,39 @@ public class MainViewModel extends AndroidViewModel {
     private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
     private final MutableLiveData<Boolean> earlyFt8RowsChanged = new MutableLiveData<>();
 
+    /**
+     * Our transmission as a display-only row for the Decode and Calling lists: shown while on
+     * air, then marked done and removed after a short fade. Null when nothing is shown.
+     */
+    public final MutableLiveData<Ft8Message> transmitRow = new MutableLiveData<>();
+    public static final long TRANSMIT_ROW_FADE_MS = 1500;
+    private final androidx.lifecycle.Observer<Boolean> transmittingObserver = on -> {
+        if (Boolean.TRUE.equals(on)) showTransmitRow(); else finishTransmitRow();
+    };
+
+    private void showTransmitRow() {
+        FT8TransmitSignal signal = ft8TransmitSignal;
+        Ft8Message current = signal == null ? null : signal.getCurrentMessage();
+        if (current == null) return;
+        Ft8Message row = new Ft8Message(current);
+        row.isTransmitRow = true;
+        row.utcTime = UtcTimer.getSystemTime();
+        row.band = GeneralVariables.band;
+        transmitRow.setValue(row);
+        // ponytail: fixed safety net in case the end of transmission is never reported
+        long slotMs = GeneralVariables.isFT4 ? 7500 : 15000;
+        handler.postDelayed(() -> { if (transmitRow.getValue() == row) finishTransmitRow(); }, slotMs + 2000);
+    }
+
+    private void finishTransmitRow() {
+        Ft8Message row = transmitRow.getValue();
+        if (row == null || row.transmitDoneAt != 0) return;
+        row.transmitDoneAt = android.os.SystemClock.elapsedRealtime();
+        transmitRow.setValue(row);
+        handler.postDelayed(() -> { if (transmitRow.getValue() == row) transmitRow.setValue(null); },
+                TRANSMIT_ROW_FADE_MS);
+    }
+
     public LiveData<Boolean> getEarlyFt8RowsChanged() {
         return earlyFt8RowsChanged;
     }
@@ -844,22 +877,7 @@ public class MainViewModel extends AndroidViewModel {
                         baseRig.setPTT(true);
                     }
                 }
-                if (ft8TransmitSignal != null && ft8TransmitSignal.isActivated()) {
-					// 加入呼叫視窗中
-                    GeneralVariables.transmitMessages.add(message);
-                    //mutableTransmitMessages.postValue(GeneralVariables.transmitMessages);
-                    mutableTransmitMessagesCount.postValue(1);
-					
-					
-					// ← 額外加到解碼訊息列表中 2025/11/12
-					synchronized (ft8Messages) {
-                        ft8Messages.add(message);
-                    }
-					mutableFt8MessageList.postValue(ft8Messages);
-					
-					
-					
-                }
+                // The lists show our transmission as a transient row (transmitRow), not a logged message.
             }
 
             @Override
@@ -1012,8 +1030,9 @@ public class MainViewModel extends AndroidViewModel {
                 }
             }
         });
+        ft8TransmitSignal.mutableIsTransmitting.observeForever(transmittingObserver);
 	
-        //打开HTTP SERVER
+        // Start the HTTP log server
         httpServer = new LogHttpServer(this, LogHttpServer.DEFAULT_PORT);
         try {
             httpServer.start(30000); // 30秒 socket read timeout，避免手機瀏覽器上傳慢時被截斷（預設5秒）
@@ -2347,7 +2366,10 @@ public class MainViewModel extends AndroidViewModel {
         cleared = true;
         radioCommands.shutdownNow();
         super.onCleared();
-        if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
+        if (ft8TransmitSignal != null) {
+            ft8TransmitSignal.setActivated(false);
+            ft8TransmitSignal.mutableIsTransmitting.removeObserver(transmittingObserver);
+        }
         disconnectRig();
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();

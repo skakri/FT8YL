@@ -191,8 +191,13 @@ public class CallingListFragment extends Fragment {
 		*/
         mainViewModel.mutableFt8MessageList.observe(getViewLifecycleOwner(), messages -> refreshDecodeRows());
         mainViewModel.getEarlyFt8RowsChanged().observe(getViewLifecycleOwner(), changed -> refreshDecodeRows());
+        mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> {
+            callingListAdapter.setTransmitRow(row);
+            if (row != null && row.transmitDoneAt == 0)
+                callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
+        });
 
-        //观察UTC时间
+        // Follow the UTC clock
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {

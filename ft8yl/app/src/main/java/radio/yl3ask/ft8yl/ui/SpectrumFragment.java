@@ -181,6 +181,8 @@ public class SpectrumFragment extends Fragment {
         GeneralVariables.mutableIsFT4.observe(getViewLifecycleOwner(), ft4 -> updateOperatingControls());
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(),
                 active -> updateOperatingControls());
+        mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> binding.columnarView.setTransmitText(
+                row == null || row.transmitDoneAt != 0 ? null : row.getFreq_hz() + " Hz   " + row.getMessageText(true)));
 
 
         return ;

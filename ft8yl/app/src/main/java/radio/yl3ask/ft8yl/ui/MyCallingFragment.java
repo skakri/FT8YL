@@ -534,8 +534,13 @@ public class MyCallingFragment extends Fragment {
             }
         });
 
-        //观察传输消息列表的变化
+        // Refresh when the transmit list changes
         //mainViewModel.mutableTransmitMessages.observe(getViewLifecycleOwner(), new Observer<ArrayList<Ft8Message>>() {
+        mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> {
+            transmitCallListAdapter.setTransmitRow(row);
+            if (row != null && row.transmitDoneAt == 0)
+                transmitRecycleView.scrollToPosition(transmitCallListAdapter.getItemCount() - 1);
+        });
         mainViewModel.mutableTransmitMessagesCount.observe(getViewLifecycleOwner(), new Observer<Integer>() {
             @SuppressLint("DefaultLocale")
             @Override

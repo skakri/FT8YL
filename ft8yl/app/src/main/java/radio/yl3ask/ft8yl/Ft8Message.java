@@ -70,8 +70,12 @@ public class Ft8Message {
     public long band;//载波频率
 
     public boolean isEarlyDecode;
-    public String fromWhere = null;//用于显示地址
-    public String toWhere = null;//用于显示地址
+    /** A display-only row for our own transmission in progress; never logged or answered. */
+    public boolean isTransmitRow;
+    /** When the transmission shown by this row ended (elapsedRealtime), 0 while it is on air. */
+    public long transmitDoneAt;
+    public String fromWhere = null; // sender location, for display
+    public String toWhere = null; // receiver location, for display
 
     public boolean isQSL_Callsign = false;//是不是通联过的呼号
 	
