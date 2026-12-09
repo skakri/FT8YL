@@ -98,6 +98,17 @@ public class LogHttpServer extends NanoHTTPD {
         }
     }
 
+    /** Database text is HTML-escaped as it is read: imported ADIF fields reach these pages. */
+    private static Cursor html(Cursor cursor) {
+        return new android.database.CursorWrapper(cursor) {
+            @Override
+            public String getString(int columnIndex) {
+                String value = super.getString(columnIndex);
+                return value == null ? null : escapeHtml(value);
+            }
+        };
+    }
+
     /** A page number or size from the query; anything but a positive integer keeps the fallback. */
     private static int positiveInt(String value, int fallback) {
         try {
@@ -538,9 +549,9 @@ public class LogHttpServer extends NanoHTTPD {
         }
         String whereCallsign = String.format("%%%s%%", callsign.toUpperCase());
         String whereGrid = String.format("%%%s%%", grid.toUpperCase());
-        Cursor cursor = mainViewModel.databaseOpr.getDb()
+        Cursor cursor = html(mainViewModel.databaseOpr.getDb()
                 .rawQuery("select callsign ,grid,updateTime from CallsignQTH where (callsign like ?) and (grid like ?)"
-                        , new String[]{whereCallsign, whereGrid});
+                        , new String[]{whereCallsign, whereGrid}));
         StringBuilder result = new StringBuilder();
         HtmlContext.tableBegin(result, true, 2, false).append("\n");
 
@@ -592,7 +603,7 @@ public class LogHttpServer extends NanoHTTPD {
      * @return HTML
      */
     private String getFollowCallsigns() {
-        Cursor cursor = mainViewModel.databaseOpr.getDb().rawQuery("select * from followCallsigns order by callsign", null); // BV6LC 依照呼號排序
+        Cursor cursor = html(mainViewModel.databaseOpr.getDb().rawQuery("select * from followCallsigns order by callsign", null)); // BV6LC 依照呼號排序
 		cursor.moveToPosition(-1);
 		StringBuilder result = new StringBuilder(); // 新增一個段落，包含文字方塊和按鈕，按鈕會呼叫 /addfollow /BV6LC
 
@@ -691,8 +702,8 @@ public class LogHttpServer extends NanoHTTPD {
      */
     @SuppressLint("Range")
     private String getQSLCallsigns() {
-        Cursor cursor = mainViewModel.databaseOpr.getDb().rawQuery(
-                "select * from QslCallsigns order by ID desc", null);
+        Cursor cursor = html(mainViewModel.databaseOpr.getDb().rawQuery(
+                "select * from QslCallsigns order by ID desc", null));
 		cursor.moveToPosition(-1);
 				
         StringBuilder result = new StringBuilder();
@@ -1335,12 +1346,12 @@ public class LogHttpServer extends NanoHTTPD {
         HtmlContext.tableEnd(result).append("\n");
 
 
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
+        cursor = html(mainViewModel.databaseOpr.getDb().rawQuery(
                 String.format(
                         "select * from SWLMessages where ((CALL_TO LIKE ?)OR(CALL_FROM LIKE ?)) " +
                                 dateSql +
                                 " order by ID LIMIT(%d),%d "
-                        , (pageIndex - 1) * pageSize, pageSize), new String[]{whereStr, whereStr});
+                        , (pageIndex - 1) * pageSize, pageSize), new String[]{whereStr, whereStr}));
 
         //result.append("<table bgcolor=#a1a1a1 border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n");
         HtmlContext.tableBegin(result, false, true).append("\n");
@@ -1579,12 +1590,12 @@ public class LogHttpServer extends NanoHTTPD {
         HtmlContext.tableRowEnd(result);
         HtmlContext.tableEnd(result).append("\n");
 
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
+        cursor = html(mainViewModel.databaseOpr.getDb().rawQuery(
                 String.format(
                         "select * from SWLQSOTable where (([call] LIKE ?)OR(station_callsign LIKE ?)) " +
                                 dateSql +
                                 " order by qso_date desc,time_on desc LIMIT(%d),%d "
-                        , (pageIndex - 1) * pageSize, pageSize), new String[]{whereStr, whereStr});
+                        , (pageIndex - 1) * pageSize, pageSize), new String[]{whereStr, whereStr}));
 
         HtmlContext.tableBegin(result, false, true).append("\n");
 
@@ -1929,12 +1940,12 @@ public class LogHttpServer extends NanoHTTPD {
         //" </td></tr> </table></form>\n"
 
 
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
+        cursor = html(mainViewModel.databaseOpr.getDb().rawQuery(
                 String.format(
                         "select * from QSLTable where (([call] LIKE ?)OR(station_callsign LIKE ?)) " +
                                 dateSql +
                                 " order by qso_date desc,time_on desc LIMIT(%d),%d "
-                        , (pageIndex - 1) * pageSize, pageSize), new String[]{whereStr, whereStr});
+                        , (pageIndex - 1) * pageSize, pageSize), new String[]{whereStr, whereStr}));
 
         HtmlContext.tableBegin(result, false, true).append("\n");
 
@@ -2174,9 +2185,9 @@ public class LogHttpServer extends NanoHTTPD {
         cursor.close();
 
         int order = 1;
-        cursor = mainViewModel.databaseOpr.getDb()
+        cursor = html(mainViewModel.databaseOpr.getDb()
                 .rawQuery("select SUBSTR(qso_date,1,6) as a,count(*) as b from QSLTable\n" +
-                        "group by SUBSTR(qso_date,1,6)", null);
+                        "group by SUBSTR(qso_date,1,6)", null));
         while (cursor.moveToNext()) {
             HtmlContext.tableRowBegin(result, true, order % 2 == 0);
 

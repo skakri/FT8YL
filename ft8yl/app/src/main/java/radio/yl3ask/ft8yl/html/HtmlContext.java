@@ -210,7 +210,7 @@ public class HtmlContext {
         while (cursor.moveToNext()) {
             HtmlContext.tableRowBegin(result,false,order % 2 !=0);
             for (int i = 0; i < cursor.getColumnCount(); i++) {
-                HtmlContext.tableCell(result,(cursor.getString(i)!=null) ? cursor.getString(i) :"");
+                HtmlContext.tableCell(result,(cursor.getString(i)!=null) ? LogHttpServer.escapeHtml(cursor.getString(i)) :"");
             }
             HtmlContext.tableRowEnd(result).append("\n");
             order++;
