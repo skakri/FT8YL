@@ -340,10 +340,9 @@ public class MaidenheadGrid {
     }
 
     /** Distance in the unit chosen in Settings (kilometres by default); empty for 0. */
-    @SuppressLint("DefaultLocale")
     public static String formatDistance(double km) {
         if (km == 0) return "";
-        return GeneralVariables.useMiles ? String.format("%.1f mi", km * 0.621371) : String.format("%.1f km", km);
+        return GeneralVariables.useMiles ? Math.round(km * 0.621371) + " mi" : Math.round(km) + " km";
     }
 
     /**
