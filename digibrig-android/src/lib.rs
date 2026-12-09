@@ -129,6 +129,12 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .worker_threads(2)
+            // quinn's drivers do the actual UDP sends of lease refreshes and TX audio here, so they
+            // need the same audio priority as the threads that queue them.
+            // SAFETY: setpriority on PRIO_PROCESS 0 changes only the calling thread on Linux.
+            .on_thread_start(|| unsafe {
+                libc::setpriority(libc::PRIO_PROCESS as _, 0, -19);
+            })
             .build()?;
         let parts = runtime
             .block_on(transport::Session::connect(address, certificate, &token))?
