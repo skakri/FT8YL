@@ -92,6 +92,19 @@ public class LogHttpServer extends NanoHTTPD {
         }
     }
 
+    /**
+     * " AND (SUBSTR(column,1,8)>='YYYYMMDD')" bounds for a page's date range. Only 8-digit dates
+     * get in, so the clause cannot carry quotes or a '%' into the later String.format of the query.
+     */
+    private static String dateFilter(String column, String start, String end) {
+        StringBuilder sql = new StringBuilder();
+        String from = start == null ? "" : start.replace("-", "");
+        String to = end == null ? "" : end.replace("-", "");
+        if (from.matches("\\d{8}")) sql.append(" AND (SUBSTR(").append(column).append(",1,8)>='").append(from).append("') ");
+        if (to.matches("\\d{8}")) sql.append(" AND (SUBSTR(").append(column).append(",1,8)<='").append(to).append("') ");
+        return sql.toString();
+    }
+
     /** Database text is HTML-escaped as it is read: imported ADIF fields reach these pages. */
     private static Cursor html(Cursor cursor) {
         return new android.database.CursorWrapper(cursor) {
@@ -1143,15 +1156,7 @@ public class LogHttpServer extends NanoHTTPD {
 
 
         Cursor cursor;
-        StringBuilder dateSql = new StringBuilder();
-        if (!start_date.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(UTC,1,8)>=\"%s\") "
-                    , start_date.replace("-", "")));
-        }
-        if (!end_date.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(UTC,1,8)<=\"%s\") "
-                    , end_date.replace("-", "")));
-        }
+        StringBuilder dateSql = new StringBuilder(dateFilter("UTC", start_date, end_date));
         String whereStr = String.format("%%%s%%", callsign);
         cursor = mainViewModel.databaseOpr.getDb().rawQuery(
                 "select * from SWLMessages where ((CALL_TO LIKE ?)OR(CALL_FROM LIKE ?)) " +
@@ -1250,15 +1255,7 @@ public class LogHttpServer extends NanoHTTPD {
                 , callsign, startDate, endDate, GeneralVariables.getStringFromResource(R.string.html_export_text)));
 
         Cursor cursor;
-        StringBuilder dateSql = new StringBuilder();
-        if (!startDate.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(UTC,1,8)>=\"%s\") "
-                    , startDate.replace("-", "")));
-        }
-        if (!endDate.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(UTC,1,8)<=\"%s\") "
-                    , endDate.replace("-", "")));
-        }
+        StringBuilder dateSql = new StringBuilder(dateFilter("UTC", startDate, endDate));
         //计算总的记录数
         cursor = mainViewModel.databaseOpr.getDb().rawQuery(
                 "select count(*) as rc from SWLMessages " +
@@ -1407,15 +1404,7 @@ public class LogHttpServer extends NanoHTTPD {
 
 
         Cursor cursor;
-        StringBuilder dateSql = new StringBuilder();
-        if (!start_date.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(qso_date_off,1,8)>=\"%s\") "
-                    , start_date.replace("-", "")));
-        }
-        if (!end_date.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(qso_date_off,1,8)<=\"%s\") "
-                    , end_date.replace("-", "")));
-        }
+        StringBuilder dateSql = new StringBuilder(dateFilter("qso_date_off", start_date, end_date));
         String whereStr = String.format("%%%s%%", callsign);
 
         cursor = mainViewModel.databaseOpr.getDb().rawQuery(
@@ -1489,15 +1478,7 @@ public class LogHttpServer extends NanoHTTPD {
                 , callsign, startDate, endDate, GeneralVariables.getStringFromResource(R.string.html_export_adi)));
 
         Cursor cursor;
-        StringBuilder dateSql = new StringBuilder();
-        if (!startDate.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(qso_date_off,1,8)>=\"%s\") "
-                    , startDate.replace("-", "")));
-        }
-        if (!endDate.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(qso_date_off,1,8)<=\"%s\") "
-                    , endDate.replace("-", "")));
-        }
+        StringBuilder dateSql = new StringBuilder(dateFilter("qso_date_off", startDate, endDate));
         //计算总的记录数
         cursor = mainViewModel.databaseOpr.getDb().rawQuery(
                 "select count(*) as rc from SWLQSOTable " +
@@ -1760,15 +1741,7 @@ public class LogHttpServer extends NanoHTTPD {
         HtmlContext.tableBegin(result, false, 0, true).append("\n");
         HtmlContext.tableRowBegin(result).append("<td>");
         Cursor cursor;
-        StringBuilder dateSql = new StringBuilder();
-        if (!startDate.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(qso_date_off,1,8)>=\"%s\") "
-                    , startDate.replace("-", "")));
-        }
-        if (!endDate.equals("")) {
-            dateSql.append(String.format(" AND (SUBSTR(qso_date_off,1,8)<=\"%s\") "
-                    , endDate.replace("-", "")));
-        }
+        StringBuilder dateSql = new StringBuilder(dateFilter("qso_date_off", startDate, endDate));
         if (!qIsQSL.equals("")) {
             dateSql.append(String.format(" AND ((isQSl = %s) %s (isLotW_QSL = %s))"
                     , qIsQSL, qIsQSL.equals("1") ? "OR" : "AND", qIsQSL));
