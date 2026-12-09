@@ -199,6 +199,7 @@ public class X6100Connector extends BaseRigConnector {
     @Override
     public void setPttOn(boolean on) {
         xieguRadio.isPttOn=on;
+        xieguRadio.pttRequested=on;
         xieguRadio.commandPTTOnOff(on);
     }
 

@@ -67,6 +67,8 @@ public class X6100Radio {
     private String rig_ip;//电台的IP
     private String mac;//mac地址
     public boolean isPttOn = false;
+    /** The app's own PTT request. isPttOn also follows radio status messages, which can be stale. */
+    public volatile boolean pttRequested = false;
     private int control_port = 7002;//电台的控制端口
     private int stream_port = 7003;//电台端流数据的端口
     private int discovery_port = 7001;//发现协议的端口
@@ -751,7 +753,7 @@ public class X6100Radio {
             while (count < temp.length) {
                 Arrays.fill(payload, (short) 0);//数组清零
 
-                if (!isPttOn) break;
+                if (!pttRequested) break;
                 if (data.length - count > frames) {
                     System.arraycopy(temp, count, payload, 0, frames);
                     count = count + frames;
