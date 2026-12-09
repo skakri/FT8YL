@@ -34,6 +34,8 @@ public class MaidenheadGrid {
     public static LatLng gridToLatLng(String grid) {
         if (grid==null) return null;
         if (grid.length()==0) return null;
+        // GPS precision High/Ultra gives 8/10-character grids; sub-squares beyond 6 don't matter here.
+        if (grid.length() > 6 && grid.length() % 2 == 0) grid = grid.substring(0, 6);
         //判断是不是符合梅登海德网格的规则
         if (grid.length() != 2&&grid.length() != 4 && grid.length() != 6) {
             return null;
