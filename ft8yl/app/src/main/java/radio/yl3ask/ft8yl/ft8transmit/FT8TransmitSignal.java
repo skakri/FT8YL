@@ -100,7 +100,6 @@ public class FT8TransmitSignal {
     private int sendReport = 0;//我发送到对方的报告
     private int sentTargetReport = -100;//
 	
-	private boolean cqOnce=false; // 只呼叫一次
 
 
     private int receivedReport = 0;//我接收到的报告
@@ -129,20 +128,7 @@ public class FT8TransmitSignal {
 	
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	
-	// Score 用
-	// 權重參數設定
-	double WEIGHT_QSL =     -100.0;       // QSL過
-	double WEIGHT_CQ_ZONE =   20.0;       // 新的CQ ZONE
-	double WEIGHT_ITU_ZONE =  20.0;	   // 新的ITU ZONE
-	double WEIGHT_DXCC_ZONE = 20.0;	   // 新的DXCC ZONE
-	double WEIGHT_DIST=1;                // 距離權重
-	double WEIGHT_SNR = 1.0;          	// SNR 的權重
-	double WEIGHT_CALLING_ME ;          // 正在呼叫我
-	double WEIGHT_FOLLOW_CALLSIGN=1300.0;  // Follow_Call_Sign
-	
-	double WEIGHT_TARGET = 2.0;      // 目標呼號匹配的權重
-	double WEIGHT_IS_CQ = 1.5;       // 是否為 CQ 的權重
-	double WEIGHT_FREQ_OFFSET = 0.5; // 頻率偏移的權重
+	private final QsoSequencer sequencer = new QsoSequencer();
 
     private final OnDoTransmitted onDoTransmitted;//一般是用于打开关闭PTT
     
@@ -199,46 +185,8 @@ public class FT8TransmitSignal {
         
 		setScoreWeight(); // 設定初始權重
     }
-	public void setScoreWeight(){
-				// 依照方案給權重
-		switch (GeneralVariables.autoFollowCQOrder){
-			case 1: // Dist(Far)
-				WEIGHT_DIST=200.0;                // 距離權重 /1000
-				WEIGHT_CALLING_ME = 1300.0;     // 正在呼叫我
-				break;
-			case 2: // Dist(Near)
-				WEIGHT_DIST=-200.0;                // 距離權重 /1000
-				WEIGHT_CALLING_ME = 1300.0;     // 正在呼叫我
-				break;				
-			case 3: // ITU/CQ/DXCC
-				WEIGHT_CQ_ZONE =   201.0;       // 新的CQ ZONE
-				WEIGHT_ITU_ZONE =  201.0;	   // 新的ITU ZONE
-				WEIGHT_DXCC_ZONE =  201.0;	   // 新的DXCC ZONE
-				WEIGHT_CALLING_ME = 1300.0;     // 正在呼叫我
-				break;
-			case 4: // ITU
-				WEIGHT_CQ_ZONE =   1.0;       // 新的CQ ZONE
-				WEIGHT_ITU_ZONE =  201.0;	   // 新的ITU ZONE
-				WEIGHT_DXCC_ZONE =  1.0;	   // 新的DXCC ZONE
-				WEIGHT_CALLING_ME = 1300.0;     // 正在呼叫我
-				break;
-			case 5: // CQ
-				WEIGHT_CQ_ZONE =   201.0;       // 新的CQ ZONE
-				WEIGHT_ITU_ZONE =  1.0;	   // 新的ITU ZONE
-				WEIGHT_DXCC_ZONE =  1.0;	   // 新的DXCC ZONE
-				WEIGHT_CALLING_ME = 1300.0;     // 正在呼叫我
-				break;
-			case 6: // DX Zone
-				WEIGHT_CQ_ZONE =   1.0;       // 新的CQ ZONE
-				WEIGHT_ITU_ZONE =  1.0;	   // 新的ITU ZONE
-				WEIGHT_DXCC_ZONE =  201.0;	   // 新的DXCC ZONE
-				WEIGHT_CALLING_ME = 1300.0;     // 正在呼叫我
-				break;
-			default: // 0 ASAP
-				WEIGHT_SNR = 20.0;          	// SNR 的權重 (max:4~-27 + 30= 34~3) 200/10
-				WEIGHT_CALLING_ME = 1300.0;     // 正在呼叫我
-				break;
-		}
+	public void setScoreWeight() {
+		sequencer.setScoreWeight(GeneralVariables.autoFollowCQOrder);
 	}
 	
 
@@ -1229,11 +1177,8 @@ public class FT8TransmitSignal {
 		String myCallSign;
 		String myGrid;
 		String fromCallsign; // 發送呼號 getCallsignTo
-		String toCallsignStr ;     // 接收呼號
 		
-		String ScoreStr;
 		
-		int NextOrder;
 		int respOrder=-1;
 		
 		
@@ -1246,14 +1191,12 @@ public class FT8TransmitSignal {
 		float bestFreqHz=0.0f;
 		int bestSnr=-100;
 		
-		boolean newCadedate=false;
 		int parserSeq=sequential;
 		
 		String DebugStr;
 
 		Ft8Message msg; // 暫存每一則訊息
 		String grid ;	// 暫存每一則訊息的位置
-		int dist=0; 	// 暫存每一訊息的距離
 		
 		
 		DebugStr="";
@@ -1319,8 +1262,6 @@ public class FT8TransmitSignal {
 				
 				for (int i = messages.size() - 1; i >= 0; i--) 
 				{
-					dist=0;
-					ScoreStr="";
 					score=0;
 					FunOrder=-1;
 					
@@ -1328,7 +1269,6 @@ public class FT8TransmitSignal {
 					// 獲取呼號和其他資訊
 					
 					fromCallsign = msg.getCallsignFrom(); 				// 發送呼號 getCallsignTo
-					toCallsignStr = msg.getCallsignTo();				// 接收呼號
 					grid = msg.getMaidenheadGrid(databaseOpr);
 					parserSeq=msg.getSequence();						// 取得目前處理順序
 					
@@ -1347,139 +1287,33 @@ public class FT8TransmitSignal {
 						}
 					}
 
-					FunOrder=GeneralVariables.checkFunOrder(msg); 		//取得本訊息的順序
-					snr = msg.getdB().replaceAll("[^\\d-]", "").trim(); // 移除非數字字符 取得訊號報告
+					FunOrder = QsoSequencer.heardOrder(msg);
+					snr = msg.getdB().replaceAll("[^\\d-]", "").trim(); // keep only the digits of the SNR
 					snrInt = Integer.parseInt(snr);
-					maidenGrid=msg.getmaidenGrid();
-					
-					LogExt.d(TAG, "Check ：" + msg.getMessageText() +" "+ fromCallsign);
-					
-					if (FunOrder>=6)
-					{
-						FunOrder=0;
-					}
-					
-					
-					// 忽略在 FailCallSign 清單中的訊息
-					if ( GeneralVariables.failCallSignList.contains(fromCallsign) && // 在呼叫清單中
-						 !((GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) &&
-							!GeneralVariables.checkFun4(msg.extraInfo) && 
-							!GeneralVariables.checkFun5(msg.extraInfo)))   )  // 不是在CQ我
-						 {
-						LogExt.d(TAG, "XXX ==== 已經存在失敗清單中，不處理" + fromCallsign);
-						continue;
-					}
-					// 忽略在 isExcludeMessage 清單中的訊息
-					if ( GeneralVariables.checkIsExcludeCallsign(fromCallsign) )
-					{
-						LogExt.d(TAG, "XXX ==== 忽略清單，不處理" + fromCallsign);
-						continue;
-					}
-					
-					
-					if (toCallsign!=null && toCallsign.callsign.equals(fromCallsign) )
-					{
-						LogExt.d(TAG, "XXX ==== "+ fromCallsign +" 通訊中，移除，避免稍後RR73/73之後又被抓來" );
-						continue;
-						
-					}
-					
-					//  My Watch List
-					if(GeneralVariables.callsignInFollow( msg.getCallsignFrom() )  && !msg.isQSL_Callsign  ) { //  My Watch List 2025/11/28 排除已經呼叫過
-						ScoreStr=ScoreStr+ "/我的關注清單My Trace Call Sign:"+((WEIGHT_CALLING_ME)*FunOrder +" ");
-						score += WEIGHT_FOLLOW_CALLSIGN;
-					}
-					
-					// 呼叫的是我，而且不是73
-					if( GeneralVariables.checkIsMyCallsign(msg.getCallsignTo() ) && // 呼叫的是我
-						!GeneralVariables.checkFun4(msg.extraInfo) &&        		// 而且不是73
-						!GeneralVariables.checkFun5(msg.extraInfo) &&
-						!myCallSign.equals(fromCallsign) )							// 發出呼叫的也不是我自己
-					{
-						
-						ScoreStr=ScoreStr+ "/呼叫的是我，而且不是RR73或是73:"+((WEIGHT_CALLING_ME)*FunOrder +"，把呼叫我的加入候選清單(FunOrd):"+FunOrder);
-						score+=((WEIGHT_CALLING_ME)*FunOrder); // 乘以呼叫Order 2,3,4,5,6 	
+					maidenGrid = msg.getmaidenGrid();
 
-						// 加入呼叫清單，而且自failCallSignList.remove("BX2AKO");移除
-						GeneralVariables.addOneCandidateInfo(msg.getCallsignFrom(),FunOrder,msg.freq_hz, msg.getSequence() , snrInt , maidenGrid,msg.getMessageText());
+					if (QsoSequencer.ignores(msg, toCallsign == null ? null : toCallsign.callsign)) {
+						LogExt.d(TAG, "Not scoring " + fromCallsign);
+						continue;
+					}
+
+					// Queue anyone calling us, and forgive them an earlier failed attempt.
+					if (QsoSequencer.callsMe(msg, myCallSign)) {
+						GeneralVariables.addOneCandidateInfo(msg.getCallsignFrom(), FunOrder, msg.freq_hz, msg.getSequence(), snrInt, maidenGrid, msg.getMessageText());
 						GeneralVariables.failCallSignList.remove(msg.getCallsignFrom());
 					}
-					
-					
-					// 單純CQ
-					if( msg.getCallsignTo().equals("") && // CQ
-						msg.isQSL_Callsign) 
-					{
-						ScoreStr=ScoreStr+ "/通聯過";
+
+					score = sequencer.score(msg, FunOrder, snrInt, grid, myGrid, myCallSign);
+					if (GeneralVariables.autoFollowCQ && score > 0 && score > highestScore) {
+						highestScore = score;
+						bestTarget = fromCallsign;
+						bestMessage = msg;
+						bestmaidenGrid = maidenGrid;
+						bestFreqHz = msg.freq_hz;
+						bestSnr = snrInt;
+						bestFunOrder = FunOrder;
 					}
-
-					// 沒有通聯過才計算	
-					if( msg.getCallsignTo().equals("") && // CQ
-						!msg.isQSL_Callsign) 
-					{            
-						ScoreStr=ScoreStr+ "/單純呼叫CQ Only:"+WEIGHT_IS_CQ;
-						score+=WEIGHT_IS_CQ;	
-						
-
-						if(msg.isPotaSota) // SOTA/POTA
-						{
-							ScoreStr=ScoreStr+ "/SOTA/POTA:"+500 + "/把呼叫SOTA/POTA的加入候選清單(FunOrd):"+FunOrder ;
-							score+= 500; // 
-							
-						}
-						
-						if(msg.fromCq)
-						{
-							ScoreStr=ScoreStr+ "/新的CQ區域:"+WEIGHT_CQ_ZONE + " Sco:"+WEIGHT_CQ_ZONE;
-							score += WEIGHT_CQ_ZONE; // 
-						}
-						
-						if(msg.fromItu)
-						{
-							ScoreStr=ScoreStr+ "/新的ITU區域:"+WEIGHT_ITU_ZONE + " Sco:"+WEIGHT_ITU_ZONE;
-							score += WEIGHT_ITU_ZONE; //
-						}
-							
-						if(msg.fromDxcc)
-						{
-							ScoreStr=ScoreStr+ "/新的DXCC區域:"+WEIGHT_DXCC_ZONE + " Sco:"+ WEIGHT_DXCC_ZONE;
-							score += WEIGHT_DXCC_ZONE; // 
-						}
-						
-						// 計算距離分數	
-						dist=(int) MaidenheadGrid.getDist(grid,myGrid) /1000;
-						ScoreStr=ScoreStr+ "/Dist Sco:"+ (dist * WEIGHT_DIST );
-						score += (dist * WEIGHT_DIST ); // 
-						
-
-						// 計算訊號分數									
-						ScoreStr=ScoreStr+ "/SnrInt:"+( (snrInt+30) * WEIGHT_SNR);
-						score+= ( (snrInt+30) * WEIGHT_SNR); // 
-					}
-					
-					//if(ScoreStr!="" && GeneralVariables.autoFollowCQ) // 只有自動CQ時才要算分數
-					if (!ScoreStr.isEmpty() && GeneralVariables.autoFollowCQ)
-					{	
-						if(score>0 && score> highestScore)// 分數比較高的放入Best中
-						{ 
-							
-							highestScore=score;
-						
-							bestTarget=fromCallsign;
-							bestMessage=msg;
-							bestmaidenGrid=maidenGrid;
-							bestFreqHz=msg.freq_hz;
-							bestSnr=snrInt;
-							bestFunOrder=FunOrder;
-
-							LogExt.d(TAG, "== for =:"+ i +"** From["+ fromCallsign + "] " + ScoreStr + highestScore+" "+bestFunOrder + " Seq:"+msg.getSequence()+ " Grid:"+maidenGrid);
-						}
-						else
-						{
-							LogExt.d(TAG, "== for =:"+ i +"From["+ fromCallsign + "] " + ScoreStr + " Seq:"+msg.getSequence()  );
-						}
-						
-					}	
+					LogExt.d(TAG, "Score " + fromCallsign + " step " + FunOrder + ": " + score);
 				}
 			
 				// 如果找到最高分的訊息，或 FailCallSign 已經清空，退出迴圈 (Break)
@@ -1565,282 +1399,97 @@ public class FT8TransmitSignal {
 		}	
 		
 		
-		// 進入呼叫後判斷
-		
-		if(toCallsign!=null) 
-		{	
-	        // 如果無回應，而且超過次數，則重設為CQ，方便後面重新抓下一個呼叫對象
-			if(respOrder==-1)
+		// Decide the next step now that the decode has been read.
+		if (toCallsign != null)
+		{
+			if (respOrder == -1)
 			{
-				//if(toCallsign.callsign!="CQ")
-				if (!"CQ".equalsIgnoreCase(toCallsign.callsign))	
-				{	
-					GeneralVariables.noReplyCount += 1;
-					
-					
-					LogExt.d(TAG, "functionOrder:"+functionOrder+" 未回應次數+1:" +GeneralVariables.noReplyCount);	
-					
-				}
-				GeneralVariables.SendtoSSE_field("cqcnt",String.valueOf(GeneralVariables.noReplyCount ));	
-				GeneralVariables.SendtoSSE_field("maxretry",String.valueOf(GeneralVariables.noReplyLimit));			
-				
-				// 目前呼叫中,超過呼叫限制
-				if ( (GeneralVariables.noReplyCount >= (GeneralVariables.noReplyLimit) && (GeneralVariables.noReplyLimit > 0 )) 
-					  || cqOnce
-					)  //超過呼叫次數
+				if (!"CQ".equalsIgnoreCase(toCallsign.callsign))
 				{
-					if(cqOnce)
+					GeneralVariables.noReplyCount += 1;
+					LogExt.d(TAG, "functionOrder:" + functionOrder + " no reply count " + GeneralVariables.noReplyCount);
+				}
+				GeneralVariables.SendtoSSE_field("cqcnt", String.valueOf(GeneralVariables.noReplyCount));
+				GeneralVariables.SendtoSSE_field("maxretry", String.valueOf(GeneralVariables.noReplyLimit));
+
+				// Out of retries: fail the target and fall back to CQ, then look for someone else below.
+				if (QsoSequencer.givesUp(GeneralVariables.noReplyCount, GeneralVariables.noReplyLimit))
+				{
+					LogExt.d(TAG, "No reply limit reached at functionOrder " + functionOrder);
+					if (!"CQ".equalsIgnoreCase(toCallsign.callsign)
+							&& !GeneralVariables.failCallSignList.contains(toCallsign.callsign))
 					{
-						LogExt.d(TAG, "    老主顧只呼叫一次" );
+						GeneralVariables.failCallSignList.add(toCallsign.callsign);
 					}
-					else
-					{
-						LogExt.d(TAG, "    超過呼叫次數!!! ※※※※※※functionOrder:"+functionOrder+" 未回應次數歸零" );
-						
-						// 把目前呼號存入呼叫失敗清單中
-						//if( toCallsign.callsign!="CQ")
-						if (!"CQ".equalsIgnoreCase(toCallsign.callsign))
-						{	
-							LogExt.d(TAG, "把"+ toCallsign.callsign +"加入呼叫失敗清單!!" );
-							if( !GeneralVariables.failCallSignList.contains(toCallsign.callsign) )
-							{
-							  GeneralVariables.failCallSignList.add(toCallsign.callsign);
-							}
-						}
-						
-						
-					} 
-					cqOnce=false;
-					
-					LogExt.d(TAG, "   目前呼叫失敗清單：" + String.join(", ", GeneralVariables.failCallSignList));
-					
-					// 把呼叫不成功，從候選清單移除
+					LogExt.d(TAG, "Fail list: " + String.join(", ", GeneralVariables.failCallSignList));
 					GeneralVariables.delOneCandidateInfo_CQME(toCallsign.callsign);
 					GeneralVariables.delOneCandidateInfo_CQ(toCallsign.callsign);
-					
-					
-					LogExt.d(TAG, "將"+ toCallsign.callsign +"移除候選呼叫清單!!" );
-					String candidates = GeneralVariables.candidateCallSignList_CQME.stream()
-									.map(m -> String.valueOf(m.get("callSign"))) // 換成你實際的 key
-									.collect(Collectors.joining(", "));
-					LogExt.d(TAG, "   目前候選呼叫清單：" + candidates );
-					
-					GeneralVariables.noReplyCount=0;
-					toCallsign.callsign="CQ";
+					GeneralVariables.noReplyCount = 0;
+					toCallsign.callsign = "CQ";
 					resetTargetReport();
-					// 暫時放CQ，看看下面能不能撈到其他呼叫對象
-					
 				}
-				
-				
 			}
-			GeneralVariables.SendtoSSE_field("cqcnt",String.valueOf(GeneralVariables.noReplyCount ));	
+			GeneralVariables.SendtoSSE_field("cqcnt", String.valueOf(GeneralVariables.noReplyCount));
 
-			// 
-			//if (toCallsign.callsign=="CQ" || toCallsign.callsign=="" ) // --------------------------呼叫所有人中
-			if ("CQ".equalsIgnoreCase(toCallsign.callsign) || toCallsign.callsign.isEmpty() ) // --------------------------呼叫所有人中
+			QsoSequencer.Step step;
+			if ("CQ".equalsIgnoreCase(toCallsign.callsign) || toCallsign.callsign.isEmpty())
 			{
-				LogExt.d(TAG, "   目前呼叫對象:"+toCallsign.callsign + " AutoCQ:"+ GeneralVariables.autoFollowCQ);
-				
-				//if(GeneralVariables.autoFollowCQ &&  bestMessage!=null) // 如果有選自動回應CQ，則指派最可行呼號
-				if(bestMessage!=null) // 如果有選自動回應CQ，則指派最可行呼號
-				{
-					functionOrder=bestFunOrder+1;
-					maidenGrid=bestmaidenGrid; // 取得最佳呼叫者的maidenGrid
-				
-					if(functionOrder==0)
-						{
-						functionOrder=1;
-						}
-						
-					LogExt.d(TAG, " functionOrder:"+functionOrder);
-					
-					// 最佳CQ是1,加上1=2 ，所以判斷應該是<=2
-					// 如果目前清單選出來的Order 都只是1，檢查候選清單有沒有人選，從候選清單找到分數較高者
-					if(functionOrder<=2 && !GeneralVariables.candidateCallSignList_CQME.isEmpty() )
-					{
-						//LogExt.d(TAG, " 目前清單選出來的Order 都只是1，檢查有沒有候選清單比較高的!!!");
-						callFromCQME(" 目前清單選出來的Order 都只是1，檢查有沒有候選清單比較高的!!!");
-						return;
-					}
-					else
-					{
-						LogExt.d(TAG, " 呼叫CQ中，沒有候選名單，從最佳名單中選取!!!");
-						
-						toCallsign.callsign=bestMessage.getCallsignFrom();
-						NextOrder=bestFunOrder+1;
-						
-						if(NextOrder>=6)
-							NextOrder=1;
-						
-						functionOrder=NextOrder;
-						
-						LogExt.d(TAG , "目前沒有指定對象，指定最佳呼叫對象:"+bestTarget+ " bestFunOrder:"+functionOrder +" toCallsign.callsign:"+toCallsign.callsign);
-							
-						resetTargetReport();	
-						generateFun();
-						setCurrentFunctionOrder(functionOrder);//设置当前消息
-						mutableFunctionOrder.postValue(functionOrder);				
-						
-						mutableToCallsign.postValue(toCallsign);
-						
-					
-						setTransmit(new TransmitCallsign(0, 0, toCallsign.callsign,  bestFreqHz
-													, parserSeq, bestSnr), functionOrder, bestmaidenGrid);	 
-						return;
-					}
-				}
-				
-				// 從之前保存呼號尋找
-				
-				if(!GeneralVariables.candidateCallSignList_CQME.isEmpty() )
-				{
-					//LogExt.d(TAG, "   沒有最佳CQ名單，直接從呼叫我的候選名單中撈取!!!");
-					callFromCQME("   沒有最佳CQ名單，直接從呼叫我的候選名單中撈取!!!");
+				step = QsoSequencer.whileCallingCq(bestMessage != null, bestFunOrder,
+						GeneralVariables.candidateCallSignList_CQME.isEmpty());
+			}
+			else if (respOrder != -1)
+			{
+				functionOrder = respOrder + 1;
+				if (QsoSequencer.logsQso(respOrder, saveQso)) doComplete();
+				step = QsoSequencer.afterReply(respOrder, GeneralVariables.candidateCallSignList_CQME.isEmpty());
+			}
+			else
+			{
+				step = QsoSequencer.withoutReply(functionOrder, GeneralVariables.candidateCallSignList_CQME.isEmpty());
+			}
+			LogExt.d(TAG, "Sequencer step " + step + " target " + toCallsign.callsign + " best " + bestTarget);
+
+			switch (step)
+			{
+				case CALL_QUEUED:
+					callFromCQME("");
 					return;
-				}
-				else
-				{
-					LogExt.d(TAG , "   找不到最佳呼號，也沒有呼叫過我的候選名單");
-				}
-
-			}	
-			else // --------------呼叫指定對象中(非CQ)
-			{
-				LogExt.d(TAG, "   目前指定對象:"+toCallsign.callsign);
-				if (respOrder!=-1) //---- 呼叫對象有回應
-				{	
-					functionOrder=respOrder+1;
-					
-					if((respOrder==4) ||  (respOrder==5)) // 收到 發送RR73或是73完成 本來是4,5改成3,4 加快
-					{
-						
-						if( !saveQso){ // 稍後再來檢查，如果是人為選入4,5但是沒有收到任何訊息報告時要怎麼處理
-							LogExt.d(TAG, "   呼叫中，收到4:RR73,5:73 ，寫入QSL----2" );
-							doComplete();//保存到数据库
-						}
-					}
-					if(functionOrder==6)
-					{
-						
-						if(!GeneralVariables.candidateCallSignList_CQME.isEmpty() )
-								{
-								//LogExt.d(TAG, "   沒有最佳CQ名單，直接從呼叫我的候選名單中撈取!!!");
-								callFromCQME("呼叫完成，還有人呼叫我，緊接呼叫：");
-								return;
-						}
-						else
-						{
-							resetToCQ();
-							LogExt.d(TAG , "Reset to CQ");
-						}	
-					}
-					else
-					{	
-						setCurrentFunctionOrder(functionOrder);//设置当前消息
-						mutableFunctionOrder.postValue(functionOrder);	
-						LogExt.d(TAG, "functionOrder:"+functionOrder+" 未回應次數歸零" );
-						GeneralVariables.noReplyCount=0;
-						return;
-					}
-				}
-				else //---- 呼叫對象沒有回應
-				{
-					boolean polite=true; // 嚴格模式
-					if(!polite){
-						// 如果已經完成QSO,但是收不到對方的73，我自己發73
-						if ( (functionOrder ==3) || (functionOrder ==4) || (functionOrder ==5)) 
-						{
-							
-							functionOrder +=2; 
-							LogExt.d(TAG, "●●●●，已經收到訊號報告，但是對方沒回應，我自己發RR73/73 ●●●●● Ord:"+functionOrder);
-							
-							if( !saveQso){ // 稍後再來檢查，如果是人為選入4,5但是沒有收到任何訊息報告時要怎麼處理
-								LogExt.d(TAG, "3,4,5 目前在3,4,5對方沒回應----紀錄為QSO" );
-								doComplete();//保存到数据库
-							}
-							cqOnce=true;
-							
-							if (functionOrder>=6)
-							{
-								functionOrder=6;
-								resetToCQ();
-							}
-							else
-							{	
-								setCurrentFunctionOrder(functionOrder);//设置当前消息
-								mutableFunctionOrder.postValue(functionOrder);	
-								setTransmit(new TransmitCallsign(0, 0, toCallsign.callsign, 0
-															, parserSeq, -33), functionOrder, "");
-								return;							
-							}		
-						}
-					}	
-					
-					// 如果呼叫中，而且目前還是 functionOrder-1 (第一次呼叫，對方還沒回應過我) 或是CQ中
-					if (functionOrder==1 || functionOrder==6){
-							if(!GeneralVariables.candidateCallSignList_CQME.isEmpty() )
-								{
-								//LogExt.d(TAG, "   沒有最佳CQ名單，直接從呼叫我的候選名單中撈取!!!");
-								callFromCQME("第一階段呼叫"+toCallsign.callsign+"後，步驟funOrder:"+functionOrder+" 未回應次數:" +GeneralVariables.noReplyCount);
-								return;
-								}
-						
-								
-					}	
-					
-
-					// 繼續呼叫
+				case CALL_BEST:
+					toCallsign.callsign = bestMessage.getCallsignFrom();
+					functionOrder = QsoSequencer.callOrder(bestFunOrder);
+					resetTargetReport();
 					generateFun();
-					setCurrentFunctionOrder(functionOrder);//设置当前消息
+					setCurrentFunctionOrder(functionOrder);
+					mutableFunctionOrder.postValue(functionOrder);
 					mutableToCallsign.postValue(toCallsign);
-					mutableFunctionOrder.postValue(functionOrder);				
-
-					
-					LogExt.d(TAG , "沒收到回應，但是也沒有比較好的方案，繼續呼叫!!");
+					setTransmit(new TransmitCallsign(0, 0, toCallsign.callsign, bestFreqHz
+							, parserSeq, bestSnr), functionOrder, bestmaidenGrid);
 					return;
-						
-					
-				}
-				
-				if(functionOrder==6)
-				{
-					if(!GeneralVariables.candidateCallSignList_CQME.isEmpty() )
-					{
-					//LogExt.d(TAG, "   沒有最佳CQ名單，直接從呼叫我的候選名單中撈取!!!");
-						callFromCQME("呼叫後，回到CQ模式前，檢查呼叫我的候選名單中撈取!!!");
-						return;
-					}
-				}
-
+				case ADVANCE:
+					setCurrentFunctionOrder(functionOrder);
+					mutableFunctionOrder.postValue(functionOrder);
+					GeneralVariables.noReplyCount = 0;
+					return;
+				case KEEP_CALLING:
+					generateFun();
+					setCurrentFunctionOrder(functionOrder);
+					mutableToCallsign.postValue(toCallsign);
+					mutableFunctionOrder.postValue(functionOrder);
+					return;
+				case RETURN_TO_CQ:
+					resetToCQ();
+					resetTargetReport();
+					setCurrentFunctionOrder(functionOrder);
+					mutableToCallsign.postValue(toCallsign);
+					mutableFunctionOrder.postValue(functionOrder);
+					return;
 			}
-			
-			
-			if(!GeneralVariables.candidateCallSignList_CQME.isEmpty() )
-			{
-			//LogExt.d(TAG, "   沒有最佳CQ名單，直接從呼叫我的候選名單中撈取!!!");
-				callFromCQME("呼叫後，回到CQ模式前，檢查呼叫我的候選名單中撈取!!!");
-				return;
-			}
-			
-			
-			// 最後直接cq
-			resetToCQ();
-
-			resetTargetReport();
-			
-			setCurrentFunctionOrder(functionOrder);//设置当前消息
-			mutableToCallsign.postValue(toCallsign);
-			mutableFunctionOrder.postValue(functionOrder);				
-			/*setTransmit(new TransmitCallsign(0, 0, toCallsign.callsign,  GeneralVariables.getBaseFrequency()
-													, sequential, snrInt), functionOrder, "");	 */
 		}
 		else
 		{
-			LogExt.d(TAG, "   ●●●●目前沒有設定呼叫對象!!!! NULL NULL●●●●●●●" );
+			LogExt.d(TAG, "No target set");
 			resetToCQ();
 		}
-
 	}
 	// Parser 結束 -----------------------------------------------------------------------------------------------------------
 	// Parser 結束 -----------------------------------------------------------------------------------------------------------
