@@ -202,6 +202,38 @@ public class LogHttpServer extends NanoHTTPD {
                 + " LIMIT(" + (q.page - 1) * q.pageSize + ")," + q.pageSize, args));
     }
 
+    /** Page-size, callsign and date-range inputs of the SWL pages; leaves the form open for the pager. */
+    private static void searchForm(StringBuilder out, LogQuery q) {
+        out.append(String.format("<form >%s , %s" +
+                "<input type=number name=pageSize style=\"width:80px\" value=%d>" +//page count and page size
+                "<br>\n%s&nbsp;<input type=text name=callsign value=\"%s\">" +//callsign
+                "&nbsp;&nbsp;<input type=submit value=\"%s\"><br>\n" +
+                "<br>\n%s&nbsp;<input type=date name=\"start_date\" value=\"%s\" onchange=\"javascript:form.submit();\">" +//start date
+                "&nbsp;\n%s&nbsp;<input type=date name=end_date value=\"%s\" onchange=\"javascript:form.submit();\"><br>" //end date
+                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), q.pageCount)
+                , GeneralVariables.getStringFromResource(R.string.html_message_page_size)
+                , q.pageSize
+                , GeneralVariables.getStringFromResource(R.string.html_callsign)
+                , q.callsign
+                , GeneralVariables.getStringFromResource(R.string.html_message_query)
+                , GeneralVariables.getStringFromResource(R.string.html_start_date_swl_message)
+                , q.startDate
+                , GeneralVariables.getStringFromResource(R.string.html_end_date_swl_message)
+                , q.endDate));
+    }
+
+    /** First, previous, page-number, next and last links; extra adds a page's own filter parameters. */
+    private static void pager(StringBuilder out, String uri, LogQuery q, String extra) {
+        String href = "<a href=\"" + uri + "?page=";
+        String query = "&pageSize=" + q.pageSize + "&callsign=" + q.callsign
+                + "&start_date=" + q.startDate + "&end_date=" + q.endDate + extra + "\">";
+        out.append(href).append(1).append(query).append("|&lt;</a>")
+                .append("&nbsp;&nbsp;").append(href).append(Math.max(1, q.page - 1)).append(query).append("&lt;&lt;</a>")
+                .append("<input type=\"number\" name=\"page\" value=").append(q.page).append(" style=\"width:50px\">")
+                .append(href).append(Math.min(q.pageCount, q.page + 1)).append(query).append("&gt;&gt;</a>")
+                .append("&nbsp;&nbsp;").append(href).append(q.pageCount).append(query).append("&gt;|</a>");
+    }
+
     private static Response attachment(String fileName, String body) {
         Response response = Response.newFixedLengthResponse(Status.OK, "text/plain", body);
         response.addHeader("Content-Disposition", "attachment;filename=" + fileName);
@@ -1277,37 +1309,9 @@ public class LogHttpServer extends NanoHTTPD {
 
         Cursor cursor = pageRows(q, "SWLMessages", "((CALL_TO LIKE ?)OR(CALL_FROM LIKE ?))", dateFilter("UTC", q.startDate, q.endDate), "ID");
 
-        //查询、每页消息数设定
-        result.append(String.format("<form >%s , %s" +
-                        "<input type=number name=pageSize style=\"width:80px\" value=%d>" +//页码及页大小
-                        "<br>\n%s&nbsp;<input type=text name=callsign value=\"%s\">" +//呼号
-                        "&nbsp;&nbsp;<input type=submit value=\"%s\"><br>\n" +
-                        "<br>\n%s&nbsp;<input type=date name=\"start_date\" value=\"%s\" onchange=\"javascript:form.submit();\">" +//起始时间
-                        "&nbsp;\n%s&nbsp;<input type=date name=end_date value=\"%s\" onchange=\"javascript:form.submit();\"><br>" //结束时间
-
-                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), q.pageCount)
-                , GeneralVariables.getStringFromResource(R.string.html_message_page_size)
-                , q.pageSize
-                , GeneralVariables.getStringFromResource(R.string.html_callsign)
-                , q.callsign
-                , GeneralVariables.getStringFromResource(R.string.html_message_query)
-                , GeneralVariables.getStringFromResource(R.string.html_start_date_swl_message)
-                , q.startDate
-                , GeneralVariables.getStringFromResource(R.string.html_end_date_swl_message)
-                , q.endDate));
-
-
-        //定位页，第一页、上一页、下一页，最后一页
-        result.append(String.format("<a href=\"message?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">|&lt;</a>" +
-                        "&nbsp;&nbsp;<a href=\"message?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">&lt;&lt;</a>" +
-                        "<input type=\"number\" name=\"page\" value=%d style=\"width:50px\">" +
-                        "<a href=\"message?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">&gt;&gt;</a>" +
-                        "&nbsp;&nbsp;<a href=\"message?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">&gt;|</a></form>\n"
-                , 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , q.page - 1 == 0 ? 1 : q.page - 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , q.page
-                , q.page == q.pageCount ? q.pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , q.pageCount, q.pageSize, q.callsign, q.startDate, q.endDate));
+        searchForm(result, q);
+        pager(result, "message", q, "");
+        result.append("</form>\n");
         result.append("</td>");
         HtmlContext.tableRowEnd(result);
         HtmlContext.tableEnd(result).append("\n");
@@ -1395,38 +1399,9 @@ public class LogHttpServer extends NanoHTTPD {
 
         Cursor cursor = pageRows(q, "SWLQSOTable", "(([call] LIKE ?)OR(station_callsign LIKE ?))", dateFilter("qso_date_off", q.startDate, q.endDate), "qso_date desc,time_on desc");
 
-        //查询、每页消息数设定
-        result.append(String.format("<form >%s , %s" +
-                        "<input type=number name=pageSize style=\"width:80px\" value=%d>" +//页码及页大小
-                        "<br>\n%s&nbsp;<input type=text name=callsign value=\"%s\">" +//呼号
-                        "&nbsp;&nbsp;<input type=submit value=\"%s\"><br>\n" +
-                        "<br>\n%s&nbsp;<input type=date name=\"start_date\" value=\"%s\" onchange=\"javascript:form.submit();\">" +//起始时间
-                        "&nbsp;\n%s&nbsp;<input type=date name=end_date value=\"%s\" onchange=\"javascript:form.submit();\"><br>" //结束时间
-
-                , String.format(GeneralVariables.getStringFromResource(R.string.html_message_page_count), q.pageCount)
-                , GeneralVariables.getStringFromResource(R.string.html_message_page_size)
-                , q.pageSize
-                , GeneralVariables.getStringFromResource(R.string.html_callsign)
-                , q.callsign
-                , GeneralVariables.getStringFromResource(R.string.html_message_query)
-                , GeneralVariables.getStringFromResource(R.string.html_start_date_swl_message)
-                , q.startDate
-                , GeneralVariables.getStringFromResource(R.string.html_end_date_swl_message)
-                , q.endDate));
-
-
-        //定位页，第一页、上一页、下一页，最后一页
-        result.append(String.format("<a href=\"QSOSWLMSG?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">|&lt;</a>" +
-                        "&nbsp;&nbsp;<a href=\"QSOSWLMSG?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">&lt;&lt;</a>" +
-                        "<input type=\"number\" name=\"page\" value=%d style=\"width:50px\">" +
-                        "<a href=\"QSOSWLMSG?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">&gt;&gt;</a>" +
-                        "&nbsp;&nbsp;<a href=\"QSOSWLMSG?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s\">&gt;|</a></form>\n"
-
-                , 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , q.page - 1 == 0 ? 1 : q.page - 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , q.page
-                , q.page == q.pageCount ? q.pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate
-                , q.pageCount, q.pageSize, q.callsign, q.startDate, q.endDate));
+        searchForm(result, q);
+        pager(result, "QSOSWLMSG", q, "");
+        result.append("</form>\n");
 
         result.append("</td>");
         HtmlContext.tableRowEnd(result);
@@ -1660,18 +1635,8 @@ public class LogHttpServer extends NanoHTTPD {
         ));
 
 
-        //定位页，第一页、上一页、下一页，最后一页
-        result.append(String.format("<a href=\"QSOLogs?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s&QSL=%s&Imported=%s\">|&lt;</a>" +
-                        "&nbsp;&nbsp;<a href=\"QSOLogs?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s&QSL=%s&Imported=%s\">&lt;&lt;</a>" +
-                        "<input type=\"number\" name=\"page\" value=%d style=\"width:50px\">" +
-                        "<a href=\"QSOLogs?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s&QSL=%s&Imported=%s\">&gt;&gt;</a>\n" +
-                        "&nbsp;&nbsp;<a href=\"QSOLogs?page=%d&pageSize=%d&callsign=%s&start_date=%s&end_date=%s&QSL=%s&Imported=%s\">&gt;|</a>\n"
-
-                , 1, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported
-                , q.page - 1 == 0 ? 1 : q.page - 1, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported
-                , q.page
-                , q.page == q.pageCount ? q.pageCount : q.page + 1, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported
-                , q.pageCount, q.pageSize, q.callsign, q.startDate, q.endDate, qIsQSL, qIsImported));
+        pager(result, "QSOLogs", q, "&QSL=" + qIsQSL + "&Imported=" + qIsImported);
+        result.append("\n");
         result.append("</td>");
         HtmlContext.tableRowEnd(result);
         HtmlContext.tableEnd(result);
