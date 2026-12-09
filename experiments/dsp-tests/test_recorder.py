@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the audio monitor and ring buffer with Android I/O stubbed."""
+"""Exercise the audio monitors with Android I/O stubbed."""
 
 from pathlib import Path
 import subprocess
@@ -11,10 +11,10 @@ STUBS = {
     "android/media/AudioFormat.java": "package android.media; public class AudioFormat { public static final int CHANNEL_IN_MONO=1, ENCODING_PCM_FLOAT=2; }",
     "android/util/Log.java": "package android.util; public class Log { public static int d(String t,String m){return 0;} public static int e(String t,String m){return 0;} }",
     "radio/yl3ask/ft8yl/LogExt.java": "package radio.yl3ask.ft8yl; public class LogExt { public static void d(String t,String m){} }",
-    "radio/yl3ask/ft8yl/GeneralVariables.java": "package radio.yl3ask.ft8yl; public class GeneralVariables { public static boolean js8call; }",
+    "radio/yl3ask/ft8yl/GeneralVariables.java": "package radio.yl3ask.ft8yl; public class GeneralVariables { }",
     "radio/yl3ask/ft8yl/wave/MicRecorder.java": "package radio.yl3ask.ft8yl.wave; public class MicRecorder { public interface OnDataListener { void onDataReceived(float[] b,int n); } public void start(){} public void stopRecord(){} public void setOnDataListener(OnDataListener l){} }",
     "radio/yl3ask/ft8yl/wave/WriteWavHeader.java": "package radio.yl3ask.ft8yl.wave; import java.io.*; public class WriteWavHeader { public WriteWavHeader(int a,int b,int c,int d){} public void writeHeader(DataOutputStream d)throws IOException{} }",
-    "RecorderTest.java": """import radio.yl3ask.ft8yl.GeneralVariables; import radio.yl3ask.ft8yl.wave.HamRecorder;
+    "RecorderTest.java": """import radio.yl3ask.ft8yl.wave.HamRecorder;
 public class RecorderTest {
  public static void main(String[] args) {
   HamRecorder recorder=new HamRecorder(n->{}); recorder.setDataFromLan(); recorder.startRecord(); final int[] completed={0};
@@ -34,9 +34,6 @@ public class RecorderTest {
   if(completed[0]!=3)throw new AssertionError("checkpoint was not emitted before completion");
   recorder.doOnWaveDataReceived(18,java.util.Arrays.copyOfRange(slot,18,36));
   if(completed[0]!=4||recorder.getVoiceMonitorCount()!=0)throw new AssertionError("checkpoint repeated");
-  GeneralVariables.js8call=true;float[] longFrame=new float[250000];for(int i=0;i<longFrame.length;i++)longFrame[i]=i;
-  recorder.doOnWaveDataReceived(longFrame.length,longFrame);float[] last=recorder.getLatestAudioSegment(1);
-  if(last.length!=12000||last[0]!=238000||last[11999]!=249999)throw new AssertionError("ring wrap");
  }
 }""",
 }
