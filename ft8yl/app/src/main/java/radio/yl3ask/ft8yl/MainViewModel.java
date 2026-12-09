@@ -319,6 +319,8 @@ public class MainViewModel extends AndroidViewModel {
 
     private final ExecutorService getQTHThreadPool = Executors.newCachedThreadPool();
     private final ExecutorService sendWaveDataThreadPool = Executors.newCachedThreadPool();
+    /** Radio PTT I/O runs here in order: off the main thread, and a key can't overtake a pending unkey. */
+    private final ExecutorService pttExecutor = Executors.newSingleThreadExecutor();
     private final GetQTHRunnable getQTHRunnable = new GetQTHRunnable(this);
 	
 	// 解碼耗時（毫秒）
@@ -847,11 +849,12 @@ public class MainViewModel extends AndroidViewModel {
                 if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (GeneralVariables.controlMode == ControlMode.CAT
                         || GeneralVariables.controlMode == ControlMode.RTS
                         || GeneralVariables.controlMode == ControlMode.DTR)) {
-                    if (baseRig != null) {
+                    final BaseRig baseRig = MainViewModel.this.baseRig;
+                    if (baseRig != null) awaitPtt(pttExecutor.submit(() -> {
                         //if (GeneralVariables.connectMode != ConnectMode.NETWORK) stopSco();
-                        // btListen=true 時保持 BT SCO 通道，讓音訊透過 BT 傳到無線電
+                        // btListen=true keeps the BT SCO channel so the audio reaches the radio over BT
                         if (needControlSco() && !GeneralVariables.btListen) stopSco();
-                        // BT 音訊模式：切換到 COMMUNICATION 模式讓 AudioTrack 走 SCO
+                        // BT audio: switch to COMMUNICATION mode so the AudioTrack goes over SCO
                         if (GeneralVariables.btListen) {
                             AudioManager am = (AudioManager) getContext()
                                     .getSystemService(Context.AUDIO_SERVICE);
@@ -861,7 +864,7 @@ public class MainViewModel extends AndroidViewModel {
                                 && (confirmedNetworkSimplex != baseRig || baseRig.getFreq() != message.band))
                             throw new IllegalStateException("Radio connection or RX dial changed before transmit");
                         baseRig.setPTT(true);
-                    }
+                    }));
                 }
                 // The lists show our transmission as a transient row (transmitRow), not a logged message.
             }
@@ -872,7 +875,9 @@ public class MainViewModel extends AndroidViewModel {
                 if (GeneralVariables.controlMode == ControlMode.CAT
                         || GeneralVariables.controlMode == ControlMode.RTS
                         || GeneralVariables.controlMode == ControlMode.DTR) {
-                    if (baseRig != null) {
+                    final BaseRig baseRig = MainViewModel.this.baseRig;
+                    if (baseRig == null) return;
+                    Runnable release = () -> {
                         try { baseRig.setPTT(false); }
                         catch (RuntimeException error) {
                             Log.e(TAG, "Could not release radio PTT", error);
@@ -880,13 +885,16 @@ public class MainViewModel extends AndroidViewModel {
                         }
                         //if (GeneralVariables.connectMode != ConnectMode.NETWORK) startSco();
                         if (needControlSco() && !GeneralVariables.btListen) startSco();
-                        // BT 音訊模式：恢復 NORMAL 模式
+                        // BT audio: back to NORMAL mode
                         if (GeneralVariables.btListen) {
                             AudioManager am = (AudioManager) getContext()
                                     .getSystemService(Context.AUDIO_SERVICE);
                             if (am != null) am.setMode(AudioManager.MODE_NORMAL);
                         }
-                    }
+                    };
+                    // Closing: run the unkey here rather than drop it.
+                    try { pttExecutor.execute(release); }
+                    catch (java.util.concurrent.RejectedExecutionException closing) { release.run(); }
                 }
             }
 
@@ -902,6 +910,7 @@ public class MainViewModel extends AndroidViewModel {
                         && (rig == null || confirmedNetworkSimplex != rig || !rig.isConnected()))
                     throw new java.io.IOException("Confirm simplex in the radio panel before transmitting");
                 if (!(rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)) return null;
+                awaitPtt(pttExecutor.submit(() -> { })); // a pending unkey clears the prepared plan
                 return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig)
                         .prepareForTransmit(receiveHz, audioHz);
             }
@@ -2332,6 +2341,28 @@ public class MainViewModel extends AndroidViewModel {
     }
 	
 	
+	/** Waits for a PTT task without giving up on interrupt: the caller must know whether the radio was keyed. */
+	private static void awaitPtt(java.util.concurrent.Future<?> task) {
+		boolean interrupted = false;
+		try {
+			while (true) {
+				try {
+					task.get();
+					return;
+				} catch (InterruptedException e) {
+					interrupted = true;
+				} catch (java.util.concurrent.ExecutionException e) {
+					Throwable cause = e.getCause();
+					if (cause instanceof RuntimeException) throw (RuntimeException) cause;
+					if (cause instanceof Error) throw (Error) cause;
+					throw new IllegalStateException(cause);
+				}
+			}
+		} finally {
+			if (interrupted) Thread.currentThread().interrupt();
+		}
+	}
+
 	//BV6LC 
 	
 	protected void onCleared() {
@@ -2342,6 +2373,10 @@ public class MainViewModel extends AndroidViewModel {
             ft8TransmitSignal.setActivated(false);
             ft8TransmitSignal.mutableIsTransmitting.removeObserver(transmittingObserver);
         }
+        // Let the queued unkey reach the radio before the connection closes; later unkeys run inline.
+        pttExecutor.shutdown();
+        try { pttExecutor.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         disconnectRig();
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
