@@ -1967,35 +1967,8 @@ public class FT8TransmitSignal {
                 , 6, "");
 				
 
-		// 補上第一次發射
-		long slotLen = GeneralVariables.isFT4
-        ? FT8Common.FT4_SLOT_TIME_MILLISECOND   // 7500ms
-        : FT8Common.FT8_SLOT_TIME_MILLISECOND;  // 15000ms
-		
-		// 對齊 UTC slot 開始的延遲時間
-		long now = UtcTimer.getSystemTime();
-		long offset = now % slotLen;
-		long delayToNext = slotLen - offset;
-		if (delayToNext < 0) delayToNext += slotLen;
-
-		// 加上預設延遲（audio start offset）
-		if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) delayToNext += GeneralVariables.transmitDelay;
-		if (delayToNext < 10) {
-			delayToNext += slotLen;
-			LogExt.e(TAG, "⚠ slot 邊界過近，強制延後一個 slot");
-		}
-
-		// ⭐⭐ 立即觸發一次 doTransmit（模擬一次完整 slot 流程）⭐⭐
-		if (activated && (offset < 2500)) {  // 限定 slot 開始前 2.5 秒內才啟動
-			LogExt.d(TAG, "⏱立即觸發一次 doTransmit()");
-			doTransmit();
-			
-			//	doTransmit();  // ❗ 這裡會觸發 playFT8Signal()
-			//}, delayToNextSlot + 100);  // 多延遲 100ms 等待 AudioTrack 初始化完成
-			
-			
-		}		
-				
+        // No immediate doTransmit here: sequential now names the next slot, so the timer
+        // starts CQ there.
     }
 
     /**
