@@ -288,12 +288,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     // toArray() never throws on concurrent change, but a trim racing it can leave null slots.
     private static ArrayList<Ft8Message> snapshot(ArrayList<Ft8Message> list) {
         if (list == null) return null;
-        // The decode thread changes the shared lists under their own lock.
-        synchronized (list) {
-            ArrayList<Ft8Message> copy = new ArrayList<>(list.size());
-            for (Ft8Message message : list) if (message != null) copy.add(message);
-            return copy;
-        }
+        // ft8Messages is changed under its own lock; transmitMessages is not locked by every writer,
+        // so copy with toArray(), which never throws ConcurrentModificationException.
+        Object[] items;
+        synchronized (list) { items = list.toArray(); }
+        ArrayList<Ft8Message> copy = new ArrayList<>(items.length);
+        for (Object message : items) if (message != null) copy.add((Ft8Message) message);
+        return copy;
     }
 
     /** Use instead of notifyDataSetChanged(): takes a fresh snapshot of the shared list first. */
