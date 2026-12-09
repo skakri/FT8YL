@@ -303,6 +303,10 @@ fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
     std::thread::Builder::new()
         .name("digibrig-ptt-lease".into())
         .spawn(move || {
+            // Android starves a backgrounded app's threads for up to a second; a missed refresh
+            // makes the router unkey mid-transmission. Run at the audio thread priority (-19).
+            // SAFETY: setpriority on PRIO_PROCESS 0 changes only the calling thread on Linux.
+            unsafe { libc::setpriority(libc::PRIO_PROCESS as _, 0, -19) };
             let keyed_at = std::time::Instant::now();
             loop {
                 std::thread::sleep(PTT_REFRESH);

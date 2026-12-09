@@ -361,7 +361,7 @@ public final class DigibrigConnector extends BaseRigConnector {
         synchronized (rig) {
             int previous = android.os.Process.getThreadPriority(android.os.Process.myTid());
             try {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
                 TransmitAudio.send(samples, gain, pttDelayMillis, new TransmitAudio.Sink() {
                     private RadioController.Attempt attempt;
                     private int sentSamples;

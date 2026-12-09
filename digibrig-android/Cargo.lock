@@ -323,6 +323,7 @@ dependencies = [
  "digirig_bridge",
  "ft8yl-digibrig-transport",
  "jni",
+ "libc",
  "quinn",
  "rcgen",
  "serde_json",
