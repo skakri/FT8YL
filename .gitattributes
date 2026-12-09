@@ -1,2 +1,3 @@
+* text=auto eol=lf
 *.dat text eol=lf
 ft8yl/gradlew.bat text eol=crlf
