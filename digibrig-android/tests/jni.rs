@@ -33,6 +33,16 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
     )
     .unwrap();
     let address = server.local_addr().unwrap();
+    // cargo test does not link a cdylib-only crate, so build the library Java loads.
+    assert!(
+        Command::new(env!("CARGO"))
+            .args(["build", "-q"])
+            .current_dir(project)
+            .status()
+            .unwrap()
+            .success(),
+        "native library build failed"
+    );
     let native_dir = project.join("target/debug");
     let child = tokio::task::spawn_blocking(move || {
         Command::new("java")
