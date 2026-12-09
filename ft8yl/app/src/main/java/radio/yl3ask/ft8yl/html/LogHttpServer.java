@@ -258,7 +258,8 @@ public class LogHttpServer extends NanoHTTPD {
                 //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
 				response = Response.newFixedLengthResponse(Status.OK, "text/plain", msg);
 				
-                response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
+                if (uriList.length >= 3)
+                    response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
 
             } else if (uri.equalsIgnoreCase("DOWNQSLNOQSL")) {
                 if (uriList.length >= 3) {
@@ -269,7 +270,8 @@ public class LogHttpServer extends NanoHTTPD {
                 //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
 				response = Response.newFixedLengthResponse(Status.OK, "text/plain", msg);
 
-                response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
+                if (uriList.length >= 3)
+                    response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
 
             } else if (uri.equalsIgnoreCase("DOWNSOTACSV")) {
                 String summit = "";
