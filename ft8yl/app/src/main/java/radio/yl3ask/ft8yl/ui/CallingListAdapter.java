@@ -268,7 +268,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
         Context rowContext = holder.itemView.getContext();
         MaterialCardView cardView = holder.callListCardView;
-        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) cardView.getLayoutParams();
 		
         //holder.callListHolderConstraintLayout.setTag(position);//设置layout的tag，为了识别消息的定位
 		holder.callListCardView.setTag(position);
@@ -326,9 +325,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         boolean sentByMe = GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignFrom());
         boolean related = sentByMe || GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignTo());
         boolean followed = holder.ft8Message.isFollow_Callsign || holder.ft8Message.isPotaSota;
-        params.setMarginStart(dpToPx(sentByMe ? 12 : 0));
-        params.setMarginEnd(dpToPx(sentByMe ? 0 : 12));
-        cardView.setLayoutParams(params);
 
         int messageColor = R.color.ui_text;
         if (followed) {
