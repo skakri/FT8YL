@@ -518,16 +518,6 @@ public class MainViewModel extends AndroidViewModel {
 	
 
     /**
-     * 获取消息列表中指定的消息
-     *
-     * @param position 在Mutable类型的列表中的位置
-     * @return 返回一个Ft8Message类型的解码后的信息
-     */
-    public Ft8Message getFt8Message(int position) {
-        return Objects.requireNonNull(ft8Messages.get(position));
-    }
-
-    /**
      * MainViewModel的构造函数主要完成一下事情：
      * 1.创建与UTC同步的时钟，时钟是UtcTimer类，内核是用Timer和TimerTask实现的。回调函数是多线程的，要考虑线程安全的问题。
      * 2.创建Mutable型的解码消息列表。

@@ -662,11 +662,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         new Add_SWL_QSO_Info(this, qslRecord).execute();
     }
 
-    //删除数据库中关注的呼号
-    public void deleteFollowCallsign(String callsign) {
-        new DeleteFollowCallsign(db, callsign).execute();
-    }
-
     //获取所有配置参数
     public void getAllConfigParameter(OnAfterQueryConfig onAfterQueryConfig) {
         new GetAllConfigParameter(db, this.context, onAfterQueryConfig).execute();
@@ -1387,27 +1382,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }
     }
 
-
-    /**
-     * 从数据库中删除关注的呼号
-     */
-    static class DeleteFollowCallsign extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final String callSign;
-
-        public DeleteFollowCallsign(SQLiteDatabase db, String callSign) {
-            this.db = db;
-            this.callSign = callSign;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String querySQL = "DELETE  from followCallsigns  WHERE callsign=?";
-            db.execSQL(querySQL, new String[]{callSign});
-            return null;
-        }
-    }
 
     /**
      * 向呼号与网格对应关系表中查网格，参数是呼号
