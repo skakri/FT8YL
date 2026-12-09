@@ -179,14 +179,20 @@ public final class HamlibLocalRig extends BaseRig {
             return plan;
         }
     }
+    /** How the radio was last keyed: switching the control mode mid-transmit must not change how it unkeys. */
+    private volatile Integer keyedWith;
+
     @Override public void setPTT(boolean on) {
         try {
             HardwarePttLine ptt = hardwarePtt;
-            if (!on && getControlMode() != ControlMode.CAT) {
+            Integer keyed = keyedWith;
+            int mode = on || keyed == null ? getControlMode() : keyed;
+            if (!on && mode != ControlMode.CAT) {
                 // Drop RTS/DTR before touching CAT: a dead or busy session must not keep the radio keyed.
                 prepared = null;
                 if (ptt == null) throw new IOException("PTT control is unavailable");
                 ptt.setKeyed(false);
+                keyedWith = null;
                 super.setPTT(false);
                 try { HamlibRig rig = rig(); synchronized (rig) { restoreTransmitDial(); } }
                 catch (IOException restoreError) {
@@ -208,10 +214,11 @@ public final class HamlibLocalRig extends BaseRig {
                     try { transmitAttempt = rig.controller().begin(candidate.plan); }
                     catch (IOException | RuntimeException error) { unrestored = candidate.plan; throw error; }
                     try {
-                        key(rig, ptt, true);
+                        keyedWith = mode;
+                        key(rig, ptt, mode, true);
                         super.setPTT(true);
                     } catch (IOException | RuntimeException error) {
-                        try { key(rig, ptt, false); }
+                        try { key(rig, ptt, mode, false); keyedWith = null; }
                         catch (IOException releaseError) { error.addSuppressed(releaseError); }
                         try { restoreTransmitDial(); }
                         catch (IOException restoreError) { error.addSuppressed(restoreError); }
@@ -219,7 +226,8 @@ public final class HamlibLocalRig extends BaseRig {
                     }
                 } else {
                     prepared = null;
-                    key(rig, ptt, false);
+                    key(rig, ptt, mode, false);
+                    keyedWith = null;
                     super.setPTT(false);
                     restoreTransmitDial();
                 }
@@ -229,8 +237,8 @@ public final class HamlibLocalRig extends BaseRig {
             throw new IllegalStateException("Could not change PTT", error);
         }
     }
-    private void key(HamlibRig rig, HardwarePttLine ptt, boolean on) throws IOException {
-        if (getControlMode() == ControlMode.CAT) rig.setDirectPtt(on);
+    private void key(HamlibRig rig, HardwarePttLine ptt, int mode, boolean on) throws IOException {
+        if (mode == ControlMode.CAT) rig.setDirectPtt(on);
         else if (ptt != null) ptt.setKeyed(on);
         else throw new IOException("PTT control is unavailable");
     }
