@@ -96,21 +96,8 @@ public class FlexNetworkRig extends BaseRig {
     }
 
     @Override
-    public void sendWaveData(Ft8Message message) {
-
-        if (getConnector() != null) {
-            //float[] data = GenerateFT8.generateFt8(message, GeneralVariables.getBaseFrequency()
-            //        , 24000);//flex音频的采样率是24000
-            float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
-                    , 24000,GeneralVariables.isFT4);//flex音频的采样率是24000					
-					
-					
-            if (data == null) {
-                setPTT(false);
-                return;
-            }
-            getConnector().sendWaveData(data);
-        }
+    protected int networkAudioSampleRate() {
+        return 24000; // Flex DAX audio
     }
 
     @Override

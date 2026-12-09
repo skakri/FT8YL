@@ -143,12 +143,22 @@ public abstract class BaseRig {
 		}
     }
 
-//    public void sendWaveData(float[] data) {
-//        //留给ICOM电台使用
-//    }
+    /** Network rigs stream TX audio themselves and return its sample rate here; 0 means not one. */
+    protected int networkAudioSampleRate() {
+        return 0;
+    }
+
+    /** Builds this message's waveform at the rig's network sample rate and hands it to the connector. */
     public void sendWaveData(Ft8Message message) {
-        //留给ICOM电台使用
-		//BaseRig.SendtoSSE("➡️ Send Wave Data:" + message);
+        int rate = networkAudioSampleRate();
+        if (rate == 0 || getConnector() == null) return;
+        float[] data = radio.yl3ask.ft8yl.Ft8DecodedMessage.generateFt8(message, message.freq_hz, rate,
+                radio.yl3ask.ft8yl.GeneralVariables.isFT4);
+        if (data == null) {
+            setPTT(false);
+            return;
+        }
+        getConnector().sendWaveData(data);
     }
 
     public long getFreq() {

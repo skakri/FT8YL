@@ -172,20 +172,8 @@ public class IcomRig extends BaseRig {
     }
 
     @Override
-    public void sendWaveData(Ft8Message message) {//发送音频数据到电台，用于网络方式
-        if (getConnector() != null) {//把生成的具体音频数据传递到Connector，
-            //float[] data = GenerateFT8.generateFt8(message, GeneralVariables.getBaseFrequency()
-            //        ,12000);//此处icom电台发射音频的采样率是12000
-			float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
-                    ,12000,GeneralVariables.isFT4);//此处icom电台发射音频的采样率是12000		
-					
-					
-            if (data==null){
-                setPTT(false);
-                return;
-            }
-            getConnector().sendWaveData(data);
-        }
+    protected int networkAudioSampleRate() {
+        return 12000; // Icom network audio
     }
 
     private void analysisCommand(byte[] data) {
