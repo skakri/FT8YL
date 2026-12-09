@@ -182,7 +182,7 @@ public class FT8ForegroundService extends Service {
         if (status.canStop) builder.addAction(new Notification.Action.Builder(null,
                 getString(R.string.session_stop_transmit), stopIntent).build());
         if (Build.VERSION.SDK_INT >= 36 && status.chip != null) {
-            builder.getExtras().putBoolean("android.requestPromotedOngoing", true);
+            builder.setRequestPromotedOngoing(true);
             builder.setShortCriticalText(status.chip);
         }
         if (status.percent < 0 && status.body != null && status.body.indexOf('\n') >= 0)
