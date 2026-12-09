@@ -38,6 +38,7 @@ public final class QsoSequencerTest {
         repeatedRr73IsLoggedOnce();
         ownSlotAndForcedSlotAreIgnored();
         hiddenCallerIsNotQueued();
+        followedStationEndingAnotherQsoGetsAFreshCall();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -253,6 +254,20 @@ public final class QsoSequencerTest {
     }
 
     // ---------------------------------------------------------------------------------------
+
+    /** A followed station finishing a QSO with someone else is called afresh with our grid. */
+    private static void followedStationEndingAnotherQsoGetsAFreshCall() throws Exception {
+        fresh();
+        GeneralVariables.autoFollowCQ = true;
+        synchronized (GeneralVariables.followCallsign) { GeneralVariables.followCallsign.add("OH2XYZ"); }
+        try {
+            signal.resetToCQ();
+            parse(rx("SP5AAA", "OH2XYZ", "RR73", -10));
+            expect(1, "OH2XYZ", "OH2XYZ YL3ASK KO26");
+        } finally {
+            synchronized (GeneralVariables.followCallsign) { GeneralVariables.followCallsign.remove("OH2XYZ"); }
+        }
+    }
 
     /** A station hidden with a swipe is not queued or answered until it is cleared. */
     private static void hiddenCallerIsNotQueued() throws Exception {

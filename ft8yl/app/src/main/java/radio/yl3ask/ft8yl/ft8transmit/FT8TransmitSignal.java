@@ -1311,7 +1311,7 @@ public class FT8TransmitSignal {
 						bestmaidenGrid = maidenGrid;
 						bestFreqHz = msg.freq_hz;
 						bestSnr = snrInt;
-						bestFunOrder = FunOrder;
+						bestFunOrder = QsoSequencer.orderWithUs(msg, FunOrder);
 					}
 					LogExt.d(TAG, "Score " + fromCallsign + " step " + FunOrder + ": " + score);
 				}

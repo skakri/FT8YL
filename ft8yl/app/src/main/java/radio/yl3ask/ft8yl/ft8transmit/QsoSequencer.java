@@ -80,6 +80,14 @@ final class QsoSequencer {
         return order >= 6 ? 0 : order;
     }
 
+    /**
+     * The step a picked station has reached with us: what it sent if it was talking to us,
+     * otherwise 0, so a followed station busy with someone else gets a fresh call, not their 73.
+     */
+    static int orderWithUs(Ft8Message msg, int heardOrder) {
+        return GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) ? heardOrder : 0;
+    }
+
     /** The step that answers a station heard sending {@code heardOrder}. */
     static int callOrder(int heardOrder) {
         int order = heardOrder + 1;
