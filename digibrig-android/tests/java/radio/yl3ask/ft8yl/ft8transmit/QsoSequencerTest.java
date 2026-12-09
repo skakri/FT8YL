@@ -30,6 +30,7 @@ public final class QsoSequencerTest {
         beingCalledWhileCqing();
         callerInQueueIsAnsweredAfterQso();
         autoFollowPicksAStrongerCq();
+        callerReplacesUnansweredTarget();
         silentStationIsDroppedAfterTheLimit();
         failListWithAutoFollow();
         twoCallersAnswerOurCq();
@@ -131,8 +132,16 @@ public final class QsoSequencerTest {
         fresh();
         GeneralVariables.autoFollowCQ = true;
         signal.resetToCQ();
-        parse(rx("CQ", "OH2XYZ", "KP20", -20), rx("CQ", "SP5AAA", "KO02", 5));
+        parse(rx("CQ", "SP5AAA", "KO02", 5), rx("CQ", "OH2XYZ", "KO02", -20));
         expect(1, "SP5AAA", "SP5AAA YL3ASK KO26");
+    }
+
+    /** A target that never answered our first call loses out to someone calling us. */
+    private static void callerReplacesUnansweredTarget() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, "OH2XYZ", "KP20", -15));
+        expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
     }
 
     /** No reply: after noReplyLimit tries the target goes to the fail list and we call CQ. */
