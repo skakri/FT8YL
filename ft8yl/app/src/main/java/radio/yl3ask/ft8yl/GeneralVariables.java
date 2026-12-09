@@ -501,7 +501,7 @@ public class GeneralVariables {
      * @param callsign 呼号
      * @return 是否存在
      */
-    public static boolean checkQSLCallsign(String callsign) {
+    public static synchronized boolean checkQSLCallsign(String callsign) {
         return QSL_Callsign_list.contains(callsign);
     }
 
@@ -563,7 +563,7 @@ public class GeneralVariables {
      * @return 是否存在
      */
     public static boolean callsignInFollow(String callsign) {
-        return followCallsign.contains(callsign);
+        synchronized (followCallsign) { return followCallsign.contains(callsign); }
     }
 
     /**
@@ -571,7 +571,7 @@ public class GeneralVariables {
      *
      * @param callsign 呼号
      */
-    public static void addQSLCallsign(String callsign) {
+    public static synchronized void addQSLCallsign(String callsign) {
         if (!checkQSLCallsign(callsign)) {
             QSL_Callsign_list.add(callsign);
         }
@@ -920,8 +920,9 @@ public class GeneralVariables {
         return result.toString();
     }
 
-    public static synchronized void deleteArrayListMore(ArrayList<Ft8Message> list) {
-        if (list.size() > GeneralVariables.MESSAGE_COUNT) {
+    /** Trims the oldest messages; locks the list itself, which its other writers also lock. */
+    public static void deleteArrayListMore(ArrayList<Ft8Message> list) {
+        synchronized (list) {
             while (list.size() > GeneralVariables.MESSAGE_COUNT) {
                 list.remove(0);
             }
@@ -1421,7 +1422,8 @@ public class GeneralVariables {
 	
 	// 寫入Log
 	
-	public static void log(String tag, String message) {
+	/** Synchronized: called from many threads, and the throttle map and SimpleDateFormat are not thread-safe. */
+	public static synchronized void log(String tag, String message) {
 
 		
         // 標準 Log 輸出
@@ -1432,13 +1434,11 @@ public class GeneralVariables {
 			return;
 		}
 		
-		// ---- 檢查是否重複訊息	
-		// key 是 tag+message
+		// Skip a repeat of the same tag+message that comes too soon
 		String key = tag + message;
 		long now = System.currentTimeMillis();
 		long lastTime = throttledLogMap.getOrDefault(key, 0L);
 
-		// 如果太快出現重複訊息，略過
 		if (now - lastTime < MIN_LOG_INTERVAL_MS) {
 			return;
 		}

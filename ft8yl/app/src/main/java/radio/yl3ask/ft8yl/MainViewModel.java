@@ -279,7 +279,7 @@ public class MainViewModel extends AndroidViewModel {
         if (row == null || row.transmitDoneAt != 0) return;
         row.transmitDoneAt = android.os.SystemClock.elapsedRealtime();
         synchronized (ft8Messages) { ft8Messages.add(row); }
-        GeneralVariables.transmitMessages.add(row);
+        synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(row); }
         transmitRow.setValue(null);
         mutableFt8MessageList.setValue(ft8Messages);
         mutableTransmitMessagesCount.setValue(1);
@@ -1108,7 +1108,7 @@ public class MainViewModel extends AndroidViewModel {
 				
                 if (!GeneralVariables.checkIsExcludeCallsign(msg.callsignFrom)) {//不在排除呼号前缀的，才加入列表
                     count++;
-                    GeneralVariables.transmitMessages.add(msg);
+                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(msg); }
                 }
             }
         }
@@ -1121,7 +1121,7 @@ public class MainViewModel extends AndroidViewModel {
      * 清除传输消息列表
      */
     public void clearTransmittingMessage() {
-        GeneralVariables.transmitMessages.clear();
+        synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.clear(); }
         mutableTransmitMessagesCount.postValue(0);
     }
 
@@ -1176,10 +1176,11 @@ public class MainViewModel extends AndroidViewModel {
      * @param callsign 呼号
      */
     public void addFollowCallsign(String callsign) {
-        if (!GeneralVariables.followCallsign.contains(callsign)) {
+        synchronized (GeneralVariables.followCallsign) {
+            if (GeneralVariables.followCallsign.contains(callsign)) return;
             GeneralVariables.followCallsign.add(callsign);
-            databaseOpr.addFollowCallsign(callsign);
         }
+        databaseOpr.addFollowCallsign(callsign);
     }
 
 
@@ -1190,9 +1191,11 @@ public class MainViewModel extends AndroidViewModel {
         databaseOpr.getFollowCallsigns(new OnAfterQueryFollowCallsigns() {
             @Override
             public void doOnAfterQueryFollowCallsigns(ArrayList<String> callsigns) {
-                for (String s : callsigns) {
-                    if (!GeneralVariables.followCallsign.contains(s)) {
-                        GeneralVariables.followCallsign.add(s);
+                synchronized (GeneralVariables.followCallsign) {
+                    for (String s : callsigns) {
+                        if (!GeneralVariables.followCallsign.contains(s)) {
+                            GeneralVariables.followCallsign.add(s);
+                        }
                     }
                 }
             }

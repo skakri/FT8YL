@@ -763,7 +763,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         //mainViewModel.addFollowCallsign(message.getCallsignFrom());
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            GeneralVariables.transmitMessages.add(message);//把消息添加到关注列表中
+            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
         }
         //呼叫发启者
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
@@ -904,7 +904,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 //mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
-                    GeneralVariables.transmitMessages.add(ft8Message);//把消息添加到关注列表中
+                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                 }
                 //呼叫发启者
                 mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getFromCallTransmitCallsign()

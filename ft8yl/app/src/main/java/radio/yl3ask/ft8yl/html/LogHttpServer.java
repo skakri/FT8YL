@@ -1084,11 +1084,13 @@ public class LogHttpServer extends NanoHTTPD {
                 , GeneralVariables.getStringFromResource(R.string.html_tracking_callsign)));
 
         result.append("<tr><td class=\"default\" >");
-        for (int i = 0; i < GeneralVariables.followCallsign.size(); i++) {
-            result.append(GeneralVariables.followCallsign.get(i));
-            result.append(",&nbsp;");
-            if (((i + 1) % 10) == 0) {
-                result.append("</td></tr><tr><td class=\"default\" >\n");
+        synchronized (GeneralVariables.followCallsign) {
+            for (int i = 0; i < GeneralVariables.followCallsign.size(); i++) {
+                result.append(GeneralVariables.followCallsign.get(i));
+                result.append(",&nbsp;");
+                if (((i + 1) % 10) == 0) {
+                    result.append("</td></tr><tr><td class=\"default\" >\n");
+                }
             }
         }
         result.append("</td></tr>\n");

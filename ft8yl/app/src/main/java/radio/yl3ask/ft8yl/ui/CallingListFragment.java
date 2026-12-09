@@ -464,7 +464,7 @@ public class CallingListFragment extends Fragment {
 
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            GeneralVariables.transmitMessages.add(message);//把消息添加到关注列表中
+            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
         }
         //呼叫发启者
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
@@ -510,7 +510,7 @@ public class CallingListFragment extends Fragment {
             case 0: //关注
                 Log.d(TAG, "关注：" + ft8Message.getCallsignTo());
                 mainViewModel.addFollowCallsign(ft8Message.getCallsignTo());
-                GeneralVariables.transmitMessages.add(ft8Message);//把消息添加到关注列表中
+                synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                 break;
             case 1://时序与发送者相反！！！
                 Log.d(TAG, "呼叫：" + ft8Message.getCallsignTo());
@@ -518,7 +518,7 @@ public class CallingListFragment extends Fragment {
 				//} BV6LC 調整作法	
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
-                    GeneralVariables.transmitMessages.add(ft8Message);//把消息添加到关注列表中
+                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                     GeneralVariables.resetLaunchSupervision();//复位自动监管
                 }
 				otherSeq = (ft8Message.getSequence()+1 ) % 2; // ✅ 對方的 slot
@@ -539,7 +539,7 @@ public class CallingListFragment extends Fragment {
             case 2:
                 Log.d(TAG, "关注：" + ft8Message.getCallsignFrom());
                 mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
-                GeneralVariables.transmitMessages.add(ft8Message);//把消息添加到关注列表中
+                synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                 break;
             case 3:
                 Log.d(TAG, "呼叫：" + ft8Message.getCallsignFrom());
@@ -567,7 +567,7 @@ public class CallingListFragment extends Fragment {
 				//} BV6LC調整作法
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
-                    GeneralVariables.transmitMessages.add(ft8Message);//把消息添加到关注列表中
+                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                 }
                 //呼叫发启者
                 mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getFromCallTransmitCallsign()

@@ -911,7 +911,8 @@ public class FT8TransmitSignal {
 
 
         // The decode thread trims this list concurrently; indexing it live could throw and lose the QSO.
-        Object[] sent = GeneralVariables.transmitMessages.toArray();
+        Object[] sent;
+        synchronized (GeneralVariables.transmitMessages) { sent = GeneralVariables.transmitMessages.toArray(); }
         //从历史记录中查信号报告
         //此处处理信号报告，是因为保存的信号报告经常与实际通联的信号报告不一致。
         //遍历接收到对方的信号报告

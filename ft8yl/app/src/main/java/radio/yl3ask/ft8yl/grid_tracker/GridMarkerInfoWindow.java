@@ -120,7 +120,7 @@ public class GridMarkerInfoWindow extends InfoWindow {
         //mainViewModel.addFollowCallsign(msg.getCallsignFrom());
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            GeneralVariables.transmitMessages.add(msg);//把消息添加到关注列表中
+            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(msg); } // add to the watched list
         }
         //呼叫发启者
         mainViewModel.ft8TransmitSignal.setTransmit(msg.getFromCallTransmitCallsign()
