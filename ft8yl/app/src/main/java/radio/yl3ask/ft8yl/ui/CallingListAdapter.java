@@ -340,8 +340,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		holder.itemView.setTag(position);
 		
         holder.ft8Message = getMessageByPosition(position);
-        holder.itemView.animate().cancel();
-        holder.itemView.setAlpha(1f);
+        // Fade the card, never itemView: RecyclerView's item animator owns itemView's animations.
+        cardView.animate().cancel();
         cardView.setStrokeWidth(0);
         holder.showMode = showMode; // decode list or followed-messages list
 
@@ -627,8 +627,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         if (row.transmitDoneAt != 0) {
             long elapsed = android.os.SystemClock.elapsedRealtime() - row.transmitDoneAt;
             long remaining = Math.max(0, MainViewModel.TRANSMIT_ROW_FADE_MS - elapsed);
-            holder.itemView.setAlpha(remaining / (float) MainViewModel.TRANSMIT_ROW_FADE_MS);
-            holder.itemView.animate().alpha(0f).setDuration(remaining);
+            holder.callListCardView.setAlpha(remaining / (float) MainViewModel.TRANSMIT_ROW_FADE_MS);
+            holder.callListCardView.animate().alpha(0f).setDuration(remaining);
         }
     }
 
