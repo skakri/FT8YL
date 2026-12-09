@@ -517,7 +517,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             holder.callingListCallsignFromTextView.setVisibility(View.VISIBLE);
         }
 		
-		//holder.callListCardView.setOnCreateContextMenuListener(menuListener); //嘗試解決長按問題View 被回收後 Listener 消失（）
+        // Last, so nothing above restyles our transmission.
+        if (holder.ft8Message.isTransmitRow) bindTransmitRow(holder);
     }
 	
 	
@@ -603,7 +604,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
                     holder.callListMessageTextView.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
         }
         holder.otherBandIsQso = GeneralVariables.checkQSLCallsign_OtherBand(holder.ft8Message.getCallsignFrom());
-        if (holder.ft8Message.isTransmitRow) bindTransmitRow(holder);
     }
 
     /** Style our own transmission: not tappable, outlined in the alert colour, fading out once sent. */
