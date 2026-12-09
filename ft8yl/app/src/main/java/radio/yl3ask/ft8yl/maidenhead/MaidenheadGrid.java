@@ -333,25 +333,17 @@ public class MaidenheadGrid {
      */
     @SuppressLint("DefaultLocale")
     public static String getDistStr(String mGrid1, String mGrid2) {
-        double km = getDist(mGrid1, mGrid2);
-        if (km == 0) {
-            return "";
-        } else {
-            //return String.format(GeneralVariables.getStringFromResource(R.string.distance), dist)+"A";
-			if (isUsingMiles()) {
-				double miles = km * 0.621371;
-				return String.format("%.1f mi", miles);
-			} else {
-				return String.format("%.1f km", km);
-			}
-			
-			
-			
-        }
+        return formatDistance(getDist(mGrid1, mGrid2));
     }
     public static String getDistLatLngStr(LatLng latLng1,LatLng latLng2){
-        return String.format(GeneralVariables.getStringFromResource(R.string.distance), getDist(latLng1,latLng2));
+        return formatDistance(getDist(latLng1, latLng2));
+    }
 
+    /** Distance in the unit chosen in Settings (kilometres by default); empty for 0. */
+    @SuppressLint("DefaultLocale")
+    public static String formatDistance(double km) {
+        if (km == 0) return "";
+        return GeneralVariables.useMiles ? String.format("%.1f mi", km * 0.621371) : String.format("%.1f km", km);
     }
 
     /**
@@ -364,22 +356,7 @@ public class MaidenheadGrid {
 	 
     @SuppressLint("DefaultLocale")
     public static String getDistStrEN(String mGrid1, String mGrid2) {
-        double km = getDist(mGrid1, mGrid2);
-        if (km == 0) {
-            return "";
-        } else {
-            //return String.format("%.0f km", dist);
-			
-			if (isUsingMiles()) {
-				double miles = km * 0.621371;
-				return String.format("%.1f mi", miles);
-			} else {
-				return String.format("%.1f km", km);
-			}
-			
-			
-			
-        }
+        return formatDistance(getDist(mGrid1, mGrid2));
     }
 	
 
@@ -475,19 +452,6 @@ public class MaidenheadGrid {
 
 
 
-	public static boolean isUsingMiles() {
-		Locale locale;
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-			locale = Resources.getSystem().getConfiguration().getLocales().get(0);
-		} else {
-			locale = Resources.getSystem().getConfiguration().locale;
-		}
-		String country = locale.getCountry();
-		Log.d(TAG, "country"+country);
-		return  (country.equalsIgnoreCase("US")
-				|| country.equalsIgnoreCase("LR")  // 利比里亞
-				|| country.equalsIgnoreCase("MM")); // 緬甸
-	}
 
 
 }

@@ -634,16 +634,17 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         //设置音频输出的位数
         setAudioOutputBitsMode();
 
-        //设置音频输出采样率
+        // Audio output sample rate
         setAudioOutputRateMode();
 
-        //设置显示消息模式
+        // Message list mode
         setMessageMode();
+        setDistanceUnit();
 		
-		//設定DarkMode
+		// Theme
         setDarkMode();
 
-        //设置控制模式 VOX CAT
+        // Control mode: VOX, CAT
         setControlMode();
 
         //设置连线的方式
@@ -1883,8 +1884,20 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 
     /**
-     * 设置消息列表显示模式
+     * Message list display mode
      */
+    /** Distance unit for decode and log lists; kilometres by default. */
+    private void setDistanceUnit() {
+        binding.distanceUnitRadioGroup.clearCheck();
+        (GeneralVariables.useMiles ? binding.distanceMilesRadioButton : binding.distanceKmRadioButton).setChecked(true);
+        View.OnClickListener listener = view -> {
+            GeneralVariables.useMiles = view == binding.distanceMilesRadioButton;
+            writeConfig("distanceUnit", GeneralVariables.useMiles ? "mi" : "km");
+        };
+        binding.distanceKmRadioButton.setOnClickListener(listener);
+        binding.distanceMilesRadioButton.setOnClickListener(listener);
+    }
+
     private void setMessageMode() {
         binding.messageModeRadioGroup.clearCheck();
         if (GeneralVariables.simpleCallItemMode){

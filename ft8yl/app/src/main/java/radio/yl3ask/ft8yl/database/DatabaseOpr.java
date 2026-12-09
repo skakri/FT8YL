@@ -2088,6 +2088,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(GeneralVariables.band,GeneralVariables.isFT4);
                 }
 
+                if (name.equalsIgnoreCase("distanceUnit")) {
+                    GeneralVariables.useMiles = result.equals("mi");
+                }
                 if (name.equalsIgnoreCase("msgMode")) {
                     GeneralVariables.simpleCallItemMode = result.equals("1") ;
                 }

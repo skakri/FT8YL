@@ -165,6 +165,9 @@ Dxcc prefix:%9$s"</string>
     <string name="config_enable_swr_alert">(O) SWR/ALC Alert</string>
     <string name="config_keep_screen_on_disabled">(X) Allow Screen Off (FT8 decodes in background)</string>
     <string name="config_keep_screen_on_enabled">(O) Keep Screen On</string>
+    <string name="config_distance_unit">Distance</string>
+    <string name="config_distance_km">Kilometres (km)</string>
+    <string name="config_distance_miles">Miles (mi)</string>
     <string name="config_msg_mode">Message mode</string>
     <string name="config_msg_simple_mode">Simple</string>
     <string name="config_msg_std_mode">Standard</string>

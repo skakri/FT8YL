@@ -350,18 +350,19 @@ public class GeneralVariables {
     //private static final Map<String,String> callsignAndGrids=new HashMap<>();
 
     public static String myCallsign = "";//我的呼号
-    public static String toModifier = "";//呼叫的修饰符
-    private static float baseFrequency = 1000;//声音频率
+    public static String toModifier = ""; // CQ modifier
+    private static float baseFrequency = 1000; // audio frequency
 	
-	public static String targetCallsign = "";// 準備呼叫的對方呼號
-	public static int targetCallsignsnr = -33;// 準備呼叫的對方呼號
+	public static String targetCallsign = ""; // callsign about to be called
+	public static int targetCallsignsnr = -33; // SNR of the callsign about to be called
 
-    public static boolean simpleCallItemMode=false;//紧凑型消息
+    public static boolean simpleCallItemMode=false; // compact message list
+    public static boolean useMiles = false; // distance unit; kilometres unless chosen in Settings
 
     public static MutableLiveData<Float> mutableBaseFrequency = new MutableLiveData<>();
-	public static String cloudlogServerAddress = "";//cloudlog的服务器地址
-	public static String cloudlogApiKey = "";//cloudlog的APIKEY
-	public static String cloudlogStationID = "";//cloudlog的站点ID
+	public static String cloudlogServerAddress = ""; // Cloudlog server address
+	public static String cloudlogApiKey = ""; // Cloudlog API key
+	public static String cloudlogStationID = ""; // Cloudlog station ID
 	
 	public static String qrzApiKey = ""; //qrz的key
 
