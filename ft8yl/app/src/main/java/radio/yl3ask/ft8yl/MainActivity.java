@@ -163,7 +163,8 @@ public class MainActivity extends AppCompatActivity {
     private FloatView floatView;
 	
 	private ShareLogsProgressDialog dialog = null;//生成共享log的对话框
-	private static Uri lastUri=null;
+	// A recreated activity (rotation) still holds the launch intent; it must not import it again.
+	private boolean recreated;
 	
 	
 	private boolean isExitDialogShown = false; //防重入
@@ -212,6 +213,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		super.onCreate(savedInstanceState);
+		recreated = savedInstanceState != null;
 		
 		   // ✅ 下面開始才可以碰 View / Fragment / NavController
 		initViewBinding();
@@ -662,7 +664,7 @@ public class MainActivity extends AppCompatActivity {
 			//if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
 			//	LogExt.d("FT8TW", "MIME=" + intent.getType() + " URI=" + intent.getData());
 			//}
-            doReceiveShareFile(getIntent());
+            if (!recreated) doReceiveShareFile(getIntent());
         }
 
 		
@@ -1200,12 +1202,6 @@ public class MainActivity extends AppCompatActivity {
         Uri uri = (Uri) intent.getData();
 
         if (uri != null ) { 
-			// equals, not ==: a recreated activity (rotation) may hold a new Uri for the same file.
-			if (uri.equals(lastUri)){
-				Log.e(TAG,"!!!! 已導入。。。");
-				return;
-			} 
-			lastUri=uri; // 紀錄為已經導入過 
             ImportSharedLogs importSharedLogs = null;
             //先显示导入log的对话框
             showShareDialog();
