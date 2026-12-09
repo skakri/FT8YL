@@ -117,7 +117,9 @@ public class FT8TransmitSignal {
     //防止播放中止，变量不能放在方法中
     private AudioAttributes attributes = null;
     private AudioFormat myFormat = null;
-    private AudioTrack audioTrack = null;
+    private volatile AudioTrack audioTrack = null;
+    /** Bumped by every playback and by Stop, so a stale end-of-playback timer cannot unkey a later one. */
+    private final java.util.concurrent.atomic.AtomicInteger playbackId = new java.util.concurrent.atomic.AtomicInteger();
 
     public UtcTimer transmitSlotTimer;
 	private boolean transmithasFiredInitial = false;
@@ -584,6 +586,7 @@ public class FT8TransmitSignal {
         final String sentTarget = msg.getCallsignTo();
         final boolean sentFreeText = transmitFreeText;
 		
+		final int thisPlayback = playbackId.incrementAndGet();
 		if (audioTrack != null) {
 			LogExt.e(TAG, "⚠ 上一次 AudioTrack 尚未清除，強制 release");
 			audioTrack.release();
@@ -878,7 +881,7 @@ public class FT8TransmitSignal {
 				// The marker is the only unkey; if the device vanishes mid-playback it never fires.
 				final AudioTrack playing = audioTrack;
 				mainHandler.postDelayed(() -> {
-					if (audioTrack == playing) {
+					if (playbackId.get() == thisPlayback && audioTrack == playing) {
 						Log.w(TAG, "Playback end was not reported; releasing PTT");
 						afterPlayAudio();
 					}
@@ -2071,8 +2074,13 @@ public class FT8TransmitSignal {
                 digibrigTxThread.interrupt();
         }
         if (!transmitting) {
-            boolean hadAudio = audioTrack != null;
-            if (hadAudio && audioTrack.getState() != AudioTrack.STATE_UNINITIALIZED) audioTrack.pause();
+            playbackId.incrementAndGet();
+            AudioTrack track = audioTrack; // the TX thread may release and clear it concurrently
+            boolean hadAudio = track != null;
+            if (hadAudio) {
+                try { if (track.getState() != AudioTrack.STATE_UNINITIALIZED) track.pause(); }
+                catch (IllegalStateException released) { /* already released by the TX thread */ }
+            }
             if (onDoTransmitted != null && (hadAudio || (wasTransmitting && GeneralVariables.connectMode != ConnectMode.DIGIBRIG)))
                 onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
         }
