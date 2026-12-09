@@ -59,9 +59,10 @@ public class IcomAudioUdp extends AudioUdp {
             //byte[] data = new byte[audioData.length * 2 + partialLen * 4];//多出一点空声音放在前后各20ms*2共80ms
             //先播放，是给出空的声音，for i 循环，做了一个判断，是给前面的空声音，for j循环，做得判断，是让后面发送空声音
             byte[] audioPacket = new byte[partialLen];
+            // Absolute 20 ms schedule: sleeping per packet would drift, spinning burns a core.
+            long nextPacket = System.nanoTime();
             for (int i = 0; i < (audioData.length / IComPacketTypes.TX_BUFFER_SIZE) + 8; i++) {//多出6个周期，前面3个，后面3个多
                 if (!icomAudioUdp.isPttOn) break;
-                long now = System.currentTimeMillis() - 1;//获取当前时间
 
                 icomAudioUdp.sendTrackedPacket(IComPacketTypes.AudioPacket.getTxAudioPacket(audioPacket
                         , (short) 0, icomAudioUdp.localId, icomAudioUdp.remoteId, icomAudioUdp.innerSeq));
@@ -78,11 +79,8 @@ public class IcomAudioUdp extends AudioUdp {
                         }
                     }
                 }
-                while (icomAudioUdp.isPttOn) {
-                    if (System.currentTimeMillis() - now >= 21) {//20毫秒一个周期
-                        break;
-                    }
-                }
+                nextPacket += 20_000_000L;
+                java.util.concurrent.locks.LockSupport.parkNanos(nextPacket - System.nanoTime());
             }
             Log.d(TAG, "run: 音频发送完毕！！" );
             Thread.currentThread().interrupt();

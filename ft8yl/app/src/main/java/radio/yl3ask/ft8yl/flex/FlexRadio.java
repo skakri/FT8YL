@@ -473,8 +473,8 @@ public class FlexRadio {
 
                 int count = 0;
                 int packetCount=0;
-                while (count<temp.length){
-                    long now = System.currentTimeMillis() - 1;//获取当前时间
+                long nextPacket = System.nanoTime();
+                while (count<temp.length && isPttOn){
 
 
 
@@ -505,11 +505,9 @@ public class FlexRadio {
                         }
                         if (count>temp.length) break;
                     //}
-                    while (isPttOn) {
-                        if (System.currentTimeMillis() - now >= 5) {//5毫秒一个周期,每个周期256个float。
-                            break;
-                        }
-                    }
+                    // The old spin loop waited at least 4 ms per 256 floats; keep that pace without spinning.
+                    nextPacket += 4_000_000L;
+                    java.util.concurrent.locks.LockSupport.parkNanos(nextPacket - System.nanoTime());
                     if (!isPttOn){
                        // Log.e(TAG, String.format("count：%d,temp.length:%d",count,temp.length ));
                     }

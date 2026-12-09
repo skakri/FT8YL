@@ -747,8 +747,8 @@ public class X6100Radio {
         try {
             int count = 0;
             int a = 0;
+            long nextPacket = System.nanoTime();
             while (count < temp.length) {
-                long now = System.currentTimeMillis();//获取当前时间
                 Arrays.fill(payload, (short) 0);//数组清零
 
                 if (!isPttOn) break;
@@ -760,11 +760,8 @@ public class X6100Radio {
                     count = temp.length;
                 }
                 streamClient.sendData(vita.audioShortDataToVita(vita.packetCount, payload), rig_ip, stream_port);
-                while (isPttOn) {
-                    if (System.currentTimeMillis() - now >= period) {//64毫秒一个周期
-                        break;
-                    }
-                }
+                nextPacket += period * 1_000_000L;
+                java.util.concurrent.locks.LockSupport.parkNanos(nextPacket - System.nanoTime());
                 a++;
             }
 
