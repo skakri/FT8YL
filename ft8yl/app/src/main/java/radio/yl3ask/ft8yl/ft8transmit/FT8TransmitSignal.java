@@ -269,11 +269,7 @@ public class FT8TransmitSignal {
 
         if (UtcTimer.getNowSequential() == sequential) {
 			long slotOffset = UtcTimer.getSystemTime() % slotLength;
-			// FT4 audio is 5.04 s of a 7.5 s slot: a start after about 1.9 s runs into the next slot.
-			// Digibrig refuses to key after 1.9 s and takes a few hundred ms to get there.
-			long latestStart = GeneralVariables.connectMode == ConnectMode.DIGIBRIG ? 1500
-					: GeneralVariables.isFT4 ? 1900 : 2500;
-            if (slotOffset < latestStart) {
+            if (slotOffset < latestStartMs()) {
                 setTransmitting(false);
                 doTransmit();
             } else {
@@ -425,7 +421,7 @@ public class FT8TransmitSignal {
 				GeneralVariables.ft8TransmitSignal.sequential );
 		
         generateFun();
-        mutableFunctionOrder.postValue(functionOrder);
+        mutableFunctionOrder.postValue(this.functionOrder); // the parameter may be -1 (keep the current step)
 
     }
 
@@ -635,6 +631,8 @@ public class FT8TransmitSignal {
             } catch (java.io.IOException | RuntimeException error) {
                 if (error instanceof DigibrigConnector.OffsetChangedException && error.getSuppressed().length == 0) {
                     Log.i(TAG, "Skipped Digibrig TX slot after the audio offset changed");
+                } else if (error instanceof DigibrigConnector.SlotMissedException && error.getSuppressed().length == 0) {
+                    Log.i(TAG, "Skipped Digibrig TX slot: too late to key");
                 } else if (Thread.currentThread().isInterrupted()) {
                     Log.i(TAG, "Digibrig transmission cancelled");
                 } else {
@@ -2359,12 +2357,18 @@ public class FT8TransmitSignal {
                 // Picking a new station mid-slot cancels the current worker; give it a moment to
                 // unkey instead of dropping this transmission. A worker still running normally wins.
                 long giveUp = android.os.SystemClock.elapsedRealtime() + 1000;
+                boolean waited = false;
                 while (digibrigTxThread != null && digibrigTxThread == cancelledTxThread
                         && android.os.SystemClock.elapsedRealtime() < giveUp) {
+                    waited = true;
                     try { digibrigTxLock.wait(giveUp - android.os.SystemClock.elapsedRealtime()); }
                     catch (InterruptedException e) { return; }
                 }
                 if (!activated || digibrigTxThread != null) return;
+                // The wait can carry a mid-slot start past the point where the audio still fits.
+                if (waited && (UtcTimer.getNowSequential() != sequential || UtcTimer.getSystemTime()
+                        % (GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND
+                        : FT8Common.FT8_SLOT_TIME_MILLISECOND) >= latestStartMs())) return;
                 digibrigTxThread = Thread.currentThread();
             }
             try {
@@ -2485,6 +2489,15 @@ public class FT8TransmitSignal {
 	 * live clock, so rotation and clock sync need no rebuild; only an FT8/FT4 switch does, and only
 	 * then is the TX slot picked again (sequence numbers mean different slots per mode).
 	 */
+	/**
+	 * Latest slot offset at which a manual start still fits: FT4 audio is 5.04 s of a 7.5 s slot,
+	 * and Digibrig refuses to key after 1.9 s and takes a few hundred ms to get there.
+	 */
+	private static long latestStartMs() {
+		return GeneralVariables.connectMode == ConnectMode.DIGIBRIG ? 1500
+				: GeneralVariables.isFT4 ? 1900 : 2500;
+	}
+
 	public void restartTimer() {
 			int slotLen = GeneralVariables.isFT4
 					? FT8Common.FT4_SLOT_TIME_MILLISECOND
