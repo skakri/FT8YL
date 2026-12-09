@@ -234,6 +234,12 @@ public class LogHttpServer extends NanoHTTPD {
                 .append("&nbsp;&nbsp;").append(href).append(q.pageCount).append(query).append("&gt;|</a>");
     }
 
+    /** Link that reopens a log page filtered to one callsign; call comes through html(Cursor). */
+    private static String callsignLink(String uri, int pageSize, String call) {
+        return String.format("<a href=\"%s?&pageSize=%d&callsign=%s\">%s</a>", uri, pageSize,
+                call.replace("<", "").replace(">", ""), call.replace("<", "&lt;").replace(">", "&gt;"));
+    }
+
     private static Response attachment(String fileName, String body) {
         Response response = Response.newFixedLengthResponse(Status.OK, "text/plain", body);
         response.addHeader("Content-Disposition", "attachment;filename=" + fileName);
@@ -1350,16 +1356,8 @@ public class LogHttpServer extends NanoHTTPD {
             HtmlContext.tableCell(result, String.format("%d", dB));
             HtmlContext.tableCell(result, String.format("%.1f", dt));
             HtmlContext.tableCell(result, String.format("%dHz", freq));
-            HtmlContext.tableCell(result, String.format("<b><a href=\"message?&pageSize=%d&callsign=%s\">" +
-                            "%s</a>&nbsp;&nbsp;" +
-                            "<a href=\"message?&pageSize=%d&callsign=%s\">%s</a>&nbsp;&nbsp;%s</b>", q.pageSize, callTo.replace("<", "")
-                            .replace(">", "")
-                    , callTo.replace("<", "&lt;")
-                            .replace(">", "&gt;")
-                    , q.pageSize, callFrom.replace("<", "")
-                            .replace(">", "")
-                    , callFrom.replace("<", "&lt;")
-                            .replace(">", "&gt;"), extra));
+            HtmlContext.tableCell(result, "<b>" + callsignLink("message", q.pageSize, callTo) + "&nbsp;&nbsp;"
+                    + callsignLink("message", q.pageSize, callFrom) + "&nbsp;&nbsp;" + extra + "</b>");
             HtmlContext.tableCell(result, BaseRigOperation.getFrequencyStr(band)).append("\n");
             HtmlContext.tableRowEnd(result).append("\n");
 
@@ -1451,20 +1449,11 @@ public class LogHttpServer extends NanoHTTPD {
 
             //生成数据表的一行
             HtmlContext.tableCell(result, String.format("%d", order + 1 + q.pageSize * (q.page - 1)));
-            HtmlContext.tableCell(result, String.format("<a href=\"QSOSWLMSG?&pageSize=%d&callsign=%s\">%s</a>"
-                    , q.pageSize, call.replace("<", "")
-                            .replace(">", "")
-                    , call.replace("<", "&lt;")
-                            .replace(">", "&gt;")));
+            HtmlContext.tableCell(result, callsignLink("QSOSWLMSG", q.pageSize, call));
             HtmlContext.tableCell(result, gridsquare == null ? "" : gridsquare);
             HtmlContext.tableCell(result, mode, rst_sent, rst_rcvd, qso_date, time_on, qso_date_off, time_off);
             HtmlContext.tableCell(result, band, freq);
-            HtmlContext.tableCell(result, String.format("<a href=\"QSOSWLMSG?&pageSize=%d&callsign=%s\">%s</a>"
-                    , q.pageSize
-                    , station_callsign.replace("<", "")
-                            .replace(">", "")
-                    , station_callsign.replace("<", "&lt;")
-                            .replace(">", "&gt;")));
+            HtmlContext.tableCell(result, callsignLink("QSOSWLMSG", q.pageSize, station_callsign));
 
             HtmlContext.tableCell(result, my_gridsquare == null ? "" : my_gridsquare);
             HtmlContext.tableCell(result, operator == null ? "" : operator, comment).append("\n");
@@ -1698,20 +1687,10 @@ public class LogHttpServer extends NanoHTTPD {
                             , GeneralVariables.getStringFromResource(R.string.html_qso_external))
                     : String.format("<font color=green>%s</font>"
                     , GeneralVariables.getStringFromResource(R.string.html_qso_raw)));//是否是导入的
-            HtmlContext.tableCell(result, String.format("<a href=\"QSOLogs?&pageSize=%d&callsign=%s\">%s</a>"
-                    , q.pageSize
-                    , call.replace("<", "")
-                            .replace(">", "")
-                    , call.replace("<", "&lt;")
-                            .replace(">", "&gt;")));
+            HtmlContext.tableCell(result, callsignLink("QSOLogs", q.pageSize, call));
             HtmlContext.tableCell(result, gridsquare == null ? "" : gridsquare, mode, rst_sent, rst_rcvd
                     , qso_date, time_on, qso_date_off, time_off, band, freq);
-            HtmlContext.tableCell(result, String.format("<a href=\"QSOLogs?&pageSize=%d&callsign=%s\">%s</a>"
-                    , q.pageSize
-                    , station_callsign.replace("<", "")
-                            .replace(">", "")
-                    , station_callsign.replace("<", "&lt;")
-                            .replace(">", "&gt;")));
+            HtmlContext.tableCell(result, callsignLink("QSOLogs", q.pageSize, station_callsign));
             HtmlContext.tableCell(result, my_gridsquare == null ? "" : my_gridsquare
                     , comment).append("\n");
 
