@@ -11,6 +11,9 @@ fn prepared_transmit_cache_is_session_bound_and_single_use() {
         .arg(project.join(
             "../ft8yl/app/src/main/java/radio/yl3ask/ft8yl/digibrig/PreparedTransmitCache.java",
         ))
+        .arg(project.join(
+            "../ft8yl/radio-core/src/main/java/radio/yl3ask/ft8yl/radio/RadioController.java",
+        ))
         .arg(project.join("tests/java/radio/yl3ask/ft8yl/digibrig/PreparedTransmitCacheTest.java"))
         .status()
         .unwrap();
