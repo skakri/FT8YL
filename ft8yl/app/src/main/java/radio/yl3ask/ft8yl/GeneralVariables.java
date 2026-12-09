@@ -1130,7 +1130,7 @@ public class GeneralVariables {
 	}
 
 	/** Exclude QSOs options: 0 all time, 1/4/8 hours, today (UTC), 30 days, 365 days. */
-	static boolean hiddenUntilExpired(long hiddenAt, long now, int option) {
+	public static boolean hiddenUntilExpired(long hiddenAt, long now, int option) {
 		final long hour = 3_600_000L, day = 24 * hour;
 		switch (option) {
 			case 1: return now - hiddenAt < hour;

@@ -37,6 +37,7 @@ public final class QsoSequencerTest {
         silentStationKeepsBeingCalledWithoutALimit();
         repeatedRr73IsLoggedOnce();
         ownSlotAndForcedSlotAreIgnored();
+        hiddenCallerIsNotQueued();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -254,6 +255,22 @@ public final class QsoSequencerTest {
 
     // ---------------------------------------------------------------------------------------
 
+    /** A station hidden with a swipe is not queued or answered until it is cleared. */
+    private static void hiddenCallerIsNotQueued() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        GeneralVariables.hideCallsign("OH2XYZ");
+        parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
+        check(GeneralVariables.candidateCallSignList_CQME.isEmpty(), "hidden caller was queued");
+        GeneralVariables.clearHiddenCallsigns();
+        parse(rx(ME, "OH2XYZ", "KP20", -15));
+        check(GeneralVariables.candidateCallSignList_CQME.size() == 1, "cleared caller not queued");
+        check(GeneralVariables.hiddenUntilExpired(0, 3_599_999L, 1) && !GeneralVariables.hiddenUntilExpired(0, 3_600_000L, 1),
+                "1 hour hide window");
+        check(GeneralVariables.hiddenUntilExpired(0, 86_399_999L, 4) && !GeneralVariables.hiddenUntilExpired(0, 86_400_000L, 4),
+                "today hide window");
+    }
+
     private static void fresh() {
         GeneralVariables.myCallsign = ME;
         GeneralVariables.setMyMaidenheadGrid("KO26");
@@ -268,6 +285,7 @@ public final class QsoSequencerTest {
         GeneralVariables.candidateCallSignList_CQ.clear();
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.transmitMessages.clear();
+        GeneralVariables.clearHiddenCallsigns();
         logged.clear();
         OnDoTransmitted transmitted = (OnDoTransmitted) Proxy.newProxyInstance(
                 OnDoTransmitted.class.getClassLoader(), new Class<?>[]{OnDoTransmitted.class},
