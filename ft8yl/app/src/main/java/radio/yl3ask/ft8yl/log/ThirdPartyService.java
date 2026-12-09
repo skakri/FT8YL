@@ -226,7 +226,7 @@ public class ThirdPartyService {
         new JSONStringer();
         GeneralVariables.writeErrorLog(GeneralVariables.getMainContext(), "TEST");
         try {
-            String result = "KEY=" + apikey + "&ACTION=INSERT&ADIF=" + logStr;
+            String result = "KEY=" + java.net.URLEncoder.encode(apikey, "UTF-8") + "&ACTION=INSERT&ADIF=" + java.net.URLEncoder.encode(logStr, "UTF-8");
             try {
                 try {
                     Log.d(TAG, "Uploading contact to QRZ");
