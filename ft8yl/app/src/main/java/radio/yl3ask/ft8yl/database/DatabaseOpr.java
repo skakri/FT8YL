@@ -2242,6 +2242,10 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     GeneralVariables.gpsPrecision =Integer.parseInt(result);
                 }
 				
+				if (name.equalsIgnoreCase("webPin")) {
+					GeneralVariables.webPin = result;
+				}
+
 				if (name.equalsIgnoreCase("qrzApiKey")) {
 					try {
 						String decryptedPassword = EncryptionUtil.decryptPassword(result, context);
@@ -2257,6 +2261,13 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
             cursor.close();
+
+            if (!GeneralVariables.webPin.matches("\\d{6}")) {
+                String pin = String.format(java.util.Locale.ROOT, "%06d", new java.security.SecureRandom().nextInt(1000000));
+                db.execSQL("DELETE FROM config where KeyName =?", new String[]{"webPin"});
+                db.execSQL("INSERT INTO config (KeyName,Value)Values(?,?)", new String[]{"webPin", pin});
+                GeneralVariables.webPin = pin;
+            }
 
             GetAllQSLCallsign.get(db);//获取通联过的呼号 讀入所有通聯過呼號QSL
 

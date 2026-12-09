@@ -205,15 +205,16 @@ public class LogFragment extends Fragment {
                             , false).show();
 				*/
 				//BV6LC
+                String pin = String.format(GeneralVariables.getStringFromResource(R.string.export_pin), GeneralVariables.webPin);
                 if (getLocalIp()==null) {
                     new HelpDialog(requireContext(), requireActivity()
                             , String.format(GeneralVariables.getStringFromResource(R.string.export_null)
-							, getLocalIpAddress(), LogHttpServer.DEFAULT_PORT) 
+							, getLocalIpAddress(), LogHttpServer.DEFAULT_PORT) + pin
                             ,false).show();
                 }else {
                     new HelpDialog(requireContext(), requireActivity()
                             , String.format(GeneralVariables.getStringFromResource(R.string.export_info)
-                            , getLocalIp(), LogHttpServer.DEFAULT_PORT)
+                            , getLocalIp(), LogHttpServer.DEFAULT_PORT) + pin
                             , false).show();
                 }
 

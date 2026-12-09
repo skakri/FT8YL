@@ -263,6 +263,7 @@ Enter the following in the browser's address bar:
 Currently, due to the lack of Wi-Fi, the connection can only be made through the phone itself or related shared network devices.
  If possible, please connect to a valid Wi-Fi network.
 &lt;A href=http://%1$s:%2$d>http://%1$s:%2$d&lt;/a> "</string>
+    <string name="export_pin">"&lt;br>&lt;br>Log in with any user name and the password &lt;b>%1$s&lt;/b>"</string>
     <string name="exposed_dropdown_menu_content_description">Show dropdown menu</string>
     <string name="fab_transformation_scrim_behavior">com.google.android.material.transformation.FabTransformationScrimBehavior</string>
     <string name="fab_transformation_sheet_behavior">com.google.android.material.transformation.FabTransformationSheetBehavior</string>

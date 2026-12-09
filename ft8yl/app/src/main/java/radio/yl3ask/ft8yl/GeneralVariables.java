@@ -366,6 +366,7 @@ public class GeneralVariables {
 	public static String cloudlogStationID = ""; // Cloudlog station ID
 	
 	public static String qrzApiKey = ""; //qrz的key
+	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
 
     public static boolean synFrequency = false;//同频发射
     public static int transmitDelay = 500;//发射延迟时间，这个时间也是给上一个周期的解码时间

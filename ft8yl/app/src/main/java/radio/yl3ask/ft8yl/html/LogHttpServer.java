@@ -92,6 +92,33 @@ public class LogHttpServer extends NanoHTTPD {
         }
     }
 
+    /** True when given is the app's web PIN. No PIN is loaded yet: nothing matches. */
+    public static boolean pinMatches(String given) {
+        String pin = GeneralVariables.webPin;
+        return given != null && !pin.isEmpty() && java.security.MessageDigest.isEqual(
+                given.getBytes(StandardCharsets.UTF_8), pin.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** HTTP Basic auth with any user name and the web PIN as the password. */
+    public static boolean pinAccepted(IHTTPSession session) {
+        String auth = session.getHeaders().get("authorization");
+        if (auth == null || !auth.regionMatches(true, 0, "Basic ", 0, 6)) return false;
+        try {
+            String userPass = new String(java.util.Base64.getDecoder().decode(auth.substring(6).trim()), StandardCharsets.UTF_8);
+            int colon = userPass.indexOf(':');
+            return colon >= 0 && pinMatches(userPass.substring(colon + 1));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    public static Response pinRequired() {
+        Response response = Response.newFixedLengthResponse(Status.UNAUTHORIZED, MIME_PLAINTEXT,
+                "Enter the web PIN shown in the app's log export screen as the password.");
+        response.addHeader("WWW-Authenticate", "Basic realm=\"FT8YL log\", charset=\"UTF-8\"");
+        return response;
+    }
+
     /**
      * " AND (SUBSTR(column,1,8)>='YYYYMMDD')" bounds for a page's date range. Only 8-digit dates
      * get in, so the clause cannot carry quotes or a '%' into the later String.format of the query.
@@ -154,6 +181,7 @@ public class LogHttpServer extends NanoHTTPD {
 			preflight.addHeader("Access-Control-Allow-Headers", "Content-Type");
 			return preflight;
 		}
+        if (!pinAccepted(session)) return pinRequired();
 
         // Pages echo query values and path segments into HTML; escape them all once, here.
         for (List<String> values : session.getParameters().values()) values.replaceAll(LogHttpServer::escapeHtml);
