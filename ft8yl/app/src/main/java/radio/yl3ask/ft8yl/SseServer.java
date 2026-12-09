@@ -8,11 +8,10 @@ import java.io.OutputStreamWriter;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.io.PrintWriter;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.Deque;
 import java.util.LinkedList;
-import java.util.concurrent.Executors;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.nanohttpd.protocols.http.IHTTPSession;
 import org.nanohttpd.protocols.http.NanoHTTPD;
@@ -96,7 +95,7 @@ public class SseServer extends NanoHTTPD {
         }
     }
 
-    public static MonitorMessageRecord getEarliestMessage() {
+    public static synchronized MonitorMessageRecord getEarliestMessage() {
         if (monitorMessageQueue.isEmpty()) {
             return null;
         }
@@ -134,61 +133,49 @@ public class SseServer extends NanoHTTPD {
             try {
                 PipedInputStream in = new PipedInputStream();
                 final PipedOutputStream out = new PipedOutputStream(in);
-                Executors.newSingleThreadExecutor().submit(new Runnable() { // from class: radio.yl3ask.ft8yl.SseServer$$ExternalSyntheticLambda0
-                    @Override // java.lang.Runnable
-                    public final void run() {
-                        SseServer.lambda$serve$0(out);
-                    }
-                });
+                Thread client = new Thread(() -> streamEvents(out), "SseClient");
+                client.setDaemon(true);
+                client.start();
                 Response resp = Response.newChunkedResponse(Status.OK, "text/event-stream; charset=utf-8", in);
                 resp.setUseGzip(false);
                 resp.addHeader("Cache-Control", "no-cache");
                 resp.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
                 return resp;
             } catch (Exception e) {
-                return Response.newFixedLengthResponse(Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "SSE 伺服器啟動失敗: " + e.getMessage());
+                return Response.newFixedLengthResponse(Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "SSE server failed to start: " + e.getMessage());
             }
         }
         return Response.newFixedLengthResponse("SSE Server Running.");
     }
 
-    static /* synthetic */ void lambda$serve$0(PipedOutputStream out) {
-        try {
-            PrintWriter pw = new PrintWriter((Writer) new OutputStreamWriter(out, StandardCharsets.UTF_8), true);
-            while (!Thread.currentThread().isInterrupted()) {
-                try {
-                    MonitorMessageRecord record = getEarliestMessage();
-                    if (record != null) {
-                        long timestamp = record.getTimestamp();
-                        String tag = record.getTag();
-                        String debugMode = record.getDebugMode();
-                        String message = record.getMessage();
-                        String fieldName = record.getfieldName();
-                        String fieldValue = record.getfieldValue();
-                        JSONObject msgObj = new JSONObject();
-                        msgObj.put("time", timestamp);
-                        msgObj.put("tag", tag);
-                        msgObj.put("debugmode", debugMode);
-                        msgObj.put(NotificationCompat.CATEGORY_MESSAGE, message);
-                        msgObj.put("fieldname", fieldName);
-                        msgObj.put("fieldvalue", fieldValue);
-                        String json = msgObj.toString();
-                        pw.println("data: " + json);
-                        pw.println("");
-                        pw.flush();
-                    }
-                    Thread.sleep(100L);
-                } catch (Throwable th) {
-                    try {
-                        pw.close();
-                    } catch (Throwable th2) {
-                        th.addSuppressed(th2);
-                    }
-                    throw th;
+    /** Streams queued records to one client until a write fails, which means the client has gone. */
+    private static void streamEvents(PipedOutputStream out) {
+        try (PrintWriter pw = new PrintWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
+            int idleTicks = 0;
+            // PrintWriter swallows IOExceptions; checkError() flushes and reports them.
+            while (!pw.checkError()) {
+                MonitorMessageRecord record = getEarliestMessage();
+                if (record != null) {
+                    JSONObject msgObj = new JSONObject();
+                    msgObj.put("time", record.getTimestamp());
+                    msgObj.put("tag", record.getTag());
+                    msgObj.put("debugmode", record.getDebugMode());
+                    msgObj.put(NotificationCompat.CATEGORY_MESSAGE, record.getMessage());
+                    msgObj.put("fieldname", record.getfieldName());
+                    msgObj.put("fieldvalue", record.getfieldValue());
+                    pw.println("data: " + msgObj);
+                    pw.println("");
+                    idleTicks = 0;
+                } else if (++idleTicks >= 150) {
+                    // A comment line every 15 s, so a client that left is noticed even when nothing is logged.
+                    pw.println(": ping");
+                    pw.println("");
+                    idleTicks = 0;
                 }
+                Thread.sleep(100L);
             }
-            pw.close();
-        } catch (Exception e) {
+        } catch (InterruptedException | JSONException e) {
+            Log.d(TAG, "SSE client stream ended: " + e);
         }
     }
 
