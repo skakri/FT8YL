@@ -174,6 +174,21 @@ public class LogHttpServer extends NanoHTTPD {
         }
     }
 
+    /** Download name: prefix, then callsign (file-name-unsafe characters as '_') and dates if set. */
+    private static String exportFileName(String prefix, LogQuery q) {
+        StringBuilder name = new StringBuilder(prefix);
+        if (!q.callsign.isEmpty()) name.append('_').append(q.callsign.replaceAll("[/\\\\:?*|\"'<.>]", "_"));
+        if (!q.startDate.isEmpty()) name.append('_').append(q.startDate);
+        if (!q.endDate.isEmpty()) name.append('_').append(q.endDate);
+        return name.append('.').append(q.exportFile).toString();
+    }
+
+    private static Response attachment(String fileName, String body) {
+        Response response = Response.newFixedLengthResponse(Status.OK, "text/plain", body);
+        response.addHeader("Content-Disposition", "attachment;filename=" + fileName);
+        return response;
+    }
+
     static String escapeHtml(String text) {
         if (text == null) return null;
         StringBuilder out = new StringBuilder(text.length());
@@ -1184,53 +1199,19 @@ public class LogHttpServer extends NanoHTTPD {
         return result.toString();
     }
 
+    /** SWL messages as a CSV or text download, filtered like the message page. */
     @SuppressLint("Range")
-    private Response exportSWLMessage(String exportFile, String callsign, String start_date, String end_date) {
-        Response response;
-        StringBuilder fileName = new StringBuilder();
-        fileName.append("message");
-        if (callsign.length() > 0) {
-            fileName.append("_");
-            fileName.append(callsign.replace("/", "_")
-                    .replace("\\", "_")
-                    .replace(":", "_")
-                    .replace("?", "_")
-                    .replace("*", "_")
-                    .replace("|", "_")
-                    .replace("\"", "_")
-                    .replace("'", "_")
-                    .replace("<", "_")
-                    .replace(".", "_")
-                    .replace(">", "_"));
-        }
-        if (start_date.length() > 0) {
-            fileName.append(String.format("_%s", start_date));
-        }
-        if (end_date.length() > 0) {
-            fileName.append(String.format("_%s", end_date));
-        }
-        fileName.append(".").append(exportFile);
-
-
-        Cursor cursor;
-        StringBuilder dateSql = new StringBuilder(dateFilter("UTC", start_date, end_date));
-        String whereStr = String.format("%%%s%%", callsign);
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
+    private Response exportSWLMessage(LogQuery q) {
+        Cursor cursor = mainViewModel.databaseOpr.getDb().rawQuery(
                 "select * from SWLMessages where ((CALL_TO LIKE ?)OR(CALL_FROM LIKE ?)) " +
-                        dateSql +
+                        dateFilter("UTC", q.startDate, q.endDate) +
                         " order by ID "
-                , new String[]{whereStr, whereStr});
-		
-		cursor.moveToPosition(-1);
-		
-        StringBuilder result = new StringBuilder();
+                , new String[]{q.like, q.like});
 
-        String formatStr;
-        if (exportFile.equalsIgnoreCase("CSV")) {
-            formatStr = "%s,%.3f,Rx,%s,%d,%.1f,%d,%s\n";
-        } else {
-            formatStr = "%s %12.3f Rx %s %6d %4.1f %4d %s\n";
-        }
+        StringBuilder result = new StringBuilder();
+        String formatStr = q.exportFile.equalsIgnoreCase("CSV")
+                ? "%s,%.3f,Rx,%s,%d,%.1f,%d,%s\n"
+                : "%s %12.3f Rx %s %6d %4.1f %4d %s\n";
 
         while (cursor.moveToNext()) {
             String utcTime = cursor.getString(cursor.getColumnIndex("UTC"));
@@ -1247,13 +1228,7 @@ public class LogHttpServer extends NanoHTTPD {
                     , utcTime, (band / 1000f / 1000f), protocol, dB, dt, freq, String.format("%s %s %s", callTo, callFrom, extra)));
         }
         cursor.close();
-
-
-        response = Response.newFixedLengthResponse(Status.OK, "text/plain", result.toString());
-        response.addHeader("Content-Disposition"
-                , String.format("attachment;filename=%s", fileName));
-
-        return response;
+        return attachment(exportFileName("message", q), result.toString());
     }
 
     /**
@@ -1269,7 +1244,7 @@ public class LogHttpServer extends NanoHTTPD {
         //导出到文件中
         if (q.exportFile.equalsIgnoreCase("CSV")
                 || q.exportFile.equalsIgnoreCase("TXT")) {
-            return exportSWLMessage(q.exportFile, q.callsign, q.startDate, q.endDate);
+            return exportSWLMessage(q);
         }
 
         HtmlContext.tableBegin(result, false, 0, true).append("\n");
@@ -1394,64 +1369,6 @@ public class LogHttpServer extends NanoHTTPD {
 
 
     /**
-     * 把swo的QSO日志导出到文件
-     *
-     * @param exportFile 文件名
-     * @param callsign   呼号
-     * @param start_date 起始日期
-     * @param end_date   结束日期
-     * @return 数据
-     */
-    @SuppressLint("Range")
-    private Response exportSWLQSOMessage(String exportFile, String callsign, String start_date, String end_date) {
-        Response response;
-        StringBuilder fileName = new StringBuilder();
-        fileName.append("swl_qso");
-        if (callsign.length() > 0) {
-            fileName.append("_");
-            fileName.append(callsign.replace("/", "_")
-                    .replace("\\", "_")
-                    .replace(":", "_")
-                    .replace("?", "_")
-                    .replace("*", "_")
-                    .replace("|", "_")
-                    .replace("\"", "_")
-                    .replace("'", "_")
-                    .replace("<", "_")
-                    .replace(".", "_")
-                    .replace(">", "_"));
-        }
-        if (start_date.length() > 0) {
-            fileName.append(String.format("_%s", start_date));
-        }
-        if (end_date.length() > 0) {
-            fileName.append(String.format("_%s", end_date));
-        }
-        fileName.append(".").append(exportFile);
-
-
-        Cursor cursor;
-        StringBuilder dateSql = new StringBuilder(dateFilter("qso_date_off", start_date, end_date));
-        String whereStr = String.format("%%%s%%", callsign);
-
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
-                String.format(
-                        "select * from SWLQSOTable where (([call] LIKE ?)OR(station_callsign LIKE ?)) " +
-                                dateSql +
-                                " order by qso_date desc,time_on desc "), new String[]{whereStr, whereStr});
-		cursor.moveToFirst();
-
-        //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain"
-		response = Response.newFixedLengthResponse(Status.OK, "text/plain"
-				, mainViewModel.databaseOpr.downQSLTable(cursor, true));
-        response.addHeader("Content-Disposition"
-                , String.format("attachment;filename=%s", fileName));
-
-        return response;
-    }
-
-
-    /**
      * 查询SWL日志
      *
      * @param session 会话
@@ -1464,7 +1381,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         //导出到文件中
         if (q.exportFile.equalsIgnoreCase("ADI")) {
-            return exportSWLQSOMessage(q.exportFile, q.callsign, q.startDate, q.endDate);
+            return exportAdif("swl_qso", "SWLQSOTable", q, dateFilter("qso_date_off", q.startDate, q.endDate), true);
         }
 
         HtmlContext.tableBegin(result, false, 0, true).append("\n");
@@ -1600,62 +1517,13 @@ public class LogHttpServer extends NanoHTTPD {
         return Response.newFixedLengthResponse(HtmlContext.HTML_STRING(result.toString()));
     }
 
-
-    /**
-     * 把QSO日志导出到文件
-     *
-     * @param exportFile 文件名
-     * @param callsign   呼号
-     * @param start_date 起始日期
-     * @param end_date   结束日期
-     * @return 数据
-     */
-    @SuppressLint("Range")
-    private Response exportQSOLogs(String exportFile, String callsign, String start_date, String end_date, String extWhere) {
-        Response response;
-        StringBuilder fileName = new StringBuilder();
-        fileName.append("qso_log");
-        if (callsign.length() > 0) {
-            fileName.append("_");
-            fileName.append(callsign.replace("/", "_")
-                    .replace("\\", "_")
-                    .replace(":", "_")
-                    .replace("?", "_")
-                    .replace("*", "_")
-                    .replace("|", "_")
-                    .replace("\"", "_")
-                    .replace("'", "_")
-                    .replace("<", "_")
-                    .replace(".", "_")
-                    .replace(">", "_"));
-        }
-        if (start_date.length() > 0) {
-            fileName.append(String.format("_%s", start_date));
-        }
-        if (end_date.length() > 0) {
-            fileName.append(String.format("_%s", end_date));
-        }
-        fileName.append(".").append(exportFile);
-
-
-        Cursor cursor;
-        String whereStr = String.format("%%%s%%", callsign);
-
-        cursor = mainViewModel.databaseOpr.getDb().rawQuery(
-                String.format(
-                        "select * from QSLTable where (([call] LIKE ?)OR(station_callsign LIKE ?)) " +
-                                extWhere +
-                                " order by qso_date desc,time_on desc "), new String[]{whereStr, whereStr});
-
-		cursor.moveToFirst();
-		
-        //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain"
-		response = Response.newFixedLengthResponse(Status.OK, "text/plain"
-				, mainViewModel.databaseOpr.downQSLTable(cursor, false));
-        response.addHeader("Content-Disposition"
-                , String.format("attachment;filename=%s", fileName));
-
-        return response;
+    /** ADIF download of a QSO table, filtered like its log page by callsign and the page's extra WHERE terms. */
+    private Response exportAdif(String prefix, String table, LogQuery q, String where, boolean isSWL) {
+        Cursor cursor = mainViewModel.databaseOpr.getDb().rawQuery(
+                "select * from " + table + " where (([call] LIKE ?)OR(station_callsign LIKE ?)) " +
+                        where +
+                        " order by qso_date desc,time_on desc ", new String[]{q.like, q.like});
+        return attachment(exportFileName(prefix, q), mainViewModel.databaseOpr.downQSLTable(cursor, isSWL));
     }
 
     /**
@@ -1720,7 +1588,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         //导出到文件中
         if (q.exportFile.equalsIgnoreCase("ADI")) {
-            return exportQSOLogs(q.exportFile, q.callsign, q.startDate, q.endDate, dateSql.toString());
+            return exportAdif("qso_log", "QSLTable", q, dateSql.toString(), false);
         }
         if (q.exportFile.equalsIgnoreCase("SOTA")) {
             return exportSotaCsv(sotaSummit, q.callsign, q.startDate, q.endDate, dateSql.toString());
@@ -2214,9 +2082,7 @@ public class LogHttpServer extends NanoHTTPD {
         }
         cursor.close();
 
-        Response response = Response.newFixedLengthResponse(Status.OK, "text/plain", sb.toString());
-        response.addHeader("Content-Disposition", String.format("attachment;filename=%s", fileName));
-        return response;
+        return attachment(fileName, sb.toString());
     }
 
     /**
@@ -2270,9 +2136,7 @@ public class LogHttpServer extends NanoHTTPD {
         }
         cursor.close();
 
-        Response response = Response.newFixedLengthResponse(Status.OK, "text/plain", result.toString());
-        response.addHeader("Content-Disposition", String.format("attachment;filename=%s", fileName));
-        return response;
+        return attachment(fileName, result.toString());
     }
 
 
