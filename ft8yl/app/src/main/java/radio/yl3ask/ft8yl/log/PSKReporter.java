@@ -135,7 +135,6 @@ public class PSKReporter {
 					// 暫停 3 秒 (5000 毫秒)
 					Thread.sleep(1000);
 					
-					System.out.println("Loop");
 					for(int i=1;i<=3;i++){
 						// 產生一組亂數進行判斷
 						//System.out.println("Rnd " + (random.nextInt(100) + 1) );
@@ -215,8 +214,6 @@ public class PSKReporter {
 		//this.sequenceNumber = loadAndIncrementSequenceNumber();
 		this.sequenceNumber = 1;
 		
-		System.out.println("    #PSKReporter Start ");
-		System.out.println("    Receiver:"+receiverCallsign+" LOC:"+receiverLocator);
 		
 		// 準備 Header ----------------------
 		packet.clear();
@@ -255,7 +252,6 @@ public class PSKReporter {
 		});
 		
 		if( this.receiverAntenna!=""){
-			System.out.println("Add Antenna!!!!!!"+this.receiverAntenna);
 			packet.put(new byte[] {
 			(byte) 0x80, (byte) 0x09, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F  //解碼軟體。
 			});
@@ -310,7 +306,6 @@ public class PSKReporter {
 				(byte) 0x00, (byte) 0x96, (byte) 0x00, (byte) 0x04
 			});
 		} else {
-			System.out.println("Unknow Sender Mode!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");	
 			
 		}
 		packet = paddingFor4(packet); // 補到4位
@@ -358,9 +353,6 @@ public class PSKReporter {
 		this.psk_recordtReceiver = new byte[packet.position()];
 		packet.flip(); // into Read Mode
 		packet.get(this.psk_recordtReceiver); // 存入Class變數中
-		System.out.println("    Receiver ---Start-----");
-		printHex(this.psk_recordtReceiver);
-		System.out.println("    Receiver ---End-----");
 		*/
     }
 	
@@ -402,9 +394,6 @@ public class PSKReporter {
 		this.psk_recordtReceiver = new byte[packet.position()];
 		packet.flip(); // into Read Mode
 		packet.get(this.psk_recordtReceiver); // 存入Class變數中
-		System.out.println("    Receiver ---Start-----");
-		printHex(this.psk_recordtReceiver);
-		System.out.println("    Receiver ---End-----");
 	
 		
 		
@@ -419,10 +408,6 @@ public class PSKReporter {
 	public void updateReceiverData(String receiverCallsign, String receiverLocator,String receiverAntenna){
 		if( !(this.receiverCallsign.equalsIgnoreCase(receiverCallsign) && this.receiverLocator.equalsIgnoreCase(receiverLocator)
 			&& this.receiverAntenna.equalsIgnoreCase(receiverAntenna)) ) {
-			System.out.println("    !!!!!!!!!!!!!!!!!!!!!!! Data Change !!!!!!!!!!!");
-			System.out.println( this.receiverCallsign + "->" + receiverCallsign);
-			System.out.println( this.receiverLocator + "->" + receiverLocator);
-			System.out.println( this.receiverAntenna + "->" + receiverAntenna);
 				
 			this.receiverCallsign = receiverCallsign;
 			this.receiverLocator = receiverLocator;
@@ -440,7 +425,6 @@ public class PSKReporter {
 			try {
 				sendReport(); // 在新線程中執行 sendReport
 			} catch (Exception e) {
-				System.err.println("Error during sendReport A: " + e.getMessage());	
 				 e.printStackTrace(); // 打印完整堆疊追蹤
 				//synchronized (this) { // 確保線程安全
 				//	isSending = false; // 標誌正在發送完成
@@ -460,11 +444,7 @@ public class PSKReporter {
 		
 		//Log.d(TAG,packetToHex(udpPacket));
 		Log.d(TAG,"#sendReport ---Start-----");
-		System.out.println("#sendReport ---Start-----");
-		System.out.println("   Sending Start -- Queue size: " + this.byteQueue.size() );
 		if(isSending){
-			System.out.println("   Sedning in progress, exit!!");
-			System.out.println("#sendReport ---End-----");
 			return;
 		}
 		isSending=true; // 標記為正在發送
@@ -472,9 +452,7 @@ public class PSKReporter {
 		// 模擬延遲
 		boolean sim_delay=false;
 		if (sim_delay){
-			System.out.println("      Simulating delay start ...DDDDDDD((((((");
 			Thread.sleep(1000*60*1); // 暫停 2 Min	
-			System.out.println("      Simulating delay end ...DDDDD)))))");
 			//System.out.println("   #######################################" + this.byteQueue.size() );
 		}
 		while ( (!this.byteQueue.isEmpty() )  ) {
@@ -482,10 +460,6 @@ public class PSKReporter {
             //byte[] data = byteQueue.poll();
 			byte[] data = byteQueue.peek();
 			
-            System.out.println("    Send to PSK ---Start---");
-			printHex(data);
-			System.out.println("    Send to PSK ---Start--- ");
-			System.out.println("#######################" + this.byteQueue.size());
 			
 			// Send packet
 			try (DatagramSocket socket = new DatagramSocket()) {
@@ -497,7 +471,6 @@ public class PSKReporter {
 				// 模擬網路中斷
 				boolean sim_timeout=false;
 				if ((new Random().nextInt(10) < 5) && sim_timeout) { // 30% 比率模擬傳送失败
-					System.out.println("Simulated network errorAAAA.!!!!!!!!!!!!!");
 					
 					
 					//synchronized (this) { // 確保線程安全
@@ -510,7 +483,6 @@ public class PSKReporter {
 			}catch (Exception e) {
 				//System.err.println("ERRERRERR");
 				
-				System.err.println("   Error during report sending: " + e.getMessage());
 				
 
 				//synchronized (this) { // 確保線程安全
@@ -526,7 +498,6 @@ public class PSKReporter {
 			if (!send_error){
 				isRetrying=false;
 				byteQueue.poll(); // 發送完成才清除
-				System.err.println("   Send Success!!-------------------------------------");
 			}
 			//else{
 			else{
@@ -549,7 +520,6 @@ public class PSKReporter {
 		if(send_error){
 			//如果我需要一個依照數字指數上升的公式，隨著傳送失敗的次數，增加重試等待的秒數，秒數從2秒開始，最大不要超過600秒。
 			int dealy=Math.min(600, (int) (2 * Math.pow(2, this.byteQueue.size() - 1)));
-			System.out.println("   Delay Time="+dealy +" Sec");
 			this.resetAndStartTimer(dealy); // 修改：重置啟動定時器5秒後
 		}
 		else{	
@@ -560,8 +530,6 @@ public class PSKReporter {
 		
 		//System.out.println("Send Report" + this.packet_collect.position() );
 		//System.out.println("   Send Finished -- Queue - " + this.byteQueue.size() );
-		System.out.println("   Sending End -- Queue size: " + this.byteQueue.size() );
-		System.out.println("#sendReport ---End-----");
 	
     }
 	
@@ -604,17 +572,14 @@ public class PSKReporter {
 
 		// 取得並列印當前時間
 		String currentTime = dateFormat.format(new Date());
-		System.out.println("              Current time: " + currentTime);
 
 		// 預計的下次啟動時間
 		String nextRunTime = dateFormat.format(new Date(nextExecutionTime));
-		System.out.println("   Next scheduled run time: " + nextRunTime);
 
 		timer.schedule(new TimerTask() {
 			@Override
 			public void run() {
 				try {
-					System.out.println("5 Min!!" );
 					//PSKReporter.this.sendReport();
 					PSKReporter.this.sendReportAsync();
 					
@@ -622,7 +587,6 @@ public class PSKReporter {
 					// 計算距離下次執行的固定間隔
 					scheduleNextTask(0);
 				} catch (Exception e) {
-					System.err.println("Error during scheduled send: " + e.getMessage());
 				}
 			}
 		}, nextExecutionTime - System.currentTimeMillis());
@@ -639,8 +603,6 @@ public class PSKReporter {
 		//	System.out.println("Drop!!!");
 		//	return;
 		//}
-		System.out.println("#addReport ---Start");
-		System.out.println("Attempting to add report: "+senderCallsign +" SNR:"+snr +" DB:"+indb+" "+ mode+" "+frequency+" "+epochTime + " "+senderLocator+"+++++++++(((((");
 		//System.out.println("Packet_Coll size:" + this.packet_collect.position() +" /"+ this.packet_collect.capacity());
 		
 		// 如果是第一個封包，補上封包頭
@@ -651,7 +613,6 @@ public class PSKReporter {
 		}
         
 		if(this.senderMode==0){
-			System.out.println("   Sender mode=0");
 			byte[] senderCallsignBytes = senderCallsign.getBytes(StandardCharsets.UTF_8);
 				
 			this.packet_collect.put((byte) senderCallsignBytes.length);
@@ -668,7 +629,6 @@ public class PSKReporter {
 			this.packet_collect.putInt((int) epochTime); // UNIX time
 		}
 		else if(this.senderMode==3){
-			System.out.println("   Sender mode=3");
 			byte[] senderCallsignBytes = senderCallsign.getBytes(StandardCharsets.UTF_8);
 				
 			this.packet_collect.put((byte) senderCallsignBytes.length);
@@ -705,16 +665,13 @@ public class PSKReporter {
 			this.packet_collect.putInt((int) epochTime); // UNIX time
 		}
 		else {
-			System.out.println("  UnKnow Send Mode!!!!!");
 			throw new Exception("   UnKnow Send Mode!!!!!");
 		}
-		System.out.println("  Packet_Coll size:" + this.packet_collect.position() +" /"+ this.packet_collect.capacity() + " Remain:" + this.packet_collect.remaining());
 		
         
 
 		
 		if( (this.header_length + this.packet_collect.position() + this.pack_max_length) >=511){
-			System.out.println("Package Full!! Hader L "+ this.header_length + " collect L "+ this.packet_collect.position() + " "+ (this.header_length + this.packet_collect.position()) + " "+ (this.header_length + this.packet_collect.position()+ this.pack_max_length) );
 			
 			packReport();
 		
@@ -723,13 +680,10 @@ public class PSKReporter {
 			//sendReportAsync();
 			//}
 		}
-		System.out.println("  Packet  Len:" + this.packet_collect.position() + " Que Size:"+ this.byteQueue.size());
-		System.out.println("#addReport ---End");
 		}
 	}
 	public boolean firstTime(){
 		if(first_time){
-			System.out.println("  !!! First Time !!!! packReport!!!!" );
 			first_time=false;
 			packReport();
 			return true;
@@ -757,7 +711,6 @@ public class PSKReporter {
 		 
 		int data_length=0;
 		
-		System.out.println("#packReport---Start----");
 		
 		// 放入表頭資料
 		byteBuffer512.put(this.psk_header);
@@ -778,9 +731,6 @@ public class PSKReporter {
 		this.packet_collect.flip();
 		this.packet_collect.get(byteDataCollect);
 		
-		System.out.println("   ---Collect----");
-		printHex(byteDataCollect);
-		System.out.println("   ---Collect----");
 		
 		byteBuffer512.put(byteDataCollect);
 		this.packet_collect.clear();
@@ -797,17 +747,12 @@ public class PSKReporter {
 		
 		//this.packet_collect.mark(); // 標記當前狀態
 		byteBuffer512.get(byteData512);
-		System.out.println("   = Pack============");
-		printHex(byteData512);
-		System.out.println("   == Pack===========");
 		
 		this.byteQueue.offer(byteData512);
 		this.sequenceNumber++;
 		
-		System.out.println("   Queue:" + this.byteQueue.size() );
 		byteBuffer512.clear();
 		
-		System.out.println("#packReport---End----");
 		}
 		
 		sendReportAsync();
@@ -826,7 +771,6 @@ public class PSKReporter {
             config.load(input);
             sequenceNumber = Integer.parseInt(config.getProperty("sequenceNumber", "7"));
         } catch (IOException e) {
-            System.out.println("Config file not found, starting sequence number at 7.");
         }
 
         // Increment the sequence number
@@ -837,7 +781,6 @@ public class PSKReporter {
         try (FileOutputStream output = new FileOutputStream(configFile)) {
             config.store(output, "PSK Reporter Configuration");
         } catch (IOException e) {
-            System.out.println("Failed to save sequence number to config file.");
             e.printStackTrace();
         }
 
@@ -861,41 +804,6 @@ public class PSKReporter {
         return hexString.toString().toUpperCase().trim(); // 輸出大寫字母並去掉最後的空格
     }
 	
-	public static void printHex(byte[] data) {
-		StringBuilder hexString = new StringBuilder();
-		StringBuilder asciiString = new StringBuilder();
-		
-		int cnt;
-		cnt=0;
-
-		for (byte b : data) {
-			cnt++;
-
-			// 將每個字節轉換成兩位十六進制，並以空格分隔
-			hexString.append(String.format("%02X ", b));
-
-			// 構造 ASCII 字符串，非可顯示字符以 '.' 表示
-			char asciiChar = (b >= 32 && b <= 126) ? (char) b : '.';
-			asciiString.append(asciiChar);
-
-			// 每 10 個 Byte 加換行，並附上 ASCII 字符
-			if (cnt % 10 == 0) {
-				hexString.append(" ").append(asciiString).append("\n");
-				asciiString.setLength(0); // 清空 ASCII 緩衝區
-			}
-		}
-		// 處理最後不滿 10 個字節的情況
-		if (asciiString.length() > 0) {
-			// 填充不足 10 個字節的空白
-			int padding = 10 - asciiString.length();
-			for (int i = 0; i < padding; i++) {
-				hexString.append("   "); // 每個 Byte 3 個空格
-			}
-			hexString.append(" ").append(asciiString).append("\n");
-		}
-		
-    System.out.println(hexString.toString().trim());
-	}
 	
 
 	private ByteBuffer paddingFor4(ByteBuffer buffer) {
