@@ -1,8 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.View;
@@ -129,51 +127,40 @@ final class CallingListActions {
                 , @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY
                 , int actionState, boolean isCurrentlyActive) {
             super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
-            // Draw the call/delete icon behind the swiped row
-            final Drawable callIcon = ContextCompat.getDrawable(fragment.requireContext(), R.drawable.lucide_send_alert);
-            final Drawable delIcon = ContextCompat.getDrawable(fragment.requireContext(), R.drawable.lucide_trash_2);
-            final Drawable background = new ColorDrawable(Color.LTGRAY);
             Ft8Message message = adapter.getMessageByViewHolder(viewHolder);
-            if (message == null) {
-                return;
-            }
-            if (message.getCallsignFrom().equals("<...>")) {// No icon for messages that cannot be called
-                return;
-            }
-            Drawable icon;
-            if (dX > 0) {
-                icon = delIcon;
-            } else {
-                icon = callIcon;
-            }
+            if (dX == 0 || message == null || message.getCallsignFrom().equals("<...>")) return;
+            android.content.Context context = fragment.requireContext();
+            boolean delete = dX > 0;
+            // Theme colours (light and dark): call uses the accent, delete the alert colour.
+            int backgroundColor = ContextCompat.getColor(context, delete ? R.color.ui_alert : R.color.ui_accent);
+            Drawable icon = ContextCompat.getDrawable(context,
+                    delete ? R.drawable.lucide_trash_2 : R.drawable.lucide_send_alert);
+            if (icon == null) return;
+            icon = icon.mutate();
+            icon.setTint(ContextCompat.getColor(context, R.color.ui_on_accent));
+
+            // Cover only the message card, not the slot header above it.
             View itemView = viewHolder.itemView;
-            int iconMargin = (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-            int iconLeft, iconRight, iconTop, iconBottom;
-            int backTop, backBottom, backLeft, backRight;
-            backTop = itemView.getTop();
-            backBottom = itemView.getBottom();
-            iconTop = itemView.getTop() + (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-            iconBottom = iconTop + icon.getIntrinsicHeight();
-            if (dX > 0) {
-                backLeft = itemView.getLeft();
-                backRight = itemView.getLeft() + (int) dX;
-                background.setBounds(backLeft, backTop, backRight, backBottom);
-                iconLeft = itemView.getLeft() + iconMargin;
-                iconRight = iconLeft + icon.getIntrinsicWidth();
-                icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-            } else if (dX < 0) {
-                backRight = itemView.getRight();
-                backLeft = itemView.getRight() + (int) dX;
-                background.setBounds(backLeft, backTop, backRight, backBottom);
-                iconRight = itemView.getRight() - iconMargin;
-                iconLeft = iconRight - icon.getIntrinsicWidth();
-                icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-            } else {
-                background.setBounds(0, 0, 0, 0);
-                icon.setBounds(0, 0, 0, 0);
+            View card = viewHolder instanceof CallingListAdapter.CallingListItemHolder
+                    ? ((CallingListAdapter.CallingListItemHolder) viewHolder).callListCardView : itemView;
+            int top = itemView.getTop() + (card == itemView ? 0 : card.getTop());
+            int bottom = top + card.getHeight();
+            int left = delete ? itemView.getLeft() : itemView.getRight() + (int) dX;
+            int right = delete ? itemView.getLeft() + (int) dX : itemView.getRight();
+            android.graphics.Paint paint = new android.graphics.Paint();
+            paint.setColor(backgroundColor);
+            c.drawRect(left, top, right, bottom, paint);
+
+            float density = context.getResources().getDisplayMetrics().density;
+            int size = Math.min((int) (20 * density), card.getHeight() - (int) (4 * density));
+            int margin = (int) (16 * density);
+            int iconTop = top + (card.getHeight() - size) / 2;
+            int iconLeft = delete ? itemView.getLeft() + margin : itemView.getRight() - margin - size;
+            // Only draw the icon once the row has moved far enough to show it whole.
+            if (Math.abs(dX) > margin + size) {
+                icon.setBounds(iconLeft, iconTop, iconLeft + size, iconTop + size);
+                icon.draw(c);
             }
-            background.draw(c);
-            icon.draw(c);
         }
     }
 }
