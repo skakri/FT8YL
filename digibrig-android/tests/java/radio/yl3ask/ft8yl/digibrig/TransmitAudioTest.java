@@ -77,6 +77,15 @@ public class TransmitAudioTest {
         };
         TransmitAudio.send(longer, 1, 0, stalled, stallClock);
         if (stalled.frames.size() != 10) throw new AssertionError("stall dropped " + (10 - stalled.frames.size()) + " frames");
+        // A stall longer than the router can absorb skips the frames whose time passed.
+        TestSink skipped = new TestSink();
+        TransmitAudio.Clock skipClock = new TransmitAudio.Clock() {
+            long time; int waits;
+            public long now() { return time; }
+            public void await(long deadline) { time = Math.max(time, deadline) + (++waits == 3 ? 150_000_000L : 0); }
+        };
+        TransmitAudio.send(new float[480 * 30], 1, 0, skipped, skipClock);
+        if (skipped.frames.size() != 15) throw new AssertionError("long stall sent " + skipped.frames.size() + " frames");
         // A frozen phone still aborts and unkeys.
         TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 1_200_000_000L;
         try { TransmitAudio.send(samples, 1, 0, late, lateClock); throw new AssertionError("late audio accepted"); }

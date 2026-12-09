@@ -9,10 +9,13 @@ public final class TransmitAudio {
     static final long FRAME_NANOS = 10_000_000L;
     // Leave time for the router's network jitter and audio playback buffers.
     static final long DRAIN_NANOS = 250_000_000L;
-    // A stall this long means the phone froze. Shorter ones (Android throttling a backgrounded app)
-    // are caught up by sending the late frames at once: the router's sequence has no gap, so the
-    // waveform stays continuous and only shifts by whatever its buffer could not absorb.
+    // A stall this long means the phone froze.
     private static final long MAX_LATENESS_NANOS = 1_000_000_000L;
+    // Android throttles a backgrounded app now and then. A stall the router's buffer can absorb is
+    // caught up by sending the late frames at once, keeping the waveform continuous. A longer one
+    // would overflow it (160 ms) and force resyncs, so its frames are skipped instead: the router
+    // runs dry, then resumes on time.
+    private static final long MAX_CATCH_UP_NANOS = 100_000_000L;
 
     public interface Sink {
         boolean hasWatchdog() throws IOException;
@@ -89,6 +92,12 @@ public final class TransmitAudio {
                 if (lateness > MAX_LATENESS_NANOS)
                     throw new IOException("Transmit audio fell behind its clock by "
                             + (lateness / 1_000_000L) + " ms at frame " + (offset / FRAME_SAMPLES));
+                if (lateness > MAX_CATCH_UP_NANOS) {
+                    long skipped = lateness / FRAME_NANOS;
+                    offset += (int) skipped * FRAME_SAMPLES;
+                    deadline += skipped * FRAME_NANOS;
+                    if (offset >= samples.length) break;
+                }
                 long frameStart = clock.now();
                 byte[] pcm = frame(samples, offset, gain);
                 long sendStart = clock.now();
