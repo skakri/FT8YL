@@ -270,7 +270,9 @@ public class FT8TransmitSignal {
         if (UtcTimer.getNowSequential() == sequential) {
 			long slotOffset = UtcTimer.getSystemTime() % slotLength;
 			// FT4 audio is 5.04 s of a 7.5 s slot: a start after about 1.9 s runs into the next slot.
-			long latestStart = GeneralVariables.isFT4 ? 1900 : 2500;
+			// Digibrig refuses to key after 1.9 s and takes a few hundred ms to get there.
+			long latestStart = GeneralVariables.connectMode == ConnectMode.DIGIBRIG ? 1500
+					: GeneralVariables.isFT4 ? 1900 : 2500;
             if (slotOffset < latestStart) {
                 setTransmitting(false);
                 doTransmit();
