@@ -336,6 +336,12 @@ public final class DigibrigConnector extends BaseRigConnector {
     }
 
     /** A slot was skipped before keying because its audio offset became stale. */
+    /** The slot's keying window passed (late start or wrong sequence): skip it, keep TX enabled. */
+    public static final class SlotMissedException extends IOException {
+        private static final long serialVersionUID = 1L;
+        public SlotMissedException() { super("Transmit slot is no longer safe; wait for the next slot"); }
+    }
+
     public static final class OffsetChangedException extends IOException {
         private static final long serialVersionUID = 1L;
         public OffsetChangedException() { super("Transmit audio offset changed before keying"); }
@@ -376,9 +382,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                         long slot = ft4 ? 7500L : 15000L;
                         if (!active.get() || handle != session || hamlibCat != cat
                                 || !preparedCache.isCurrent(keyGeneration) || Thread.currentThread().isInterrupted()
-                                || tx == null || !tx.isActivated() || !tx.isTransmitting()
-                                || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
+                                || tx == null || !tx.isActivated() || !tx.isTransmitting())
                             throw new IOException("Transmit slot is no longer safe; wait for the next slot");
+                        if (radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
+                            throw new SlotMissedException();
                         long verifyStart = android.os.SystemClock.elapsedRealtime();
                         try { attempt = rig.controller().begin(prepared.plan); }
                         catch (IOException | RuntimeException error) { unrestored = prepared.plan; throw error; }
@@ -403,10 +410,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                                     || !tx.isTransmitting()
                                     || radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != tx
                                     || radio.yl3ask.ft8yl.GeneralVariables.band != receiveHz
-                                    || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4
-                                    || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential
-                                    || elapsed > 1900)
+                                    || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4)
                                 throw new IOException("Transmit slot is no longer safe; wait for the next slot");
+                            if (radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential || elapsed > 1900)
+                                throw new SlotMissedException();
                             if (!tx.matchesTxAudioOffset(prepared.audioHz))
                                 throw new OffsetChangedException();
                         }, leaseGate);
