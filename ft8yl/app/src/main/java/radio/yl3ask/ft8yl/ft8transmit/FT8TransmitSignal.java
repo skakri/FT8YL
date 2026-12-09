@@ -2292,6 +2292,16 @@ public class FT8TransmitSignal {
 				: GeneralVariables.isFT4 ? 1900 : 2500;
 	}
 
+	/** Stops the slot timer and transmit workers for good; call after setActivated(false). */
+	public void dispose() {
+		if (transmitSlotTimer != null) {
+			transmitSlotTimer.stop();
+			transmitSlotTimer = null;
+		}
+		// shutdown, not shutdownNow: a running worker still owns its PTT release.
+		doTransmitThreadPool.shutdown();
+	}
+
 	public void restartTimer() {
 			int slotLen = GeneralVariables.isFT4
 					? FT8Common.FT4_SLOT_TIME_MILLISECOND

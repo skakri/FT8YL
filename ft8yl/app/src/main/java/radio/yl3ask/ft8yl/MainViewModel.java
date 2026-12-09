@@ -2385,11 +2385,13 @@ public class MainViewModel extends AndroidViewModel {
 		if (ft8SignalListener != null) {
 			ft8SignalListener.close();
 		}
-		// 停止TransmitSingal的Timer
+		// Stop the transmit slot timer so a cleared view model can't key the radio
 		if (ft8TransmitSignal != null) {
-			//ft8TransmitSignal.dispose();
+			ft8TransmitSignal.dispose();
 			ft8TransmitSignal = null;
 		}
+		getQTHThreadPool.shutdown();
+		sendWaveDataThreadPool.shutdown();
 		// 停掉 UtcTimer，內部會取消所有 Timer/TimerTask & ExecutorService
 		if (UiUtcClockTimer != null) {
 			UiUtcClockTimer.stop();
