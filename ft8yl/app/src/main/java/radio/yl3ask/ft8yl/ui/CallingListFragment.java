@@ -82,6 +82,7 @@ public class CallingListFragment extends Fragment {
 
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);
+        callListRecyclerView.addItemDecoration(new SlotHeaderDecoration(callingListAdapter));
         callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
         callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 		

@@ -182,6 +182,7 @@ public class MyCallingFragment extends Fragment {
                 , GeneralVariables.transmitMessages, CallingListAdapter.ShowMode.MY_CALLING);
         transmitRecycleView.setLayoutManager(new LinearLayoutManager(requireContext()));
         transmitRecycleView.setAdapter(transmitCallListAdapter);
+        transmitRecycleView.addItemDecoration(new SlotHeaderDecoration(transmitCallListAdapter));
 
 
         transmitCallListAdapter.refresh();

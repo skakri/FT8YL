@@ -262,6 +262,29 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         return getMessageByPosition(holder.getBindingAdapterPosition());
     }
 
+    /** True if the row at this position opens a new slot (time, mode or band changed). */
+    boolean startsSlot(int position) {
+        Ft8Message message = getMessageByPosition(position);
+        if (message == null) return false;
+        Ft8Message previous = getMessageByPosition(position - 1);
+        return previous == null || previous.getSlotStartUtc() != message.getSlotStartUtc()
+                || previous.signalFormat != message.signalFormat || previous.band != message.band;
+    }
+
+    /** The slot header text: UTC start, sequence and dial frequency. */
+    static String slotLabel(Context context, Ft8Message message) {
+        long slotStart = message.getSlotStartUtc();
+        String utc = UtcTimer.getTimeHHMMSS(slotStart);
+        String time = utc.substring(0, 2) + ":" + utc.substring(2, 4) + ":" + utc.substring(4);
+        if (Math.floorMod(slotStart, 1000) == 500) time += ".5";
+        String label = context.getString(R.string.calling_slot_header, time, message.getSequence());
+        if (message.band > 0) {
+            label = context.getString(R.string.calling_slot_frequency, label,
+                    BaseRigOperation.getFrequencyStr(message.band));
+        }
+        return label;
+    }
+
     @SuppressLint("ResourceAsColor")
     @Override
     public void onBindViewHolder(@NonNull CallingListItemHolder holder, int position) {
@@ -281,24 +304,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         cardView.setOnClickListener(message.isEarlyDecode ? null : onItemClickListener);
         cardView.setClickable(!message.isEarlyDecode && onItemClickListener != null);
         cardView.setAlpha(message.isEarlyDecode ? 0.8f : 1f);
-        long slotStart = message.getSlotStartUtc();
-        Ft8Message previous = getMessageByPosition(position - 1);
-        boolean startsSlot = previous == null || previous.getSlotStartUtc() != slotStart
-                || previous.signalFormat != message.signalFormat || previous.band != message.band;
+        boolean startsSlot = startsSlot(position);
         holder.slotHeader.setVisibility(startsSlot ? View.VISIBLE : View.GONE);
-        if (startsSlot) {
-            String utc = UtcTimer.getTimeHHMMSS(slotStart);
-            String time = utc.substring(0, 2) + ":" + utc.substring(2, 4) + ":" + utc.substring(4);
-            if (Math.floorMod(slotStart, 1000) == 500) {
-                time += ".5";
-            }
-            String label = rowContext.getString(R.string.calling_slot_header, time, message.getSequence());
-            if (message.band > 0) {
-                label = rowContext.getString(R.string.calling_slot_frequency, label,
-                        BaseRigOperation.getFrequencyStr(message.band));
-            }
-            holder.slotHeader.setText(label);
-        }
+        if (startsSlot) holder.slotHeader.setText(slotLabel(rowContext, message));
         holder.isWeakSignalImageView.setVisibility(message.isWeakSignal ? View.VISIBLE : View.INVISIBLE);
         holder.callListDtTextView.setTextColor(rowContext.getColor(R.color.ui_text));
 
