@@ -29,7 +29,6 @@ import androidx.lifecycle.ViewModelProvider;
 
 
 import radio.yl3ask.ft8yl.MainActivity;
-import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -476,15 +475,6 @@ public class CallingListFragment extends Fragment {
     }
 
     /**
-     * 跳转到日志查询界面
-     * @param callsign 呼号
-     */
-    private void navigateToLogFragment(String callsign){
-        mainViewModel.queryKey=callsign;//把呼号作为关键字提交
-        ((MainActivity) requireActivity()).openTab(R.id.menu_nav_history);//跳转到日志
-    }
-
-    /**
      * 跳转到发射界面
      */
     private void navigateToMyCallFragment() {
@@ -577,34 +567,21 @@ public class CallingListFragment extends Fragment {
                 navigateToMyCallFragment();//跳转到发射界面
                 break;
             case 5://to 的QRZ
-                showQrzFragment(ft8Message.getCallsignTo());
+                CallingListActions.showQrzFragment(this, ft8Message.getCallsignTo());
                 break;
             case 6://from 的QRZ
-                showQrzFragment(ft8Message.getCallsignFrom());
+                CallingListActions.showQrzFragment(this, ft8Message.getCallsignFrom());
                 break;
             case 7://查to的日志
-                navigateToLogFragment(ft8Message.getCallsignTo());
+                CallingListActions.navigateToLogFragment(this, mainViewModel, ft8Message.getCallsignTo());
                 break;
             case 8://查from的日志
-                navigateToLogFragment(ft8Message.getCallsignFrom());
+                CallingListActions.navigateToLogFragment(this, mainViewModel, ft8Message.getCallsignFrom());
                 break;
 
         }
 
         return super.onContextItemSelected(item);
-    }
-
-    /**
-     * 显示QRZ查询界面
-     *
-     * @param callsign 呼号
-     */
-    private void showQrzFragment(String callsign) {
-        NavHostFragment navHostFragment = (NavHostFragment) requireActivity().getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
-        assert navHostFragment != null;//断言不为空
-        Bundle bundle = new Bundle();
-        bundle.putString(QRZ_Fragment.CALLSIGN_PARAM, callsign);
-        navHostFragment.getNavController().navigate(R.id.QRZ_Fragment, bundle);
     }
 
     @Override
