@@ -598,18 +598,10 @@ public class MainViewModel extends AndroidViewModel {
         mutableIsXieguRadio.setValue(false);
 
         // 建立用於顯示時間、UTC時間同步的計時器
-        UiUtcClockTimer = new UtcTimer(1000, false, new OnUtcTimer() {
-            @Override
-            public void doHeartBeatTimer(long utc) {//不触发时的时钟信息
-
-            }
-
-            @Override
-            public void doOnSecTimer(long utc) {//当指定间隔时触发时
-                timerSec.postValue(utc);//发送当前UTC时间
-                mutableIsRecording.postValue(hamRecorder.isRunning());
-                mutableHamRecordIsRunning.postValue(hamRecorder.isRunning());//发送当前计时器状态
-            }
+        UiUtcClockTimer = new UtcTimer(1000, utc -> {
+            timerSec.postValue(utc);
+            mutableIsRecording.postValue(hamRecorder.isRunning());
+            mutableHamRecordIsRunning.postValue(hamRecorder.isRunning());
         });
 		
 		

@@ -2506,17 +2506,12 @@ public class FT8TransmitSignal {
 
 			if (transmitSlotTimer != null) {
 				transmitSlotTimer.stop();
-                transmitSlotTimer.delete();
 			}
 			sequential = (UtcTimer.getNowSequential() + 1) % 2;
 			mutableSequential.setValue(sequential);
 			timerSlotLen = slotLen;
 
-			transmitSlotTimer = new UtcTimer(slotLen, false, new OnUtcTimer() {
-				@Override
-				public void doHeartBeatTimer(long utc) {
-				}
-
+			transmitSlotTimer = new UtcTimer(slotLen, new OnUtcTimer() {
 				@Override
 				public void doOnSecTimer(long utc) {
 					if (GeneralVariables.isLaunchSupervisionTimeout()) {
