@@ -176,7 +176,7 @@ public class IcomRig extends BaseRig {
         if (getConnector() != null) {//把生成的具体音频数据传递到Connector，
             //float[] data = GenerateFT8.generateFt8(message, GeneralVariables.getBaseFrequency()
             //        ,12000);//此处icom电台发射音频的采样率是12000
-			float[] data = Ft8DecodedMessage.generateFt8(message, GeneralVariables.getBaseFrequency()
+			float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
                     ,12000,GeneralVariables.isFT4);//此处icom电台发射音频的采样率是12000		
 					
 					

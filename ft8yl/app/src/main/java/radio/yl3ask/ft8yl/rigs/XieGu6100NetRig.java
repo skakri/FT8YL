@@ -76,13 +76,13 @@ public class XieGu6100NetRig extends BaseRig {
                 //Log.e(TAG,"generate A91");
 				
                 getConnector().sendFt8A91(Ft8DecodedMessage.generateA91(message,true)
-                        ,GeneralVariables.getBaseFrequency());
+                        ,message.freq_hz);
 						
             }else {//否则正常传输音频数据
                 //float[] data = GenerateFT8.generateFt8(message, GeneralVariables.getBaseFrequency()
                 //        , 12000);//此处电台发射音频的采样率是12000
 						
-				float[] data = Ft8DecodedMessage.generateFt8(message, GeneralVariables.getBaseFrequency()
+				float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
                         , 12000,GeneralVariables.isFT4);//此处电台发射音频的采样率是12000		
 						
 						

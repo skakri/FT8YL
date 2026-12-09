@@ -320,7 +320,6 @@ public class MainViewModel extends AndroidViewModel {
     private final ExecutorService getQTHThreadPool = Executors.newCachedThreadPool();
     private final ExecutorService sendWaveDataThreadPool = Executors.newCachedThreadPool();
     private final GetQTHRunnable getQTHRunnable = new GetQTHRunnable(this);
-    private final SendWaveDataRunnable sendWaveDataRunnable = new SendWaveDataRunnable();
 	
 	// 解碼耗時（毫秒）
     private volatile long lastDecodeAt;
@@ -969,10 +968,9 @@ public class MainViewModel extends AndroidViewModel {
                 if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
                     if (baseRig != null) {
                         if (baseRig.isConnected()) {
-                            sendWaveDataRunnable.baseRig = baseRig;
-                            sendWaveDataRunnable.message = msg;
                             //以线程池的方式执行网络数据包发送
-                            sendWaveDataThreadPool.execute(sendWaveDataRunnable);
+                            final BaseRig rig = baseRig;
+                            sendWaveDataThreadPool.execute(() -> { if (rig != null) rig.sendWaveData(msg); });
                         }
                     }
                 }
@@ -998,9 +996,8 @@ public class MainViewModel extends AndroidViewModel {
                 if (!supportTransmitOverCAT()) {
                     return;
                 }
-                sendWaveDataRunnable.baseRig = baseRig;
-                sendWaveDataRunnable.message = msg;
-                sendWaveDataThreadPool.execute(sendWaveDataRunnable);
+                final BaseRig rig = baseRig;
+                sendWaveDataThreadPool.execute(() -> { if (rig != null) rig.sendWaveData(msg); });
             }
 
         }, new OnTransmitSuccess() {//当通联成功时
@@ -2324,18 +2321,6 @@ public class MainViewModel extends AndroidViewModel {
         }
     }
 
-    private static class SendWaveDataRunnable implements Runnable {
-        BaseRig baseRig;
-        //float[] data;
-        Ft8Message message;
-
-        @Override
-        public void run() {
-            if (baseRig != null && message != null) {
-                baseRig.sendWaveData(message);//实际生成的数据是12.64+0.04,0.04是生成的0数据
-            }
-        }
-    }
 	
 	
 	/**
