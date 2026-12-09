@@ -603,7 +603,6 @@ http://%1$s:%2$d"</string>
     <string name="utc_time_sync_delay_faster">已校正，时钟快了%d毫秒</string>
     <string name="utc_time_sync_delay_slow">已校正，时钟慢了%d毫秒</string>
     <string name="version_info">"FT8YL Ver %1$s
-BG7YOZ
 %2$s"</string>
     <string name="view_style">显示方式</string>
     <string name="volume_percent">信号输出强度 %.0f %%</string>

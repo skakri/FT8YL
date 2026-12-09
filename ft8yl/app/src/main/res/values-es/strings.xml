@@ -642,7 +642,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="utc_time_sync_delay_faster">Corrected . The clock is %d milliseconds faster</string>
     <string name="utc_time_sync_delay_slow">Corrected . The clock is %d milliseconds slow</string>
     <string name="version_info">"FT8YL Ver %1$s
-BV6LC
 %2$s"</string>
     <string name="view_style">Modo de vista</string>
     <string name="volume_percent">Signal output strength %.0f %%</string>

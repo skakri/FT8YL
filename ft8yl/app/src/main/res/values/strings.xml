@@ -798,7 +798,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="utc_time_sync_delay_faster">Synced. Local clock is %d milliseconds ahead</string>
     <string name="utc_time_sync_delay_slow">Synced . Local clock is %d milliseconds behind</string>
     <string name="version_info">"FT8YL Ver %1$s
-BV6LC
 %2$s"</string>
     <string name="view_style">View mode</string>
     <string name="volume_percent">Signal output strength %.0f %%</string>
