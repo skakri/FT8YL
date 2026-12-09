@@ -639,8 +639,8 @@ public class LogHttpServer extends NanoHTTPD {
 				HtmlContext.tableCell(result
                         , String.format("<div style='text-align:left;'>%s</div>",cursor.getString(i)) //[MODIFIED] BV6LC
 						, String.format("%s",GeneralVariables.getCountryByCallsign(cursor.getString(i),mainViewModel.databaseOpr))
-                        , String.format("<a href=/delfollow/%s>%s</a>"
-                                , cursor.getString(i).replace("/", "_")
+                        , String.format("<a href=\"/delfollow/%s\">%s</a>"
+                                , java.net.URLEncoder.encode(cursor.getString(i).replace("/", "_"), java.nio.charset.StandardCharsets.UTF_8)
                                 , GeneralVariables.getStringFromResource(R.string.html_delete))
                 ).append("\n");
             }
@@ -690,8 +690,9 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     private void deleteQSLByMonth(String month) {
-        mainViewModel.databaseOpr.getDb().execSQL("delete from QSLTable where SUBSTR(qso_date,1,6)=? \n"
-                , new String[]{month});
+        // The QSL table page links both months (YYYYMM) and single days (YYYYMMDD) here.
+        mainViewModel.databaseOpr.getDb().execSQL("delete from QSLTable where SUBSTR(qso_date,1,?)=? \n"
+                , new String[]{String.valueOf(month.length()), month});
     }
 
 

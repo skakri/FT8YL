@@ -738,7 +738,10 @@ public class MainViewModel extends AndroidViewModel {
                 }
                 //检查QSO of SWL,并保存到SWLQSOTable中的通联列表qsoList中
                 if (GeneralVariables.saveSWL_QSO) {
-                    swlQsoList.findSwlQso(messages, ft8Messages, new SWLQsoList.OnFoundSwlQso() {
+                    // A locked copy: swipe-delete can shrink ft8Messages while this walks it by index.
+                    ArrayList<Ft8Message> decoded;
+                    synchronized (ft8Messages) { decoded = new ArrayList<>(ft8Messages); }
+                    swlQsoList.findSwlQso(messages, decoded, new SWLQsoList.OnFoundSwlQso() {
                         @Override
                         public void doFound(QSLRecord record) {
                             databaseOpr.addSWL_QSO(record);//把SWL QSO保存到数据库
