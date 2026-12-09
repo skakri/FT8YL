@@ -82,7 +82,7 @@ class BandSpinnerTest {
     static class ViewModel {
         Database databaseOpr = new Database();
         int catWrites;
-        void setOperationBand() { catWrites++; }
+        void requestReceiveDial(long hz) { GeneralVariables.band = hz; catWrites++; }
     }
     Binding binding = new Binding();
     BandsSpinnerAdapter bandsSpinnerAdapter;
