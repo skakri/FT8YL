@@ -849,7 +849,8 @@ public class FT8TransmitSignal {
 		
         final int playbackSamples = Math.min(buffer.length, writeResult);
         audioTrack.setPositionNotificationPeriod(Math.max(1, sampleRate / 4));
-        audioTrack.setNotificationMarkerPosition(buffer.length);
+        // A short write never reaches buffer.length; mark the end of what was actually queued.
+        audioTrack.setNotificationMarkerPosition(Math.max(1, playbackSamples));
         audioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
             @Override
             public void onMarkerReached(AudioTrack audioTrack) {
@@ -869,6 +870,14 @@ public class FT8TransmitSignal {
             try {
 				audioTrack.play();
 				audioTrack.setVolume(GeneralVariables.volumePercent);
+				// The marker is the only unkey; if the device vanishes mid-playback it never fires.
+				final AudioTrack playing = audioTrack;
+				mainHandler.postDelayed(() -> {
+					if (audioTrack == playing) {
+						Log.w(TAG, "Playback end was not reported; releasing PTT");
+						afterPlayAudio();
+					}
+				}, 1000L * playbackSamples / sampleRate + 2000);
 			} catch (IllegalStateException e) {
 				LogExt.e(TAG, "❌ play() 發生 IllegalStateException：" + e.getMessage());
 				afterPlayAudio(); // 強制觸發回收
