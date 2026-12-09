@@ -224,7 +224,6 @@ public class ThirdPartyService {
         String url = String.format("https://logbook.qrz.com/api", new Object[0]);
         Log.d(TAG, "URL=" + url);
         new JSONStringer();
-        GeneralVariables.writeErrorLog(GeneralVariables.getMainContext(), "TEST");
         try {
             String result = "KEY=" + java.net.URLEncoder.encode(apikey, "UTF-8") + "&ACTION=INSERT&ADIF=" + java.net.URLEncoder.encode(logStr, "UTF-8");
             try {
@@ -233,7 +232,6 @@ public class ThirdPartyService {
                     LogExt.d(TAG, TAG + "➡️ " + result.replaceAll("(?<=KEY=)[^&]*", "{HiddenForProtectYourkey}").replace("<", "&lt;").replace(">", "&gt;"));
                     String result2 = sendPostRequest1(url, result);
                     LogExt.d(TAG, TAG + " ⬅️" + result2.replaceAll("(?<=KEY=)[^&]*", "{HiddenForProtectYourkey}").replace("<", "&lt;").replace(">", "&gt;"));
-                    GeneralVariables.writeErrorLog(GeneralVariables.getMainContext(), result2);
                     HashMap<String, String> status = new HashMap<>();
                     String[] strArrSplit = result2.split("&");
                     int length = strArrSplit.length;
@@ -285,8 +283,8 @@ public class ThirdPartyService {
 
     public boolean UploadToQRZwithOpt() {
         Cursor cursor;
-        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd");
-        String todayDate = format.format(new Date());
+        // qso_date is stored in UTC, so "today" must be the UTC date too.
+        String todayDate = radio.yl3ask.ft8yl.timer.UtcTimer.getYYYYMMDD(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime());
         switch (GeneralVariables.qrzUploadOpt) {
             case 1:
                 cursor = this.mainViewModel.databaseOpr.getDb().rawQuery("select * from QSLTable \nWHERE (SUBSTR(qso_date,1,6)=?) order by qso_date desc", new String[]{todayDate.substring(0, 6)});
@@ -301,8 +299,12 @@ public class ThirdPartyService {
                 cursor = this.mainViewModel.databaseOpr.getDb().rawQuery("select * from QSLTable \nWHERE (SUBSTR(qso_date,1,8)=?)", new String[]{todayDate});
                 break;
         }
-        if (cursor != null && cursor.moveToFirst()) {
+        if (cursor == null) return false;
+        try {
+        if (cursor.moveToFirst()) {
             do {
+              // One bad imported row (e.g. no RST) must not end the upload or crash the app.
+              try {
                 String myCallsign = cursor.getString(cursor.getColumnIndexOrThrow("station_callsign"));
                 String qso_date = cursor.getString(cursor.getColumnIndexOrThrow("qso_date"));
                 String time_on = cursor.getString(cursor.getColumnIndexOrThrow("time_on"));
@@ -328,11 +330,13 @@ public class ThirdPartyService {
                 QSLRecord qslRecord = new QSLRecord(startTime, endTime, myCallsign, myMaidenGrid, toCallsign, toMaidenGrid, sendReport, receivedReport, mode, (long) (Frequency.doubleValue() * 1000000.0d), 1972);
                 ToastMessage.show("*Upload " + myCallsign + " " + toCallsign + " " + FrequencyStr);
                 UploadToQRZ(qslRecord);
+              } catch (RuntimeException rowError) {
+                LogExt.e(TAG, "QRZ upload skipped a QSO row: " + rowError.getMessage());
+              }
             } while (cursor.moveToNext());
         }
-        if (cursor != null) {
+        } finally {
             cursor.close();
-            return true;
         }
         return true;
     }
