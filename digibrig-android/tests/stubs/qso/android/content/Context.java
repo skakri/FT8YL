@@ -1,0 +1,14 @@
+package android.content;
+
+public class Context {
+    public static final int MODE_PRIVATE = 0;
+    public static final String AUDIO_SERVICE = "audio";
+    public static final String LOCATION_SERVICE = "location";
+    public String getString(int id) { return ""; }
+    public java.io.File getFilesDir() { return null; }
+    public java.io.File getCacheDir() { return null; }
+    public java.io.File getExternalCacheDir() { return null; }
+    public Object getSystemService(String name) { return null; }
+    public java.io.FileOutputStream openFileOutput(String name, int mode) throws java.io.FileNotFoundException { return null; }
+    public java.io.FileInputStream openFileInput(String name) throws java.io.FileNotFoundException { return null; }
+}

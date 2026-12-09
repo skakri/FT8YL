@@ -1,0 +1,303 @@
+package radio.yl3ask.ft8yl.ft8transmit;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import radio.yl3ask.ft8yl.Ft8Message;
+import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.database.DatabaseOpr;
+import radio.yl3ask.ft8yl.log.QSLRecord;
+
+/**
+ * Characterization tests for the auto-sequencer in FT8TransmitSignal.parseMessages. They pin
+ * down current behaviour, quirks included, so the sequencing logic can be moved safely.
+ * Messages are decoded in slot 0 (utcTime 0); the transmitter uses slot 1.
+ */
+public final class QsoSequencerTest {
+    private static final String ME = "YL3ASK";
+    private static final String DX = "DL1ABC";
+
+    private static FT8TransmitSignal signal;
+    private static final List<QSLRecord> logged = new ArrayList<>();
+
+    public static void main(String[] args) throws Exception {
+        answeringACq();
+        answeringACqEndingWithRrr();
+        directSeventyThreeAfterReport();
+        beingCalledWhileCqing();
+        callerInQueueIsAnsweredAfterQso();
+        autoFollowPicksAStrongerCq();
+        silentStationIsDroppedAfterTheLimit();
+        failListWithAutoFollow();
+        twoCallersAnswerOurCq();
+        silentStationKeepsBeingCalledWithoutALimit();
+        repeatedRr73IsLoggedOnce();
+        ownSlotAndForcedSlotAreIgnored();
+        System.out.println("QSO sequencer characterization passed");
+        System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
+    }
+
+    /** We answer DL1ABC's CQ by hand; it sends a report, then RR73; we reply 73. */
+    private static void answeringACq() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+
+        parse(rx(ME, DX, "-10", -7));
+        expect(3, DX, "DL1ABC YL3ASK R-7");
+        check(logged.isEmpty(), "logged before RR73");
+
+        parse(rx(ME, DX, "RR73", -8));
+        expect(5, DX, "DL1ABC YL3ASK 73");
+        check(logged.size() == 1, "RR73 must log the QSO once, got " + logged.size());
+        QSLRecord record = logged.get(0);
+        check(DX.equals(record.getToCallsign()), "logged callsign " + record.getToCallsign());
+        check(record.getReceivedReport() == -10, "received report " + record.getReceivedReport());
+        check(record.getSendReport() == -7, "sent report " + record.getSendReport());
+        check(GeneralVariables.checkQSLCallsign(DX), "QSO callsign not remembered");
+
+        // Their 73 closes the contact; nobody else is waiting, so we go back to CQ.
+        parse(rx(ME, DX, "73", -8));
+        expect(6, "CQ", "CQ YL3ASK KO26");
+        check(logged.size() == 1, "73 after RR73 logged again");
+    }
+
+    /** RRR is treated exactly like RR73. */
+    private static void answeringACqEndingWithRrr() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "+03", -2));
+        expect(3, DX, "DL1ABC YL3ASK R-2");
+        parse(rx(ME, DX, "RRR", -2));
+        expect(5, DX, "DL1ABC YL3ASK 73");
+        check(logged.size() == 1, "RRR must log the QSO");
+        check(logged.get(0).getReceivedReport() == 3, "received report " + logged.get(0).getReceivedReport());
+    }
+
+    /** A bare 73 in answer to our R-report logs the QSO and returns to CQ at once. */
+    private static void directSeventyThreeAfterReport() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7));
+        parse(rx(ME, DX, "73", -7));
+        expect(6, "CQ", "CQ YL3ASK KO26");
+        check(logged.size() == 1, "73 must log the QSO, got " + logged.size());
+    }
+
+    /**
+     * We call CQ and DL1ABC answers with its grid. Even with auto-follow off the caller is queued
+     * and answered with a report; its R-report gets RR73; its 73 logs the QSO.
+     */
+    private static void beingCalledWhileCqing() throws Exception {
+        fresh();
+        signal.resetToCQ();
+        expect(6, "CQ", "CQ YL3ASK KO26");
+
+        parse(rx(ME, DX, "JO62", -12));
+        expect(2, DX, "DL1ABC YL3ASK -12");
+        check(GeneralVariables.candidateCallSignList_CQME.isEmpty(), "answered caller left in the queue");
+        check(GeneralVariables.noReplyCount == 0, "reply counter not reset");
+
+        parse(rx(ME, DX, "R-09", -11));
+        expect(4, DX, "DL1ABC YL3ASK RR73");
+        // Logging after our RR73 happens on transmit, not here.
+        check(logged.isEmpty(), "logged on their R-report");
+
+        parse(rx(ME, DX, "73", -11));
+        expect(6, "CQ", "CQ YL3ASK KO26");
+        check(logged.size() == 1, "their 73 must log the QSO, got " + logged.size());
+        check(logged.get(0).getReceivedReport() == -9, "received report " + logged.get(0).getReceivedReport());
+    }
+
+    /** A second caller heard during a QSO is answered as soon as the QSO ends. */
+    private static void callerInQueueIsAnsweredAfterQso() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
+        expect(3, DX, "DL1ABC YL3ASK R-7");
+        check(GeneralVariables.candidateCallSignList_CQME.size() == 1, "second caller not queued");
+
+        parse(rx(ME, DX, "73", -7));
+        check(logged.size() == 1, "QSO not logged");
+        expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
+        check(GeneralVariables.candidateCallSignList_CQME.isEmpty(), "queued caller not removed");
+    }
+
+    /** With auto-follow on, CQ picks the best-scoring CQ heard and calls it with our grid. */
+    private static void autoFollowPicksAStrongerCq() throws Exception {
+        fresh();
+        GeneralVariables.autoFollowCQ = true;
+        signal.resetToCQ();
+        parse(rx("CQ", "OH2XYZ", "KP20", -20), rx("CQ", "SP5AAA", "KO02", 5));
+        expect(1, "SP5AAA", "SP5AAA YL3ASK KO26");
+    }
+
+    /** No reply: after noReplyLimit tries the target goes to the fail list and we call CQ. */
+    private static void silentStationIsDroppedAfterTheLimit() throws Exception {
+        fresh();
+        GeneralVariables.noReplyLimit = 3;
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        Ft8Message other = rx("CQ", "OH2XYZ", "KP20", -20);
+        parse(other);
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+        parse(other);
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+        check(GeneralVariables.noReplyCount == 2, "no-reply count " + GeneralVariables.noReplyCount);
+        parse(other);
+        expect(6, "CQ", "CQ YL3ASK KO26");
+        check(GeneralVariables.failCallSignList.contains(DX), "silent station not in fail list");
+        check(GeneralVariables.noReplyCount == 0, "no-reply count not reset");
+        check(logged.isEmpty(), "silent station logged");
+
+        // Quirk: with auto-follow off nothing ever scores, so the "no best station" retry loop
+        // empties the fail list on the next decode.
+        parse(other);
+        check(GeneralVariables.failCallSignList.isEmpty(), "fail list kept with auto-follow off");
+        expect(6, "CQ", "CQ YL3ASK KO26");
+    }
+
+    /**
+     * With auto-follow on, a dropped station's CQs are skipped in favour of others, but if it
+     * calls us it leaves the fail list and is answered.
+     */
+    private static void failListWithAutoFollow() throws Exception {
+        fresh();
+        GeneralVariables.autoFollowCQ = true;
+        GeneralVariables.noReplyLimit = 1;
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx("CQ", DX, "JO62", 10), rx("CQ", "OH2XYZ", "KP20", -20));
+        // DL1ABC sent CQ instead of answering: that is no reply, and the limit is 1.
+        check(GeneralVariables.failCallSignList.contains(DX), "silent station not in fail list");
+        expect(1, "OH2XYZ", "OH2XYZ YL3ASK KO26");
+
+        parse(rx(ME, DX, "KO00", -18));
+        check(!GeneralVariables.failCallSignList.contains(DX), "caller kept on fail list");
+        expect(2, DX, "DL1ABC YL3ASK -18");
+    }
+
+    /**
+     * Two stations answer our CQ in one slot. Both are queued; the one with the highest step
+     * wins, and on a tie the one decoded first (listed first) is answered.
+     */
+    private static void twoCallersAnswerOurCq() throws Exception {
+        fresh();
+        GeneralVariables.autoFollowCQ = true;
+        signal.resetToCQ();
+        parse(rx(ME, "OH2XYZ", "KP20", -15), rx(ME, DX, "JO62", -12));
+        expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
+        check(GeneralVariables.candidateCallSignList_CQME.size() == 1, "other caller not kept");
+
+        fresh();
+        signal.resetToCQ();
+        parse(rx(ME, "OH2XYZ", "KP20", -15), rx(ME, DX, "R-05", -12));
+        expect(4, DX, "DL1ABC YL3ASK RR73");
+    }
+
+    /** With noReplyLimit 0 a station that stops mid-QSO is called with the same step forever. */
+    private static void silentStationKeepsBeingCalledWithoutALimit() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7));
+        for (int i = 0; i < 10; i++) parse(rx("CQ", "OH2XYZ", "KP20", -20));
+        expect(3, DX, "DL1ABC YL3ASK R-7");
+        check(GeneralVariables.noReplyCount == 10, "no-reply count " + GeneralVariables.noReplyCount);
+        check(logged.isEmpty(), "QSO logged without RR73");
+    }
+
+    /** RR73 heard again, after we already sent 73, does not log a second QSO. */
+    private static void repeatedRr73IsLoggedOnce() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7));
+        parse(rx(ME, DX, "RR73", -7));
+        parse(rx(ME, DX, "RR73", -7));
+        parse(rx(ME, DX, "RR73", -7));
+        expect(5, DX, "DL1ABC YL3ASK 73");
+        check(logged.size() == 1, "repeated RR73 logged " + logged.size() + " times");
+
+        // Quirk: the "empty decode after 73/RR73 goes to CQ" branch is unreachable, because an
+        // empty list keeps the parser's slot equal to ours and returns first.
+        parse();
+        expect(5, DX, "DL1ABC YL3ASK 73");
+    }
+
+    /** Decodes from our own transmit slot, and the slot after a manual pick, change nothing. */
+    private static void ownSlotAndForcedSlotAreIgnored() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        Ft8Message ownSlot = rx(ME, DX, "-10", -7);
+        ownSlot.utcTime = 15000; // slot 1, which is ours
+        parse(ownSlot);
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+
+        GeneralVariables.forceOnce = true;
+        parse(rx(ME, DX, "-10", -7));
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+        check(!GeneralVariables.forceOnce, "forceOnce not consumed");
+        check(GeneralVariables.noReplyCount == 0, "forced slot counted as no reply");
+
+        parse(rx(ME, DX, "-10", -7));
+        expect(3, DX, "DL1ABC YL3ASK R-7");
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    private static void fresh() {
+        GeneralVariables.myCallsign = ME;
+        GeneralVariables.setMyMaidenheadGrid("KO26");
+        GeneralVariables.autoFollowCQ = false;
+        GeneralVariables.autoFollowCQOrder = 0;
+        GeneralVariables.noReplyLimit = 0;
+        GeneralVariables.noReplyCount = 0;
+        GeneralVariables.forceOnce = false;
+        GeneralVariables.synFrequency = false;
+        GeneralVariables.failCallSignList.clear();
+        GeneralVariables.candidateCallSignList_CQME.clear();
+        GeneralVariables.candidateCallSignList_CQ.clear();
+        GeneralVariables.QSL_Callsign_list.clear();
+        GeneralVariables.transmitMessages.clear();
+        logged.clear();
+        OnDoTransmitted transmitted = (OnDoTransmitted) Proxy.newProxyInstance(
+                OnDoTransmitted.class.getClassLoader(), new Class<?>[]{OnDoTransmitted.class},
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
+        signal = new FT8TransmitSignal(new DatabaseOpr(), transmitted, logged::add);
+        GeneralVariables.ft8TransmitSignal = signal;
+        check(signal.sequential == 1, "transmitter should start in slot 1");
+    }
+
+    private static Ft8Message rx(String to, String from, String extra, int snr) {
+        Ft8Message message = new Ft8Message(1, 0, to, from, extra);
+        message.utcTime = 0;
+        message.snr = snr;
+        message.freq_hz = 1500;
+        message.band = GeneralVariables.band;
+        return message;
+    }
+
+    private static void parse(Ft8Message... messages) {
+        signal.parseMessages(new ArrayList<>(Arrays.asList(messages)));
+    }
+
+    private static void expect(int order, String target, String text) throws Exception {
+        int actualOrder = (Integer) field("functionOrder");
+        TransmitCallsign actualTarget = (TransmitCallsign) field("toCallsign");
+        String actualText = signal.getFunctionCommand(actualOrder).getMessageText();
+        if (actualOrder != order || !target.equals(actualTarget.callsign) || !text.equals(actualText)) {
+            throw new AssertionError("expected " + order + " " + target + " [" + text + "], got "
+                    + actualOrder + " " + actualTarget.callsign + " [" + actualText + "]");
+        }
+    }
+
+    private static Object field(String name) throws Exception {
+        Field field = FT8TransmitSignal.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(signal);
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
