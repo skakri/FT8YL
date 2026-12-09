@@ -28,6 +28,6 @@ public final class SignalReportTest {
 
         check(SignalReportSelection.observeReply(target, "K1ABC", true, 0, 1, 3),
               "new reply from target was not selected");
-        check("+3".equals(target.getSnr()), "positive decode SNR was not used");
+        check("+03".equals(target.getSnr()), "positive decode SNR was not used");
     }
 }

@@ -50,7 +50,7 @@ public final class QsoSequencerTest {
         expect(1, DX, "DL1ABC YL3ASK KO26");
 
         parse(rx(ME, DX, "-10", -7));
-        expect(3, DX, "DL1ABC YL3ASK R-7");
+        expect(3, DX, "DL1ABC YL3ASK R-07");
         check(logged.isEmpty(), "logged before RR73");
 
         parse(rx(ME, DX, "RR73", -8));
@@ -73,7 +73,7 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "+03", -2));
-        expect(3, DX, "DL1ABC YL3ASK R-2");
+        expect(3, DX, "DL1ABC YL3ASK R-02");
         parse(rx(ME, DX, "RRR", -2));
         expect(5, DX, "DL1ABC YL3ASK 73");
         check(logged.size() == 1, "RRR must log the QSO");
@@ -120,7 +120,7 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
-        expect(3, DX, "DL1ABC YL3ASK R-7");
+        expect(3, DX, "DL1ABC YL3ASK R-07");
         check(GeneralVariables.candidateCallSignList_CQME.size() == 1, "second caller not queued");
 
         parse(rx(ME, DX, "73", -7));
@@ -212,7 +212,7 @@ public final class QsoSequencerTest {
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7));
         for (int i = 0; i < 10; i++) parse(rx("CQ", "OH2XYZ", "KP20", -20));
-        expect(3, DX, "DL1ABC YL3ASK R-7");
+        expect(3, DX, "DL1ABC YL3ASK R-07");
         check(GeneralVariables.noReplyCount == 10, "no-reply count " + GeneralVariables.noReplyCount);
         check(logged.isEmpty(), "QSO logged without RR73");
     }
@@ -250,7 +250,7 @@ public final class QsoSequencerTest {
         check(GeneralVariables.noReplyCount == 0, "forced slot counted as no reply");
 
         parse(rx(ME, DX, "-10", -7));
-        expect(3, DX, "DL1ABC YL3ASK R-7");
+        expect(3, DX, "DL1ABC YL3ASK R-07");
     }
 
     // ---------------------------------------------------------------------------------------

@@ -53,11 +53,11 @@ public class TransmitCallsign {
         return true;
     }
 
+    /**
+     * The report as sent: sign and two digits like WSJT-X ("-07", "+05"), clamped to -30..+30;
+     * the packer stores 35 + dB, so anything below -35 would wrap to a garbage report.
+     */
     public String getSnr(){
-        if (snr>0){
-            return "+" + snr;
-        }else {
-            return Integer.toString(snr);
-        }
+        return String.format(java.util.Locale.ROOT, "%+03d", Math.max(-30, Math.min(30, snr)));
     }
 }
