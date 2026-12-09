@@ -119,57 +119,64 @@ public class ImportSharedLogs {
 
     public void doImport(InputStream logFileStream, OnShareLogEvents onShareLogEvents) {
         this.logFileStream = logFileStream;
-		WeakReference<OnShareLogEvents> listenerRef = new WeakReference<>(onShareLogEvents);
+        WeakReference<OnShareLogEvents> listenerRef = new WeakReference<>(onShareLogEvents);
 
         new Thread(() -> {
-			OnShareLogEvents listener = listenerRef.get();
-
-                //读入数据
-                if (listener != null) {
-                    listener.onPreparing(GeneralVariables.getStringFromResource(R.string.preparing_import_logs));
+            try {
+                importRecords(listenerRef);
+            } finally {
+                // However the import ends, close the file and let the next import start.
+                try {
+                    logFileStream.close();
+                } catch (IOException ignored) {
                 }
-                if (!loadData(listenerRef)) {
-					listenerRef.clear();
-                    return;
-                }
-
-                int position = 0;
-                ArrayList<HashMap<String, String>> recordList = getLogRecords();//以正则表达式：[<][Ee][Oo][Rr][>]分行
-                int count = recordList.size();
-
-                if (listener  != null) {
-                    listener.onShareStart(count, String.format(
-                            GeneralVariables.getStringFromResource(R.string.total_logs)
-                            , count));
-                }
-
-
-                for (HashMap<String, String> record : recordList) {
-                    position++;
-                    QSLRecord qslRecord = new QSLRecord(record);
-
-                    mainViewModel.databaseOpr.doInsertQSLData(qslRecord, null);
-
-                    if (listener  != null) {
-                        if (!listener.onShareProgress(count, position
-                                , String.format(GeneralVariables.getStringFromResource(R.string.share_logs_been_read)
-                                        , position))) {
-                            break;
-                        }
-                    }
-
-
-                }
-
-                if (listener  != null) {
-                    listener.afterGet(count, String.format(
-                            GeneralVariables.getStringFromResource(R.string.total_logs)
-                            , position));
-                }
-				listenerRef.clear();
-
-            
+                listenerRef.clear();
+                mainViewModel.mutableImportShareRunning.postValue(false);
+            }
         }).start();
+    }
+
+    private void importRecords(WeakReference<OnShareLogEvents> listenerRef) {
+        OnShareLogEvents listener = listenerRef.get();
+
+        // Read the data
+        if (listener != null) {
+            listener.onPreparing(GeneralVariables.getStringFromResource(R.string.preparing_import_logs));
+        }
+        if (!loadData(listenerRef)) {
+            return;
+        }
+
+        int position = 0;
+        ArrayList<HashMap<String, String>> recordList = getLogRecords(); // split on the regex [<][Ee][Oo][Rr][>]
+        int count = recordList.size();
+
+        if (listener != null) {
+            listener.onShareStart(count, String.format(
+                    GeneralVariables.getStringFromResource(R.string.total_logs)
+                    , count));
+        }
+
+        for (HashMap<String, String> record : recordList) {
+            position++;
+            QSLRecord qslRecord = new QSLRecord(record);
+
+            mainViewModel.databaseOpr.doInsertQSLData(qslRecord, null);
+
+            if (listener != null) {
+                if (!listener.onShareProgress(count, position
+                        , String.format(GeneralVariables.getStringFromResource(R.string.share_logs_been_read)
+                                , position))) {
+                    break;
+                }
+            }
+        }
+
+        if (listener != null) {
+            listener.afterGet(count, String.format(
+                    GeneralVariables.getStringFromResource(R.string.total_logs)
+                    , position));
+        }
     }
 
 

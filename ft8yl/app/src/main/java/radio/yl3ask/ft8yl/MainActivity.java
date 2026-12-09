@@ -1006,7 +1006,7 @@ public class MainActivity extends AppCompatActivity {
                         mainViewModel.mutableShareInfo.postValue(info);
                     }
                 });
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 mainViewModel.mutableImportShareRunning.postValue(false);
                 Log.e(TAG, "Shared file import failed: " + e.getMessage());
                 ToastMessage.show(e.getMessage());

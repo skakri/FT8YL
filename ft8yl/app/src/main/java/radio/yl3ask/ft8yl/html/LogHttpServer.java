@@ -314,12 +314,15 @@ public class LogHttpServer extends NanoHTTPD {
                 ImportTaskList.ImportTask task = importTaskList.addTask(sessionId);
                 LogFileImport logFileImport = new LogFileImport(task, importPath);
 
-                //把提交的数据放到一个独立的线程运行，防止WEB页面停留太久
+                // Import on a separate thread so the web page does not wait too long
                 String finalImportPath = importPath;
                 new Thread(() -> {
-                    doImportADI(task, logFileImport);
-                    // 匯入完成後刪除暫存檔
-                    new File(finalImportPath).delete();
+                    try {
+                        doImportADI(task, logFileImport);
+                    } finally {
+                        // Delete the uploaded file however the import ends
+                        new File(finalImportPath).delete();
+                    }
                 }).start();
 
                 //重定向,跳转到实时导入信息界面
@@ -425,10 +428,13 @@ public class LogHttpServer extends NanoHTTPD {
                     task.importedCount++;
                 }
             });
-        } catch (IOException e) {
-            Log.e(TAG, "doImportADI: 讀取檔案錯誤: " + e.getMessage());
-            task.errorMsg = "讀取檔案錯誤: " + e.getMessage();
-            task.setStatus(ImportTaskList.ImportState.FINISHED);
+        } catch (Exception e) {
+            // Any failure ends the task, so its page stops showing it as running.
+            Log.e(TAG, "doImportADI: import failed: " + e);
+            task.errorMsg = "Import failed: " + escapeHtml(String.valueOf(e.getMessage()));
+            if (task.status != ImportTaskList.ImportState.CANCELED) {
+                task.setStatus(ImportTaskList.ImportState.FINISHED);
+            }
             return;
         }
 
