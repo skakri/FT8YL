@@ -25,9 +25,9 @@ public class RadioUdpClient {
     private int port;
     private boolean activated = false;
     private OnUdpEvents onUdpEvents = null;
-    private final ExecutorService sendDataThreadPool = Executors.newCachedThreadPool();
+    // One sender thread: packets go out in order and none is overwritten before it is sent.
+    private final ExecutorService sendDataThreadPool = Executors.newSingleThreadExecutor();
     private final ExecutorService receiveThreadPool = Executors.newCachedThreadPool();
-    private final SendDataRunnable sendDataRunnable=new SendDataRunnable(this);
     private final ReceiveRunnable receiveRunnable=new ReceiveRunnable(this);
 
     public RadioUdpClient(int port) {
@@ -39,32 +39,14 @@ public class RadioUdpClient {
         //Log.e(TAG, "sendData: "+byteToStr(data) );
         //Log.e(TAG, String.format("sendData: ip: %s,port:%d ",ip,port) );
         InetAddress address = InetAddress.getByName(ip);
-        sendDataRunnable.data=data;
-        sendDataRunnable.address=address;
-        sendDataRunnable.port=port;
-        sendDataThreadPool.execute(sendDataRunnable);
-    }
-
-    private static class SendDataRunnable implements Runnable{
-        byte[] data;
-        InetAddress address;
-        int port;
-        RadioUdpClient client;
-
-        public SendDataRunnable(RadioUdpClient client) {
-            this.client = client;
-        }
-
-        @Override
-        public void run() {
-            DatagramPacket packet = new DatagramPacket(data, data.length, address,port);
+        sendDataThreadPool.execute(() -> {
             try {
-                client.sendSocket.send(packet);
+                DatagramSocket socket = sendSocket;
+                if (socket != null) socket.send(new DatagramPacket(data, data.length, address, port));
             } catch (IOException e) {
-                e.printStackTrace();
                 Log.e(TAG, "run: " + e.getMessage());
             }
-        }
+        });
     }
 
     public boolean isActivated() {

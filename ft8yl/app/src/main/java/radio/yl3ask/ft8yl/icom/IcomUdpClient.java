@@ -31,8 +31,8 @@ public class IcomUdpClient {
     private OnUdpEvents onUdpEvents = null;
     private final ExecutorService doReceiveThreadPool = Executors.newCachedThreadPool();
     private DoReceiveRunnable doReceiveRunnable = new DoReceiveRunnable(this);
-    private final ExecutorService sendDataThreadPool = Executors.newCachedThreadPool();
-    private SendDataRunnable sendDataRunnable = new SendDataRunnable(this);
+    // One sender thread: packets go out in order and none is overwritten before it is sent.
+    private final ExecutorService sendDataThreadPool = Executors.newSingleThreadExecutor();
 
     public IcomUdpClient() {//本地端口随机
         localPort = -1;
@@ -46,10 +46,15 @@ public class IcomUdpClient {
         if (!activated) return;
 
         InetAddress address = InetAddress.getByName(ip);
-        sendDataRunnable.address = address;
-        sendDataRunnable.data = data;
-        sendDataRunnable.port = port;
-        sendDataThreadPool.execute(sendDataRunnable);
+        sendDataThreadPool.execute(() -> {
+            try {
+                DatagramSocket socket = sendSocket;
+                if (socket != null) socket.send(new DatagramPacket(data, data.length, address, port));
+            } catch (IOException e) {
+                Log.e(TAG, "IComUdpClient: " + e.getMessage());
+                if (onUdpEvents != null) onUdpEvents.OnUdpSendIOException(e);
+            }
+        });
 //        new Thread(new Runnable() {
 //            @Override
 //            public void run() {
@@ -67,36 +72,6 @@ public class IcomUdpClient {
 //                }
 //            }
 //        }).start();
-    }
-
-    private static class SendDataRunnable implements Runnable {
-        byte[] data;
-        int port;
-        InetAddress address;
-        IcomUdpClient client;
-
-        public SendDataRunnable(IcomUdpClient client) {
-            this.client = client;
-        }
-
-        @Override
-        public void run() {
-            DatagramPacket packet = new DatagramPacket(data, data.length, address, port);
-            synchronized (this) {
-                try {
-                    if (client.sendSocket != null) client.sendSocket.send(packet);
-
-                } catch (IOException e) {
-                    e.printStackTrace();
-                    Log.e(TAG, "IComUdpClient: " + e.getMessage());
-                    if (client != null) {
-                        if (client.onUdpEvents != null) {
-                            client.onUdpEvents.OnUdpSendIOException(e);
-                        }
-                    }
-                }
-            }
-        }
     }
 
     public boolean isActivated() {
@@ -121,6 +96,9 @@ public class IcomUdpClient {
 
             receiveData();
         } else {
+            // Let queued packets, such as a PTT off sent just before closing, go out first.
+            try { sendDataThreadPool.submit(() -> { }).get(300, java.util.concurrent.TimeUnit.MILLISECONDS); }
+            catch (Exception ignored) { }
             if (sendSocket != null) {
                 sendSocket.close();
                 try {

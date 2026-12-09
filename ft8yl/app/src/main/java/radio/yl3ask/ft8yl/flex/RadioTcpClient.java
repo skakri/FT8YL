@@ -24,8 +24,8 @@ public class RadioTcpClient {
     private int port;
     public static final int MAX_BUFFER_SIZE=1024 * 32;
 
-    private final ExecutorService sendByteThreadPool = Executors.newCachedThreadPool();
-    private final SendByteRunnable sendByteRunnable=new SendByteRunnable(this);
+    // One writer thread: commands go out whole and in order (PTT off must not be lost or reordered).
+    private final ExecutorService sendByteThreadPool = Executors.newSingleThreadExecutor();
 
     public static RadioTcpClient getInstance() {
         if (radioTcpClient == null) {
@@ -63,6 +63,9 @@ public class RadioTcpClient {
 
     public void disconnect() {
         isStop = true;
+        // Let queued commands, such as a PTT off sent just before disconnecting, reach the radio.
+        try { sendByteThreadPool.submit(() -> { }).get(500, java.util.concurrent.TimeUnit.MILLISECONDS); }
+        catch (Exception ignored) { }
         try {
             if (mOutputStream != null) {
                 mOutputStream.close();
@@ -176,9 +179,19 @@ public class RadioTcpClient {
      * send byte[] cmd
      * Exception : android.os.NetworkOnMainThreadException
      */
-    public synchronized void sendByte(final byte[] mBuffer) {
-        sendByteRunnable.mBuffer=mBuffer;
-        sendByteThreadPool.execute(sendByteRunnable);
+    public void sendByte(final byte[] mBuffer) {
+        if (mBuffer == null) return;
+        sendByteThreadPool.execute(() -> {
+            try {
+                OutputStream out = mOutputStream;
+                if (out != null) {
+                    out.write(mBuffer);
+                    out.flush();
+                }
+            } catch (IOException e) {
+                Log.e(TAG, "send failed: " + e.getMessage());
+            }
+        });
 //        new Thread(new Runnable() {
 //            @Override
 //            public void run() {
@@ -192,27 +205,6 @@ public class RadioTcpClient {
 //                }
 //            }
 //        }).start();
-    }
-
-    private static class SendByteRunnable implements Runnable{
-        RadioTcpClient client;
-        byte[] mBuffer;
-        public SendByteRunnable(RadioTcpClient client) {
-            this.client = client;
-        }
-
-        @Override
-        public void run() {
-            try {
-                if (mBuffer==null) return;
-                if (client.mOutputStream != null) {
-                    client.mOutputStream.write(mBuffer);
-                    client.mOutputStream.flush();
-                }
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
     }
 
     public interface OnDataReceiveListener {
