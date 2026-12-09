@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <external-path name="files_path" path="." />
-    <cache-path name="debug_logs" path="debug-logs/" />
-</paths>
