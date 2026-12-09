@@ -718,7 +718,10 @@ public class X6100Radio {
      *
      * @param data 音频
      */
+    /** Bumped per transmission: a stream from a cancelled transmission stops when a new one starts. */
+    private final java.util.concurrent.atomic.AtomicInteger txGeneration = new java.util.concurrent.atomic.AtomicInteger();
     public void sendWaveData(float[] data) {
+        final int generation = txGeneration.incrementAndGet();
         Log.d(TAG, String.format("send wav data,len:%d....", data.length));
         short[] temp = new short[data.length];
         //传递过来的音频是LPCM,32 float，12000Hz
@@ -753,7 +756,7 @@ public class X6100Radio {
             while (count < temp.length) {
                 Arrays.fill(payload, (short) 0);//数组清零
 
-                if (!pttRequested) break;
+                if (!pttRequested || txGeneration.get() != generation) break;
                 if (data.length - count > frames) {
                     System.arraycopy(temp, count, payload, 0, frames);
                     count = count + frames;

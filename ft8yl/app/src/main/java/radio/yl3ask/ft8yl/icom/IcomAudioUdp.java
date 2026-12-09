@@ -19,7 +19,8 @@ public class IcomAudioUdp extends AudioUdp {
 
 
     private final ExecutorService doTXThreadPool =Executors.newCachedThreadPool();
-    private final DoTXAudioRunnable doTXAudioRunnable=new DoTXAudioRunnable(this);
+    /** Bumped per transmission: a stream from a cancelled transmission stops when a new one starts. */
+    private final java.util.concurrent.atomic.AtomicInteger txGeneration = new java.util.concurrent.atomic.AtomicInteger();
 
 
     @Override
@@ -38,15 +39,17 @@ public class IcomAudioUdp extends AudioUdp {
                 x = -1.0f;
             temp[i] = (short)  (x * 32767.0);
         }
-        doTXAudioRunnable.audioData=temp;
-        doTXThreadPool.execute(doTXAudioRunnable);
+        doTXThreadPool.execute(new DoTXAudioRunnable(this, temp, txGeneration.incrementAndGet()));
     }
     private static class DoTXAudioRunnable implements Runnable{
-        IcomAudioUdp icomAudioUdp;
-        short[] audioData;//传递过来的音频是LPCM 16bit Int,12000hz
+        final IcomAudioUdp icomAudioUdp;
+        final short[] audioData; // LPCM 16-bit, 12000 Hz
+        final int generation;
 
-        public DoTXAudioRunnable(IcomAudioUdp icomAudioUdp) {
+        DoTXAudioRunnable(IcomAudioUdp icomAudioUdp, short[] audioData, int generation) {
             this.icomAudioUdp = icomAudioUdp;
+            this.audioData = audioData;
+            this.generation = generation;
         }
 
         @Override
@@ -62,7 +65,7 @@ public class IcomAudioUdp extends AudioUdp {
             // Absolute 20 ms schedule: sleeping per packet would drift, spinning burns a core.
             long nextPacket = System.nanoTime();
             for (int i = 0; i < (audioData.length / IComPacketTypes.TX_BUFFER_SIZE) + 8; i++) {//多出6个周期，前面3个，后面3个多
-                if (!icomAudioUdp.isPttOn) break;
+                if (!icomAudioUdp.isPttOn || icomAudioUdp.txGeneration.get() != generation) break;
 
                 icomAudioUdp.sendTrackedPacket(IComPacketTypes.AudioPacket.getTxAudioPacket(audioPacket
                         , (short) 0, icomAudioUdp.localId, icomAudioUdp.remoteId, icomAudioUdp.innerSeq));

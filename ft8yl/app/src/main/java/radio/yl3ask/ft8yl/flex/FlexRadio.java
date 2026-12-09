@@ -450,8 +450,10 @@ public class FlexRadio {
      * flexRadio发射的采样率为24000采样率，还要把单声道改为立体声
      * @param data 音频
      */
+    /** Bumped per transmission: a stream from a cancelled transmission stops when a new one starts. */
+    private final java.util.concurrent.atomic.AtomicInteger txGeneration = new java.util.concurrent.atomic.AtomicInteger();
     public void sendWaveData(float[] data) {
-
+        final int generation = txGeneration.incrementAndGet();
         float[] temp = new float[data.length * 2];
         //转成立体声,24000采样率
         for (int i = 0; i < data.length; i++) {
@@ -474,7 +476,7 @@ public class FlexRadio {
                 int count = 0;
                 int packetCount=0;
                 long nextPacket = System.nanoTime();
-                while (count<temp.length && isPttOn){
+                while (count<temp.length && isPttOn && txGeneration.get() == generation){
 
 
 
