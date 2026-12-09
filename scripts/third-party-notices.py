@@ -21,7 +21,7 @@ NATIVE = [
      "https://github.com/Hamlib/Hamlib — dynamically linked; source revision, patches and "
      "COPYING.LIB ship under third-party/hamlib"),
     ("ft8_lib (in libft8tw.so)", "MIT", "Copyright (c) 2018 Kārlis Goba",
-     "https://github.com/kgoba/ft8_lib"),
+     "https://github.com/kgoba/ft8_lib — vendored source; licence ships as third-party/ft8_lib/LICENSE"),
     ("KISS FFT (in libft8tw.so)", "BSD-3-Clause", "Copyright (c) 2003-2010 Mark Borgerding",
      "https://github.com/mborgerding/kissfft"),
     ("LLVM libc++ (libc++_shared.so)", "Apache-2.0 WITH LLVM-exception",

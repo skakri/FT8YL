@@ -17,7 +17,6 @@ final class DebugLogPersistence {
     private static final long FILE_LIMIT = 2L * 1024 * 1024;
     private static final int FILE_COUNT = 4;
     private static final long POLL_MILLIS = 3000;
-    private static final String DECODER_TRACE_TAG = "======decode_wrapper.c====";
 
     private DebugLogPersistence() { }
 
@@ -39,10 +38,7 @@ final class DebugLogPersistence {
             try {
                 java.lang.ProcessBuilder builder = new java.lang.ProcessBuilder(
                         "logcat", "-d", "-v", "epoch", "-v", "usec", "--pid=" + Process.myPid(),
-                        "-T", cursor == null ? "1" : cursor,
-                        // The prebuilt decoder traces every decode at error level (~30k lines/hour),
-                        // which would rotate everything else out of the bounded history.
-                        DECODER_TRACE_TAG + ":S", "*:V");
+                        "-T", cursor == null ? "1" : cursor);
                 builder.redirectErrorStream(true);
                 java.lang.Process logcat = builder.start();
                 int seenAtCursor = 0;
