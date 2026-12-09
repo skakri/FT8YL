@@ -180,10 +180,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 if (position == -1) {
                     return;
                 }
-                if (position > mainViewModel.ft8Messages.size() - 1) {
-                    return;
-                }
-                Ft8Message msg = mainViewModel.ft8Messages.get(position);
+                // The position indexes the adapter's snapshot, not the live list the decoder trims.
+                Ft8Message msg = callingListAdapter.getMessageByPosition(position);
+                if (msg == null) return;
 
                 if (msg.checkIsCQ()) {
                     GridOsmMapView.GridMarker marker = gridOsmMapView.getMarker(msg);
@@ -806,8 +805,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     //callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                 }
                 if (direction == ItemTouchHelper.END) {//删除
-                    callingListAdapter.deleteMessage(viewHolder.getAdapterPosition());
-                    callingListAdapter.notifyItemRemoved(viewHolder.getAdapterPosition());
+                    callingListAdapter.deleteMessage(viewHolder.getAdapterPosition()); // notifies the removal itself
                 }
             }
 
