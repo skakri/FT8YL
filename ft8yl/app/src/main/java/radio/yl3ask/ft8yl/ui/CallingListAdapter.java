@@ -460,13 +460,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
 
         if (holder.ft8Message.fromWhere != null) {
-            holder.callingListCallsignFromTextView.setText(holder.ft8Message.fromWhere);
+            setCountry(holder.callingListCallsignFromTextView, holder.ft8Message.fromWhere);
         } else {
             holder.callingListCallsignFromTextView.setText("");
         }
 
         if (holder.ft8Message.toWhere != null) {
-            holder.callingListCallsignToTextView.setText(holder.ft8Message.toWhere);
+            setCountry(holder.callingListCallsignToTextView, holder.ft8Message.toWhere);
         } else {
             holder.callingListCallsignToTextView.setText("");
         }
@@ -603,6 +603,24 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.callingListDistTextView.setText(sent ? "Sent" : "Transmitting…");
         if (holder.slotHeader.getVisibility() == View.VISIBLE)
             holder.slotHeader.setText(holder.slotHeader.getText() + ", TX");
+    }
+
+    /**
+     * Show a country, abbreviating "European"/"Asiatic" to "Eur."/"As." only when the full
+     * name does not fit, so the country itself stays readable instead of being cut off.
+     */
+    private static void setCountry(android.widget.TextView view, String country) {
+        view.setText(country);
+        if (country == null || !(country.startsWith("European ") || country.startsWith("Asiatic "))) return;
+        String shortName = country.startsWith("European ")
+                ? "Eur. " + country.substring("European ".length())
+                : "As. " + country.substring("Asiatic ".length());
+        Runnable fit = () -> {
+            int room = view.getWidth() - view.getPaddingLeft() - view.getPaddingRight();
+            if (room > 0 && country.contentEquals(view.getText())
+                    && view.getPaint().measureText(country) > room) view.setText(shortName);
+        };
+        if (view.getWidth() > 0) fit.run(); else view.post(fit);
     }
 
     @Override
