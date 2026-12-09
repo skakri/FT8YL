@@ -431,8 +431,10 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.callingListCallsignToTextView.setText("");//被呼叫者
         holder.callingListCallsignFromTextView.setText("");//呼叫者
 
-        //消息类型
-        holder.callingListCommandIInfoTextView.setText(holder.ft8Message.getCommandInfo());
+        // Message type
+        // Standard messages (i3 1 and 2) are nearly every row; only other types are worth a label.
+        int i3 = holder.ft8Message.i3;
+        holder.callingListCommandIInfoTextView.setText(i3 == 1 || i3 == 2 ? "" : holder.ft8Message.getCommandInfo());
 		
 		
 		
@@ -470,7 +472,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         }
 
         //给没有通联过的分区打标记
-        setToDxcc(holder);
         setFromDxcc(holder);
 
 		// ✅ 查詢呼號歸屬地並更新
@@ -522,46 +523,28 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	
 	
 
+    /** Sender markers for a new DXCC, CQ zone or ITU zone; absent ones keep their space so rows align. */
     private void setFromDxcc(@NonNull CallingListItemHolder holder) {
 
         if (holder.ft8Message.fromDxcc && holder.ft8Message.freq_hz > 0.01f) {
             holder.dxccFromImageView.setVisibility(View.VISIBLE);
         } else {
-            holder.dxccFromImageView.setVisibility(View.GONE);
+            holder.dxccFromImageView.setVisibility(View.INVISIBLE);
         }
 
         if (holder.ft8Message.fromCq && holder.ft8Message.freq_hz > 0.01f) {
             holder.cqFromImageView.setVisibility(View.VISIBLE);
         } else {
-            holder.cqFromImageView.setVisibility(View.GONE);
+            holder.cqFromImageView.setVisibility(View.INVISIBLE);
         }
 
         if (holder.ft8Message.fromItu && holder.ft8Message.freq_hz > 0.01f) {
             holder.ituFromImageView.setVisibility(View.VISIBLE);
         } else {
-            holder.ituFromImageView.setVisibility(View.GONE);
+            holder.ituFromImageView.setVisibility(View.INVISIBLE);
         }
     }
 
-    private void setToDxcc(@NonNull CallingListItemHolder holder) {
-        if (holder.ft8Message.toDxcc && holder.ft8Message.freq_hz > 0.01f) {
-            holder.dxccToImageView.setVisibility(View.VISIBLE);
-        } else {
-            holder.dxccToImageView.setVisibility(View.GONE);
-        }
-
-        if (holder.ft8Message.toCq && holder.ft8Message.freq_hz > 0.01f) {
-            holder.cqToImageView.setVisibility(View.VISIBLE);
-        } else {
-            holder.cqToImageView.setVisibility(View.GONE);
-        }
-
-        if (holder.ft8Message.toItu && holder.ft8Message.freq_hz > 0.01f) {
-            holder.ituToImageView.setVisibility(View.VISIBLE);
-        } else {
-            holder.ituToImageView.setVisibility(View.GONE);
-        }
-    }
 
     //检查是不是通联过的呼号 畫刪除線
     private void setQueryHolderQSL_Callsign(@NonNull CallingListItemHolder holder) {
