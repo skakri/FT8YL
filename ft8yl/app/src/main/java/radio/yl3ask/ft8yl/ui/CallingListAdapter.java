@@ -523,25 +523,25 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	
 	
 
-    /** Sender markers for a new DXCC, CQ zone or ITU zone; absent ones keep their space so rows align. */
+    /** Sender markers for a new DXCC, CQ zone or ITU zone; they pack inside a fixed-width box so rows align. */
     private void setFromDxcc(@NonNull CallingListItemHolder holder) {
 
         if (holder.ft8Message.fromDxcc && holder.ft8Message.freq_hz > 0.01f) {
             holder.dxccFromImageView.setVisibility(View.VISIBLE);
         } else {
-            holder.dxccFromImageView.setVisibility(View.INVISIBLE);
+            holder.dxccFromImageView.setVisibility(View.GONE);
         }
 
         if (holder.ft8Message.fromCq && holder.ft8Message.freq_hz > 0.01f) {
             holder.cqFromImageView.setVisibility(View.VISIBLE);
         } else {
-            holder.cqFromImageView.setVisibility(View.INVISIBLE);
+            holder.cqFromImageView.setVisibility(View.GONE);
         }
 
         if (holder.ft8Message.fromItu && holder.ft8Message.freq_hz > 0.01f) {
             holder.ituFromImageView.setVisibility(View.VISIBLE);
         } else {
-            holder.ituFromImageView.setVisibility(View.INVISIBLE);
+            holder.ituFromImageView.setVisibility(View.GONE);
         }
     }
 
