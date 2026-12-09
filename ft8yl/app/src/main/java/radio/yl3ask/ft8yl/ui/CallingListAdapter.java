@@ -288,14 +288,23 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     // toArray() never throws on concurrent change, but a trim racing it can leave null slots.
     private static ArrayList<Ft8Message> snapshot(ArrayList<Ft8Message> list) {
         if (list == null) return null;
-        ArrayList<Ft8Message> copy = new ArrayList<>(list.size());
-        for (Object message : list.toArray()) if (message != null) copy.add((Ft8Message) message);
-        return copy;
+        // The decode thread changes the shared lists under their own lock.
+        synchronized (list) {
+            ArrayList<Ft8Message> copy = new ArrayList<>(list.size());
+            for (Ft8Message message : list) if (message != null) copy.add(message);
+            return copy;
+        }
     }
 
     /** Use instead of notifyDataSetChanged(): takes a fresh snapshot of the shared list first. */
     public void refresh() {
         ft8MessageArrayList = snapshot(source);
+        notifyDataSetChanged();
+    }
+
+    /** Shows rows built by the caller (decodes plus early decodes); swipe-delete still edits the source list. */
+    public void refresh(ArrayList<Ft8Message> rows) {
+        ft8MessageArrayList = snapshot(rows);
         notifyDataSetChanged();
     }
 
@@ -320,7 +329,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             return;
         }
         Ft8Message removed = ft8MessageArrayList.remove(position);
-        if (source != null) source.remove(removed);
+        if (source != null) synchronized (source) { source.remove(removed); }
         notifyItemRemoved(position);
         if (position < ft8MessageArrayList.size()) {
             notifyItemChanged(position);
