@@ -340,7 +340,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		holder.itemView.setTag(position);
 		
         holder.ft8Message = getMessageByPosition(position);
-        cardView.setStrokeWidth(0);
         holder.showMode = showMode; // decode list or followed-messages list
 
 
@@ -604,7 +603,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.otherBandIsQso = GeneralVariables.checkQSLCallsign_OtherBand(holder.ft8Message.getCallsignFrom());
     }
 
-    /** Style our own transmission: not tappable, outlined in the accent colour while on air, amber once sent. */
+    /** Style our own transmission: not tappable, accent-coloured text while on air, amber once sent. */
     private void bindTransmitRow(CallingListItemHolder holder) {
         Context rowContext = holder.itemView.getContext();
         int accent = rowContext.getColor(R.color.ui_accent);
@@ -612,8 +611,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.callListCardView.setOnClickListener(null);
         holder.callListCardView.setClickable(false);
         boolean sent = row.transmitDoneAt != 0;
-        holder.callListCardView.setStrokeColor(accent);
-        holder.callListCardView.setStrokeWidth(sent ? 0 : dpToPx(1));
         holder.callingListIdBTextView.setText("TX");
         holder.callListDtTextView.setText("");
         holder.callListMessageTextView.setTextColor(sent ? rowContext.getColor(R.color.ui_message_related) : accent);
