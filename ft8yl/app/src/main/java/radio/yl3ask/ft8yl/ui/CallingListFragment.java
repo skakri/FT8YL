@@ -7,10 +7,6 @@ package radio.yl3ask.ft8yl.ui;
 
 import android.annotation.SuppressLint;
 
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -22,7 +18,6 @@ import android.view.ViewGroup;
 import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
@@ -340,19 +335,12 @@ public class CallingListFragment extends Fragment {
     }
 
     private void initRecyclerViewAction() {
-        itemTouchHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(ItemTouchHelper.ANIMATION_TYPE_DRAG
-                , ItemTouchHelper.START | ItemTouchHelper.END) {
+        itemTouchHelper = new ItemTouchHelper(new CallingListActions.SwipeCallback(this, callingListAdapter) {
             @Override
             public int getSwipeDirs(@NonNull RecyclerView recyclerView,
                                     @NonNull RecyclerView.ViewHolder viewHolder) {
                 Ft8Message row = callingListAdapter.getMessageByViewHolder(viewHolder);
                 return row != null && !row.isEarlyDecode ? super.getSwipeDirs(recyclerView, viewHolder) : 0;
-            }
-
-            @Override
-            public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder
-                    , @NonNull RecyclerView.ViewHolder target) {
-                return false;
             }
 
             //@RequiresApi(api = Build.VERSION_CODES.N)
@@ -389,64 +377,6 @@ public class CallingListFragment extends Fragment {
                     callingListAdapter.deleteMessage(viewHolder.getAdapterPosition());
                 }
 
-
-            }
-
-            @Override
-            public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView
-                    , @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY
-                    , int actionState, boolean isCurrentlyActive) {
-                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
-                //制作呼叫背景的图标显示
-                //final Drawable callIcon = ContextCompat.getDrawable(requireActivity()
-                //final Drawable delIcon = ContextCompat.getDrawable(requireActivity()
-					
-				final Drawable callIcon = ContextCompat.getDrawable(requireContext(), R.drawable.lucide_send_alert);
-				final Drawable delIcon = ContextCompat.getDrawable(requireContext(), R.drawable.lucide_trash_2);
-						
-						
-                final Drawable background = new ColorDrawable(Color.LTGRAY);
-                Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
-                if (message == null) {
-                    return;
-                }
-                if (message.getCallsignFrom().equals("<...>")) {//如果属于不能呼叫的消息，就不显示图标
-                    return;
-                }
-                Drawable icon;
-                if (dX > 0) {
-                    icon = delIcon;
-                } else {
-                    icon = callIcon;
-                }
-                View itemView = viewHolder.itemView;
-                int iconMargin = (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-                int iconLeft, iconRight, iconTop, iconBottom;
-                int backTop, backBottom, backLeft, backRight;
-                backTop = itemView.getTop();
-                backBottom = itemView.getBottom();
-                iconTop = itemView.getTop() + (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-                iconBottom = iconTop + icon.getIntrinsicHeight();
-                if (dX > 0) {
-                    backLeft = itemView.getLeft();
-                    backRight = itemView.getLeft() + (int) dX;
-                    background.setBounds(backLeft, backTop, backRight, backBottom);
-                    iconLeft = itemView.getLeft() + iconMargin;
-                    iconRight = iconLeft + icon.getIntrinsicWidth();
-                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-                } else if (dX < 0) {
-                    backRight = itemView.getRight();
-                    backLeft = itemView.getRight() + (int) dX;
-                    background.setBounds(backLeft, backTop, backRight, backBottom);
-                    iconRight = itemView.getRight() - iconMargin;
-                    iconLeft = iconRight - icon.getIntrinsicWidth();
-                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-                } else {
-                    background.setBounds(0, 0, 0, 0);
-                    icon.setBounds(0, 0, 0, 0);
-                }
-                background.draw(c);
-                icon.draw(c);
 
             }
         });

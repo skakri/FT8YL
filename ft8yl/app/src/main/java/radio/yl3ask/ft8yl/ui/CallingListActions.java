@@ -1,10 +1,20 @@
 package radio.yl3ask.ft8yl.ui;
 
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.view.View;
 
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.RecyclerView;
 
+import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.MainActivity;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
@@ -26,5 +36,78 @@ final class CallingListActions {
     static void navigateToLogFragment(Fragment fragment, MainViewModel mainViewModel, String callsign) {
         mainViewModel.queryKey = callsign;
         ((MainActivity) fragment.requireActivity()).openTab(R.id.menu_nav_history);
+    }
+
+    /**
+     * Swipe handling for a calling list: swipe left (START) calls, swipe right (END) deletes.
+     * Subclasses decide what a swipe does; this draws the call/delete background.
+     */
+    abstract static class SwipeCallback extends ItemTouchHelper.SimpleCallback {
+        private final Fragment fragment;
+        final CallingListAdapter adapter;
+
+        SwipeCallback(Fragment fragment, CallingListAdapter adapter) {
+            super(ItemTouchHelper.ANIMATION_TYPE_DRAG, ItemTouchHelper.START | ItemTouchHelper.END);
+            this.fragment = fragment;
+            this.adapter = adapter;
+        }
+
+        @Override
+        public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder
+                , @NonNull RecyclerView.ViewHolder target) {
+            return false;
+        }
+
+        @Override
+        public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView
+                , @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY
+                , int actionState, boolean isCurrentlyActive) {
+            super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
+            // Draw the call/delete icon behind the swiped row
+            final Drawable callIcon = ContextCompat.getDrawable(fragment.requireContext(), R.drawable.lucide_send_alert);
+            final Drawable delIcon = ContextCompat.getDrawable(fragment.requireContext(), R.drawable.lucide_trash_2);
+            final Drawable background = new ColorDrawable(Color.LTGRAY);
+            Ft8Message message = adapter.getMessageByViewHolder(viewHolder);
+            if (message == null) {
+                return;
+            }
+            if (message.getCallsignFrom().equals("<...>")) {// No icon for messages that cannot be called
+                return;
+            }
+            Drawable icon;
+            if (dX > 0) {
+                icon = delIcon;
+            } else {
+                icon = callIcon;
+            }
+            View itemView = viewHolder.itemView;
+            int iconMargin = (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
+            int iconLeft, iconRight, iconTop, iconBottom;
+            int backTop, backBottom, backLeft, backRight;
+            backTop = itemView.getTop();
+            backBottom = itemView.getBottom();
+            iconTop = itemView.getTop() + (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
+            iconBottom = iconTop + icon.getIntrinsicHeight();
+            if (dX > 0) {
+                backLeft = itemView.getLeft();
+                backRight = itemView.getLeft() + (int) dX;
+                background.setBounds(backLeft, backTop, backRight, backBottom);
+                iconLeft = itemView.getLeft() + iconMargin;
+                iconRight = iconLeft + icon.getIntrinsicWidth();
+                icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
+            } else if (dX < 0) {
+                backRight = itemView.getRight();
+                backLeft = itemView.getRight() + (int) dX;
+                background.setBounds(backLeft, backTop, backRight, backBottom);
+                iconRight = itemView.getRight() - iconMargin;
+                iconLeft = iconRight - icon.getIntrinsicWidth();
+                icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
+            } else {
+                background.setBounds(0, 0, 0, 0);
+                icon.setBounds(0, 0, 0, 0);
+            }
+            background.draw(c);
+            icon.draw(c);
+        }
     }
 }
