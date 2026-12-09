@@ -866,6 +866,11 @@ public class FT8TransmitSignal {
                     transmitPercent = (int) Math.min(100L, 100L * track.getPlaybackHeadPosition() / playbackSamples);
             }
         });
+        if (!isTransmitting) {
+            // Stop was pressed while the audio was being prepared; in VOX mode play() alone would transmit.
+            afterPlayAudio();
+            return;
+        }
         if (audioTrack != null && audioTrack.getState() == AudioTrack.STATE_INITIALIZED) {
             try {
 				audioTrack.play();
