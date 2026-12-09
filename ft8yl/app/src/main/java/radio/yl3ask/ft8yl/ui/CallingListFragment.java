@@ -580,7 +580,7 @@ public class CallingListFragment extends Fragment {
     public boolean onContextItemSelected(@NonNull MenuItem item) {
         //Ft8Message ft8Message = (Ft8Message) item.getActionView().getTag();
         int position = (int) item.getActionView().getTag();
-        Ft8Message ft8Message = callingListAdapter.getMessageByPosition(position);
+        Ft8Message ft8Message = callingListAdapter.getMenuMessage(position);
         if (ft8Message == null) return super.onContextItemSelected(item);
         
 		int otherSeq;

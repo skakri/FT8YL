@@ -142,7 +142,7 @@ public class MyCallingFragment extends Fragment {
         //Ft8Message ft8Message = (Ft8Message) item.getActionView().getTag();
 
         int position = (int) item.getActionView().getTag();
-        Ft8Message ft8Message = transmitCallListAdapter.getMessageByPosition(position);
+        Ft8Message ft8Message = transmitCallListAdapter.getMenuMessage(position);
         if (ft8Message == null) return super.onContextItemSelected(item);
         
 		

@@ -337,6 +337,14 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         }
     }
 
+    /** The row a popup was opened on; positions shift when decodes trim the list. */
+    private Ft8Message popupMessage;
+
+    /** The message a popup menu item acts on: the long-pressed row, not whatever is at its position now. */
+    public Ft8Message getMenuMessage(int position) {
+        return popupMessage != null ? popupMessage : getMessageByPosition(position);
+    }
+
     public Ft8Message getMessageByPosition(int position){
         if (ft8MessageArrayList==null) return null;
         if (position<0) return null;
@@ -769,6 +777,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 						int position = getAdapterPosition();
                         Ft8Message row = getMessageByPosition(position);
                         if (row == null || row.isEarlyDecode) return;
+                        popupMessage = row;
 
 						View targetView = callListCardView;
 
