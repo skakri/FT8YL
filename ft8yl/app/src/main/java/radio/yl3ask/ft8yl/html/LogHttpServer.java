@@ -47,8 +47,6 @@ import org.nanohttpd.protocols.http.response.Response;
 import org.nanohttpd.protocols.http.response.Status;
 import org.nanohttpd.protocols.http.HTTPSession;
 
-
-
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.io.OutputStreamWriter;
@@ -67,10 +65,6 @@ public class LogHttpServer extends NanoHTTPD {
     private static final String TAG = "LOG HTTP";
 
     private ImportTaskList importTaskList = new ImportTaskList();//导如日志的任务列表
-	
-	
-
-
 
     public LogHttpServer(MainViewModel viewModel, int port) {
         super(port);
@@ -147,10 +141,7 @@ public class LogHttpServer extends NanoHTTPD {
 			preflight.addHeader("Access-Control-Allow-Headers", "Content-Type");
 			return preflight;
 		}
-			
-		
-		
-		
+
         // Pages echo query values and path segments into HTML; escape them all once, here.
         for (List<String> values : session.getParameters().values()) values.replaceAll(LogHttpServer::escapeHtml);
         String[] uriList = escapeHtml(session.getUri()).split("/");
@@ -165,15 +156,9 @@ public class LogHttpServer extends NanoHTTPD {
             return Response.newFixedLengthResponse(Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT,
                     "Open this from the log server's own pages.");
         }
-		
-		
-		
+
 		// SSE 推播路由
-       //if ("events".equalsIgnoreCase(uri)) {
-       //    return serveSSE();
        //}
-	   
-		
 
         if (uri.equalsIgnoreCase("CONFIG")) {//查配置信息
             msg = HTML_STRING(getConfig());
@@ -238,13 +223,11 @@ public class LogHttpServer extends NanoHTTPD {
         } else {
             msg = HtmlContext.DEFAULT_HTML();
         }
-        //return newFixedLengthResponse(msg);
 		
         try {
             Response response;
             if (uri.equalsIgnoreCase("DOWNALLQSL")) {//下载日志
                 msg = downAllQSl();
-                //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
 				response = Response.newFixedLengthResponse(Status.OK, "text/plain", msg);
 				
 				
@@ -255,7 +238,6 @@ public class LogHttpServer extends NanoHTTPD {
                 } else {
                     msg = HtmlContext.DEFAULT_HTML();
                 }
-                //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
 				response = Response.newFixedLengthResponse(Status.OK, "text/plain", msg);
 				
                 if (uriList.length >= 3)
@@ -267,7 +249,6 @@ public class LogHttpServer extends NanoHTTPD {
                 } else {
                     msg = HtmlContext.DEFAULT_HTML();
                 }
-                //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
 				response = Response.newFixedLengthResponse(Status.OK, "text/plain", msg);
 
                 if (uriList.length >= 3)
@@ -285,10 +266,7 @@ public class LogHttpServer extends NanoHTTPD {
             } else {
                 response = Response.newFixedLengthResponse(msg);
             }
-			
 
-			
-			
             return response;//
         } catch (Exception exception) {
             return Response.newFixedLengthResponse(Status.INTERNAL_ERROR, MIME_PLAINTEXT, exception.getMessage());
@@ -521,7 +499,6 @@ public class LogHttpServer extends NanoHTTPD {
 		return html + "<br><b>⚠ 查詢錯誤：</b><br>" + e.getMessage();
 }	
 		
-		//return html;
 
     }
 
@@ -850,7 +827,6 @@ public class LogHttpServer extends NanoHTTPD {
         //        , GeneralVariables.getStringFromResource(R.string.decode_mode_text)
         //        , GeneralVariables.deepDecodeMode
         //                ? GeneralVariables.getStringFromResource(R.string.deep_mode)
-        //                : GeneralVariables.getStringFromResource(R.string.fast_mode));
 						
 		HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.decode_mode_text)
@@ -934,11 +910,6 @@ public class LogHttpServer extends NanoHTTPD {
                 , GeneralVariables.getStringFromResource(R.string.follow_cq)
                 , String.valueOf(GeneralVariables.autoFollowCQ));
 
-		/* BV6LC
-        HtmlContext.tableKeyRow(result, false
-                , GeneralVariables.getStringFromResource(R.string.auto_call_follow)
-                , String.valueOf(GeneralVariables.autoAddFollow));
-		*/
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_target_callsign)
@@ -1088,9 +1059,6 @@ public class LogHttpServer extends NanoHTTPD {
         return result.toString();
     }
 
-
-
-
 /**
      * 顯示即時訊系
      *
@@ -1099,29 +1067,15 @@ public class LogHttpServer extends NanoHTTPD {
     @SuppressLint("DefaultLocale")
     private String monitor(IHTTPSession session) {
 		
-		//String remoteIp = session.getRemoteIpAddress();
 		String SSEIp=GeneralVariables.getLocalIpAddress();
 		
         StringBuilder result = new StringBuilder();
         result.append( GeneralVariables.sseServer.SSEClient() );
 		
-		/*
-        HtmlContext.tableBegin(result, true, 5, false).append("\n");
-
-        HtmlContext.tableRowBegin(result);
-        HtmlContext.tableCellHeader(result
-                , GeneralVariables.getStringFromResource(R.string.html_variable)
-                , GeneralVariables.getStringFromResource(R.string.html_value)).append("\n");
-		*/
         //HtmlContext.tableKeyRow(result, false, "UTC"
-        //        , UtcTimer.getTimeStr(mainViewModel.timerSec.getValue()));
 
- 
- 
         return result.toString();
     }
-
-
 
     /**
      * 显示呼号的HASH
@@ -1358,7 +1312,6 @@ public class LogHttpServer extends NanoHTTPD {
                                 " order by ID LIMIT(%d),%d "
                         , (pageIndex - 1) * pageSize, pageSize), new String[]{whereStr, whereStr}));
 
-        //result.append("<table bgcolor=#a1a1a1 border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n");
         HtmlContext.tableBegin(result, false, true).append("\n");
         HtmlContext.tableRowBegin(result).append("\n");
         HtmlContext.tableCellHeader(result, "No.");
@@ -1409,11 +1362,9 @@ public class LogHttpServer extends NanoHTTPD {
         }
         cursor.close();
         HtmlContext.tableEnd(result).append("<br>\n");
-        //result.append("</table><br>");
 
 
         return Response.newFixedLengthResponse(HtmlContext.HTML_STRING(result.toString()));
-        //return result.toString();
 
     }
 
@@ -1476,7 +1427,6 @@ public class LogHttpServer extends NanoHTTPD {
 
         //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain"
 		response = Response.newFixedLengthResponse(Status.OK, "text/plain"
-                //, downQSLTable(cursor, true));
 				, mainViewModel.databaseOpr.downQSLTable(cursor, true));
         response.addHeader("Content-Disposition"
                 , String.format("attachment;filename=%s", fileName));
@@ -2234,7 +2184,6 @@ public class LogHttpServer extends NanoHTTPD {
                     , new String[]{String.valueOf(month.length()), month});
 
         }
-        //return downQSLTable(cursor, false);
 		return mainViewModel.databaseOpr.downQSLTable(cursor, false);
     }
 
@@ -2245,7 +2194,6 @@ public class LogHttpServer extends NanoHTTPD {
      */
     private String downAllQSl() {
         Cursor cursor = mainViewModel.databaseOpr.getDb().rawQuery("select * from QSLTable", null);
-        //return downQSLTable(cursor, false);
 		return mainViewModel.databaseOpr.downQSLTable(cursor, false);
     }
 

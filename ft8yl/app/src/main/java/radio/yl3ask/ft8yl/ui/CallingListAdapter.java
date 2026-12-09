@@ -45,7 +45,6 @@ import radio.yl3ask.ft8yl.LogExt;
 import android.graphics.Color;
 
 
-//import androidx.cardview.widget.CardView;
 import com.google.android.material.card.MaterialCardView;
 
 import android.widget.FrameLayout;
@@ -60,12 +59,7 @@ import androidx.fragment.app.Fragment;
 
 import android.widget.PopupWindow;
 
-
-
-
 import android.graphics.drawable.ColorDrawable;
-
-
 
 import android.app.Activity;
 
@@ -93,9 +87,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	@Override
 	public void onViewRecycled(@NonNull CallingListItemHolder holder) {
 		super.onViewRecycled(holder);
-		//holder.callListCardView.setOnTouchListener(null);
 		holder.callListCardView.setOnClickListener(null);
-		//holder.callListCardView.setOnCreateContextMenuListener(null);
 	}
 	
 	@Override
@@ -104,10 +96,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         onItemClickListener = null;
         // menuListener 是 final，无法置空；但在 onViewRecycled/Release 中已经解绑
     }
-
-
-
-
 
 	private void buildPopupMenu(android.widget.PopupMenu popup, View view) {
 		int position = (int) view.getTag();
@@ -188,97 +176,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		}
 	}
 
-
-
-
-
-	/*
-    private final View.OnCreateContextMenuListener menuListener=new View.OnCreateContextMenuListener() {
-        @Override
-        public void onCreateContextMenu(ContextMenu contextMenu, View view, ContextMenu.ContextMenuInfo contextMenuInfo) {
-
-            //view.setTag(ft8Message);//把消息对象传递给上一级界面
-            int postion= (int) view.getTag();
-            if (postion==-1) return;
-            if (postion>ft8MessageArrayList.size()-1) return;
-            Ft8Message ft8Message=ft8MessageArrayList.get(postion);
-
-            //添加菜单的参数i1:组，i2:id值，i3:显示顺序
-            if (!ft8Message.getCallsignTo().contains("...")//目标不能是自己
-                    //&& !ft8Message.getCallsignTo().equals(GeneralVariables.myCallsign)
-                    && !GeneralVariables.checkIsMyCallsign(ft8Message.getCallsignTo())
-                    && !(ft8Message.i3==0&&ft8Message.n3==0)) {
-                if (!ft8Message.checkIsCQ()) {
-                    if (showMode==ShowMode.CALLING_LIST) {//在消息列表中就可以显示这个菜单了
-                        contextMenu.add(0, 0, 0, String.format(
-                                        GeneralVariables.getStringFromResource(R.string.tracking_receiver)
-                                        , ft8Message.getCallsignTo(), ft8Message.toWhere))
-                                .setActionView(view);
-                    }
-                    if (!mainViewModel.ft8TransmitSignal.isSynFrequency()) {//如果同频率的话，会与发送者同频，会影响发送者！！！
-                        contextMenu.add(0, 1, 0, String.format(
-                                        GeneralVariables.getStringFromResource(R.string.calling_receiver)
-                                        , ft8Message.getCallsignTo(), ft8Message.toWhere))
-                                .setActionView(view);
-                    }
-                    //说明是对我呼叫，加上回复菜单
-                    //if (ft8Message.getCallsignTo().equals(GeneralVariables.myCallsign)) {
-                    if (GeneralVariables.checkIsMyCallsign(ft8Message.getCallsignTo())) {
-                        contextMenu.add(0, 4, 0, String.format(
-                                        GeneralVariables.getStringFromResource(R.string.reply_to)
-                                        , ft8Message.getCallsignFrom(), ft8Message.fromWhere))
-                                .setActionView(view);
-
-                    }
-                    if (showMode!=ShowMode.TRACKER) {
-                        contextMenu.add(0, 5, 0
-                                , String.format(GeneralVariables.getStringFromResource(R.string.qsl_qrz_confirmation_s)
-                                        , ft8Message.getCallsignTo())).setActionView(view);
-                    }
-
-                    //增加查询日志
-                    contextMenu.add(0, 7, 0
-                            , String.format(GeneralVariables.getStringFromResource(R.string.qsl_query_log_menu)
-                                    , ft8Message.getCallsignTo())).setActionView(view);
-
-                }
-            }
-
-            if (!ft8Message.getCallsignFrom().contains("...")
-                    //&& !ft8Message.getCallsignFrom().equals(GeneralVariables.myCallsign)
-                    && !GeneralVariables.checkIsMyCallsign(ft8Message.getCallsignFrom())
-                    && !(ft8Message.i3==0&&ft8Message.n3==0)) {
-                if (showMode==ShowMode.CALLING_LIST) {//在消息列表中就可以显示这个菜单了
-                    contextMenu.add(1, 2, 0, String.format(
-                                    GeneralVariables.getStringFromResource(R.string.tracking)
-                                    , ft8Message.getCallsignFrom(), ft8Message.fromWhere))
-                            .setActionView(view);
-                }
-                contextMenu.add(1, 3, 0, String.format(
-                                GeneralVariables.getStringFromResource(R.string.calling)
-                                , ft8Message.getCallsignFrom(), ft8Message.fromWhere))
-                        .setActionView(view);
-                if (showMode!=ShowMode.TRACKER) {
-                    contextMenu.add(1, 6, 0
-                            , String.format(GeneralVariables.getStringFromResource(R.string.qsl_qrz_confirmation_s)
-                                    , ft8Message.getCallsignFrom())).setActionView(view);
-                }
-
-                //增加查询日志
-                contextMenu.add(0, 8, 0
-                        , String.format(GeneralVariables.getStringFromResource(R.string.qsl_query_log_menu)
-                                , ft8Message.getCallsignFrom())).setActionView(view);
-            }
-
-        }
-    };
-	*/
-
-
     public CallingListAdapter(Context context, MainViewModel mainViewModel
             , ArrayList<Ft8Message> messages, ShowMode showMode) {
         this.mainViewModel = mainViewModel;
-        //this.context = context;
 		this.context = context.getApplicationContext(); 
         this.showMode=showMode;
         source = messages;
@@ -416,19 +316,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 			else
 				holder.callListDtTextView.setTypeface(null, Typeface.NORMAL);
 			
-		/*}
-		else{
-			//时间偏移，如果超过1.0秒，-0.05秒，红色提示
-			holder.callListDtTextView.setText(holder.ft8Message.getDt());
-			if (holder.ft8Message.time_sec > 1.0f || holder.ft8Message.time_sec < -0.05) {
-				holder.callListDtTextView.setTextColor(context.getResources().getColor(
-						R.color.over_1_sec_color));
-			} else {
-				holder.callListDtTextView.setTextColor(context.getResources().getColor(
-						R.color.text_view_color));
-			}
-		}
-		*/
 
 		// 呼叫頻率
         holder.callingListFreqTextView.setText(holder.ft8Message.getFreq_hz());
@@ -471,29 +358,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         // Standard messages (i3 1 and 2) are nearly every row; only other types are worth a label.
         int i3 = holder.ft8Message.i3;
         holder.callingListCommandIInfoTextView.setText(i3 == 1 || i3 == 2 ? "" : holder.ft8Message.getCommandInfo());
-		
-		
-		
-		/* 2025/11/14 BV6LC Remove 統一
-		if(GeneralVariables.darkModeSetting!=1){ // 深色模式
-			if (holder.ft8Message.i3 == 1 || holder.ft8Message.i3 == 2) {
-				holder.callingListCommandIInfoTextView.setTextColor(context.getResources().getColor(
-						R.color.text_view_color));
-			} else {
-				holder.callingListCommandIInfoTextView.setTextColor(context.getResources().getColor(
-						R.color.message_in_my_call_text_color));
-			}
-			//设置是否CQ的颜色
-			if (holder.ft8Message.checkIsCQ()) {
-				holder.callListMessageTextView.setBackgroundResource(R.color.textview_cq_color);
-				holder.ft8Message.toWhere = "";
-			} else {
-				holder.callListMessageTextView.setBackgroundResource(R.color.textview_none_color);
-			}
-		}
-		*/
-
-		
 
         if (holder.ft8Message.fromWhere != null) {
             setCountry(holder.callingListCallsignFromTextView, holder.ft8Message.fromWhere);
@@ -517,9 +381,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 
         //查询呼号归属地，为防止占用太多运算资源，当from为空是再做查询的工作
-//        if (holder.ft8Message.fromWhere == null) {
 //            setQueryHolderCallsign(holder);//查询呼号归属地
-//        }
 
         if (holder.ft8Message.freq_hz <= 0.01f) {//这是发射界面
             holder.callingListIdBTextView.setVisibility(View.GONE);
@@ -554,10 +416,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         // Last, so nothing above restyles our transmission.
         if (holder.ft8Message.isTransmitRow) bindTransmitRow(holder);
     }
-	
-	
-	
-	
 
     /** Sender markers for a new DXCC, CQ zone or ITU zone; they pack inside a fixed-width box so rows align. */
     private void setFromDxcc(@NonNull CallingListItemHolder holder) {
@@ -588,9 +446,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
 		// BV6LC 因為如果通聯記錄出現過跟自己通聯成功後，只要雙方出現自己的呼號，都會被畫上底線
 		String otherCallsign; // 只檢查被呼叫者
-		
-		
-		
+
 		if (GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignFrom())) {
 			// 你是呼叫方，對方是被呼叫者
 			otherCallsign = holder.ft8Message.getCallsignTo();
@@ -605,11 +461,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
 		//Log.d(TAG, "是不是在本波段内通联成功过的呼号" + otherCallsign);
         //if (GeneralVariables.checkQSLCallsign(holder.ft8Message.getCallsignFrom())) {//如果在数据库中，划线
-		//LogExt.d(TAG , holder.ft8Message.getCallsignTo()+"Gen:"+GeneralVariables.band+" "+BaseRigOperation.getMeterFromFreq(GeneralVariables.band)+" holder:"+holder.ft8Message.band +" "+BaseRigOperation.getMeterFromFreq(holder.ft8Message.band));
 		//if (GeneralVariables.checkQSLCallsign(otherCallsign) && (BaseRigOperation.getMeterFromFreq(GeneralVariables.band)==BaseRigOperation.getMeterFromFreq(holder.ft8Message.band)) ) {//如果在数据库中，划线
 		if (GeneralVariables.checkQSLCallsign(otherCallsign)  ) {//如果在数据库中，划线 畫刪除線
 			//Log.d(TAG, "如果在数据库中，划线" );
-			//LogExt.d(TAG , "====DEL====");
             holder.callListMessageTextView.setPaintFlags(
                     holder.callListMessageTextView.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
 			holder.ft8Message.isQSL_Callsign=true;
@@ -661,7 +515,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
     @Override
     public int getItemCount() {
-        //return ft8MessageArrayList.size();
 		return ft8MessageArrayList == null ? 0 : ft8MessageArrayList.size() + (transmitRow != null ? 1 : 0);
     }
 
@@ -671,7 +524,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
     class CallingListItemHolder extends RecyclerView.ViewHolder {
         private static final String TAG = "CallingListItemHolder";
-		//public CardView callListCardView;
 		public MaterialCardView  callListCardView;
 		
         ConstraintLayout callListHolderConstraintLayout;
@@ -682,13 +534,11 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         ImageView dxccToImageView, ituToImageView, cqToImageView, dxccFromImageView
                 , ituFromImageView, cqFromImageView,isWeakSignalImageView;
         public Ft8Message ft8Message;
-        //boolean showFollow;
         ShowMode showMode;
         boolean otherBandIsQso = false;
 
 
         public CallingListItemHolder(@NonNull View itemView, View.OnClickListener listener
-                    //,View.OnCreateContextMenuListener menuListener) {
 					) {
             super(itemView);
 			
@@ -698,11 +548,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 			callListCardView.setTag(-1);  // 重要：用來傳 position
 
 			// 🟡 關鍵：讓 itemView 本身回傳 context menu 給 Fragment 處理
-			//itemView.setOnCreateContextMenuListener(menuListener);
 			//itemView.setLongClickable(true);  // 讓長按有效
-			
-			
-			
+
 			callListCardView = itemView.findViewById(R.id.callListCardView);
 			callListCardView.setLongClickable(true);  // ← 這是你要補上的
 			
@@ -733,39 +580,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             cqFromImageView.setVisibility(View.GONE);
             callListCardView.setTag(-1);
             callListCardView.setOnClickListener(listener);
-            //itemView.setOnCreateContextMenuListener(menuListener);
 			// 使用GestureDetector來偵測長按事件
 			
-			/*
-			GestureDetector gestureDetector = new GestureDetector(itemView.getContext(), 
-			new GestureDetector.SimpleOnGestureListener() {
-				@Override
-				public void onLongPress(MotionEvent e) {
-					// 計算顯示位置，偏移10像素
-					
-					callListCardView.performLongClick(); // 觸發系統預設長按機制（選單彈出）
-					
-					float x = e.getX() + 10;
-					float y = e.getY() + 10;
-					if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-						callListCardView.showContextMenu(x, y); // API 24+ 方法
-					} else {
-						callListCardView.showContextMenu(); // 傳統方法
-					}
-				}
-
-
-				@Override
-				public boolean onSingleTapUp(MotionEvent e) {
-					// 確保單擊也能正常響應
-					callListCardView.performClick();
-					return super.onSingleTapUp(e);
-				}
-			});
-			
-			// 設置OnCreateContextMenuListener，當showContextMenu被調用時彈出菜單
-			callListCardView.setOnCreateContextMenuListener(menuListener);
-			*/
 
 			GestureDetector gestureDetector = new GestureDetector(itemView.getContext(),
 				new GestureDetector.SimpleOnGestureListener() {
@@ -794,39 +610,10 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 						showRoundedPopup(callListCardView, position);
 						
 						targetView.setTag(position);
-						//buildPopupMenu(popup, targetView);
-						/*
-						popup.getMenu().add(0, 1, 0, "呼叫對方");
-						popup.getMenu().add(0, 3, 1, "呼叫發送者");
-						popup.getMenu().add(0, 4, 2, "回覆訊息");
-						popup.getMenu().add(0, 5, 3, "查詢 QRZ（To）");
-						popup.getMenu().add(0, 6, 4, "查詢 QRZ（From）");
-						popup.getMenu().add(0, 7, 5, "查詢日誌（To）");
-						popup.getMenu().add(0, 8, 6, "查詢日誌（From）");
-
-						popup.setOnMenuItemClickListener(item -> {
-							if (itemView.getContext() instanceof androidx.fragment.app.FragmentActivity) {
-								androidx.fragment.app.FragmentManager fm =
-										((androidx.fragment.app.FragmentActivity) itemView.getContext()).getSupportFragmentManager();
-								for (androidx.fragment.app.Fragment f : fm.getFragments()) {
-									if (f instanceof MyCallingFragment && f.isVisible()) {
-										callListCardView.setTag(position);
-										f.onContextItemSelected(item);
-										break;
-									}
-								}
-							}
-							return true;
-						});*/
-
-
-
 
 						// ✅ 強制顯示，即使 RecyclerView 攔截了觸控
 						
 					}
-					
-					
 
 					@Override
 					public boolean onSingleTapUp(MotionEvent e) {
@@ -837,11 +624,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 			callListCardView.setOnTouchListener((v, event) ->
                     ft8Message != null && !ft8Message.isEarlyDecode && gestureDetector.onTouchEvent(event));
-
-
-
-
-
 
         }
 
@@ -948,15 +730,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 			menuContainer.addView(tv);
 		}
-		
-		
-		
-		
-		
-		
 
 		// === 彈出位置：靠右 ===
-		//popupWindow.showAsDropDown(anchor, -50, -anchor.getHeight());
 		
 		// === ⭐ 自動調整 PopupWindow 位置防止被螢幕遮住 ===
 
@@ -985,20 +760,15 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 		if (spaceBelow >= popupHeight) {
 			// ⭐ 底部空間足夠 → 從 anchor 底部往下顯示
-			//popupWindow.showAsDropDown(anchor, -40, 0);
 			popupWindow.showAsDropDown(anchor, 20, 0);
 		} else if (spaceAbove >= popupHeight) {
 			// ⭐ 上方空間足夠 → 顯示在 anchor 上方
-			//popupWindow.showAsDropDown(anchor, -40, -(anchor.getHeight() + popupHeight));
 			popupWindow.showAsDropDown(anchor, 20, -(anchor.getHeight() + popupHeight));
 		} else {
 			// ⭐ 都不夠 → 顯示在畫面中央避免蓋住
-			//popupWindow.showAtLocation(anchor, Gravity.CENTER, 0, 0);
 			popupWindow.showAtLocation(anchor, Gravity.CENTER, 20, 0);
 		}
-		
-		
-		
+
 	}
 
 

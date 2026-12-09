@@ -76,10 +76,6 @@ public class UtcTimer {
 		sdf_yyyyMMdd_HHmmss.setTimeZone(UtcTimeZone);
 		sdf_fullDatetime.setTimeZone(UtcTimeZone);
 	}
-	
-	
-	
-	
 
     /**
      * 类方法。获得UTC时间的字符串表示结果。
@@ -117,22 +113,16 @@ public class UtcTimer {
 
     public static String getYYYYMMDD(long time) {
         //@SuppressLint("SimpleDateFormat")
-        //SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyyMMdd");
-        //sdf_yyyyMMdd.setTimeZone(TimeZone.getTimeZone("GMT"));
         return fmt(sdf_yyyyMMdd, new Date(time));
     }
 
     public static String getDatetimeStr(long time) {
         //@SuppressLint("SimpleDateFormat")
-        //SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-        //sdf_fullDatetime.setTimeZone(TimeZone.getTimeZone("GMT"));
         return fmt(sdf_fullDatetime, new Date(time));
     }
 
     public static String getDatetimeYYYYMMDD_HHMMSS(long time) {
         //@SuppressLint("SimpleDateFormat")
-        //SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyyMMdd-HHmmss");
-        //sdf_yyyyMMdd_HHmmss.setTimeZone(TimeZone.getTimeZone("GMT"));
         return fmt(sdf_yyyyMMdd_HHmmss, new Date(time));
     }
 
@@ -186,7 +176,6 @@ public class UtcTimer {
      * @return 时序:0,1
      */
     public static int sequential(long utc) {
-        //return (int) ((((utc) / 1000) / 15) % 2);
 		
 		int slotDurationMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND; // FT4: 7.5s 可近似取整為 7
 		long adjustedUtc = utc + 50;
@@ -199,10 +188,7 @@ public class UtcTimer {
 			(int)((utc / slotDurationMs) % 2),
 			utc % slotDurationMs
 		));*/
-		
-		
-		
-		//return (int) ((utc / slotDurationMs) % 2);
+
 		return (int) ((adjustedUtc / slotDurationMs) % 2);
 
     }
@@ -261,8 +247,6 @@ public class UtcTimer {
 		});
 	}
 
-
-
 	public static void ChgsyncTime(int trueDelay)  // Modify BV6LC
 		{
 			UtcTimer.delay = trueDelay ;//延迟的周期
@@ -285,7 +269,6 @@ public class UtcTimer {
         Date delayedDate = new Date(nowWithDelay);
 		
 		// 格式化成 HHmmss
-        //SimpleDateFormat formatter = new SimpleDateFormat("HHmmss");
 		android.util.Log.d(TAG, "---------A:" + fmt(sdf_HHmmss_phone_timezone, delayedDate));
 		
 		

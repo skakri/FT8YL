@@ -49,9 +49,6 @@ import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
-
-
-
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.bluetooth.BluetoothStateBroadcastReceive;
@@ -78,8 +75,6 @@ import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 import radio.yl3ask.ft8yl.ui.ErrorActivity;
 
-
-
 import java.io.IOException;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -101,8 +96,6 @@ import android.hardware.usb.UsbManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.app.AlarmManager;
-
-
 
 import androidx.core.view.WindowCompat;
 import androidx.core.view.ViewCompat;
@@ -142,8 +135,6 @@ import androidx.fragment.app.Fragment;
 
 import radio.yl3ask.ft8yl.ui.ConfigFragment;
 
-
-
 public class MainActivity extends AppCompatActivity {
 	private Thread.UncaughtExceptionHandler defaultHandler;
 	
@@ -157,7 +148,6 @@ public class MainActivity extends AppCompatActivity {
     private MainViewModel mainViewModel;
     private NavController navController;
     private static boolean animatorRunned = false;
-    //private boolean animationEnd = false;
 
     private MainActivityBinding binding;
     private FloatView floatView;
@@ -169,31 +159,16 @@ public class MainActivity extends AppCompatActivity {
 	
 	private boolean isExitDialogShown = false; //防重入
 	private boolean shouldHideFloatView = false; // 是否需要隱藏浮動視窗
-	
-	//private SseServer sseServer = new SseServer();
-	//private SseServer sseServer;
 
-	/*
-	// 定義需要的授權
-	private String[] permissions;
-    List<String> mPermissionList = new ArrayList<>();
-	*/
-	
-	
 	// 取得授權
 	private PermissionManager permissionManager;
-	
-	//private boolean firstInitFloat = true;
-	
-	
+
 	private boolean audioPermissionGranted = false;
 	private boolean mainProgramStarted = false;
 	private boolean ft8ObserversBound = false;
 	
 	
 	// 忽略第一次回呼
-
-
 
 	// 使用者點選FT8TW的開始點
     @Override
@@ -208,10 +183,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		// ✅ 先保存系統原本的 handler
         defaultHandler = Thread.getDefaultUncaughtExceptionHandler();
-		
-		
-		
-		
+
 		super.onCreate(savedInstanceState);
 		recreated = savedInstanceState != null;
 		
@@ -220,51 +192,12 @@ public class MainActivity extends AppCompatActivity {
 		initWindowInsets();
 		initNavigation();
 		initNavigationObservers();
-		
-		
-		
-		
-		
-		
+
 		/* 恢復前一次的旋轉角度 */
-		/*
-		SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
-		int lastOrientation = prefs.getInt("last_orientation", Configuration.ORIENTATION_UNDEFINED);
-		int currentOrientation = getResources().getConfiguration().orientation;
-
-		// 僅第一次啟動時依照上次紀錄設定方向
-		if (savedInstanceState == null && lastOrientation != Configuration.ORIENTATION_UNDEFINED) {
-			if (lastOrientation == Configuration.ORIENTATION_LANDSCAPE &&
-				currentOrientation != Configuration.ORIENTATION_LANDSCAPE) {
-				setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-			} else if (lastOrientation == Configuration.ORIENTATION_PORTRAIT &&
-					   currentOrientation != Configuration.ORIENTATION_PORTRAIT) {
-				setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-			}
-		}
-
-		// 開放之後可依照感應器自動旋轉
-		new Handler(Looper.getMainLooper()).postDelayed(() -> {
-			setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER);
-		}, 1500);
-		*/
 		// 強制切換成橫式
-		//setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-		
-		
-		
-		
-		
-		
-		
-		
-		
-		
+
 		// 動態決定需要哪些權限
-        //checkPermission();
 		permissionManager = new PermissionManager(this);
-		
-		
 
         permissionManager.checkAndRequestPermissions(new PermissionManager.PermissionCallback() {
             @Override
@@ -281,12 +214,8 @@ public class MainActivity extends AppCompatActivity {
 					LogExt.d("BOOT", "onPermissionGranted()");
 					
 					// ⭐ 通知 ViewModel「錄音權限已就緒」
-					//if (mainViewModel != null) {
-					//	mainViewModel.onAudioPermissionGranted();
 					//}
-					
-					
-					
+
 					audioPermissionGranted = true;
 					
 					
@@ -294,14 +223,9 @@ public class MainActivity extends AppCompatActivity {
 				}
 			}
 		);
-		
-		
-		
-	}
-	
 
-	
-	
+	}
+
 	/**
 	 
 		Phase 1.1 – Theme & Appearance Setup
@@ -322,10 +246,8 @@ public class MainActivity extends AppCompatActivity {
 		GeneralVariables.darkModeSetting = darkMode;
 		
 		// ⚠️ 這個 LiveData 只代表「外觀狀態」，此時還沒有 UI observer
-		//GeneralVariables.mutableDarkModeSetting.postValue(darkMode);
 		
 		// 
-		//GeneralVariables.darkModeSetting=1;
 		switch (GeneralVariables.darkModeSetting) {
 			case 1: // 強制淺色
 				AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
@@ -370,7 +292,6 @@ public class MainActivity extends AppCompatActivity {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			WindowManager.LayoutParams lp = window.getAttributes();
 			lp.layoutInDisplayCutoutMode =
-				//WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 				WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
 			window.setAttributes(lp);
 		}
@@ -400,7 +321,6 @@ public class MainActivity extends AppCompatActivity {
 		//禁止休眠/保持螢幕常亮
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 , WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        //super.onCreate(savedInstanceState);
 		
 		
 	}
@@ -424,10 +344,7 @@ public class MainActivity extends AppCompatActivity {
 				"Did you forget to set fragmentContainerView in activity_main?"
 			);
 		}
-		
-		
-		
-		
+
         navController = navHostFragment.getNavController();
 
         navController.addOnDestinationChangedListener((controller, destination, args) -> updatePhoneStopAction());
@@ -489,26 +406,15 @@ public class MainActivity extends AppCompatActivity {
 			floatView.setVisibility(shouldHideFloatView  ? View.GONE : View.VISIBLE);
 			
 			// ⭐ 第一次啟動時不要隱藏 FloatView（讓動畫之後的顯示生效）
-			//if (!firstInitFloat) {
-			//if (!firstInitFloat && isFloatViewReady()) {	
-			//	if (isConfigPage) {
-			//		floatView.setVisibility(View.GONE);
-			//	} else {
-			//		floatView.setVisibility(View.VISIBLE);
-			//	}
 			//}
 
 			// ⭐ 動畫結束後下一個 page 才開始正常 hide/show
-			//firstInitFloat = false;
 			
 		});		
 		
 		
 	}
-	
-	
-	
-		
+
 	private void startMainProgram() {
 		
 		LogExt.d("BOOT", ">>> startMainProgram() ENTER <<<");
@@ -554,22 +460,14 @@ public class MainActivity extends AppCompatActivity {
 			v.setPadding(0, 0, 0, nav.bottom);
 			return insets;
 		});
-															
 
-		
-		
         if (mainViewModel.isBTConnected()) {
             //mainViewModel.setBlueToothOn(); // BV6LC 這邊會造成翻轉螢幕時重新藍牙連線造成錯誤
         }
-        
-        
 
 		initWelcomeUi();
         
 		initFloatingUi();
-		
-		
-        
 
         //观察是不是flex radio
         mainViewModel.mutableIsFlexRadio.observe(this, new Observer<Boolean>() {
@@ -628,7 +526,6 @@ public class MainActivity extends AppCompatActivity {
 					// 當 USB 裝置清單變更時重設 Dialog flag
 					if(!GeneralVariables.btListen)
 						{
-						//GeneralVariables.hasShownUsbSelectDialog = false;	
 						setSelectUsbDevice();						
 						}
 					
@@ -650,26 +547,15 @@ public class MainActivity extends AppCompatActivity {
         //列USB设备列表
         mainViewModel.getUsbDevice();
 
-        
-
-        
-				
-		
 		//判断导入共享log文件的工作线程还在，如果在，就显示对话框
         if (Boolean.TRUE.equals(mainViewModel.mutableImportShareRunning.getValue())) {
             showShareDialog();
         }else {
             //读取共享的文件
-			//Intent intent = getIntent();
-			//if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
-			//	LogExt.d("FT8TW", "MIME=" + intent.getType() + " URI=" + intent.getData());
 			//}
             if (!recreated) doReceiveShareFile(getIntent());
         }
 
-		
-
-		
 		if(!GeneralVariables.timeSynced){ // 避免螢幕翻轉時一直同步
 			new Handler(Looper.getMainLooper()).postDelayed(() -> {
 				mainViewModel.syncTimeWithGpsOrNetwork(
@@ -681,19 +567,13 @@ public class MainActivity extends AppCompatActivity {
 			}, 3000); // 延遲 2 秒執行
 			GeneralVariables.timeSynced=true;
 		}
-		
-		
 
-		
-		
 		GeneralVariables.mutableDarkModeSetting.observe(this, new Observer<Integer>() {
 			@Override
 			public void onChanged(Integer mode) {
 				Log.d(TAG, "🌗 DarkMode 改變為: " + mode);
 				
 				
-				//Fragment currentFragment = getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
-				//boolean isInConfigFragment = currentFragment instanceof ConfigFragment;
 				Fragment navHost =
 					getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
 
@@ -705,41 +585,20 @@ public class MainActivity extends AppCompatActivity {
 				}
 
 				boolean isInConfigFragment = current instanceof ConfigFragment;
-				
-				
-				
-				
-				
-				
-				
 
 				// 等待畫面重新 layout 後重新定位浮窗
 				if (floatView != null) {
 					floatView.postDelayed(() -> {
 						floatView.initLocation(floatView.getFloatBoard());
 						// ✅ 如果不是在 ConfigFragment，才顯示浮窗  !floatView.isShown()
-						/*
-						if (!isInConfigFragment ) {
-							//floatView.show();
-							floatView.setVisibility(View.VISIBLE);
-						}	
-						else{
-							floatView.setVisibility(View.GONE);
-						}*/
 						
 						
 					}, 300); // 延遲一點，確保畫面重建完畢
-					
-					
-					
+
 				}
 			}
 		});
-		
-		
-		
-		
-		
+
     }
 	
 	
@@ -758,7 +617,6 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		// 啟動 SSE
-		//sseServer = new SseServer(7051); 
 		if (GeneralVariables.sseServer == null) {
 			GeneralVariables.sseServer = new SseServer(7051);
 		}
@@ -804,20 +662,13 @@ public class MainActivity extends AppCompatActivity {
 			System.exit(10);
 			
 			// 準備關閉無線電
-			//if (mainViewModel != null && mainViewModel.ft8TransmitSignal != null) {
 			//	// 關閉 PTT 發射
-			//	//mainViewModel.ft8TransmitSignal.setActivated(false);
 			//}
-			//GeneralVariables.sendToSSE("Close PTT!!!");
-			
-			
-			
 
 			try {
 				// 讀取完整 log file（包含歷史紀錄）
 				String fullLog = GeneralVariables.readErrorLog(AppContext.getContext());
 				
-				//String filePath = AppContext.getContext().getFilesDir() + "ft8tw_log.txt";
 				File f = new File(AppContext.getContext().getFilesDir(), "ft8tw_log.txt");
 				String filePath = f.getAbsolutePath();
 
@@ -849,14 +700,8 @@ public class MainActivity extends AppCompatActivity {
 			} catch (Throwable t) {
 				// 如果啟動 ErrorActivity 又失敗，則直接結束程式
 			}
-			
-			
-
-
-
 
             // 結束當前應用以避免卡死
-            //System.exit(1);
 			
 			// 啟動 ErrorActivity 之後，不要立刻殺 process
 			Handler handler = new Handler(Looper.getMainLooper());
@@ -865,46 +710,15 @@ public class MainActivity extends AppCompatActivity {
 				android.os.Process.killProcess(android.os.Process.myPid());
 				System.exit(1);
 			}, 300); // ⭐ 300ms 是實務上很安全的值
-			
-			
-			
-			
-			
+
 			//finishAffinity();   // 結束所有 Activity
-			//android.os.Process.killProcess(android.os.Process.myPid());
 			
         });
-		
-		
-		
-		
+
 		//全屏
         //getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
-        //        , WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
-        
-		
-        
-		
-		/*
-		// 模擬異常(當機) // 暫停 12秒
-	   new Handler(Looper.getMainLooper()).postDelayed(() -> {
-			   throw new RuntimeException("Test crash");
-	   }, 12 * 1000);
-		*/
-		
-		
-		
 		// 模擬異常(當機)
-		/*if(Build.VERSION.SDK_INT>0){
-			try {
-					Thread.sleep(72 * 1000); // 暫停 1分12秒
-				} catch (InterruptedException e) {
-					e.printStackTrace();
-				}
-						
-			throw new RuntimeException("Test crash");
-		}*/
 		
 		
 		//全域 Context / 地區設定
@@ -915,11 +729,7 @@ public class MainActivity extends AppCompatActivity {
         //确定是不是中国、香港、澳门、台湾
         GeneralVariables.isChina = (getResources().getConfiguration().locale
                 .getLanguage().toUpperCase().startsWith("ZH"));
-		
-		
 
-		
-		
 	}
 	
 	    
@@ -940,9 +750,7 @@ public class MainActivity extends AppCompatActivity {
 		} else {
 			registerReceiver(usbReceiver, filter);
 		}
-		
-		
-		
+
 		GeneralVariables.setConnetMode(GeneralVariables.connectMode);
 		if( GeneralVariables.controlMode == ControlMode.CAT && 
 			GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) {
@@ -962,23 +770,16 @@ public class MainActivity extends AppCompatActivity {
                 }
 				
 				// 動態偵測 USB 裝置邏輯 BV6LC
-				//if (GeneralVariables.controlMode == ControlMode.CAT && s == ConnectMode.USB_CABLE) {
-				//	GeneralVariables.hasShownUsbSelectDialog = false;
 				//	Log.d(TAG, "切換為 CAT+USB_CABLE，重置USB選擇對話框狀態");
 				//}
 				
 				
-				//if (s == ConnectMode.USB_CABLE) {
-				//	mainViewModel.getUsbDevice();
 				//}
 				
 				
             }
         });
-		
-		
-		
-		
+
 	}
 	
 	
@@ -1032,24 +833,6 @@ public class MainActivity extends AppCompatActivity {
 		   LogExt.d(TAG, "🚀🚀🚀🚀🚀---------------設定binding.utcProgressBar.setMax(max)-------------"+max +" "+isFT4);
 		   
 		   
-			/*
-		    // ✅ 防護：核心物件還沒準備好就不要動 timer
-			if (mainViewModel == null) return;
-			if (mainViewModel.ft8SignalListener == null) {
-				LogExt.i("BOOT", "ft8SignalListener is null, skip restartTimer");
-				return;
-			}
-			if (mainViewModel.ft8TransmitSignal == null) {
-				LogExt.i("BOOT", "ft8TransmitSignal is null, skip restartTimer");
-				return;
-			}
-		   
-		   
-		   
-		   //OperationBand.getInstance(getApplicationContext(),isFT4);
-		   mainViewModel.ft8SignalListener.restartTimer(); // 會自動重建 Timer 並依模式設定週期
-		   mainViewModel.ft8TransmitSignal.restartTimer();
-		   */
         });
 		
 		
@@ -1074,30 +857,17 @@ public class MainActivity extends AppCompatActivity {
 				int progressMs = (int)(UtcTimer.getSystemTime() % slotTimeMs);
 				binding.utcProgressBar.setProgress(progressMs);
 				
-                //binding.utcProgressBar.setProgress((int) ((aLong / 1000) % 15));
             }
         });
-		
-		
-		
-		
 
-					
-				
-		
-		
-		
 	}
-	
-	
-	
+
 	private void initUiInsetsForContent(){
 		// 2. fragmentContainerView 只留导航栏 inset（左右＋底部）
 	    ViewCompat.setOnApplyWindowInsetsListener(binding.fragmentContainerView, (v, insets) -> {
 		   Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
 		   // nav.left/nav.right – 横屏时右侧（或部分机型左侧）的导航栏
 		   // nav.bottom – 竖屏底部导航栏
-		   //v.setPadding(nav.left, 0, nav.right, nav.bottom);
 		   v.setPadding(nav.left, 0, nav.right, 0);
 		   return insets;
 	    });
@@ -1120,7 +890,6 @@ public class MainActivity extends AppCompatActivity {
 		// 2. 新增到 container（ConstraintLayout）
 		binding.container.addView(floatView);
 		
-		//floatView.initLocation();
 		floatView.setFloatBoard(FloatView.FLOAT_BOARD.RIGHT);
 		
 		
@@ -1130,7 +899,6 @@ public class MainActivity extends AppCompatActivity {
 			public void onGlobalLayout() {
 				floatView.getViewTreeObserver().removeOnGlobalLayoutListener(this); // ✅ this 正確指向 listener 自己
 				floatView.initLocation();
-				//floatView.setVisibility(View.VISIBLE);
 			}
 		};
 		
@@ -1183,16 +951,10 @@ public class MainActivity extends AppCompatActivity {
 		floatView.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
 		// 初始化按鈕（只一次）
 		floatView.setButtonBackgroundResourceId(R.drawable.float_button_style);
-		//InitFloatView();
         
 		floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
-		
-		
-		
+
 	}
-	
-	
-	
 
 	/**
      * 接收共享文件
@@ -1261,7 +1023,6 @@ public class MainActivity extends AppCompatActivity {
         } else {
             binding.initDataLayout.setVisibility(View.GONE);
 
-            //InitFloatView();
         }
 		
 	}
@@ -1278,7 +1039,6 @@ public class MainActivity extends AppCompatActivity {
         mainViewModel.databaseOpr.getQslDxccToMap();
 
 		// 測試設定為ft4
-		//mainViewModel.databaseOpr.writeConfig("ft4ft8Mode", "0", null);
 		
 
         //获取所有的配置参数
@@ -1329,9 +1089,7 @@ public class MainActivity extends AppCompatActivity {
 				// 依照最新的 GeneralVariables.isFT4 重新載入頻道清單
 				OperationBand.clearInstance();  // 清掉舊單例
 				mainViewModel.operationBand = OperationBand.getInstance(getBaseContext(), GeneralVariables.isFT4);
-				
-				
-				
+
             }
         });
 
@@ -1345,7 +1103,6 @@ public class MainActivity extends AppCompatActivity {
         }
 		
 		//if (floatView != null)
-		//	floatView.post(() -> floatView.setVisibility(View.VISIBLE));
 	
 	
 	}
@@ -1368,9 +1125,7 @@ public class MainActivity extends AppCompatActivity {
         mainViewModel.mutableShareInfo.postValue("");
         mainViewModel.mutableShareCount.postValue(0);
     }
-	
-	
-	
+
 	/*
 	// 動態定義權限清單
 	private void definePermissions() {
@@ -1397,31 +1152,6 @@ public class MainActivity extends AppCompatActivity {
     /**
      * 检查权限
      */
-	/*
-    private void checkPermission() {
-        mPermissionList.clear();
-
-		for (String permission : permissions) {
-			Log.d(TAG, "需要的權限: " + permission);
-			if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
-				Log.d(TAG, "需要申請的權限: " + permission);
-				mPermissionList.add(permission);
-			}
-		}
-
-		if (mPermissionList.isEmpty()) {
-			// 所有權限都已經給了，直接啟動主程式
-			startMainProgram();
-		} else {
-			// 有需要申請的權限，統一申請一次
-			ActivityCompat.requestPermissions(this, mPermissionList.toArray(new String[0]), PERMISSION_REQUEST);
-		}
-		
-    }
-	*/
-	
-
-
 
     /**
      * 响应授权
@@ -1451,24 +1181,15 @@ public class MainActivity extends AppCompatActivity {
 		else
 			Log.d(TAG, "#####################顯示選項");
 		// 如果已經顯示過，就直接跳出，不再顯示選擇視窗
-        //if (GeneralVariables.hasShownUsbSelectDialog) {
         //    Log.d("FT8TW", "已經顯示過USB選擇畫面，這次不再顯示");
-        //    return;
         //}
-		
-		
-		
-		
-		
+
         ArrayList<CableSerialPort.SerialPort> ports = mainViewModel.mutableSerialPorts.getValue();
 		if (ports == null || ports.isEmpty()) {
 			binding.selectSerialPortLayout.setVisibility(View.GONE);
 			return;
 		}
-		
-		
-		
-		
+
         binding.selectSerialPortLinearLayout.removeAllViews();
         for (int i = 0; i < ports.size(); i++) {//动态添加串口设备列表
             View layout = LayoutInflater.from(getApplicationContext())
@@ -1489,20 +1210,13 @@ public class MainActivity extends AppCompatActivity {
 						Toast.makeText(MainActivity.this, "USB服務初始化失敗", Toast.LENGTH_SHORT).show();
 						return;
 					}
-					
-					
-					
-					
+
 					Log.d("DEBUG", "Context is " + getApplicationContext());
                     //连接电台并做电台的频率设置等操作
-                    //mainViewModel.connectCableRig( mainViewModel.getContext()  , ports.get(view.getId()));
-                    //binding.selectSerialPortLayout.setVisibility(View.GONE);
-					//try{
 						if (usbManager.hasPermission(device)) {
 							mainViewModel.connectCableRig(mainViewModel.getContext(), selectedPort);
 							binding.selectSerialPortLayout.setVisibility(View.GONE);
 						} 
-					//} catch (Throwable t) {
 					// 如果啟動 ErrorActivity 又失敗，則直接結束程式
 					//}
 					
@@ -1519,7 +1233,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         //选择串口设备弹框
-        //if ((ports.size() >= 1) && (!mainViewModel.isRigConnected())) {
 		if (ports.size() >= 1 && GeneralVariables.connectMode == ConnectMode.USB_CABLE) {	
             binding.selectSerialPortLayout.setVisibility(View.VISIBLE);
 			//GeneralVariables.hasShownUsbSelectDialog = true;  // 顯示過之後設為true
@@ -1560,7 +1273,6 @@ public class MainActivity extends AppCompatActivity {
 
         AnimatorSet animatorSet = new AnimatorSet();
         animatorSet.playTogether(navigationAnimator, hideLogoAnimator);
-        //animatorSet.playTogether(initPositionStrAnimator, logoAnimator, navigationAnimator, hideLogoAnimator);
         animatorSet.addListener(new Animator.AnimatorListener() {
             @Override
             public void onAnimationStart(Animator animator) {
@@ -1569,11 +1281,9 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onAnimationEnd(Animator animator) {
-                //animationEnd = true;
                 binding.initDataLayout.setVisibility(View.GONE);
                 binding.utcProgressBar.setVisibility(View.VISIBLE);
                 //InitFloatView();//显示浮窗
-                //floatView.setVisibility(View.VISIBLE);
             }
 
             @Override
@@ -1646,42 +1356,8 @@ public class MainActivity extends AppCompatActivity {
         openTab(startId);
         return;
 		
-		//if (!navController.popBackStack()) {
-		//	super.onBackPressed();
 		//}
-		
-		
-		
-		/*
-        if (navController.getGraph().getStartDestination() == navController.getCurrentDestination().getId()) {//说明是到最后一个页面了
-			isExitDialogShown = true;
-            AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                    .setMessage(getString(R.string.exit_confirmation))
-                    .setPositiveButton(getString(R.string.exit)
-                            , new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialogInterface, int i) {
-                                    if (mainViewModel.ft8TransmitSignal.isActivated()) {
-                                        mainViewModel.ft8TransmitSignal.setActivated(false);
-                                    }
-									isExitDialogShown = false;
-                                    closeThisApp();//退出APP
-                                }
-                            }).setNegativeButton(getString(R.string.cancel)
-                            , new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialogInterface, int i) {
-									isExitDialogShown = false;
-                                    dialogInterface.dismiss();
-                                }
-                            });
-            builder.create().show();
 
-        } else {//退出activity堆栈
-            navController.navigateUp();
-            //setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
-        }
-		*/
     }
 
     private void closeThisApp() {
@@ -1727,15 +1403,12 @@ public class MainActivity extends AppCompatActivity {
         intentFilter.addAction("android.bluetooth.BluetoothAdapter.STATE_ON");
 		
 		
-        //registerReceiver(mReceive, intentFilter);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 			registerReceiver(mReceive, intentFilter, Context.RECEIVER_NOT_EXPORTED); //Context.RECEIVER_NOT_EXPORTED
 		} else {
 			registerReceiver(mReceive, intentFilter);
 		}
-		
-		
-		
+
     }
 
     /**
@@ -1798,20 +1471,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		// 讀取上次儲存的方向
-		/*
-		SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
-		int lastOrientation = prefs.getInt("last_orientation", Configuration.ORIENTATION_UNDEFINED);
-
-		if (lastOrientation == Configuration.ORIENTATION_LANDSCAPE) {
-			setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-		} else if (lastOrientation == Configuration.ORIENTATION_PORTRAIT) {
-			setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-		}
-		*/
 	}
-
-
-
 
     @Override
     protected void onDestroy() {
@@ -1834,9 +1494,6 @@ public class MainActivity extends AppCompatActivity {
 			}
 			
 			// BV6LC
-			//if (mainViewModel != null && mainViewModel.isRigConnected()) {
-			//	mainViewModel.baseRig.getConnector().disconnect();
-			//	mainViewModel.disconnectRig();
 			//}
 		}
 		
@@ -1895,9 +1552,7 @@ public class MainActivity extends AppCompatActivity {
 						Log.e(TAG, "收到 USB 權限事件但沒有取得 device");
 						return;
 					}
-					
-					
-					
+
 					if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
 						Toast.makeText(MainActivity.this, "USB 權限已授權", Toast.LENGTH_SHORT).show();
 						mainViewModel.getUsbDevice();
@@ -1908,8 +1563,6 @@ public class MainActivity extends AppCompatActivity {
 			}
 		}
 	};
-	
-
 
 	private void restartApp() {
 		Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
@@ -1935,9 +1588,6 @@ public class MainActivity extends AppCompatActivity {
 		finishAffinity();
 		android.os.Process.killProcess(android.os.Process.myPid());
 	}
-	
-	
-
 
 	private void bindFt8SignalObservers() {
 		if (ft8ObserversBound) return;
@@ -1947,7 +1597,6 @@ public class MainActivity extends AppCompatActivity {
 		mainViewModel.mutableFt8MessageList.observe(this, messages -> {
 			// TODO: 更新 RecyclerView / ListView
 			// 例如：
-			// ft8Adapter.submitList(new ArrayList<>(messages));
 		});
 
 		// 是否正在解碼
@@ -1961,10 +1610,7 @@ public class MainActivity extends AppCompatActivity {
 			// TODO: 更新 UTC 時間顯示
 		});
 	}
-	
-	
-	
-	
+
 	private void observeCoreInitialized() {
 		mainViewModel.coreInitialized.observe(this, ready -> {
 			if (Boolean.TRUE.equals(ready)) {
@@ -1988,7 +1634,5 @@ public class MainActivity extends AppCompatActivity {
 
 		return currentId == startId;
 	}
-
-
 
 }
