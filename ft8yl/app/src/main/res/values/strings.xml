@@ -216,6 +216,7 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="count_up">Up</string>
     <string name="count_zone">Zone %s</string>
     <string name="cqFilterOpt">Exclude QSOs</string>
+    <string name="clear_hidden_stations">Clear hidden stations (%d)</string>
     <string name="cqOrderOpt">CQ method</string>
     <string name="cqzone">cq zone</string>
     <string name="current_frequency">Current frequency :%s</string>

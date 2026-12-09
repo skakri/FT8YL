@@ -1101,6 +1101,48 @@ public class GeneralVariables {
         return result;
     }
 	
+	/** Stations hidden with a swipe, and when: auto-calling skips them for the "Exclude QSOs" window. */
+	private static final Map<String, Long> hiddenCallsigns = new ConcurrentHashMap<>();
+	public static final androidx.lifecycle.MutableLiveData<Integer> mutableHiddenCount =
+			new androidx.lifecycle.MutableLiveData<>(0);
+
+	public static void hideCallsign(String callsign) {
+		if (callsign == null || callsign.isEmpty() || callsign.startsWith("<")) return;
+		hiddenCallsigns.put(callsign, UtcTimer.getSystemTime());
+		delOneCandidateInfo_CQME(callsign);
+		delOneCandidateInfo_CQ(callsign);
+		mutableHiddenCount.postValue(hiddenCallsigns.size());
+	}
+
+	public static void clearHiddenCallsigns() {
+		hiddenCallsigns.clear();
+		mutableHiddenCount.postValue(0);
+	}
+
+	/** True while the swipe-hide is inside the window chosen under "Exclude QSOs". */
+	public static boolean isHiddenCallsign(String callsign) {
+		Long hiddenAt = hiddenCallsigns.get(callsign);
+		if (hiddenAt == null) return false;
+		if (hiddenUntilExpired(hiddenAt, UtcTimer.getSystemTime(), qsoFilterOpt)) return true;
+		hiddenCallsigns.remove(callsign);
+		mutableHiddenCount.postValue(hiddenCallsigns.size());
+		return false;
+	}
+
+	/** Exclude QSOs options: 0 all time, 1/4/8 hours, today (UTC), 30 days, 365 days. */
+	static boolean hiddenUntilExpired(long hiddenAt, long now, int option) {
+		final long hour = 3_600_000L, day = 24 * hour;
+		switch (option) {
+			case 1: return now - hiddenAt < hour;
+			case 2: return now - hiddenAt < 4 * hour;
+			case 3: return now - hiddenAt < 8 * hour;
+			case 4: return Math.floorDiv(now, day) == Math.floorDiv(hiddenAt, day);
+			case 5: return now - hiddenAt < 30 * day;
+			case 6: return now - hiddenAt < 365 * day;
+			default: return true;
+		}
+	}
+
 	// 刪除候選呼叫清單中一筆資料
 	public static void delOneCandidateInfo_CQME(String callSign) {
 		Iterator<Map<String, Object>> iterator = GeneralVariables.candidateCallSignList_CQME.iterator();

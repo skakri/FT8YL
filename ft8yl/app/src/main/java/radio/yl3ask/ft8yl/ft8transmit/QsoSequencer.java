@@ -107,6 +107,8 @@ final class QsoSequencer {
             return true;
         }
         if (GeneralVariables.checkIsExcludeCallsign(from)) return true;
+        // Hidden with a swipe: not queued or picked until the Exclude QSOs window passes.
+        if (GeneralVariables.isHiddenCallsign(from)) return true;
         return target != null && target.equals(from);
     }
 

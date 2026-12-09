@@ -2225,7 +2225,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
 
 				if (name.equalsIgnoreCase("qsoFilterOpt")) { // 讀入QSO過濾器參數
-                    GeneralVariables.qsoFilterOpt = result.equals("") ? 0 : Integer.parseInt(result);
+                    GeneralVariables.qsoFilterOpt = parseQsoFilterOpt(result);
                 }
 
 				
@@ -2280,4 +2280,17 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
 
+
+    /** Older builds saved the option's label ("1 Hour", "今天") instead of its number. */
+    static int parseQsoFilterOpt(String saved) {
+        if (saved == null) return 0;
+        String value = saved.trim();
+        if (value.matches("\\d+")) return Math.min(Integer.parseInt(value), 6);
+        String[][] labels = {
+                {"ALL QSO", "1 Hour", "4 Hour", "8 Hour", "Today", "30 Day", "365 Day"},
+                {"所有", "1 小時內", "4 小時內", "8 小時內", "今天", "30 天內", "365 天內"}};
+        for (String[] set : labels)
+            for (int i = 0; i < set.length; i++) if (set[i].equals(value)) return i;
+        return 0;
+    }
 }

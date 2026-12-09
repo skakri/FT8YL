@@ -551,6 +551,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 		// 設定CQ Filter順序選項
 		setCqFilterSpinner();
+		setClearHiddenButton();
 		
 		// 設定FT4/FT8解碼模式
 		setFT4FT8ModeSpinner();
@@ -1203,6 +1204,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 	/* 設定 QSO Filter選項
 	*/
+	/** Stations hidden with a swipe stay out of auto-calling for the Exclude QSOs window; this clears them. */
+	private void setClearHiddenButton() {
+		GeneralVariables.mutableHiddenCount.observe(getViewLifecycleOwner(), count -> {
+			if (binding == null) return;
+			binding.clearHiddenButton.setText(getString(R.string.clear_hidden_stations, count == null ? 0 : count));
+			binding.clearHiddenButton.setEnabled(count != null && count > 0);
+		});
+		binding.clearHiddenButton.setOnClickListener(v -> GeneralVariables.clearHiddenCallsigns());
+	}
+
 	private void setCqFilterSpinner(){
 		cqFilterSpinnerAdapter = new CqFilterSpinnerAdapter(requireContext());
 		
@@ -1225,7 +1236,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				
 				// 根据 position 或值来保存具体设置
 				if (cqFilterSpinnerAdapter.getValue(position) == GeneralVariables.qsoFilterOpt) return;
-				writeConfig("qsoFilterOpt", selectedOpt);
+				// Store the option number: reading it back parses an int, not the label.
+				writeConfig("qsoFilterOpt", String.valueOf(cqFilterSpinnerAdapter.getValue(position)));
 				GeneralVariables.qsoFilterOpt=cqFilterSpinnerAdapter.getValue(position);
 				mainViewModel.databaseOpr.getAllQSLCallsigns();//通联成功的呼号读出来
 			}

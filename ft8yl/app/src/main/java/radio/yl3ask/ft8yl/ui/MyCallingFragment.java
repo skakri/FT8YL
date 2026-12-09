@@ -675,7 +675,9 @@ public class MyCallingFragment extends Fragment {
                     }
                     transmitCallListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                 }
-                if (direction == ItemTouchHelper.END) {//向右滑删除 Slide Right to delete
+                if (direction == ItemTouchHelper.END) { // hide: off the list, and out of auto-calling for a while
+                    Ft8Message hidden = transmitCallListAdapter.getMessageByViewHolder(viewHolder);
+                    if (hidden != null && !hidden.isTransmitRow) GeneralVariables.hideCallsign(hidden.getCallsignFrom());
                     transmitCallListAdapter.deleteMessage(viewHolder.getAdapterPosition());
                 }
             }
