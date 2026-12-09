@@ -863,5 +863,7 @@ TX volume:%7$d%%"</string>
     <string name="session_calling">Calling %1$s</string>
     <string name="session_tx_enabled">Transmit enabled</string>
     <string name="session_receiving">Receiving</string>
+    <string name="session_receiving_on">Receiving on %1$s</string>
+    <string name="config_vibrate_73">Vibrate when a QSO ends (73)</string>
     <string name="session_stop_transmit">Stop transmit</string>
 </resources>

@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl;
 
+import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -24,6 +26,9 @@ public class FT8ForegroundService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Status incoming;
     private long incomingUntil;
+    /** Last decoded message addressed to us, shown as the RX line. */
+    private String lastReceived;
+    private String lastVibrated;
     private Status lastStatus;
 
     private static final class Status {
@@ -104,8 +109,36 @@ public class FT8ForegroundService extends Service {
             service.incoming = new Status(service.getString(R.string.session_called_by, from),
                     decoded, from, -1, false);
             service.incomingUntil = SystemClock.elapsedRealtime() + 30000;
+            service.lastReceived = decoded;
+            service.vibrateOn73(from, decoded, message.getSlotStartUtc());
             service.updateNotification();
         });
+    }
+
+    /** A short buzz when a station sends us RR73 or 73, once per message. */
+    private void vibrateOn73(String from, String decoded, long slotUtc) {
+        if (!GeneralVariables.vibrateOn73) return;
+        String[] words = decoded.split("\\s+");
+        String last = words[words.length - 1];
+        if (!last.equals("73") && !last.equals("RR73")) return;
+        String key = from + "@" + slotUtc;
+        if (key.equals(lastVibrated)) return;
+        lastVibrated = key;
+        android.os.Vibrator vibrator = getSystemService(android.os.Vibrator.class);
+        if (vibrator != null && vibrator.hasVibrator())
+            vibrator.vibrate(android.os.VibrationEffect.createOneShot(80, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+
+    /** "TX: queued message" while transmit is enabled, then "RX: last message to us". */
+    private String sessionLines(FT8TransmitSignal tx) {
+        StringBuilder lines = new StringBuilder();
+        Ft8Message queued = tx.isActivated() ? tx.getCurrentMessage() : null;
+        if (queued != null) lines.append("TX: ").append(queued.getMessageText().trim());
+        if (lastReceived != null) {
+            if (lines.length() > 0) lines.append('\n');
+            lines.append("RX: ").append(lastReceived);
+        }
+        return lines.length() == 0 ? null : lines.toString();
     }
 
     private Status status() {
@@ -123,15 +156,18 @@ public class FT8ForegroundService extends Service {
                     directed ? to : "TX", tx.getTransmitPercent(), canStop);
         }
         if (incoming != null && SystemClock.elapsedRealtime() < incomingUntil)
-            return new Status(incoming.title, incoming.body, incoming.chip, -1, canStop);
+            return new Status(incoming.title, sessionLines(tx), incoming.chip, -1, canStop);
         if (canStop) {
             TransmitCallsign target = tx.mutableToCallsign.getValue();
             String call = target == null || target.callsign == null ? "CQ" : target.callsign;
-            return new Status(getString(R.string.session_calling, call), getString(R.string.session_tx_enabled),
-                    call, -1, true);
+            String lines = sessionLines(tx);
+            return new Status(getString(R.string.session_calling, call),
+                    lines != null ? lines : getString(R.string.session_tx_enabled), call, -1, true);
         }
         boolean receiving = vm.hamRecorder != null && vm.hamRecorder.isRunning();
-        return new Status(getString(receiving ? R.string.session_receiving : R.string.spectrum_paused), null, null, -1, false);
+        if (!receiving) return new Status(getString(R.string.spectrum_paused), null, null, -1, false);
+        return new Status(getString(R.string.session_receiving_on, BaseRigOperation.getFrequencyStr(GeneralVariables.band)),
+                sessionLines(tx), "RX", -1, false);
     }
 
     private Notification notification(Status status) {
@@ -141,7 +177,7 @@ public class FT8ForegroundService extends Service {
         PendingIntent stopIntent = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.lucide_radio_tower)
-                .setContentTitle(status.title).setContentText(status.body)
+                .setContentTitle(status.title).setContentText(firstLine(status.body))
                 .setContentIntent(openIntent).setOngoing(true).setOnlyAlertOnce(true);
         if (status.canStop) builder.addAction(new Notification.Action.Builder(null,
                 getString(R.string.session_stop_transmit), stopIntent).build());
@@ -149,6 +185,8 @@ public class FT8ForegroundService extends Service {
             builder.getExtras().putBoolean("android.requestPromotedOngoing", true);
             builder.setShortCriticalText(status.chip);
         }
+        if (status.percent < 0 && status.body != null && status.body.indexOf('\n') >= 0)
+            builder.setStyle(new Notification.BigTextStyle().bigText(status.body));
         if (status.percent >= 0) {
             if (Build.VERSION.SDK_INT >= 36)
                 builder.setStyle(new Notification.ProgressStyle().setProgressSegments(java.util.Collections.singletonList(
@@ -156,6 +194,12 @@ public class FT8ForegroundService extends Service {
             else builder.setProgress(100, status.percent, false);
         }
         return builder.build();
+    }
+
+    private static String firstLine(String text) {
+        if (text == null) return null;
+        int end = text.indexOf('\n');
+        return end < 0 ? text : text.substring(0, end);
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {

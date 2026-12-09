@@ -640,6 +640,11 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         // Message list mode
         setMessageMode();
         setDistanceUnit();
+        binding.vibrate73Switch.setChecked(GeneralVariables.vibrateOn73);
+        binding.vibrate73Switch.setOnCheckedChangeListener((button, checked) -> {
+            GeneralVariables.vibrateOn73 = checked;
+            writeConfig("vibrate73", checked ? "1" : "0");
+        });
 		
 		// Theme
         setDarkMode();

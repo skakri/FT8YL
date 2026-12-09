@@ -357,6 +357,7 @@ public class GeneralVariables {
 	public static int targetCallsignsnr = -33; // SNR of the callsign about to be called
 
     public static boolean simpleCallItemMode=false; // compact message list
+    public static boolean vibrateOn73 = true; // short vibration when a station sends us RR73/73
     public static boolean useMiles = false; // distance unit; kilometres unless chosen in Settings
 
     public static MutableLiveData<Float> mutableBaseFrequency = new MutableLiveData<>();
