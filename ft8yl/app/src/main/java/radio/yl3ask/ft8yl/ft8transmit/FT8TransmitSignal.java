@@ -1316,9 +1316,10 @@ public class FT8TransmitSignal {
 					LogExt.d(TAG, "Score " + fromCallsign + " step " + FunOrder + ": " + score);
 				}
 			
-				// 如果找到最高分的訊息，或 FailCallSign 已經清空，退出迴圈 (Break)
-				if ( (bestMessage != null) || 
-						GeneralVariables.failCallSignList.isEmpty() ) {
+				// Stop once a best station is found or nothing is left to forgive. Without auto-follow
+				// no station is ever picked, so forgiving would just empty the fail list each decode.
+				if (bestMessage != null || GeneralVariables.failCallSignList.isEmpty()
+						|| !GeneralVariables.autoFollowCQ) {
 					break;
 				}
 					

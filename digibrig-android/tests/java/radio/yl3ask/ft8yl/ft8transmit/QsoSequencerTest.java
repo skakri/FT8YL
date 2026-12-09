@@ -162,10 +162,9 @@ public final class QsoSequencerTest {
         check(GeneralVariables.noReplyCount == 0, "no-reply count not reset");
         check(logged.isEmpty(), "silent station logged");
 
-        // Quirk: with auto-follow off nothing ever scores, so the "no best station" retry loop
-        // empties the fail list on the next decode.
+        // With auto-follow off the fail list survives the next decode.
         parse(other);
-        check(GeneralVariables.failCallSignList.isEmpty(), "fail list kept with auto-follow off");
+        check(GeneralVariables.failCallSignList.contains(DX), "fail list wiped with auto-follow off");
         expect(6, "CQ", "CQ YL3ASK KO26");
     }
 
