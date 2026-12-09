@@ -626,7 +626,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.callingListCommandIInfoTextView.setText("");
         holder.callingListDistTextView.setText(sent ? "Sent" : "Transmitting…");
         if (holder.slotHeader.getVisibility() == View.VISIBLE)
-            holder.slotHeader.setText(holder.slotHeader.getText() + " · TX");
+            holder.slotHeader.setText(holder.slotHeader.getText() + ", TX");
         if (sent) { // dim from full to SENT_ALPHA over the fade time, then stay
             long elapsed = android.os.SystemClock.elapsedRealtime() - row.transmitDoneAt;
             long remaining = Math.max(0, MainViewModel.TRANSMIT_ROW_FADE_MS - elapsed);
