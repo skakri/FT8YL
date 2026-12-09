@@ -98,6 +98,16 @@ public class LogHttpServer extends NanoHTTPD {
         }
     }
 
+    /** A page number or size from the query; anything but a positive integer keeps the fallback. */
+    private static int positiveInt(String value, int fallback) {
+        try {
+            int parsed = Integer.parseInt(value);
+            return parsed > 0 ? parsed : fallback;
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
     static String escapeHtml(String text) {
         if (text == null) return null;
         StringBuilder out = new StringBuilder(text.length());
@@ -208,7 +218,7 @@ public class LogHttpServer extends NanoHTTPD {
         } else if (uri.equalsIgnoreCase("SHOWALLQSL")) {
             msg = HTML_STRING(showAllQSL());
         } else if (uri.equalsIgnoreCase("SHOWQSL")) {
-            msg = HTML_STRING(showQSLByMonth(uriList[2]));
+            msg = uriList.length >= 3 ? HTML_STRING(showQSLByMonth(uriList[2])) : HtmlContext.DEFAULT_HTML();
         } else if (uri.equalsIgnoreCase("DELQSLCALLSIGN")) {//删除通联过的呼号
             if (uriList.length >= 3) {
                 deleteQSLCallSign(uriList[2].replace("_", "/"));
@@ -583,7 +593,7 @@ public class LogHttpServer extends NanoHTTPD {
      */
     private String getFollowCallsigns() {
         Cursor cursor = mainViewModel.databaseOpr.getDb().rawQuery("select * from followCallsigns order by callsign", null); // BV6LC 依照呼號排序
-		cursor.moveToFirst();
+		cursor.moveToPosition(-1);
 		StringBuilder result = new StringBuilder(); // 新增一個段落，包含文字方塊和按鈕，按鈕會呼叫 /addfollow /BV6LC
 
 		result.append("<p>\n<form action=/addfollow/");
@@ -683,7 +693,7 @@ public class LogHttpServer extends NanoHTTPD {
     private String getQSLCallsigns() {
         Cursor cursor = mainViewModel.databaseOpr.getDb().rawQuery(
                 "select * from QslCallsigns order by ID desc", null);
-		cursor.moveToFirst();		
+		cursor.moveToPosition(-1);
 				
         StringBuilder result = new StringBuilder();
         HtmlContext.tableBegin(result, false, 0, true).append("\n");
@@ -1179,7 +1189,7 @@ public class LogHttpServer extends NanoHTTPD {
                         " order by ID "
                 , new String[]{whereStr, whereStr});
 		
-		cursor.moveToFirst();
+		cursor.moveToPosition(-1);
 		
         StringBuilder result = new StringBuilder();
 
@@ -1234,10 +1244,10 @@ public class LogHttpServer extends NanoHTTPD {
         Map<String, String> pars = session.getParms();
         int pageIndex = 1;
         if (pars.get("page") != null) {
-            pageIndex = Integer.parseInt(Objects.requireNonNull(pars.get("page")));
+            pageIndex = positiveInt(pars.get("page"), pageIndex);
         }
         if (pars.get("pageSize") != null) {
-            pageSize = Integer.parseInt(Objects.requireNonNull(pars.get("pageSize")));
+            pageSize = positiveInt(pars.get("pageSize"), pageSize);
         }
         if (pars.get("callsign") != null) {
             callsign = Objects.requireNonNull(pars.get("callsign"));
@@ -1480,10 +1490,10 @@ public class LogHttpServer extends NanoHTTPD {
         Map<String, String> pars = session.getParms();
         int pageIndex = 1;
         if (pars.get("page") != null) {
-            pageIndex = Integer.parseInt(Objects.requireNonNull(pars.get("page")));
+            pageIndex = positiveInt(pars.get("page"), pageIndex);
         }
         if (pars.get("pageSize") != null) {
-            pageSize = Integer.parseInt(Objects.requireNonNull(pars.get("pageSize")));
+            pageSize = positiveInt(pars.get("pageSize"), pageSize);
         }
         if (pars.get("callsign") != null) {
             callsign = Objects.requireNonNull(pars.get("callsign"));
@@ -1697,8 +1707,7 @@ public class LogHttpServer extends NanoHTTPD {
 		
         //response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain"
 		response = Response.newFixedLengthResponse(Status.OK, "text/plain"
-                //, downQSLTable(cursor, false));
-				, mainViewModel.databaseOpr.downQSLTable(cursor, true));
+				, mainViewModel.databaseOpr.downQSLTable(cursor, false));
         response.addHeader("Content-Disposition"
                 , String.format("attachment;filename=%s", fileName));
 
@@ -1728,10 +1737,10 @@ public class LogHttpServer extends NanoHTTPD {
         Map<String, String> pars = session.getParms();
         int pageIndex = 1;
         if (pars.get("page") != null) {
-            pageIndex = Integer.parseInt(Objects.requireNonNull(pars.get("page")));
+            pageIndex = positiveInt(pars.get("page"), pageIndex);
         }
         if (pars.get("pageSize") != null) {
-            pageSize = Integer.parseInt(Objects.requireNonNull(pars.get("pageSize")));
+            pageSize = positiveInt(pars.get("pageSize"), pageSize);
         }
         if (pars.get("callsign") != null) {
             callsign = Objects.requireNonNull(pars.get("callsign"));
@@ -1747,11 +1756,12 @@ public class LogHttpServer extends NanoHTTPD {
         if (pars.get("exportFile") != null) {
             exportFile = Objects.requireNonNull(pars.get("exportFile"));
         }
-        if (pars.get("QSL") != null) {
-            qIsQSL = Objects.requireNonNull(pars.get("QSL"));
+        // Both go into the SQL unquoted, so accept only the two flag values.
+        if ("0".equals(pars.get("QSL")) || "1".equals(pars.get("QSL"))) {
+            qIsQSL = pars.get("QSL");
         }
-        if (pars.get("Imported") != null) {
-            qIsImported = Objects.requireNonNull(pars.get("Imported"));
+        if ("0".equals(pars.get("Imported")) || "1".equals(pars.get("Imported"))) {
+            qIsImported = pars.get("Imported");
         }
         String sotaSummit = "";
         if (pars.get("sotaSummit") != null) {
@@ -2273,7 +2283,7 @@ public class LogHttpServer extends NanoHTTPD {
                     "select * from QSLTable WHERE SUBSTR(qso_date,1,?)=? order by qso_date asc, time_on asc",
                     new String[]{String.valueOf(month.length()), month});
         }
-        cursor.moveToFirst();
+        cursor.moveToPosition(-1);
 
         StringBuilder sb = new StringBuilder();
         while (cursor.moveToNext()) {
@@ -2324,7 +2334,7 @@ public class LogHttpServer extends NanoHTTPD {
                         + extWhere
                         + " order by qso_date asc, time_on asc",
                 new String[]{whereStr, whereStr});
-        cursor.moveToFirst();
+        cursor.moveToPosition(-1);
 
         StringBuilder result = new StringBuilder();
         while (cursor.moveToNext()) {
