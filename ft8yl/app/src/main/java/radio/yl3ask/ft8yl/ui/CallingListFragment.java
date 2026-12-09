@@ -423,14 +423,11 @@ public class CallingListFragment extends Fragment {
         int position = (int) item.getActionView().getTag();
         Ft8Message ft8Message = callingListAdapter.getMenuMessage(position);
         if (ft8Message == null) return super.onContextItemSelected(item);
-        
-		int otherSeq;
-		
+
         switch (item.getItemId()) {
             case 0: //关注
                 Log.d(TAG, "关注：" + ft8Message.getCallsignTo());
-                mainViewModel.addFollowCallsign(ft8Message.getCallsignTo());
-                synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
+                CallingListActions.follow(mainViewModel, ft8Message, ft8Message.getCallsignTo());
                 break;
             case 1://时序与发送者相反！！！
                 Log.d(TAG, "呼叫：" + ft8Message.getCallsignTo());
@@ -441,58 +438,26 @@ public class CallingListFragment extends Fragment {
                     synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                     GeneralVariables.resetLaunchSupervision();//复位自动监管
                 }
-				otherSeq = (ft8Message.getSequence()+1 ) % 2; // ✅ 對方的 slot
-				
-				mainViewModel.ft8TransmitSignal.callToCallSign(
-					ft8Message.getCallsignTo(),
-					otherSeq,
-					true,  // 我方要用對側（= 對方的另一側）
-					ft8Message.snr,
-					ft8Message.freq_hz
-				);		
-				
-				mainViewModel.ft8TransmitSignal.transmitNow();
+                CallingListActions.callTo(mainViewModel, ft8Message);
 				mainViewModel.ft8TransmitSignal.setActivated(true);
 
                 navigateToMyCallFragment();//跳转到发射界面
                 break;
             case 2:
                 Log.d(TAG, "关注：" + ft8Message.getCallsignFrom());
-                mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
-                synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
+                CallingListActions.follow(mainViewModel, ft8Message, ft8Message.getCallsignFrom());
                 break;
             case 3:
                 Log.d(TAG, "呼叫：" + ft8Message.getCallsignFrom());
-				
-				otherSeq = (ft8Message.getSequence() ) % 2; // ✅ 對方的 slot
-				
-				mainViewModel.ft8TransmitSignal.callToCallSign(
-					ft8Message.getCallsignFrom(),
-					otherSeq,
-					true , // 我方要用對側（= 對方的另一側）
-					ft8Message.snr,
-					ft8Message.freq_hz
-				);		
-				
-				mainViewModel.ft8TransmitSignal.transmitNow();
-				mainViewModel.ft8TransmitSignal.setActivated(true);
+                CallingListActions.callFrom(mainViewModel, ft8Message);
 				navigateToMyCallFragment();//跳转到发射界面
-				
-				
                 break;
 
             case 4://回复
                 Log.d(TAG, "回复：" + ft8Message.getCallsignFrom());
 				//if(GeneralVariables.autoAddFollow){ //要求自動儲存
 				//} BV6LC調整作法
-                if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-                    mainViewModel.ft8TransmitSignal.setActivated(true);
-                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
-                }
-                //呼叫发启者
-                mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getFromCallTransmitCallsign()
-                        , -1, ft8Message.extraInfo);
-                mainViewModel.ft8TransmitSignal.transmitNow();
+                CallingListActions.reply(mainViewModel, ft8Message);
                 GeneralVariables.resetLaunchSupervision();//复位自动监管
                 navigateToMyCallFragment();//跳转到发射界面
                 break;

@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import radio.yl3ask.ft8yl.Ft8Message;
+import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainActivity;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
@@ -22,6 +23,50 @@ import radio.yl3ask.ft8yl.R;
 /** Actions shared by the fragments that show a {@link CallingListAdapter}. */
 final class CallingListActions {
     private CallingListActions() {}
+
+    /** Follow a callsign and add the message to the followed (transmit) list. */
+    static void follow(MainViewModel mainViewModel, Ft8Message message, String callsign) {
+        mainViewModel.addFollowCallsign(callsign);
+        synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); }
+    }
+
+    /** Call the message's target; the slot is opposite to the sender's. */
+    static void callTo(MainViewModel mainViewModel, Ft8Message message) {
+        int otherSeq = (message.getSequence() + 1) % 2; // the other station's slot
+        mainViewModel.ft8TransmitSignal.callToCallSign(
+                message.getCallsignTo(),
+                otherSeq,
+                true, // transmit on the opposite side to the other station
+                message.snr,
+                message.freq_hz
+        );
+        mainViewModel.ft8TransmitSignal.transmitNow();
+    }
+
+    /** Call the message's sender and arm transmitting. */
+    static void callFrom(MainViewModel mainViewModel, Ft8Message message) {
+        int otherSeq = (message.getSequence()) % 2; // the other station's slot
+        mainViewModel.ft8TransmitSignal.callToCallSign(
+                message.getCallsignFrom(),
+                otherSeq,
+                true, // transmit on the opposite side to the other station
+                message.snr,
+                message.freq_hz
+        );
+        mainViewModel.ft8TransmitSignal.transmitNow();
+        mainViewModel.ft8TransmitSignal.setActivated(true);
+    }
+
+    /** Reply to the message's sender; if transmitting was off, arm it and follow the message. */
+    static void reply(MainViewModel mainViewModel, Ft8Message message) {
+        if (!mainViewModel.ft8TransmitSignal.isActivated()) {
+            mainViewModel.ft8TransmitSignal.setActivated(true);
+            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); }
+        }
+        mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
+                , -1, message.extraInfo);
+        mainViewModel.ft8TransmitSignal.transmitNow();
+    }
 
     /**
      * Handle the QRZ (5, 6) and log (7, 8) lookup items of the calling list context menu,

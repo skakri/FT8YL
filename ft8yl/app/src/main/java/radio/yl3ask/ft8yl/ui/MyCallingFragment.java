@@ -123,59 +123,23 @@ public class MyCallingFragment extends Fragment {
         
 		
         GeneralVariables.resetLaunchSupervision();//复位自动监管
-		int otherSeq;
         switch (item.getItemId()) {
             case 1://时序与发送者相反！！！
                 Log.d(TAG, "呼叫：" + ft8Message.getCallsignTo());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
                 }
-				
-                //mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getToCallTransmitCallsign()
-						
-				otherSeq = (ft8Message.getSequence() + 1) % 2; // ✅ 對方的 slot
-				mainViewModel.ft8TransmitSignal.callToCallSign(
-					ft8Message.getCallsignTo(),
-					otherSeq,
-					true,  // 我方要用對側（= 對方的另一側）,
-					ft8Message.snr,
-					ft8Message.freq_hz
-				);		
-						
-						
-                mainViewModel.ft8TransmitSignal.transmitNow();
+                CallingListActions.callTo(mainViewModel, ft8Message);
                 break;
 
             case 3:
                 Log.d(TAG, "呼叫：" + ft8Message.getCallsignFrom());
-				otherSeq = (ft8Message.getSequence() ) % 2; // ✅ 對方的 slot
-				
-				mainViewModel.ft8TransmitSignal.callToCallSign(
-					ft8Message.getCallsignFrom(),
-					otherSeq,
-					true,  // 我方要用對側（= 對方的另一側）,
-					ft8Message.snr,
-					ft8Message.freq_hz
-				);		
-				
-				mainViewModel.ft8TransmitSignal.transmitNow();
-				mainViewModel.ft8TransmitSignal.setActivated(true);
-				
-				
-                // mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getFromCallTransmitCallsign()
+                CallingListActions.callFrom(mainViewModel, ft8Message);
                 break;
 
             case 4://回复
                 Log.d(TAG, "回复：" + ft8Message.getCallsignFrom());
-				
-                if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-                    mainViewModel.ft8TransmitSignal.setActivated(true);
-                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
-                }
-                //呼叫发启者
-                mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getFromCallTransmitCallsign()
-                        , -1, ft8Message.extraInfo);
-                mainViewModel.ft8TransmitSignal.transmitNow();
+                CallingListActions.reply(mainViewModel, ft8Message);
                 break;
 
             default:
