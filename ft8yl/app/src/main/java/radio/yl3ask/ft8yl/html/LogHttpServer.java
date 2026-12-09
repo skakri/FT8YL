@@ -659,6 +659,8 @@ public class LogHttpServer extends NanoHTTPD {
      */
     private void deleteFollowCallSign(String callsign) {
         mainViewModel.databaseOpr.getDb().execSQL("delete from followCallsigns where callsign=?", new String[]{callsign});
+        // The decoder checks the in-memory list, not the table.
+        synchronized (GeneralVariables.followCallsign) { GeneralVariables.followCallsign.remove(callsign); }
     }
 	/* BV6LC
      * 手動新增關注的呼号
