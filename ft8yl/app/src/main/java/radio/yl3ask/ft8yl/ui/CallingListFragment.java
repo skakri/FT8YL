@@ -108,7 +108,7 @@ public class CallingListFragment extends Fragment {
 				
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);
-        callingListAdapter.notifyDataSetChanged();
+        callingListAdapter.refresh();
         callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 		
 		callListRecyclerView.setSaveEnabled(false); // BV6LC 設定 RecyclerView 為非永久性保存：
@@ -151,7 +151,7 @@ public class CallingListFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 mainViewModel.clearFt8MessageList();
-                callingListAdapter.notifyDataSetChanged();
+                callingListAdapter.refresh();
                 mainViewModel.mutable_Decoded_Counter.setValue(0);
             }
         });
@@ -173,11 +173,11 @@ public class CallingListFragment extends Fragment {
         mainViewModel.mutableFt8MessageList.observe(getViewLifecycleOwner(), new Observer<ArrayList<Ft8Message>>() {
             @Override
             public void onChanged(ArrayList<Ft8Message> messages) {
-                callingListAdapter.notifyDataSetChanged();
+                callingListAdapter.refresh();
 				if (!messages.equals(previousMessageList)) { // 檢查與前次數據是否相同
 					previousMessageList.clear();
 					previousMessageList.addAll(messages); // 更新快照
-					callingListAdapter.notifyDataSetChanged(); // 只在數據變更時更新UI
+					callingListAdapter.refresh(); // 只在數據變更時更新UI
 				}
                 //当列表下部稍微多出一些，自动上移
                 if (callListRecyclerView.computeVerticalScrollRange()
@@ -327,7 +327,7 @@ public class CallingListFragment extends Fragment {
             public void onClick(View view) {
                 GeneralVariables.simpleCallItemMode=!GeneralVariables.simpleCallItemMode;
                 callListRecyclerView.setAdapter(callingListAdapter);
-                callingListAdapter.notifyDataSetChanged();
+                callingListAdapter.refresh();
                 callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
                 if (GeneralVariables.simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));
@@ -405,7 +405,7 @@ public class CallingListFragment extends Fragment {
         if (rows.equals(previousMessageList)) return;
         previousMessageList.clear();
         previousMessageList.addAll(rows);
-        callingListAdapter.notifyDataSetChanged();
+        callingListAdapter.refresh();
 
         if (!rows.isEmpty() && callListRecyclerView.computeVerticalScrollRange()
                 - callListRecyclerView.computeVerticalScrollExtent()

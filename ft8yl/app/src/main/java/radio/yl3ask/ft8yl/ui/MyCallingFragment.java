@@ -297,7 +297,7 @@ public class MyCallingFragment extends Fragment {
         transmitRecycleView.setAdapter(transmitCallListAdapter);
 
 
-        transmitCallListAdapter.notifyDataSetChanged();
+        transmitCallListAdapter.refresh();
 
 
         //设置消息列表滑动，用于快速呼叫
@@ -553,7 +553,7 @@ public class MyCallingFragment extends Fragment {
 						, GeneralVariables.qsoCnt // 增加QSO計次
                         , GeneralVariables.transmitMessages.size()));
                 //if (count == 0) {
-                transmitCallListAdapter.notifyDataSetChanged();
+                transmitCallListAdapter.refresh();
                 //} else {
                 //    transmitCallListAdapter.notifyItemInserted(
                 //            GeneralVariables.transmitMessages.size() - count);
@@ -728,7 +728,7 @@ public class MyCallingFragment extends Fragment {
             public void onClick(View view) {
                 GeneralVariables.simpleCallItemMode=!GeneralVariables.simpleCallItemMode;
                 transmitRecycleView.setAdapter(transmitCallListAdapter);
-                transmitCallListAdapter.notifyDataSetChanged();
+                transmitCallListAdapter.refresh();
                 transmitRecycleView.scrollToPosition(transmitCallListAdapter.getItemCount() - 1);
                 if (GeneralVariables.simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));

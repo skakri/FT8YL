@@ -88,7 +88,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     @SuppressLint("NotifyDataSetChanged")
     protected void doAfterCreate() {
         //设置消息列表
-        callingListAdapter.notifyDataSetChanged();
+        callingListAdapter.refresh();
         callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 
         setTipsRadioGroupClickerListener();//显示模式Group radio动作
@@ -232,7 +232,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             public void onChanged(ArrayList<Ft8Message> messages) {
                 if (mainViewModel.currentMessages == null) return;
                 ArrayList<Ft8Message> tempMsg = new ArrayList<>(mainViewModel.currentMessages);
-                callingListAdapter.notifyDataSetChanged();
+                callingListAdapter.refresh();
                 if (callMessagesRecyclerView.computeVerticalScrollRange()
                         - callMessagesRecyclerView.computeVerticalScrollExtent()
                         - callMessagesRecyclerView.computeVerticalScrollOffset() < 500) {
@@ -802,7 +802,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                             doCallNow(message);
                         }
                     }
-                    callingListAdapter.notifyDataSetChanged();
+                    callingListAdapter.refresh();
                     //callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                 }
                 if (direction == ItemTouchHelper.END) {//删除
