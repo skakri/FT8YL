@@ -157,7 +157,6 @@ public class MyCallingFragment extends Fragment {
 				
                 //mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getToCallTransmitCallsign()
                 //        , 1, ft8Message.extraInfo);
-				ToastMessage.show("Case 1");
 						
 				otherSeq = (ft8Message.getSequence() + 1) % 2; // ✅ 對方的 slot
 				mainViewModel.ft8TransmitSignal.callToCallSign(
@@ -199,7 +198,6 @@ public class MyCallingFragment extends Fragment {
                 break;
 
             case 4://回复
-				ToastMessage.show("Case 4");
                 Log.d(TAG, "回复：" + ft8Message.getCallsignFrom());
 				/*
 				if(GeneralVariables.autoAddFollow){ //要求自動儲存
