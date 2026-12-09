@@ -67,11 +67,22 @@ public class TransmitAudioTest {
         if (!released.await(2, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("not released after interruption");
         worker.join(2000);
         if (worker.isAlive()) throw new AssertionError("cancelled worker did not stop");
-        TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 60_000_000L;
+        // A short stall skips the frames whose time passed and keeps transmitting.
+        float[] longer = new float[480 * 10];
+        TestSink stalled = new TestSink();
+        TransmitAudio.Clock stallClock = new TransmitAudio.Clock() {
+            long time; int waits;
+            public long now() { return time; }
+            public void await(long deadline) { time = Math.max(time, deadline) + (++waits == 3 ? 35_000_000L : 0); }
+        };
+        TransmitAudio.send(longer, 1, 0, stalled, stallClock);
+        if (stalled.frames.size() != 7) throw new AssertionError("stall skipped " + (10 - stalled.frames.size()) + " frames");
+        // A frozen phone still aborts and unkeys.
+        TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 1_200_000_000L;
         try { TransmitAudio.send(samples, 1, 0, late, lateClock); throw new AssertionError("late audio accepted"); }
         catch (IOException expected) {
             if (!late.events.toString().equals("[key, off]")) throw new AssertionError(late.events);
-            if (!expected.getMessage().contains("60 ms at frame 0")) throw new AssertionError(expected);
+            if (!expected.getMessage().contains("1200 ms at frame 0")) throw new AssertionError(expected);
         }
         TestClock measuredClock = new TestClock();
         List<String> measuredEvents = new ArrayList<>();
