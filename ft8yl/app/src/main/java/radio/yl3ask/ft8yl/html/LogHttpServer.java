@@ -89,11 +89,30 @@ public class LogHttpServer extends NanoHTTPD {
         String referer = session.getHeaders().get("referer");
         String host = session.getHeaders().get("host");
         if (referer == null || host == null) return false;
+        // A rebound attacker name would match its own Referer; the phone is only reached by address.
+        if (!host.matches("(localhost|[0-9.]+|\\[[0-9a-fA-F:.]+\\])(:[0-9]+)?")) return false;
         try {
             return host.equalsIgnoreCase(new java.net.URI(referer).getRawAuthority());
         } catch (java.net.URISyntaxException e) {
             return false;
         }
+    }
+
+    static String escapeHtml(String text) {
+        if (text == null) return null;
+        StringBuilder out = new StringBuilder(text.length());
+        for (char c : text.toCharArray()) {
+            switch (c) {
+                case '<': out.append("&lt;"); break;
+                case '>': out.append("&gt;"); break;
+                case '"': out.append("&quot;"); break;
+                case '\'': out.append("&#39;"); break;
+                case '&': out.append("&amp;"); break;
+                case '\r': case '\n': break;
+                default: out.append(c);
+            }
+        }
+        return out.toString();
     }
 
     @Override
@@ -111,7 +130,9 @@ public class LogHttpServer extends NanoHTTPD {
 		
 		
 		
-        String[] uriList = session.getUri().split("/");
+        // Pages echo query values and path segments into HTML; escape them all once, here.
+        for (List<String> values : session.getParameters().values()) values.replaceAll(LogHttpServer::escapeHtml);
+        String[] uriList = escapeHtml(session.getUri()).split("/");
         String uri = "";
         String msg;
         Log.i(TAG, "serve uri: " + session.getUri());
