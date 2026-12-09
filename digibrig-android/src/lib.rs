@@ -188,14 +188,35 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendSeria
     jni_call(env, |env| -> Result<()> {
         let client = client(id)?;
         let bytes = env.convert_byte_array(bytes)?;
-        let mut send = client
-            .control_send
-            .lock()
-            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
-        client
-            .runtime
-            .block_on(send.sender.send(&Control::Serial { bytes }))
+        send_control(&client, &Control::Serial { bytes })
     })
+}
+
+/// A stalled stream must not hold `control_send` and block the PTT release behind it.
+/// A timed-out frame may be half written, so the connection cannot be reused.
+fn send_control(client: &Client, message: &Control) -> Result<()> {
+    let mut send = client
+        .control_send
+        .lock()
+        .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+    let sent = client
+        .runtime
+        .block_on(async { tokio::time::timeout(CONTROL_TIMEOUT, send.sender.send(message)).await });
+    match sent {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(error)) => {
+            client
+                .connection
+                .close(0_u32.into(), b"control send failed");
+            Err(error)
+        }
+        Err(error) => {
+            client
+                .connection
+                .close(0_u32.into(), b"control send timed out");
+            Err(error.into())
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -210,14 +231,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_setBaud(
             bail!("unsupported serial baud rate");
         }
         let client = client(id)?;
-        let mut send = client
-            .control_send
-            .lock()
-            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
-        client.runtime.block_on(
-            send.sender
-                .send(&Control::SerialSettings { baud: baud as u32 }),
-        )
+        send_control(&client, &Control::SerialSettings { baud: baud as u32 })
     })
 }
 

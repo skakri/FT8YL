@@ -462,10 +462,11 @@ public final class DigibrigConnector extends BaseRigConnector {
         }
         playout.shutdownNow();
         prestageExecutor.shutdownNow();
+        // Stop the CAT session first: its PTT release needs the transport still open.
+        if (cat != null) try { cat.close(); } catch (IOException ignored) { }
         if (closing != 0) {
             try { DigibrigNative.close(closing); } catch (IOException ignored) { }
         }
-        if (cat != null) try { cat.close(); } catch (IOException ignored) { }
         getOnConnectorStateChanged().onDisconnected();
     }
 
@@ -482,7 +483,7 @@ public final class DigibrigConnector extends BaseRigConnector {
             notifyAll();
         }
         android.util.Log.w(TAG, "Digibrig disconnected; reconnecting: " + error.getMessage());
-        try { DigibrigNative.close(session); } catch (IOException ignored) { }
         if (cat != null) try { cat.close(); } catch (IOException ignored) { }
+        try { DigibrigNative.close(session); } catch (IOException ignored) { }
     }
 }
