@@ -100,11 +100,6 @@ public class ThirdPartyService {
         if (!address.endsWith("/")) {
             address = address + "/";
         }
-        HashMap<String, String> json = new HashMap<>();
-        json.put(DatabaseFileArchive.COLUMN_KEY, GeneralVariables.getCloudlogServerApiKey());
-        json.put("station_profile_id", GeneralVariables.getCloudlogStationID());
-        json.put("type", "adif");
-        json.put("string", logStr);
         JSONStringer js = new JSONStringer();
         try {
             String result = js.object().key(DatabaseFileArchive.COLUMN_KEY).value(GeneralVariables.getCloudlogServerApiKey()).key("station_profile_id").value(GeneralVariables.getCloudlogStationID()).key("type").value("adif").key("string").value(logStr).endObject().toString();
@@ -157,60 +152,34 @@ public class ThirdPartyService {
         }
     }
 
-    public static String sendPostRequest1(String urlString, String formParams) throws Exception {
-        HttpURLConnection conn = null;
-        BufferedReader reader = null;
+    public static String sendPostRequest1(String urlString, String formParams) throws IOException {
+        return request("POST", urlString, "application/x-www-form-urlencoded",
+                formParams.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** One HTTP exchange with timeouts, so an upload cannot hang forever; non-2xx throws. */
+    private static String request(String method, String url, String contentType, byte[] body) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         try {
-            URL url = new URL(urlString);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("POST");
-            conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/x-www-form-urlencoded");
+            conn.setConnectTimeout(10_000);
+            conn.setReadTimeout(20_000);
+            conn.setRequestMethod(method);
+            conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, contentType);
             conn.setRequestProperty(HttpHeaders.USER_AGENT, GeneralVariables.APP_NAME + "/" + GeneralVariables.VERSION);
-            conn.setDoOutput(true);
-            OutputStream os = conn.getOutputStream();
-            try {
-                os.write(formParams.getBytes("UTF-8"));
-                os.flush();
-                if (os != null) {
-                    os.close();
-                }
-                int responseCode = conn.getResponseCode();
-                if (responseCode == 200) {
-                    BufferedReader reader2 = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder response = new StringBuilder();
-                    while (true) {
-                        String line = reader2.readLine();
-                        if (line == null) {
-                            break;
-                        }
-                        response.append(line);
-                    }
-                    String string = response.toString();
-                    if (conn != null) {
-                        conn.disconnect();
-                    }
-                    reader2.close();
-                    return string;
-                }
-                throw new Exception("HTTP request failed with response code: " + responseCode);
-            } catch (Throwable th) {
-                if (os != null) {
-                    try {
-                        os.close();
-                    } catch (Throwable th2) {
-                        th.addSuppressed(th2);
-                    }
-                }
-                throw th;
+            if (body != null) {
+                conn.setDoOutput(true);
+                try (OutputStream os = conn.getOutputStream()) { os.write(body); }
             }
-        } catch (Throwable th3) {
-            if (conn != null) {
-                conn.disconnect();
+            int responseCode = conn.getResponseCode();
+            if (responseCode / 100 != 2) throw new IOException("HTTP request failed with response code: " + responseCode);
+            StringBuilder response = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(),
+                    java.nio.charset.StandardCharsets.UTF_8))) {
+                for (String line; (line = reader.readLine()) != null; ) response.append(line);
             }
-            if (0 != 0) {
-                reader.close();
-            }
-            throw th3;
+            return response.toString();
+        } finally {
+            conn.disconnect();
         }
     }
 
@@ -220,10 +189,8 @@ public class ThirdPartyService {
         String logStr = QSLRecordToADIF(qslRecord, ServiceType.QRZ);
         Log.d(TAG, logStr);
         String apikey = GeneralVariables.getQrzApiKey();
-        new HashMap();
-        String url = String.format("https://logbook.qrz.com/api", new Object[0]);
+        String url = "https://logbook.qrz.com/api";
         Log.d(TAG, "URL=" + url);
-        new JSONStringer();
         try {
             String result = "KEY=" + java.net.URLEncoder.encode(apikey, "UTF-8") + "&ACTION=INSERT&ADIF=" + java.net.URLEncoder.encode(logStr, "UTF-8");
             try {
@@ -342,97 +309,11 @@ public class ThirdPartyService {
     }
 
     public static String sendPostRequest(String url, String json) throws IOException {
-        HttpURLConnection conn = null;
-        BufferedReader reader = null;
-        try {
-            URL urlObj = new URL(url);
-            conn = (HttpURLConnection) urlObj.openConnection();
-            conn.setRequestMethod("POST");
-            conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/json");
-            conn.setRequestProperty(HttpHeaders.USER_AGENT, GeneralVariables.APP_NAME + "/" + GeneralVariables.VERSION);
-            OutputStream os = conn.getOutputStream();
-            os.write(json.getBytes());
-            os.flush();
-            int responseCode = conn.getResponseCode();
-            if (responseCode == 200 || responseCode == 201) {
-                reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder response = new StringBuilder();
-                while (true) {
-                    String line = reader.readLine();
-                    if (line == null) {
-                        break;
-                    }
-                    response.append(line);
-                }
-                String string = response.toString();
-                if (conn != null) {
-                    conn.disconnect();
-                }
-                reader.close();
-                return string;
-            }
-            if (conn != null) {
-                conn.disconnect();
-            }
-            if (0 != 0) {
-                reader.close();
-                return null;
-            }
-            return null;
-        } catch (Throwable th) {
-            if (conn != null) {
-                conn.disconnect();
-            }
-            if (reader != null) {
-                reader.close();
-            }
-            throw th;
-        }
+        return request("POST", url, "application/json", json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public static String sendGetRequest(String url) throws IOException {
-        HttpURLConnection conn = null;
-        BufferedReader reader = null;
-        try {
-            URL urlObj = new URL(url);
-            conn = (HttpURLConnection) urlObj.openConnection();
-            conn.setRequestMethod("GET");
-            conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/json");
-            int responseCode = conn.getResponseCode();
-            if (responseCode == 200) {
-                reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder response = new StringBuilder();
-                while (true) {
-                    String line = reader.readLine();
-                    if (line == null) {
-                        break;
-                    }
-                    response.append(line);
-                }
-                String string = response.toString();
-                if (conn != null) {
-                    conn.disconnect();
-                }
-                reader.close();
-                return string;
-            }
-            if (conn != null) {
-                conn.disconnect();
-            }
-            if (0 != 0) {
-                reader.close();
-                return null;
-            }
-            return null;
-        } catch (Throwable th) {
-            if (conn != null) {
-                conn.disconnect();
-            }
-            if (reader != null) {
-                reader.close();
-            }
-            throw th;
-        }
+        return request("GET", url, "application/json", null);
     }
 
     public static String packetToHex(DatagramPacket packet) {
