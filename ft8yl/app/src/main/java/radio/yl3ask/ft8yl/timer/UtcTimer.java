@@ -68,6 +68,10 @@ public class UtcTimer {
         2, 2, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(100)
     );
 	
+	// SimpleDateFormat is not thread-safe; QSO dates are formatted from TX, decode and HTTP threads.
+	private static String fmt(SimpleDateFormat format, Date date) {
+		synchronized (format) { return format.format(date); }
+	}
 	private static final SimpleDateFormat sdf_yyyyMMdd = new SimpleDateFormat("yyyyMMdd");
 	private static final SimpleDateFormat sdf_HHmmss = new SimpleDateFormat("HHmmss");
 	private static final SimpleDateFormat sdf_HHmmss_phone_timezone = new SimpleDateFormat("HHmmss");
@@ -143,21 +147,21 @@ public class UtcTimer {
         //@SuppressLint("SimpleDateFormat")
         //SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyyMMdd");
         //sdf_yyyyMMdd.setTimeZone(TimeZone.getTimeZone("GMT"));
-        return sdf_yyyyMMdd.format(new Date(time));
+        return fmt(sdf_yyyyMMdd, new Date(time));
     }
 
     public static String getDatetimeStr(long time) {
         //@SuppressLint("SimpleDateFormat")
         //SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         //sdf_fullDatetime.setTimeZone(TimeZone.getTimeZone("GMT"));
-        return sdf_fullDatetime.format(new Date(time));
+        return fmt(sdf_fullDatetime, new Date(time));
     }
 
     public static String getDatetimeYYYYMMDD_HHMMSS(long time) {
         //@SuppressLint("SimpleDateFormat")
         //SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyyMMdd-HHmmss");
         //sdf_yyyyMMdd_HHmmss.setTimeZone(TimeZone.getTimeZone("GMT"));
-        return sdf_yyyyMMdd_HHmmss.format(new Date(time));
+        return fmt(sdf_yyyyMMdd_HHmmss, new Date(time));
     }
 
     /**
@@ -369,8 +373,8 @@ public class UtcTimer {
 					UtcTimer.delay = trueDelay % slotDurationMs;
 
 					long localTime = System.currentTimeMillis();
-					String serverTimeStr = sdf_HH_mm_ss.format(new Date(serverTime));
-					String localTimeStr = sdf_HH_mm_ss.format(new Date(localTime));
+					String serverTimeStr = fmt(sdf_HH_mm_ss, new Date(serverTime));
+					String localTimeStr = fmt(sdf_HH_mm_ss, new Date(localTime));
 
 					android.util.Log.d(TAG, "NTP Server Time (UTC): " + serverTimeStr);
 					android.util.Log.d(TAG, "Local Device Time (UTC): " + localTimeStr);
@@ -413,10 +417,10 @@ public class UtcTimer {
 		
 		// 格式化成 HHmmss
         //SimpleDateFormat formatter = new SimpleDateFormat("HHmmss");
-		android.util.Log.d(TAG, "---------A:" + sdf_HHmmss_phone_timezone.format(delayedDate));
+		android.util.Log.d(TAG, "---------A:" + fmt(sdf_HHmmss_phone_timezone, delayedDate));
 		
 		
-        return sdf_HHmmss_phone_timezone.format(delayedDate);
+        return fmt(sdf_HHmmss_phone_timezone, delayedDate);
 		
     }
 	

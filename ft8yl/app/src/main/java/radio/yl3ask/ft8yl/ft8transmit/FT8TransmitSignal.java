@@ -964,11 +964,14 @@ public class FT8TransmitSignal {
         }
 
 
+        // The decode thread trims this list concurrently; indexing it live could throw and lose the QSO.
+        Object[] sent = GeneralVariables.transmitMessages.toArray();
         //从历史记录中查信号报告
         //此处处理信号报告，是因为保存的信号报告经常与实际通联的信号报告不一致。
         //遍历接收到对方的信号报告
-        for (int i = GeneralVariables.transmitMessages.size() - 1; i >= 0; i--) {
-            Ft8Message message = GeneralVariables.transmitMessages.get(i);
+        for (int i = sent.length - 1; i >= 0; i--) {
+            Ft8Message message = (Ft8Message) sent[i];
+            if (message == null) continue;
             if ((GeneralVariables.checkFun3(message.extraInfo)
                     || GeneralVariables.checkFun2(message.extraInfo))
                     && (message.callsignFrom.equals(toCallsign.callsign)
@@ -979,8 +982,9 @@ public class FT8TransmitSignal {
             }
         }
         //遍历我发送给对方的信号报告
-        for (int i = GeneralVariables.transmitMessages.size() - 1; i >= 0; i--) {
-            Ft8Message message = GeneralVariables.transmitMessages.get(i);
+        for (int i = sent.length - 1; i >= 0; i--) {
+            Ft8Message message = (Ft8Message) sent[i];
+            if (message == null) continue;
             if ((GeneralVariables.checkFun3(message.extraInfo)
                     || GeneralVariables.checkFun2(message.extraInfo))
                     && (message.callsignTo.equals(toCallsign.callsign)
