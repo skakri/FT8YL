@@ -17,10 +17,10 @@ public class X6100Meters {
     public float volt;
     public float max_power;
     public short tx_volume;
-    public short af_level;//电台的音量
+    public short af_level;//Radio volume
 
     /*
-    新版6100的计数方式
+    Scale used by the newer 6100 firmware
     S-Meter:
     0000=S0,0120=S9,0242=S9+60dB
     SWR-Meter:
@@ -42,10 +42,10 @@ public class X6100Meters {
     }
 
     /**
-     * 把x6100传递过来的S.Meter值转换为dBm值
+     * Convert the S-meter value from the X6100 to dBm
      *
-     * @param value 值
-     * @return dBm值
+     * @param value value
+     * @return dBm value
      */
     public static float getMeter_dBm(float value) {
         if (value <= 0) {
@@ -61,10 +61,10 @@ public class X6100Meters {
     }
 
     /**
-     * 计算电源的电压,0~16V
+     * Compute supply voltage, 0-16V
      *
-     * @param value 值
-     * @return 电压
+     * @param value value
+     * @return voltage
      */
     public static float getMeter_volt(float value) {
         if (value <= 75) {
@@ -75,10 +75,10 @@ public class X6100Meters {
     }
 
     /**
-     * 把信号强度dBm值转换为仪表S.Meter值
+     * Convert signal strength in dBm to an S-meter value
      *
      * @param fval dBm
-     * @return 仪表值
+     * @return meter value
      */
     private static float getMeters(float fval) {
         float val;
@@ -95,23 +95,23 @@ public class X6100Meters {
     }
 
     /**
-     * X6100按照1～∞（25.5）对应计算出0～255值的算法
+     * X6100 mapping of SWR 1-inf (25.5) to 0-255
      *
-     * @param fval 原始swr
-     * @return 转换后的值
+     * @param fval raw SWR
+     * @return converted value
      */
     private static float get6100SWR(float fval) {
         int val;
-        if (fval <= 1.5f) {//swr小于1.5的情况（转换后0～48）
+        if (fval <= 1.5f) {//SWR below 1.5 (maps to 0-48)
             val = Math.round((fval - 1.0f) * (48.0f / 0.5f));
-        } else if (fval <= 2.0f) {//swr在1.5～2.0之间（转换后49～80）
+        } else if (fval <= 2.0f) {//SWR 1.5-2.0 (maps to 49-80)
             val = Math.round((fval - 1.5f) * (80.0f - 48.0f) / 0.5f + 48.0f);
-        } else if (fval <= 3.0) {//swr在2.0～3.0之间（转换后81～120）
+        } else if (fval <= 3.0) {//SWR 2.0-3.0 (maps to 81-120)
             val = Math.round((fval - 2.0f) * (120.0f - 80.0f) + 80.0f);
-        } else {//swr大于3.0～∞（转换后121～255）
+        } else {//SWR above 3.0 to inf (maps to 121-255)
             val = Math.round((fval - 3.0f) * (255.0f - 120.0f) / (25.5f - 3.0f) + 120.0f);
         }
-        //限定数值范围
+        //Clamp the range
         if (val > 255) {
             val = 255;
         } else if (val < 0) {
@@ -121,11 +121,11 @@ public class X6100Meters {
     }
 
     /**
-     * 把6100的swr（0～255）转换成真正的swr值
-     * 6100的值为0～255，分为4段，对应的范围是：1～1.5，1.5～2.0，2.0～3.0，3.0～无穷大（实际值是25.5）
-     * 1～1.5（0～48），1.5～2.0（48～80），2.0～3.0（80～120），3.0～无穷大(实际是25.5)（120~255）
-     * @param fval 转换值
-     * @return 真正的swr值
+     * Convert the 6100 SWR (0-255) to the real SWR value
+     * The 6100 value is 0-255 in 4 segments covering: 1-1.5, 1.5-2.0, 2.0-3.0, 3.0-inf (actually 25.5)
+     * 1-1.5 (0-48), 1.5-2.0 (48-80), 2.0-3.0 (80-120), 3.0-inf (actually 25.5) (120-255)
+     * @param fval converted value
+     * @return real SWR value
      */
     private static float getSWR(float fval) {
         float val;
@@ -135,7 +135,7 @@ public class X6100Meters {
             val = (fval - 48.0f) / 64.0f + 1.5f;
         } else if (fval < 120.0f) {//2.0~3.0
             val = (fval - 80.0f) / 40.0f + 2.0f;
-        } else {//3.0～∞(25.5)
+        } else {//3.0-inf (25.5)
             val = (fval - 120.0f) / 125.0f * (25.5f - 3.0f) + 3.0f;
         }
         return val;
@@ -151,11 +151,11 @@ public class X6100Meters {
                 power = (25 / 255f) * value * 10;
                 break;
             case 2://swr
-                //6100的值为0～255，分为4段，对应的范围是：1～1.5，1.5～2.0，2.0～3.0，3.0～无穷大（实际值是25.5）
-                //1～1.5（0～48），1.5～2.0（48～80），2.0～3.0（80～120），3.0～无穷大（120~255）
+                //The 6100 value is 0-255 in 4 segments covering: 1-1.5, 1.5-2.0, 2.0-3.0, 3.0-inf (actually 25.5)
+                //1-1.5 (0-48), 1.5-2.0 (48-80), 2.0-3.0 (80-120), 3.0-inf (120-255)
                 swr = getSWR(value * 1.0f);
                 break;
-            case 3://alc原始值是0～255，发送过来的是转换后的值0～120
+            case 3://Raw ALC is 0-255, the radio sends the converted value 0-120
                 alc = 120-value * 1.0f;
                 //Log.e(TAG,String.format("alc:%d",value));
                 break;
@@ -190,6 +190,6 @@ public class X6100Meters {
                 , max_power
                 , tx_volume
         );
-        //"信号强度: %.1f dBm\n驻波: %s\nALC: %.1f\n电压: %.1fV\n发射功率: %.1f W\n最大发射功率: %.1f\n发射音量:%d%%"
+        //"Signal: %.1f dBm\nSWR: %s\nALC: %.1f\nVoltage: %.1fV\nTX power: %.1f W\nMax TX power: %.1f\nTX volume:%d%%"
     }
 }
