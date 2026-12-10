@@ -1,11 +1,11 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 消息列表Adapter。使用此Adapter有解码界面、呼叫界面、网格追踪界面。
- * 不同周期背景不同。为了区分，共有4种背景颜色。
+ * Message list adapter, used by the decode, calling and grid tracker screens.
+ * Each cycle gets a different background; there are 4 background colors.
  * @author BGY70Z
  * @date 2023-03-20
  * @date 2025-11-11 BV6LC
- * 通訊紀錄清單顯示
+ * Message list display
  */
 
 import android.annotation.SuppressLint;
@@ -94,7 +94,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
         super.onDetachedFromRecyclerView(recyclerView);
         onItemClickListener = null;
-        // menuListener 是 final，无法置空；但在 onViewRecycled/Release 中已经解绑
+        // menuListener is final and cannot be nulled; it is already unbound in onViewRecycled/Release
     }
 
 	private void buildPopupMenu(android.widget.PopupMenu popup, View view) {
@@ -104,7 +104,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 		Ft8Message ft8Message = ft8MessageArrayList.get(position);
 
-		// ==== 以下是你原來的按鈕邏輯 ====
+		// ==== Original button logic below ====
 
 		if (!ft8Message.getCallsignTo().contains("...")
 				&& !GeneralVariables.checkIsMyCallsign(ft8Message.getCallsignTo())
@@ -118,7 +118,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 					).setActionView(view);
 				}
 
-				if (!mainViewModel.ft8TransmitSignal.isSynFrequency()) { // 呼叫
+				if (!mainViewModel.ft8TransmitSignal.isSynFrequency()) { // call
 					popup.getMenu().add(0, 1, 0,
 						String.format(GeneralVariables.getStringFromResource(R.string.calling_receiver),
 							ft8Message.getCallsignTo(), ft8Message.toWhere)
@@ -220,9 +220,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     }
 
     /**
-     * 删除消息
+     * Delete a message
      *
-     * @param position 在列表中的位置
+     * @param position position in the list
      */
     public void deleteMessage(int position) {
         if (position < 0 || position >= ft8MessageArrayList.size()) {
@@ -253,7 +253,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     }
 
     /**
-     * 通过holder获取消息
+     * Get the message from the holder
      *
      * @param holder holder
      * @return ft8message
@@ -292,7 +292,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         Context rowContext = holder.itemView.getContext();
         MaterialCardView cardView = holder.callListCardView;
 		
-        //holder.callListHolderConstraintLayout.setTag(position);//设置layout的tag，为了识别消息的定位
+        //holder.callListHolderConstraintLayout.setTag(position);//tag the layout to locate the message
 		holder.callListCardView.setTag(position);
 		holder.itemView.setTag(position);
 		
@@ -312,8 +312,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
         holder.callingListIdBTextView.setText(holder.ft8Message.getdB());
 		
-		//if(GeneralVariables.darkModeSetting==1){ //淺色模式
-			// 時間偏移 太大 粗體顯示
+		//if(GeneralVariables.darkModeSetting==1){ //light mode
+			// Bold when the time offset is too large
 			holder.callListDtTextView.setText(holder.ft8Message.getDt());
 			
 			if (holder.ft8Message.time_sec > 1.0f || holder.ft8Message.time_sec < -0.05) {
@@ -323,11 +323,11 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 				holder.callListDtTextView.setTypeface(null, Typeface.NORMAL);
 			
 
-		// 呼叫頻率
+		// Call frequency
         holder.callingListFreqTextView.setText(holder.ft8Message.getFreq_hz());
 
-        //查是不是通联过的呼号，获取是否存在holder.otherBandIsQso中
-		// 通聯過則畫刪除線
+        //Check whether the callsign was worked; stored in holder.otherBandIsQso
+		// Strike through if worked
         setQueryHolderQSL_Callsign(holder);
 
         boolean sentByMe = GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignFrom());
@@ -346,16 +346,16 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         holder.callListMessageTextView.setTypeface(null, followed ? Typeface.BOLD : Typeface.NORMAL);
         holder.callListMessageTextView.setTextColor(rowContext.getColor(messageColor));
 
-		//訊息內容
+		//Message text
         holder.callListMessageTextView.setText(holder.ft8Message.getMessageText(true));
 
-        //计算距离
+        //Compute distance
         holder.callingListDistTextView.setText(MaidenheadGrid.getDistStr(
                 GeneralVariables.getMyMaidenheadGrid()
                 , holder.ft8Message.getMaidenheadGrid(mainViewModel.databaseOpr)));
 				
-        holder.callingListCallsignToTextView.setText("");//被呼叫者
-        holder.callingListCallsignFromTextView.setText("");//呼叫者
+        holder.callingListCallsignToTextView.setText("");//callee
+        holder.callingListCallsignFromTextView.setText("");//caller
 
         // Message type
         // Standard messages (i3 1 and 2) are nearly every row; only other types are worth a label.
@@ -374,19 +374,19 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             holder.callingListCallsignToTextView.setText("");
         }
 
-        //给没有通联过的分区打标记
+        //Mark zones not worked yet
         setFromDxcc(holder);
 
-		// ✅ 查詢呼號歸屬地並更新
+		// Look up the callsign location and update
 		if (!holder.ft8Message.hasCheckedFromLocation && holder.ft8Message.fromWhere == null ) {
-			setQueryHolderCallsign(holder); // 只有沒查過才查
+			setQueryHolderCallsign(holder); // only if not looked up yet
 		}
 
 
-        //查询呼号归属地，为防止占用太多运算资源，当from为空是再做查询的工作
-//            setQueryHolderCallsign(holder);//查询呼号归属地
+        //Look up the callsign location; to save CPU, only when from is empty
+//            setQueryHolderCallsign(holder);//look up the callsign location
 
-        if (holder.ft8Message.freq_hz <= 0.01f) {//这是发射界面
+        if (holder.ft8Message.freq_hz <= 0.01f) {//transmit screen
             holder.callingListIdBTextView.setVisibility(View.GONE);
             holder.callListDtTextView.setVisibility(View.GONE);
             holder.callingListFreqTextView.setText("TX");
@@ -400,14 +400,14 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             holder.dxccFromImageView.setVisibility(View.GONE);
             holder.ituFromImageView.setVisibility(View.GONE);
             holder.cqFromImageView.setVisibility(View.GONE);
-        } else if (GeneralVariables.simpleCallItemMode){//简单列表模式
+        } else if (GeneralVariables.simpleCallItemMode){//compact list mode
             holder.callingListDistTextView.setVisibility(View.GONE);
             holder.callingListCommandIInfoTextView.setVisibility(View.GONE);
             holder.callingListCallsignToTextView.setVisibility(View.GONE);
             holder.dxccToImageView.setVisibility(View.GONE);
             holder.ituToImageView.setVisibility(View.GONE);
             holder.cqToImageView.setVisibility(View.GONE);
-        }else {//标准列表模式
+        }else {//standard list mode
             holder.callingListIdBTextView.setVisibility(View.VISIBLE);
             holder.callListDtTextView.setVisibility(View.VISIBLE);
             holder.callingListDistTextView.setVisibility(View.VISIBLE);
@@ -443,36 +443,36 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     }
 
 
-    //检查是不是通联过的呼号 畫刪除線
+    //Check whether the callsign was worked; strike through
     private void setQueryHolderQSL_Callsign(@NonNull CallingListItemHolder holder) {
-        //查是不是在本波段内通联成功过的呼号
+        //Check whether the callsign was worked on this band
 		
-		// BV6LC 因為如果通聯記錄出現過跟自己通聯成功後，只要雙方出現自己的呼號，都會被畫上底線
-		String otherCallsign; // 只檢查被呼叫者
+		// BV6LC: otherwise, after a QSO with someone, every message containing your own callsign gets underlined
+		String otherCallsign; // check only the other party
 
 		if (GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignFrom())) {
-			// 你是呼叫方，對方是被呼叫者
+			// You are the caller; the other party is the callee
 			otherCallsign = holder.ft8Message.getCallsignTo();
 		} else if (GeneralVariables.checkIsMyCallsign(holder.ft8Message.getCallsignTo())) {
-			// 你是被呼叫方，對方是呼叫者
+			// You are the callee; the other party is the caller
 			otherCallsign = holder.ft8Message.getCallsignFrom();
 		} else {
-			// 都不是你（第三方通訊），可以依照需求處理或忽略
+			// Neither is you (third-party QSO); handle or ignore as needed
 			otherCallsign = holder.ft8Message.getCallsignFrom();
 		}
 		//--------------------
 		
-		//Log.d(TAG, "是不是在本波段内通联成功过的呼号" + otherCallsign);
-        //if (GeneralVariables.checkQSLCallsign(holder.ft8Message.getCallsignFrom())) {//如果在数据库中，划线
-		//if (GeneralVariables.checkQSLCallsign(otherCallsign) && (BaseRigOperation.getMeterFromFreq(GeneralVariables.band)==BaseRigOperation.getMeterFromFreq(holder.ft8Message.band)) ) {//如果在数据库中，划线
-		if (GeneralVariables.checkQSLCallsign(otherCallsign)  ) {//如果在数据库中，划线 畫刪除線
-			//Log.d(TAG, "如果在数据库中，划线" );
+		//Log.d(TAG, "Worked on this band: " + otherCallsign);
+        //if (GeneralVariables.checkQSLCallsign(holder.ft8Message.getCallsignFrom())) {//in the database: strike through
+		//if (GeneralVariables.checkQSLCallsign(otherCallsign) && (BaseRigOperation.getMeterFromFreq(GeneralVariables.band)==BaseRigOperation.getMeterFromFreq(holder.ft8Message.band)) ) {//in the database: strike through
+		if (GeneralVariables.checkQSLCallsign(otherCallsign)  ) {//in the database: strike through
+			//Log.d(TAG, "In the database, strike through" );
             holder.callListMessageTextView.setPaintFlags(
                     holder.callListMessageTextView.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
 			holder.ft8Message.isQSL_Callsign=true;
 					
-        } else {//如果不在数据库中，去掉划线
-			//Log.d(TAG, "如果不在数据库中，去掉划线" );
+        } else {//not in the database: no strike-through
+			//Log.d(TAG, "Not in the database, no strike-through" );
             holder.callListMessageTextView.setPaintFlags(
                     holder.callListMessageTextView.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
         }
@@ -548,13 +548,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 			
 			callListCardView = itemView.findViewById(R.id.callListCardView);
 			callListCardView.setOnClickListener(listener);
-			callListCardView.setTag(-1);  // 重要：用來傳 position
+			callListCardView.setTag(-1);  // important: used to pass the position
 
-			// 🟡 關鍵：讓 itemView 本身回傳 context menu 給 Fragment 處理
-			//itemView.setLongClickable(true);  // 讓長按有效
+			// Key: let the itemView hand the context menu to the Fragment
+			//itemView.setLongClickable(true);  // enable long press
 
 			callListCardView = itemView.findViewById(R.id.callListCardView);
-			callListCardView.setLongClickable(true);  // ← 這是你要補上的
+			callListCardView.setLongClickable(true);  // required
 			
             callListHolderConstraintLayout = itemView.findViewById(R.id.callListHolderConstraintLayout);
             callingListIdBTextView = itemView.findViewById(R.id.callingListIdBTextView);
@@ -583,7 +583,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             cqFromImageView.setVisibility(View.GONE);
             callListCardView.setTag(-1);
             callListCardView.setOnClickListener(listener);
-			// 使用GestureDetector來偵測長按事件
+			// Use a GestureDetector to detect long press
 			
 
 			GestureDetector gestureDetector = new GestureDetector(itemView.getContext(),
@@ -601,20 +601,20 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 						View targetView = callListCardView;
 
 
-						// ✅ 確保視覺焦點
+						// ensure visual focus
 						callListCardView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
 
-						// 🔹 在螢幕上顯示 PopupMenu
+						// Show the PopupMenu on screen
 						/*android.widget.PopupMenu popup = new android.widget.PopupMenu(
 								itemView.getContext(),
 								callListCardView,
-								android.view.Gravity.END  // 讓選單靠右顯示
+								android.view.Gravity.END  // align the menu to the right
 						);*/
 						showRoundedPopup(callListCardView, position);
 						
 						targetView.setTag(position);
 
-						// ✅ 強制顯示，即使 RecyclerView 攔截了觸控
+						// Force show, even if RecyclerView intercepted the touch
 						
 					}
 
@@ -634,8 +634,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     }
 	
 	
-	// BV6LC 更新畫面
-	// ✅ 貼在這裡，成為 Adapter 的 private method
+	// BV6LC refresh the view
+	// Private Adapter helper
 	private void setQueryHolderCallsign(@NonNull CallingListItemHolder holder) {
         final Ft8Message message = holder.ft8Message;
         GeneralVariables.callsignDatabase.getCallsignInformation(message.getCallsignFrom(), callsignInfo ->
@@ -679,13 +679,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	private void showRoundedPopup(View anchor, int position) {
 		Context ctx = anchor.getContext();
 
-		// Inflate 自訂 layout
+		// Inflate custom layout
 		View popupView = LayoutInflater.from(ctx)
 				.inflate(R.layout.popup_menu_round, null);
 
 		LinearLayout menuContainer = popupView.findViewById(R.id.menuContainer);
 
-		// 建立 PopupWindow
+		// Create the PopupWindow
 		PopupWindow popupWindow = new PopupWindow(
 				popupView,
 				LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -697,9 +697,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         popupWindow.setOutsideTouchable(true);
         popupWindow.setElevation(dpToPx(4));
 
-		// === ⭐ 動態加入每個 menu item ===
+		// === Add each menu item dynamically ===
 		android.widget.PopupMenu dummy = new android.widget.PopupMenu(ctx, anchor);
-		buildPopupMenu(dummy, anchor);   // ← 用你原本的 menu 生成邏輯
+		buildPopupMenu(dummy, anchor);   // reuse the existing menu builder
 
 		for (int i = 0; i < dummy.getMenu().size(); i++) {
 			android.view.MenuItem item = dummy.getMenu().getItem(i);
@@ -715,7 +715,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 
 			tv.setOnClickListener(v -> {
-				// ⭐ 呼叫 fragment 原本的 context menu 處理
+				// Delegate to the fragment's context menu handler
 				FragmentActivity act = (FragmentActivity) ctx;
 
 				for (Fragment parent : act.getSupportFragmentManager().getFragments()) {
@@ -732,41 +732,41 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 			menuContainer.addView(tv);
 		}
 
-		// === 彈出位置：靠右 ===
+		// === Popup position: right-aligned ===
 		
-		// === ⭐ 自動調整 PopupWindow 位置防止被螢幕遮住 ===
+		// === Adjust the PopupWindow position so it stays on screen ===
 
-		// 取得螢幕尺寸
+		// Get screen size
 		android.graphics.Rect screenRect = new android.graphics.Rect();
 		anchor.getWindowVisibleDisplayFrame(screenRect);
 
 		int screenHeight = screenRect.height();
 
-		// 取得 anchor 的位置
+		// Get the anchor position
 		int[] anchorLocation = new int[2];
 		anchor.getLocationOnScreen(anchorLocation);
 
-		int anchorY = anchorLocation[1];                 // anchor 的 Y 座標
-		int anchorBottom = anchorY + anchor.getHeight(); // anchor 底部座標
+		int anchorY = anchorLocation[1];                 // anchor Y
+		int anchorBottom = anchorY + anchor.getHeight(); // anchor bottom
 
-		// 預先測量 Popup 高度
+		// Measure the popup height up front
 		popupView.measure(
 				View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
 				View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
 		);
 		int popupHeight = popupView.getMeasuredHeight();
 
-		int spaceBelow = screenHeight - anchorBottom; // anchor 底下空間
-		int spaceAbove = anchorY;                    // anchor 上方空間
+		int spaceBelow = screenHeight - anchorBottom; // space below the anchor
+		int spaceAbove = anchorY;                    // space above the anchor
 
 		if (spaceBelow >= popupHeight) {
-			// ⭐ 底部空間足夠 → 從 anchor 底部往下顯示
+			// Enough space below -> show below the anchor
 			popupWindow.showAsDropDown(anchor, 20, 0);
 		} else if (spaceAbove >= popupHeight) {
-			// ⭐ 上方空間足夠 → 顯示在 anchor 上方
+			// Enough space above -> show above the anchor
 			popupWindow.showAsDropDown(anchor, 20, -(anchor.getHeight() + popupHeight));
 		} else {
-			// ⭐ 都不夠 → 顯示在畫面中央避免蓋住
+			// Neither -> center on screen to avoid clipping
 			popupWindow.showAtLocation(anchor, Gravity.CENTER, 20, 0);
 		}
 

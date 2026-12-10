@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 解码界面
+ * Decode screen
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -66,7 +66,7 @@ public class CallingListFragment extends Fragment {
 		
         binding = FragmentCallingListBinding.inflate(inflater, container, false);
 
-		// 測底關掉這個Fragment的自動狀態保存
+		// Fully disable automatic state saving for this Fragment
 		View root = binding.getRoot();
 		root.setSaveEnabled(false);
 		root.setSaveFromParentEnabled(false);
@@ -86,22 +86,22 @@ public class CallingListFragment extends Fragment {
         callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
         callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 		
-		callListRecyclerView.setSaveEnabled(false); // BV6LC 設定 RecyclerView 為非永久性保存：
+		callListRecyclerView.setSaveEnabled(false); // BV6LC do not persist RecyclerView state:
 
 
-        //requireActivity().registerForContextMenu(callListRecyclerView); //注册菜单
+        //requireActivity().registerForContextMenu(callListRecyclerView); //register menu
 		if (callListRecyclerView != null) {
 			requireActivity().registerForContextMenu(callListRecyclerView);
 			                  
 		}
 
         
-		// ⭐ 在這裡先測試隱藏瀑布圖
+		// Test hiding the waterfall here first
 
-        //设置呼号滑动，用于快速呼叫
+        //Callsign swipe, for quick calling
         initRecyclerViewAction();
 
-        //监听按钮
+        //Listen button
         binding.callingListToolsBar.timerImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -113,7 +113,7 @@ public class CallingListFragment extends Fragment {
                 }
             }
         });
-        //清除按钮
+        //Clear button
         binding.callingListToolsBar.clearCallingListImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -122,7 +122,7 @@ public class CallingListFragment extends Fragment {
                 mainViewModel.mutable_Decoded_Counter.setValue(0);
             }
         });
-        //观察解码数量
+        //Observe the decode count
         mainViewModel.mutable_Decoded_Counter.observe(getViewLifecycleOwner(), new Observer<Integer>() {
             @SuppressLint("DefaultLocale")
             @Override
@@ -152,7 +152,7 @@ public class CallingListFragment extends Fragment {
             }
         });
 
-        //观察时间偏移
+        //Observe the time offset
         mainViewModel.mutableTimerOffset.observe(getViewLifecycleOwner(), new Observer<Float>() {
             @SuppressLint("DefaultLocale")
             @Override
@@ -162,7 +162,7 @@ public class CallingListFragment extends Fragment {
             }
         });
 
-        //显示梅登海德网格
+        //Show the Maidenhead grid
         GeneralVariables.mutableMyMaidenheadGrid.observe(getViewLifecycleOwner(), new Observer<String>() {
             @Override
             public void onChanged(String s) {
@@ -171,7 +171,7 @@ public class CallingListFragment extends Fragment {
             }
         });
 
-        //观察是否处于解码状态
+        //Observe whether decoding is in progress
         mainViewModel.mutableIsDecoding.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
             @Override
             public void onChanged(Boolean aBoolean) {
@@ -200,9 +200,9 @@ public class CallingListFragment extends Fragment {
 				}
 		);
 
-		//观察解码的时长
+		//Observe decode duration
 
-        //以闪烁动画的方式显示录音状态
+        //Show recording state with a blinking animation
         mainViewModel.mutableIsRecording.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
             @Override
             public void onChanged(Boolean aBoolean) {
@@ -232,7 +232,7 @@ public class CallingListFragment extends Fragment {
 					}
 					else
 					{
-						//if (GeneralVariables.btListen) BV6LC 在錄音時如果非藍芽
+						//if (GeneralVariables.btListen) BV6LC when recording and not on Bluetooth
 						//  mainViewModel.setBlueToothOff(); BV6LC
 					  
 						binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_alert);
@@ -250,7 +250,7 @@ public class CallingListFragment extends Fragment {
             }
         });
 
-        //切换精简模式和标准模式
+        //Toggle compact and standard mode
         binding.callingListToolsBar.getRoot().setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -266,7 +266,7 @@ public class CallingListFragment extends Fragment {
             }
         });
 		
-		// 更新畫面
+		// Refresh the view
 		binding.callingListToolsBar.isDecodingTextView.setText(
                         (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) );
 		
@@ -279,7 +279,7 @@ public class CallingListFragment extends Fragment {
 	public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
 
-		// ⭐ 保險 1：layout 完成後啟動 spectrum（只跑一次）
+		// Safeguard 1: start the spectrum once layout is done (runs once)
 		if (binding != null && binding.spectrumView != null) {
 			binding.spectrumView.addOnLayoutChangeListener(
 				new View.OnLayoutChangeListener() {
@@ -291,7 +291,7 @@ public class CallingListFragment extends Fragment {
 						if ( v.getWidth() > 0 && v.getHeight() > 0) {
 							Log.d(TAG, "Spectrum layout ready, start from OnLayoutChange");
 							startSpectrumIfReady();
-							v.removeOnLayoutChangeListener(this); // ✅ 只執行一次
+							v.removeOnLayoutChangeListener(this); // run once only
 						}
 					}
 				}
@@ -319,7 +319,7 @@ public class CallingListFragment extends Fragment {
 	}
 
     /**
-     * 设置列表滑动动作
+     * Set list swipe actions
      */
     private void refreshDecodeRows() {
         ArrayList<Ft8Message> rows = mainViewModel.getDecodeDisplayMessages();
@@ -348,19 +348,19 @@ public class CallingListFragment extends Fragment {
                     if (position != RecyclerView.NO_POSITION) callingListAdapter.notifyItemChanged(position);
                     return;
                 }
-                if (direction == ItemTouchHelper.START) {//呼叫
+                if (direction == ItemTouchHelper.START) {//call
                     Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
                     if (message != null) {
-                        //呼叫的目标不能是自己
+                        //Cannot call ourselves
                         if (!message.getCallsignFrom().equals("<...>")
                                 //&& !message.getCallsignFrom().equals(GeneralVariables.myCallsign)
                                 && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
-                                && !(message.i3 == 0 && (message.n3 == 0 || message.n3 == 5))) {//遥测和自由文本不能呼叫
+                                && !(message.i3 == 0 && (message.n3 == 0 || message.n3 == 5))) {//telemetry and free text cannot be called
 							
 							mainViewModel.ft8TransmitSignal.callToCallSign(message.getCallsignFrom(), message.getSequence(),true,message.snr,message.freq_hz);
 							mainViewModel.ft8TransmitSignal.transmitNow();
 							mainViewModel.ft8TransmitSignal.setActivated(true);
-							navigateToMyCallFragment();//跳转到发射界面
+							navigateToMyCallFragment();//go to the transmit screen
 							
 							
                         } else {
@@ -380,9 +380,9 @@ public class CallingListFragment extends Fragment {
     }
 
     /**
-     * 马上对发起者呼叫
+     * Call the sender immediately
      *
-     * @param message 消息
+     * @param message message
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     private boolean doCallNow(Ft8Message message) {
@@ -391,27 +391,27 @@ public class CallingListFragment extends Fragment {
             mainViewModel.ft8TransmitSignal.setActivated(true);
             synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
         }
-        //呼叫发启者
+        //Call the sender
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
                 , 1, message.extraInfo);
         mainViewModel.ft8TransmitSignal.transmitNow();
-        GeneralVariables.resetLaunchSupervision();//复位自动监管
-        navigateToMyCallFragment();//跳转到发射界面
+        GeneralVariables.resetLaunchSupervision();//reset launch supervision
+        navigateToMyCallFragment();//go to the transmit screen
         return true;
     }
 
     /**
-     * 跳转到发射界面
+     * Go to the transmit screen
      */
     private void navigateToMyCallFragment() {
-        ((MainActivity) requireActivity()).openTab(R.id.menu_nav_mycalling);//跳转到发射界面
+        ((MainActivity) requireActivity()).openTab(R.id.menu_nav_mycalling);//go to the transmit screen
     }
 
     /**
-     * 菜单选项 
+     * Menu selection
      *
-     * @param item 菜单
-     * @return 是否
+     * @param item menu item
+     * @return whether handled
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     @Override
@@ -421,23 +421,23 @@ public class CallingListFragment extends Fragment {
         if (ft8Message == null) return super.onContextItemSelected(item);
 
         switch (item.getItemId()) {
-            case 0: //关注
+            case 0: //follow
                 Log.d(TAG, "Follow: " + ft8Message.getCallsignTo());
                 CallingListActions.follow(mainViewModel, ft8Message, ft8Message.getCallsignTo());
                 break;
-            case 1://时序与发送者相反！！！
+            case 1://time slot opposite to the sender!
                 Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
-				//if(GeneralVariables.autoAddFollow){ //要求自動儲存
-				//} BV6LC 調整作法	
+				//if(GeneralVariables.autoAddFollow){ //auto-save requested
+				//} BV6LC changed approach
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
                     synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
-                    GeneralVariables.resetLaunchSupervision();//复位自动监管
+                    GeneralVariables.resetLaunchSupervision();//reset launch supervision
                 }
                 CallingListActions.callTo(mainViewModel, ft8Message);
 				mainViewModel.ft8TransmitSignal.setActivated(true);
 
-                navigateToMyCallFragment();//跳转到发射界面
+                navigateToMyCallFragment();//go to the transmit screen
                 break;
             case 2:
                 Log.d(TAG, "Follow: " + ft8Message.getCallsignFrom());
@@ -446,16 +446,16 @@ public class CallingListFragment extends Fragment {
             case 3:
                 Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
                 CallingListActions.callFrom(mainViewModel, ft8Message);
-				navigateToMyCallFragment();//跳转到发射界面
+				navigateToMyCallFragment();//go to the transmit screen
                 break;
 
-            case 4://回复
+            case 4://reply
                 Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
-				//if(GeneralVariables.autoAddFollow){ //要求自動儲存
-				//} BV6LC調整作法
+				//if(GeneralVariables.autoAddFollow){ //auto-save requested
+				//} BV6LC changed approach
                 CallingListActions.reply(mainViewModel, ft8Message);
-                GeneralVariables.resetLaunchSupervision();//复位自动监管
-                navigateToMyCallFragment();//跳转到发射界面
+                GeneralVariables.resetLaunchSupervision();//reset launch supervision
+                navigateToMyCallFragment();//go to the transmit screen
                 break;
             default:
                 CallingListActions.onLookupItemSelected(this, mainViewModel, item.getItemId(), ft8Message);
@@ -476,7 +476,7 @@ public class CallingListFragment extends Fragment {
         super.onDestroyView();
 		
 		
-		// 1. 解除 RecyclerView 的 Adapter 綁定，避免 Context 泄漏
+		// 1. Detach the RecyclerView adapter to avoid leaking the Context
 		if (callListRecyclerView != null) {
 			callListRecyclerView.setAdapter(null);
 		}
@@ -488,7 +488,7 @@ public class CallingListFragment extends Fragment {
 			itemTouchHelper = null;
 		}		
 		
-		// 清除 全部 LiveData Observer —— 
+		// Remove all LiveData observers
 		mainViewModel.mutable_Decoded_Counter.removeObservers(getViewLifecycleOwner());
 		mainViewModel.mutableFt8MessageList.removeObservers(getViewLifecycleOwner());
 		mainViewModel.timerSec.removeObservers(getViewLifecycleOwner());
@@ -507,13 +507,13 @@ public class CallingListFragment extends Fragment {
 		GeneralVariables.mutableMyMaidenheadGrid.removeObservers(getViewLifecycleOwner());
 
 
-		// 3. 其它：ContextMenu、listener、binding 置空  
+		// 3. Other: null out ContextMenu, listener, binding
 		requireActivity().unregisterForContextMenu(callListRecyclerView);
 		callListRecyclerView = null;
 		previousMessageList.clear();
 		binding.callingListToolsBar.timerImageButton.clearAnimation();
 
-		// 釋放 CallingListAdapter
+		// Release CallingListAdapter
 		if (callingListAdapter != null) {
 			callingListAdapter.release();
 			callingListAdapter = null;
@@ -529,13 +529,13 @@ public class CallingListFragment extends Fragment {
 		}
 		spectrumStarted = false;
 
-		// 5. 最後釋放 binding
+		// 5. Release binding last
 		
 		
 		binding = null;
     }
 	
-	//  迴圈走訪所有子 View，關閉單一 View 的 saveEnabled
+	//  Walk all child views and disable saveEnabled on each
 	private void disableSaveStateRecursive(ViewGroup vg) {
 		for (int i = 0; i < vg.getChildCount(); i++) {
 			View v = vg.getChildAt(i);
@@ -551,7 +551,7 @@ public class CallingListFragment extends Fragment {
 
 		if (!isAdded() || binding == null || binding.spectrumView == null) return;
 
-		// ② 等「Guideline 造成的 layout 完成」
+		// (2) Wait until the Guideline-driven layout is done
 		binding.spectrumView.post(() -> {
 
 			if (binding == null || spectrumStarted) return;
@@ -560,14 +560,14 @@ public class CallingListFragment extends Fragment {
 			int h = binding.spectrumView.getHeight();
 
 			if (w <= 0 || h <= 0) {
-				// ✅ layout 還沒好 → 延遲重試
+				// layout not ready -> retry later
 				Log.w(TAG, "spectrum view size=0, retry in 100ms");
 				binding.spectrumView.postDelayed(() -> startSpectrumIfReady(), 100);
 				return;
 			}
 
 			Log.d(TAG, "start spectrum safely w=" + w + " h=" + h);
-			spectrumStarted = true; // ✅ 關鍵
+			spectrumStarted = true; // important
 			binding.spectrumView.run(
 				mainViewModel,
 				this,

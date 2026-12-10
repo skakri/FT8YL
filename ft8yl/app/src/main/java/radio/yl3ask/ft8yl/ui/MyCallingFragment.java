@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 呼叫界面。
+ * Calling screen.
  * @author BGY70Z
  * @date 2023-03-20
  * @date 2025-09-02 Remove Native BV6LC
@@ -50,8 +50,8 @@ import radio.yl3ask.ft8yl.database.ControlMode;
 import java.util.ArrayList;
 
 import android.widget.EditText;
-import androidx.appcompat.app.AlertDialog;   // 建議用這個
-//import android.text.InputType;  // 如果有用到 setInputType 記得加這個
+import androidx.appcompat.app.AlertDialog;   // recommended
+//import android.text.InputType;  // needed if setInputType is used
 
 import radio.yl3ask.ft8yl.LogExt;
 
@@ -66,18 +66,18 @@ public class MyCallingFragment extends Fragment {
 
     private FunctionOrderSpinnerAdapter functionOrderSpinnerAdapter;
 
-	private boolean isSpinnerTouched = false; // 旗標：用於追蹤是否點擊了 Spinner
-	private int lastSelectedPosition = -1;    // 記錄上次選中的選項
-	//private boolean isSystemTriggered = false; // 用於標記是否為系統操作觸發
-	private boolean isUserClick = false; // 標記是否為使用者操作
+	private boolean isSpinnerTouched = false; // flag: tracks whether the Spinner was tapped
+	private int lastSelectedPosition = -1;    // last selected position
+	//private boolean isSystemTriggered = false; // marks system-triggered changes
+	private boolean isUserClick = false; // marks user-initiated actions
 
     //}
 
 
     /**
-     * 马上对发起者呼叫
+     * Call the sender immediately
      *
-     * @param message 消息
+     * @param message message
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     private void doCallNow(Ft8Message message) {
@@ -87,12 +87,12 @@ public class MyCallingFragment extends Fragment {
             mainViewModel.ft8TransmitSignal.setActivated(true);
             synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
         }
-        //呼叫发启者
+        //Call the sender
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
                 , 1, message.extraInfo);
         mainViewModel.ft8TransmitSignal.transmitNow();
 
-        GeneralVariables.resetLaunchSupervision();//复位自动监管
+        GeneralVariables.resetLaunchSupervision();//reset launch supervision
 		GeneralVariables.noReplyCount=0;
     }
 
@@ -101,16 +101,16 @@ public class MyCallingFragment extends Fragment {
 									@NonNull View v,
 									android.view.ContextMenu.ContextMenuInfo menuInfo) {
 		super.onCreateContextMenu(menu, v, menuInfo);
-		// 這裡不需要新增項目，因為 Adapter 已經透過 menuListener 建立好了
+		// Nothing to add here; the Adapter already builds the items via menuListener
 		Log.d(TAG, "📋 onCreateContextMenu called"); 
 	}
 
 
     /**
-     * 菜单选项 (長按呼號下拉選單)
+     * Menu selection (long-press callsign menu)
      *
-     * @param item 菜单
-     * @return 是否选择
+     * @param item menu item
+     * @return whether handled
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     @Override
@@ -121,9 +121,9 @@ public class MyCallingFragment extends Fragment {
         if (ft8Message == null) return super.onContextItemSelected(item);
         
 		
-        GeneralVariables.resetLaunchSupervision();//复位自动监管
+        GeneralVariables.resetLaunchSupervision();//reset launch supervision
         switch (item.getItemId()) {
-            case 1://时序与发送者相反！！！
+            case 1://time slot opposite to the sender!
                 Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
@@ -136,7 +136,7 @@ public class MyCallingFragment extends Fragment {
                 CallingListActions.callFrom(mainViewModel, ft8Message);
                 break;
 
-            case 4://回复
+            case 4://reply
                 Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
                 CallingListActions.reply(mainViewModel, ft8Message);
                 break;
@@ -164,18 +164,18 @@ public class MyCallingFragment extends Fragment {
         binding = FragmentMyCallingBinding.inflate(inflater, container, false);
 
 		
-        //当横屏时显示频谱图
+        //Show the spectrum in landscape
         if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
             binding.messageSpectrumView.run(mainViewModel, this);
         }
 
 
-        //发射消息的列表
+        //Transmit message list
         functionOrderSpinnerAdapter = new FunctionOrderSpinnerAdapter(requireContext(), mainViewModel);
         binding.callingTransmitControls.functionOrderSpinner.setAdapter(functionOrderSpinnerAdapter);
         functionOrderSpinnerAdapter.notifyDataSetChanged();
 
-        //关注的消息列表
+        //Followed message list
         transmitRecycleView = binding.transmitRecycleView;
         transmitCallListAdapter = new CallingListAdapter(this.getContext(), mainViewModel
                 , GeneralVariables.transmitMessages, CallingListAdapter.ShowMode.MY_CALLING);
@@ -187,12 +187,12 @@ public class MyCallingFragment extends Fragment {
         transmitCallListAdapter.refresh();
 
 
-        //设置消息列表滑动，用于快速呼叫
+        //Message list swipe, for quick calling
         initRecyclerViewAction();
-        //菜单
+        //Menu
 		registerForContextMenu(transmitRecycleView);
 
-        //显示UTC时间
+        //Show UTC time
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
@@ -225,16 +225,16 @@ public class MyCallingFragment extends Fragment {
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), transmittingObserver);
         mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(getViewLifecycleOwner(), transmittingObserver);
 
-        //暂停按钮
+        //Pause button
         binding.callingTransmitControls.pauseTransmittingImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 mainViewModel.ft8TransmitSignal.setTransmitting(false);
-                GeneralVariables.resetLaunchSupervision();//复位自动监管
+                GeneralVariables.resetLaunchSupervision();//reset launch supervision
             }
         });
 
-        //监视命令程序
+        //Watch the command sequence
         mainViewModel.ft8TransmitSignal.mutableFunctions.observe(getViewLifecycleOwner()
                 , new Observer<ArrayList<FunctionOfTransmit>>() {
                     @Override
@@ -243,12 +243,12 @@ public class MyCallingFragment extends Fragment {
                     }
                 });
 
-        //观察指令序号的变化
+        //Observe command index changes
         mainViewModel.ft8TransmitSignal.mutableFunctionOrder.observe(getViewLifecycleOwner(), new Observer<Integer>() {
             @Override
             public void onChanged(Integer integer) {
 				
-				//isSystemTriggered = true; // 系統即將改變 Spinner 項目
+				//isSystemTriggered = true; // system is about to change the Spinner item
                 if (mainViewModel.ft8TransmitSignal == null
 					|| mainViewModel.ft8TransmitSignal.functionList == null
 					||mainViewModel.ft8TransmitSignal.functionList.size() < 6) {
@@ -256,12 +256,12 @@ public class MyCallingFragment extends Fragment {
                 } else {
                     binding.callingTransmitControls.functionOrderSpinner.setSelection(integer - 1);
                 }
-				//isSystemTriggered = false; // 完成設置後，重置為 false
+				//isSystemTriggered = false; // reset to false once set
 
             }
         });
 
-        //设置当指令序号被設定的事件
+        //Handle the command index being set
         binding.callingTransmitControls.functionOrderSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView, View view, int position, long l) {
@@ -274,24 +274,24 @@ public class MyCallingFragment extends Fragment {
 				
 				
                 if (mainViewModel.ft8TransmitSignal.functionList.size() > 1 && mainViewModel.ft8TransmitSignal.functionList.size()>=(position +1)) {
-                    if (isUserClick ) { // 只有在使用者觸碰後才執行以下邏輯
-						//isSpinnerTouched = false; // 重置觸碰狀態
+                    if (isUserClick ) { // only after a user touch
+						//isSpinnerTouched = false; // reset touch state
 						mainViewModel.ft8TransmitSignal.setCurrentFunctionOrder(position  +1);
-						GeneralVariables.forceOnce = true; // 設定 forceOnce 為 true
-						GeneralVariables.noReplyCount = 0; // 重設無回應計數
-						//GeneralVariables.noReplyCount=0; // 重設無回應，避免選了新目標只發射一次
+						GeneralVariables.forceOnce = true; // set forceOnce
+						GeneralVariables.noReplyCount = 0; // reset no-reply count
+						//GeneralVariables.noReplyCount=0; // reset no-reply so a new target is not sent only once
 					}
 					else
 					{
 					}
-					// 更新 lastSelectedPosition 並重置 isSpinnerTouched
+					// Update lastSelectedPosition and reset isSpinnerTouched
 					lastSelectedPosition = position;
 					
-					//	GeneralVariables.forceOnce=true; // 因為設定了，所以不理會下一次收到的內容
+					//	GeneralVariables.forceOnce=true; // just set, so ignore the next received message
 					//}
                 }
-				isUserClick = false; // 重置狀態
-				//	GeneralVariables.resetLaunchSupervision();//复位自动监管
+				isUserClick = false; // reset state
+				//	GeneralVariables.resetLaunchSupervision();//reset launch supervision
 				//}
             }
 
@@ -305,41 +305,41 @@ public class MyCallingFragment extends Fragment {
 		binding.callingTransmitControls.functionOrderSpinner.setOnTouchListener(new View.OnTouchListener() {
 		@Override
 		public boolean onTouch(View v, MotionEvent event) {
-				if (event.getAction() == MotionEvent.ACTION_DOWN) { // 確保是點擊事件
-					//Log.d("Spinner", "Spinner 被點擊了！");
-					//isSpinnerTouched = true; // 標記使用者已觸碰 Spinner
+				if (event.getAction() == MotionEvent.ACTION_DOWN) { // make sure it is a tap
+					//Log.d("Spinner", "Spinner tapped!");
+					//isSpinnerTouched = true; // mark that the user touched the Spinner
 					isUserClick = true;
-					//GeneralVariables.forceOnce=true; // 因為設定了，所以不理會下一次收到的內容
-					//GeneralVariables.noReplyCount=0; // 重設無回應，避免選了新目標只發射一次
+					//GeneralVariables.forceOnce=true; // just set, so ignore the next received message
+					//GeneralVariables.noReplyCount=0; // reset no-reply so a new target is not sent only once
 				}
-			return false; // 返回 false 以繼續處理預設行為（例如顯示選單）
+			return false; // return false to keep default handling (e.g. show the dropdown)
 			}
 		});
 
 
-        //显示当前目标呼号
+        //Show the current target callsign
         mainViewModel.ft8TransmitSignal.mutableToCallsign.observe(getViewLifecycleOwner(), new Observer<TransmitCallsign>() {
             @Override
             public void onChanged(TransmitCallsign transmitCallsign) {
-				String toModifier=""; //修飾符(SOTA)
+				String toModifier=""; //modifier (SOTA)
 				
-			// 先檢查 GeneralVariables.toModifier 是否為 null
+			// Check GeneralVariables.toModifier for null first
 			if (GeneralVariables.toModifier != null) {
-				// 再檢查 transmitCallsign 是否為 null
+				// then transmitCallsign
 				if (transmitCallsign != null) {
-					// 最後檢查 callsign 是否等於 "CQ"
+					// finally whether callsign is "CQ"
 					if ("CQ".equals(transmitCallsign.callsign)) {
 						toModifier = GeneralVariables.toModifier;
 					}
 				}
 			}
 
-			// 確保 transmitCallsign 和 callsign 不為 null
+			// Make sure transmitCallsign and callsign are not null
 			String callsign = (transmitCallsign != null && transmitCallsign.callsign != null) 
 					? transmitCallsign.callsign 
 					: "";
 
-			// 設定文字
+			// Set text
 			String callsignText = toModifier.isEmpty() 
 					? String.format(
 						GeneralVariables.getStringFromResource(R.string.target_callsign), 
@@ -348,14 +348,14 @@ public class MyCallingFragment extends Fragment {
 						GeneralVariables.getStringFromResource(R.string.target_callsign), 
 						callsign + " " + toModifier);
 
-			// 更新到 UI
+			// Update the UI
 			binding.mycallToolsBar.toCallsignTextView.setText(callsignText);
 
 			GeneralVariables.targetCallsign=callsign;
             }
         });
 
-        //显示当前发射的时序
+        //Show the current transmit time slot
         mainViewModel.ft8TransmitSignal.mutableSequential.observe(getViewLifecycleOwner(), new Observer<Integer>() {
             @SuppressLint("DefaultLocale")
             @Override
@@ -376,17 +376,17 @@ public class MyCallingFragment extends Fragment {
                     getString(R.string.calling_swr_reading, swr));
         });
 
-        //開始發射按鈕
+        //Start transmit button
         binding.mycallToolsBar.setTransmitImageButton.setOnClickListener(new View.OnClickListener() {
             //@RequiresApi(api = Build.VERSION_CODES.N)
             @Override
             public void onClick(View view) {
-                //如果
+                //If
 				
 				
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
 					LogExt.d(TAG, "Click and isActivated");
-					// 如果選擇藍芽裝置，先嘗試連線
+					// If a Bluetooth device is selected, try connecting first
 					if( (GeneralVariables.controlMode == ControlMode.CAT) &&
 					    (GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) &&
 						(!GeneralVariables.btListen) ){
@@ -396,20 +396,20 @@ public class MyCallingFragment extends Fragment {
 					if( mainViewModel.ft8TransmitSignal.isCallingCQ() )
 					{
 						LogExt.d(TAG, "Click and isCallingCQ");
-						//mainViewModel.ft8TransmitSignal.restTransmitting(); //繼續呼叫CQ
-						mainViewModel.ft8TransmitSignal.restTransmittingAndChangeSeq(); //繼續呼叫CQ 
+						//mainViewModel.ft8TransmitSignal.restTransmitting(); //keep calling CQ
+						mainViewModel.ft8TransmitSignal.restTransmittingAndChangeSeq(); //keep calling CQ
 					}
 					else
 					{
 						LogExt.d(TAG, "Click and callToCallSign");
-						mainViewModel.ft8TransmitSignal.callToCallSign( GeneralVariables.targetCallsign ,0,false,GeneralVariables.targetCallsignsnr,GeneralVariables.getBaseFrequency() ); //繼續呼叫剛剛對象
+						mainViewModel.ft8TransmitSignal.callToCallSign( GeneralVariables.targetCallsign ,0,false,GeneralVariables.targetCallsignsnr,GeneralVariables.getBaseFrequency() ); //keep calling the previous target
 					}
 					GeneralVariables.setSwl(0.0f);
                 }
                 mainViewModel.ft8TransmitSignal.setActivated(!mainViewModel.ft8TransmitSignal.isActivated());
-                GeneralVariables.resetLaunchSupervision();//复位自动监管
+                GeneralVariables.resetLaunchSupervision();//reset launch supervision
 				GeneralVariables.noReplyCount=0; 
-				mainViewModel.ft8TransmitSignal.mutableSequential.postValue(mainViewModel.ft8TransmitSignal.sequential);//通知发射时序改变
+				mainViewModel.ft8TransmitSignal.mutableSequential.postValue(mainViewModel.ft8TransmitSignal.sequential);//notify transmit time slot change
             }
         });
 
@@ -425,13 +425,13 @@ public class MyCallingFragment extends Fragment {
             public void onChanged(Integer count) {
                 binding.decoderCounterTextView.setText(String.format(
                         GeneralVariables.getStringFromResource(R.string.message_count)
-						, GeneralVariables.qsoCnt // 增加QSO計次
+						, GeneralVariables.qsoCnt // QSO count
                         , GeneralVariables.transmitMessages.size()));
                 transmitCallListAdapter.refresh();
                 //    transmitCallListAdapter.notifyItemInserted(
                 //}
 
-                //当列表下部稍微多出一些，自动上移
+                //Auto-scroll up when the list overflows slightly at the bottom
                 if (transmitRecycleView.computeVerticalScrollRange()
                         - transmitRecycleView.computeVerticalScrollExtent()
                         - transmitRecycleView.computeVerticalScrollOffset() < 300) {
@@ -440,48 +440,48 @@ public class MyCallingFragment extends Fragment {
             }
         });
 
-        //清除传输消息列表
+        //Clear the transmit message list
         binding.mycallToolsBar.clearMycallListImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 mainViewModel.clearTransmittingMessage();
 				//transmitCallListAdapter.setData(new ArrayList<>());  // 2025/8/3 BV6LC
-				transmitCallListAdapter.setData(GeneralVariables.transmitMessages); // ⬅️ 同步給 adapter
+				transmitCallListAdapter.setData(GeneralVariables.transmitMessages); // sync to the adapter
             }
         });
 		
 		
-		// 編輯呼叫對手
+		// Edit the target callsign
         binding.mycallToolsBar.editToCallsignButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 
-			// 建立一個 EditText
+			// Create an EditText
 			final EditText input = new EditText(getContext());
 			input.setInputType(InputType.TYPE_CLASS_TEXT);
-			//input.setText(GeneralVariables.targetCallsign); // 預設顯示目前的呼號
-			input.setText(""); // 預設顯示目前的呼號
+			//input.setText(GeneralVariables.targetCallsign); // default to the current callsign
+			input.setText(""); // start empty
 			
 			
-			// 彈出輸入框
+			// Show the input dialog
 			new AlertDialog.Builder(getContext())
-            .setTitle(R.string.html_target_callsign) ///"輸入呼號" //html_target_callsign  ok_confirmed 
+            .setTitle(R.string.html_target_callsign) ///"Enter callsign" //html_target_callsign  ok_confirmed
             .setView(input)
             .setPositiveButton(R.string.ok_confirmed, (dialog, which) -> {
                 String newCallsign = input.getText().toString().trim();
                 if (!newCallsign.isEmpty()) {
 					
-					// 關閉發射
+					// Stop transmitting
 					mainViewModel.ft8TransmitSignal.setActivated(false);
 					
                     binding.mycallToolsBar.toCallsignTextView.setText(newCallsign.toUpperCase() );
 					mainViewModel.ft8TransmitSignal.callToCallSign(newCallsign.toUpperCase(),0,false,-31,GeneralVariables.getBaseFrequency() ); // Next Seq
 					GeneralVariables.forceOnce=true;
 					mainViewModel.ft8TransmitSignal.transmitNow();
-                    // TODO: 這裡也可以更新到 ViewModel 或傳給後端
-					// ✅ 若目前還未啟動發射，就主動觸發發射按鈕
+                    // TODO: could also update the ViewModel or send to a backend
+					// If not transmitting yet, trigger the transmit button
 					if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-						binding.mycallToolsBar.setTransmitImageButton.performClick();  // 模擬按下「發射」按鈕
+						binding.mycallToolsBar.setTransmitImageButton.performClick();  // simulate pressing Transmit
 					}
 					
 					
@@ -514,11 +514,11 @@ public class MyCallingFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 mainViewModel.ft8TransmitSignal.resetToCQ();
-                GeneralVariables.resetLaunchSupervision();//复位自动监管
-				GeneralVariables.forceOnce=true; // 按了CQ，暫不理會回應
+                GeneralVariables.resetLaunchSupervision();//reset launch supervision
+				GeneralVariables.forceOnce=true; // CQ pressed: ignore replies for now
             }
         });
-        //自由文本输入框的限定操作
+        //Free text input restrictions
         binding.callingTransmitControls.transFreeTextEdit.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -538,7 +538,7 @@ public class MyCallingFragment extends Fragment {
 				for (int i = 0; i < editable.length(); i++) {
 					char c = editable.charAt(i);
 					
-					// 將小寫字母轉換為大寫
+					// Convert lowercase to uppercase
 					if (Character.isLowerCase(c)) {
 						c = Character.toUpperCase(c);
 					}
@@ -550,15 +550,15 @@ public class MyCallingFragment extends Fragment {
 				
 				
 				binding.callingTransmitControls.transFreeTextEdit.removeTextChangedListener(this);
-				// 如果輸入內容與過濾後的內容不一致，更新文字
+				// If the input differs from the filtered text, update it
 				if (!editable.toString().equals(filtered.toString())) {
-					// 停止 TextWatcher，避免重複觸發
+					// Pause the TextWatcher to avoid re-triggering
 					
-					// 更新文字，保持光標位置
+					// Update text, keeping the cursor position
 					binding.callingTransmitControls.transFreeTextEdit.setText(filtered.toString());
-					binding.callingTransmitControls.transFreeTextEdit.setSelection(filtered.length()); // 光標移動到最後
+					binding.callingTransmitControls.transFreeTextEdit.setSelection(filtered.length()); // move cursor to the end
 
-					// 恢復 TextWatcher
+					// Restore the TextWatcher
 					mainViewModel.ft8TransmitSignal.setFreeText(binding.callingTransmitControls.transFreeTextEdit.getText().toString());
 				}
 				binding.callingTransmitControls.transFreeTextEdit.addTextChangedListener(this);
@@ -567,7 +567,7 @@ public class MyCallingFragment extends Fragment {
             }
         });
 		
-		//binding.callingTransmitControls.transFreeTextEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT); // 設置為文本輸入
+		//binding.callingTransmitControls.transFreeTextEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT); // text input
 		binding.callingTransmitControls.transFreeTextEdit.setInputType(InputType.TYPE_CLASS_TEXT);
 														
 														 
@@ -585,7 +585,7 @@ public class MyCallingFragment extends Fragment {
             }
         });
 
-        binding.mycallToolsBar.getRoot().setOnClickListener(new View.OnClickListener() { //上方工具列
+        binding.mycallToolsBar.getRoot().setOnClickListener(new View.OnClickListener() { //top toolbar
             @Override
             public void onClick(View view) {
                 GeneralVariables.simpleCallItemMode=!GeneralVariables.simpleCallItemMode;
@@ -603,9 +603,9 @@ public class MyCallingFragment extends Fragment {
 
         showFreeTextEdit();
 		
-		// ✅ 加在這裡觸發一次（即使數值沒變）顯示次數
+		// Trigger once here (even if unchanged) to show the count
 		mainViewModel.mutableTransmitMessagesCount.setValue(0);
-		// 畫一下畫面
+		// Redraw
 		binding.mycallToolsBar.transmittingSequentialTextView.setText(
                         (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) ) ;
 
@@ -616,7 +616,7 @@ public class MyCallingFragment extends Fragment {
 	public void onConfigurationChanged(@NonNull Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);
 
-		// 確保 binding 和 transFreeTextEdit 正確初始化後，重新設置輸入限制
+		// Re-apply input limits once binding and transFreeTextEdit are initialized
 		
 		if (binding != null && binding.callingTransmitControls.transFreeTextEdit != null) {
 			binding.callingTransmitControls.transFreeTextEdit.setKeyListener(
@@ -650,7 +650,7 @@ public class MyCallingFragment extends Fragment {
     }
 
     /**
-     * 设置列表滑动动 向左滑動
+     * Set list swipe actions (swipe left)
      */
     private void initRecyclerViewAction() {
         new ItemTouchHelper(new CallingListActions.SwipeCallback(this, transmitCallListAdapter) {
@@ -658,10 +658,10 @@ public class MyCallingFragment extends Fragment {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                if (direction == ItemTouchHelper.START) { //向左滑呼叫 Slide Left to Call
+                if (direction == ItemTouchHelper.START) { //Slide Left to Call
                     Ft8Message message = transmitCallListAdapter.getMessageByViewHolder(viewHolder);
                     if (message != null) {
-                        //呼叫的目标不能是自己
+                        //Cannot call ourselves
                         if (!message.getCallsignFrom().equals("<...>")
                                 //&& !message.getCallsignFrom().equals(GeneralVariables.myCallsign)
                                 && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
@@ -688,11 +688,11 @@ public class MyCallingFragment extends Fragment {
 	public void onDestroyView() {
 		super.onDestroyView();
 
-		// 停止 Recorder 與 Timer
+		// Stop Recorder and Timer
 		//}
 		//}
 
-		// 解除 Adapter 與 RecyclerView 綁定
+		// Unbind the Adapter from the RecyclerView
 		if (transmitRecycleView != null) {
 			transmitRecycleView.setAdapter(null);
 		}
@@ -701,7 +701,7 @@ public class MyCallingFragment extends Fragment {
 		functionOrderSpinnerAdapter = null;
 		transmitRecycleView = null;
 
-		binding = null; // 已經有做，這個是對的
+		binding = null; // already done; this is correct
 	}
 		
 	
