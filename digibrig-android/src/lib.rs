@@ -349,7 +349,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_armCatPtt
     jni_call(env, |env| -> Result<jlong> {
         let client = client(id)?;
         let off = env.convert_byte_array(off)?;
-        if off.is_empty() || off.len() > 256 {
+        if off.is_empty() || off.len() > transport::MAX_COMMAND_BYTES {
             bail!("invalid CAT PTT release command length");
         }
         let generation = arm_cat_ptt(&client, off)?;
@@ -372,7 +372,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendCatPt
     jni_call(env, |env| -> Result<()> {
         let client = client(id)?;
         let bytes = env.convert_byte_array(bytes)?;
-        if bytes.is_empty() || bytes.len() > 256 {
+        if bytes.is_empty() || bytes.len() > transport::MAX_COMMAND_BYTES {
             bail!("invalid CAT PTT command length");
         }
         let mut state = lock(&client.control_send, "control sender")?;

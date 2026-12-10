@@ -6,7 +6,6 @@ use std::f64::consts::PI;
 const TAPS: usize = 127;
 const RATIO: usize = 4;
 const CUTOFF_HZ: f64 = 4_800.0;
-const INPUT_HZ: f64 = 48_000.0;
 
 pub struct Decimator {
     coefficients: [f32; TAPS],
@@ -19,7 +18,7 @@ impl Default for Decimator {
     fn default() -> Self {
         let mut coefficients = [0.0; TAPS];
         let center = (TAPS - 1) as f64 / 2.0;
-        let cutoff = CUTOFF_HZ / INPUT_HZ;
+        let cutoff = CUTOFF_HZ / f64::from(digirig_bridge::SAMPLE_RATE);
         for (i, coefficient) in coefficients.iter_mut().enumerate() {
             let offset = i as f64 - center;
             let ideal = if offset == 0.0 {

@@ -11,6 +11,10 @@ use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::time;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+// Mirror the router's private limits in digibrig-bridge's cat_ptt.rs.
+pub const MAX_COMMAND_BYTES: usize = 256;
+pub const MAX_TEARDOWN_COMMANDS: usize = 8;
+pub const MAX_TEARDOWN_BYTES: usize = 2048;
 
 /// Owns the endpoint as well as the connection: dropping the endpoint closes QUIC.
 pub struct Session {
@@ -141,9 +145,11 @@ impl ControlSender {
             bail!("router does not support teardown watchdog");
         }
         if steps.is_empty()
-            || steps.len() > 8
-            || steps.iter().any(|step| step.is_empty() || step.len() > 256)
-            || steps.iter().map(Vec::len).sum::<usize>() > 2048
+            || steps.len() > MAX_TEARDOWN_COMMANDS
+            || steps
+                .iter()
+                .any(|step| step.is_empty() || step.len() > MAX_COMMAND_BYTES)
+            || steps.iter().map(Vec::len).sum::<usize>() > MAX_TEARDOWN_BYTES
         {
             bail!("invalid teardown instructions");
         }
