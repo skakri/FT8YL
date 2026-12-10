@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.connector;
 
 /**
- * 连接器的回调
+ * Connector callbacks
  * @author BGY70Z
  * @date 2023-03-20
  */

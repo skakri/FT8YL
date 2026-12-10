@@ -15,12 +15,12 @@ public class BaseRigConnector {
     public void writeCat(byte[] data) throws IOException {
         throw new IOException("This connection does not support a reliable CAT byte stream");
     }
-    private volatile boolean connected;//是否处于连接状态
-    private volatile OnConnectReceiveData onConnectReceiveData;//当接收到数据后的动作
+    private volatile boolean connected;//Whether connected
+    private volatile OnConnectReceiveData onConnectReceiveData;//Action when data is received
     private OnConnectReceiveData exclusiveCatReceiver;
     private volatile CatTransportLost exclusiveCatLoss;
     public interface CatTransportLost { void onLost(IOException error); }
-    private int controlMode;//控制模式
+    private int controlMode;//Control mode
     private OnRigStateChanged onRigStateChanged;
     private final OnConnectorStateChanged onConnectorStateChanged=new OnConnectorStateChanged() {
         @Override
@@ -56,36 +56,36 @@ public class BaseRigConnector {
     }
 
     /**
-     * 发送数据
-     * @param data 数据
+     * Send data
+     * @param data data
      */
     //public synchronized void sendData(byte[] data){};
 	public synchronized void sendData(byte[] data){
-		// 1️⃣ 先印到 SSE（標示為 TX）
+		// 1️⃣ First log to SSE (marked as TX)
 		radio.yl3ask.ft8yl.rigs.BaseRig.SendtoSSE("➡️ TX [" 
 			+ radio.yl3ask.ft8yl.rigs.BaseRig.bytesToHex(data) + "]"+data);
 
-		// 2️⃣ 再呼叫真正送出的方法（由子類別實作）
+		// 2️⃣ Then call the actual send method (implemented by subclasses)
 		onSendData(data);
 	}
 	
-	// 這是子類別的實際送出方法（USB、Bluetooth、Network）
+	// Actual send method for subclasses (USB, Bluetooth, Network)
 	protected void onSendData(byte[] data){
-		// 由 CableConnector / BluetoothConnector / NetworkConnector 覆寫
+		// Overridden by CableConnector / BluetoothConnector / NetworkConnector
 	}
 	
 	
 	
 
     /**
-     * 设置PTT状态，ON OFF,如果是RTS和DTR，这个是在有线方式才有的，在CableConnector中会重载此方法
-     * @param on 是否ON
+     * Set PTT state ON/OFF. RTS and DTR exist only for wired connections; CableConnector overrides this
+     * @param on whether ON
      */
     public void setPttOn(boolean on){};
 
     /**
-     * 使用发送数据的方式设置PTT状态
-     * @param command 指令数据
+     * Set PTT state by sending data
+     * @param command command data
      */
     public void setPttOn(byte[] command){};
 
@@ -126,14 +126,14 @@ public class BaseRigConnector {
 
 
     public void sendWaveData(float[] data){
-        //留给网络方式发送音频流
+        //Reserved for network connectors to send the audio stream
     }
     public void sendFt8A91(byte[] a91,float baseFreq){
-        //用于给x6100的ft8cns模式
+        //Used for the X6100 ft8cns mode
     }
 
     public void setRFVolume(int volume){
-        //用于给x6100的ft8cns模式
+        //Used for the X6100 ft8cns mode
     }
 
     public OnConnectReceiveData getOnConnectReceiveData() {
@@ -160,10 +160,10 @@ public class BaseRigConnector {
     }
 
     /**
-     * 从流数据中读取小端模式的Short
+     * Read a little-endian Short from stream data
      *
-     * @param data  流数据
-     * @param start 起始点
+     * @param data  stream data
+     * @param start start offset
      * @return Int16
      */
     public static short readShortBigEndianData(byte[] data, int start) {

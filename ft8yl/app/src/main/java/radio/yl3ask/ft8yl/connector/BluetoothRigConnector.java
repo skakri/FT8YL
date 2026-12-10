@@ -137,7 +137,7 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
         try {
 			if(connector.connected==Connected.False){
 				ToastMessage.show(String.format(
-						GeneralVariables.getStringFromResource(R.string.connect_bluetooth_spp) //正在連接藍牙通訊埠
+						GeneralVariables.getStringFromResource(R.string.connect_bluetooth_spp) //Connecting to Bluetooth serial port
 						,deviceAddress));
 			}
             BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
@@ -186,7 +186,7 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
 
     @Override
     public void setPttOn(byte[] command) {
-        sendData(command);//以CAT指令发送PTT
+        sendData(command);//Send PTT as a CAT command
     }
 
     @Override

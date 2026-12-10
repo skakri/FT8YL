@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.connector;
 /**
- * 用于USB串口操作的类。USB串口驱动在serialport目录中，主要是CDC、CH34x、CP21xx、FTDI等。
+ * USB serial port handling. USB serial drivers live in the serialport package, mainly CDC, CH34x, CP21xx, FTDI, etc.
  *
  * @author BGY70Z
  * @date 2023-03-20
@@ -45,9 +45,9 @@ public class CableSerialPort {
     private BroadcastReceiver broadcastReceiver;
     private final Context context;
 
-    private int vendorId = 0x0c26;//设备号
-    private int portNum = 0;//端口号
-    private int baudRate = 19200;//波特率
+    private int vendorId = 0x0c26;//Device ID
+    private int portNum = 0;//Port number
+    private int baudRate = 19200;//Baud rate
 
     private UsbSerialPort usbSerialPort;
     private SerialInputOutputManager usbIoManager;
@@ -58,7 +58,7 @@ public class CableSerialPort {
     private UsbSerialDriver driver;
 
 
-    private volatile boolean connected = false;//是否处于连接状态
+    private volatile boolean connected = false;//Whether connected
 
     public CableSerialPort(Context mContext, SerialPort serialPort, int baud, OnConnectorStateChanged connectorStateChanged) {
         vendorId = serialPort.vendorId;
@@ -88,15 +88,15 @@ public class CableSerialPort {
     }
 
     private boolean prepare() {
-		disconnect();  // 每次 prepare 都先完全清理掉舊的連線
+		disconnect();  // Fully clean up the old connection on every prepare
 		Log.d(TAG, "prepare: finished disconnect, start prepare new connection");
 		
         UsbDevice device = null;
         usbManager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
 
-        //此处把connection设成Null,这样在后面来通过是否null判断是否有权限。
+        //Set connection to null here, so later a null check tells whether we have permission.
         usbConnection = null;
-        //此处是不是做个权限判断？
+        //Should a permission check be done here?
         if (usbManager == null) {
             return false;
         }
@@ -113,7 +113,7 @@ public class CableSerialPort {
         }
         driver = UsbSerialProber.getDefaultProber().probeDevice(device);
         if (driver == null) {
-            //试着把未知的设备加入到cdc驱动上
+            //Try attaching unknown devices to the CDC driver
             driver = new CdcAcmSerialDriver(device);
         }
         if (driver.getPorts().size() < portNum) {
@@ -155,7 +155,7 @@ public class CableSerialPort {
 
             PendingIntent usbPermissionIntent;
 
-            //在android12 开始，增加了PendingIntent.FLAG_MUTABLE保护机制，所以要做版本判断
+            //Android 12 added the PendingIntent.FLAG_MUTABLE protection, so check the version
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 usbPermissionIntent = PendingIntent.getBroadcast(context, 0
                         , new Intent(INTENT_ACTION_GRANT_USB), PendingIntent.FLAG_MUTABLE);
@@ -185,7 +185,7 @@ public class CableSerialPort {
         }
         try {
             usbSerialPort.open(usbConnection);
-            //波特率、停止位
+            //Baud rate, stop bits
             //usbSerialPort.setParameters(baudRate, 8, 1, UsbSerialPort.PARITY_NONE);
             Log.d(TAG,String.format("serial:baud rate:%d,data bits:%d,stop bits:%d,parity bit:%d"
                     ,baudRate,GeneralVariables.serialDataBits
@@ -300,9 +300,9 @@ public class CableSerialPort {
     }
 
     /**
-     * 打开和关闭RTS
+     * Set RTS on/off
      *
-     * @param rts_on true：打开，false：关闭
+     * @param rts_on true: on, false: off
      */
     /** Set RTS/DTR with error reporting for an owned hardware PTT line. */
     public void writePttLine(int controlMode, boolean asserted) throws IOException {
@@ -380,10 +380,10 @@ public class CableSerialPort {
     }
 
     /**
-     * 获取本机可用的串口设备串列表
+     * Get the list of serial devices available on this device
      *
      * @param context context
-     * @return 串口设备列表
+     * @return serial device list
      */
     public static ArrayList<SerialPort> listSerialPorts(Context context) {
         ArrayList<SerialPort> serialPorts = new ArrayList<>();
@@ -393,7 +393,7 @@ public class CableSerialPort {
             UsbSerialDriver driver = UsbSerialProber.getDefaultProber().probeDevice(device);
             if (driver == null) {
                 continue;
-                //试着把未知的设备加入到cdc驱动上
+                //Try attaching unknown devices to the CDC driver
                 //driver = new CdcAcmSerialDriver(device);
             }
             for (int i = 0; i < driver.getPorts().size(); i++) {
@@ -415,11 +415,11 @@ public class CableSerialPort {
 
     public static class SerialPort {
         public int deviceId = 0;
-        public int vendorId = 0x0c26;//厂商号
-        public int productId = 0;//设备号
-        public int portNum = 0;//端口号
+        public int vendorId = 0x0c26;//Vendor ID
+        public int productId = 0;//Product ID
+        public int portNum = 0;//Port number
 		
-		public UsbDevice usbDevice = null; // <--- BV6LC 新增: 保留 UsbDevice 完整資訊
+		public UsbDevice usbDevice = null; // <--- BV6LC added: keep full UsbDevice info
 		
 
         public SerialPort(int deviceId, int vendorId, int productId, int portNum, UsbDevice usbDevice) {

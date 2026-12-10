@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.connector;
 
 /**
- * 连接的模式
+ * Connection mode
  * @author BGY70Z
  * @date 2023-03-20
  */

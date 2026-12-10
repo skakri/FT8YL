@@ -9,7 +9,7 @@ import radio.yl3ask.ft8yl.serialport.util.SerialInputOutputManager;
 import java.io.IOException;
 
 /**
- * 有线连接方式的Connector，这里是指USB方式的，继承于BaseRigConnector
+ * Wired (USB) connector, extends BaseRigConnector
  *
  * @author BG7YOZ
  * @date 2023-03-20
@@ -86,20 +86,20 @@ public class CableConnector extends BaseRigConnector {
     public synchronized void setPttOn(boolean on) {
         if (hardwarePtt != null && !hardwarePtt.isClosed())
             throw new IllegalStateException("USB PTT line is exclusively owned");
-        //只处理RTS和DTR
+        //Only handles RTS and DTR
         switch (getControlMode()) {
             case ControlMode.DTR:
-                cableSerialPort.setDTR_On(on);//打开和关闭DTR
+                cableSerialPort.setDTR_On(on);//Set DTR on/off
                 break;
             case ControlMode.RTS:
-                cableSerialPort.setRTS_On(on);//打开和关闭RTS
+                cableSerialPort.setRTS_On(on);//Set RTS on/off
                 break;
         }
     }
 
     @Override
     public void setPttOn(byte[] command) {
-        cableSerialPort.sendData(command);//以CAT指令发送PTT
+        cableSerialPort.sendData(command);//Send PTT as a CAT command
     }
 
 
@@ -120,10 +120,10 @@ public class CableConnector extends BaseRigConnector {
         //super.disconnect();
         //cableSerialPort.disconnect();
 		
-		 // 先確保 serialPort 已經釋放
+		 // First make sure serialPort has been released
 		if (cableSerialPort != null) {
 			try {
-				cableSerialPort.disconnect();  // 照你原本的架構
+				cableSerialPort.disconnect();  // Following the existing architecture
 			} catch (Exception e) {
 				Log.e("CableConnector", "Error during cableSerialPort.disconnect(): " + e.getMessage());
 			}
