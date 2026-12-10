@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 /**
- * 网格追踪中每个连线的窗口界面。包含各类型分区图标。与我有关的通联，文字是红色的。
+ * Info window for each line in the grid tracker. Shows zone icons; QSOs involving me are shown in red.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -54,23 +54,23 @@ public class GridInfoWindow extends InfoWindow {
         if (!msg.toCq) toCqImage.setVisibility(View.GONE);
 
 
-        //查是不是在本波段内通联成功过的呼号
-        if (GeneralVariables.checkQSLCallsign(msg.getCallsignFrom())) {//如果在数据库中，划线
+        //Check whether the callsign was worked on this band
+        if (GeneralVariables.checkQSLCallsign(msg.getCallsignFrom())) {//in the database: strike through
             titleView.setPaintFlags(
                     titleView.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-        } else {//如果不在数据库中，去掉划线
+        } else {//not in the database: no strike-through
             titleView.setPaintFlags(
                     titleView.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
         }
         boolean otherBandIsQso = GeneralVariables.checkQSLCallsign_OtherBand(msg.getCallsignFrom());
 
-        //是否有与我呼号有关的消息
+        //Is the message related to my callsign?
         if (msg.inMyCall()) {
             layout.setBackground(mView.getResources().getDrawable(R.drawable.tracker_new_cq_info_win_style));
             titleView.setTextColor(mapView.getResources().getColor(
                     R.color.message_in_my_call_text_color));
         } else if (otherBandIsQso) {
-            //设置在别的波段通联过的消息颜色
+            //Color for callsigns worked on other bands
             titleView.setTextColor(mapView.getResources().getColor(
                     R.color.fromcall_is_qso_text_color));
         } else {

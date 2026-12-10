@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.count;
 /**
- * 通联日志的统计界面
+ * QSO log statistics screen
  *
  * @author BGY70Z
  * @date 2023-03-20

@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 /**
- * 通联日志的提示窗口。
+ * Info window for a QSO log record.
  * @author BGY70Z
  * @date 2023-03-20
  */

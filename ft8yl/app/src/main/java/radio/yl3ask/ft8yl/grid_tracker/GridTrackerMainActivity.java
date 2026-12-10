@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 /**
- * 网格追踪的主窗口。
+ * Main grid tracker window.
  *
  * @author BGY70Z
  * @date 2023-03-20
@@ -80,32 +80,32 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private CallingListAdapter callingListAdapter;
     private boolean messageListIsClose = false;
     private boolean configBarIsClose = false;
-    private QSLRecordStr qlsRecorder = null;//用于历史显示消息
+    private QSLRecordStr qlsRecorder = null;//for showing log records
     private MutableLiveData<ArrayList<QSLRecordStr>> qslRecordList = new MutableLiveData<>();
     public static final int DRAW_LINE = 1;
 
 
     @SuppressLint("NotifyDataSetChanged")
     protected void doAfterCreate() {
-        //设置消息列表
+        //Set up the message list
         callingListAdapter.refresh();
         callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 
-        setTipsRadioGroupClickerListener();//显示模式Group radio动作
-        setShowTipsSwitchClickerListener();//显示提示开关动作
+        setTipsRadioGroupClickerListener();//display mode radio group
+        setShowTipsSwitchClickerListener();//show info windows switch
         readConfig();
 
-        //读取调用本activity的参数，如果不为空，说明要画参数中的消息
-        //画在日志界面中被选择的消息
+        //Read the intent extras; if present, draw the messages they carry
+        //Draw the message selected in the log screen
         Intent intentGet = getIntent();
         qlsRecorder = (QSLRecordStr) intentGet.getSerializableExtra("qslList");
         if (qlsRecorder != null) {
-            GridOsmMapView.GridPolyLine line = drawMessage(qlsRecorder);//在地图上画每一个消息
+            GridOsmMapView.GridPolyLine line = drawMessage(qlsRecorder);//draw each message on the map
             if (line != null) {
                 line.showInfoWindow();
             }
         }
-        //画日志界面查询出的全部消息
+        //Draw all messages returned by the log screen query
         String queryKey = intentGet.getStringExtra("qslAll");
         int queryFilter = intentGet.getIntExtra("queryFilter", 0);
         if (queryKey != null) {
@@ -126,27 +126,27 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
 
-        //禁止休眠
+        //Keep the screen on
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 , WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        //设置深色模式
+        //Dark mode
         getDelegate().setLocalNightMode(AppCompatDelegate.MODE_NIGHT_YES);
 
         
 		/*
-		//全屏
+		//Full screen
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
                 , WindowManager.LayoutParams.FLAG_FULLSCREEN);
 		*/
 		
-		// 全螢幕顯示 (取代 FLAG_FULLSCREEN) 2025/11/08
+		// Full screen (replaces FLAG_FULLSCREEN) 2025/11/08
 		WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
 		WindowInsetsControllerCompat controller =
 				new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
 
-		controller.hide(WindowInsetsCompat.Type.systemBars()); // 隱藏狀態列與導覽列
+		controller.hide(WindowInsetsCompat.Type.systemBars()); // hide status and navigation bars
 		controller.setSystemBarsBehavior(
 				WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 		);
@@ -155,7 +155,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
         //mainViewModel = MainViewModel.getInstance(this);
 		//mainViewModel=MainViewModel.getInstance();
-		// 優先取用 MainActivity 已初始化的實例（含電台連線），避免建立無連線的新實例
+		// Prefer the instance MainActivity already initialized (with the radio connection) over creating an unconnected one
 		mainViewModel = MainViewModel.getMainInstance();
 		if (mainViewModel == null) {
 			mainViewModel = new ViewModelProvider(this).get(MainViewModel.class);
@@ -206,10 +206,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 }
             }
         });
-        //设置消息列表滑动，用于快速呼叫
+        //Message list swipe, for quick calling
         initRecyclerViewAction();
 
-        //观察解码数量
+        //Observe the decode count
         mainViewModel.mutable_Decoded_Counter.observe(this, new Observer<Integer>() {
             @SuppressLint({"DefaultLocale", "NotifyDataSetChanged"})
             @Override
@@ -246,10 +246,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                                 , mainViewModel.getDecodeDurationMs().getValue()  )));
 
 
-                //画电台之间的连线
-                //对CQ的电台打点
+                //Draw lines between stations
+                //Plot CQ stations
                 for (Ft8Message msg : tempMsg) {
-                    drawMessage(msg);//在地图上画每一个消息
+                    drawMessage(msg);//draw each message on the map
                 }
                 gridOsmMapView.showInfoWindows();
                 //}
@@ -257,10 +257,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         });
 
 
-        //设置发射消息框的动画
+        //Transmit message box animation
         binding.transmittingMessageTextView.setAnimation(AnimationUtils.loadAnimation(this
                 , R.anim.view_blink));
-        //观察发射的状态 - 使用 coreInitialized 延遲綁定，防止 ft8TransmitSignal 尚未初始化
+        //Observe transmit state; bind late via coreInitialized in case ft8TransmitSignal is not initialized yet
         mainViewModel.coreInitialized.observe(this, ready -> {
             if (Boolean.TRUE.equals(ready) && mainViewModel.ft8TransmitSignal != null) {
                 mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(this,
@@ -275,7 +275,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                             }
                         });
 
-                //观察发射内容的变化
+                //Observe changes to the transmit message
                 mainViewModel.ft8TransmitSignal.mutableTransmittingMessage.observe(this,
                         new Observer<String>() {
                             @Override
@@ -287,11 +287,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         });
 
 
-        //观察时钟的变化，显示进度条
+        //Observe the clock to update the progress bar
         mainViewModel.timerSec.observe(this, new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
-                // ✅ 防止 ft8TransmitSignal 尚未初始化
+                // ft8TransmitSignal may not be initialized yet
                 if (mainViewModel.ft8TransmitSignal != null
                         && mainViewModel.ft8TransmitSignal.sequential == UtcTimer.getNowSequential()
                         && mainViewModel.ft8TransmitSignal.isActivated()) {
@@ -303,18 +303,18 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
 
-        //添加浮动按钮
+        //Add floating buttons
         InitFloatView();
 
 
         //gridOsmMapView.initMap(GeneralVariables.getMyMaidenhead4Grid(), true);
 
-        //把呼号与网格对应关系中的网格提取出来
+        //Extract the grids from the callsign-to-grid map
         for (Map.Entry<String, String> entry : GeneralVariables.callsignAndGrids.entrySet()) {
             gridOsmMapView.upgradeGridMode(entry.getValue(), GridOsmMapView.GridMode.QSX);
         }
 
-        //观察呼号与网格的对应关系表的变化，如果有新增的，就添加
+        //Observe the callsign-to-grid map and add new entries
         GeneralVariables.mutableNewGrid.observe(this, new Observer<String>() {
             @Override
             public void onChanged(String s) {
@@ -325,7 +325,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
 
-        //获取曾经通联过的网格
+        //Get grids worked before
         mainViewModel.databaseOpr.getQsoGridQuery(new DatabaseOpr.OnGetQsoGrids() {
             @Override
             public void onAfterQuery(HashMap<String, Boolean> grids) {
@@ -336,14 +336,14 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
 
-        //关闭消息按钮
+        //Close message panel button
         binding.closeMessageImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 closeMessages();
             }
         });
-        //打开消息按钮
+        //Open message panel button
         binding.openMessagesImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -356,8 +356,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             @Override
             public void onChanged(ArrayList<QSLRecordStr> qslRecordStrs) {
                 for (QSLRecordStr record : qslRecordStrs) {
-                    //todo 数据量过大可能会卡死，OOM
-                    drawMessage(record);//在地图上画每一个消息
+                    //todo very large data sets may hang or OOM
+                    drawMessage(record);//draw each message on the map
                 }
                 gridOsmMapView.mapUpdate();
             }
@@ -377,9 +377,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
 
     /**
-     * 在地图上画消息，包括收发消息和CQ消息
+     * Draw a message on the map, including sent/received and CQ messages
      *
-     * @param msg 消息
+     * @param msg message
      */
     @SuppressLint("DefaultLocale")
     private void drawMessage(Ft8Message msg) {
@@ -446,7 +446,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
     /**
-     * 设置显示模式动作
+     * Set up display mode actions
      */
     private void setTipsRadioGroupClickerListener() {
         View.OnClickListener listener = new View.OnClickListener() {
@@ -507,7 +507,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
     /**
-     * 关闭消息栏
+     * Close the message panel
      */
     private void openMessage() {
         if (!messageListIsClose) return;
@@ -545,7 +545,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
     /**
-     * 动画关闭消息栏
+     * Close the message panel with animation
      */
     private void closeMessages() {
         if (messageListIsClose) return;
@@ -584,7 +584,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
 
     /**
-     * 添加浮动按钮
+     * Add floating buttons
      */
 
     private void InitFloatView() {
@@ -601,20 +601,20 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
-                        // ✅ 防止 ft8TransmitSignal 尚未初始化
+                        // ft8TransmitSignal may not be initialized yet
                         if (mainViewModel.ft8TransmitSignal == null) return;
-                        //如果
+                        //If
                         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                             //mainViewModel.ft8TransmitSignal.restTransmitting();
 							mainViewModel.ft8TransmitSignal.restTransmittingAndChangeSeq();
                         }
                         mainViewModel.ft8TransmitSignal.setActivated(!mainViewModel.ft8TransmitSignal.isActivated());
-                        GeneralVariables.resetLaunchSupervision();//复位自动监管
+                        GeneralVariables.resetLaunchSupervision();//reset launch supervision
                     }
                 });
 
 
-        //动态添加按钮，建议使用静态的ID，静态ID在VALUES/FLOAT_BUTTON_IDS.XML中设置
+        //Buttons are added dynamically; prefer static IDs, defined in values/float_button_ids.xml
 
         floatView.addButton(R.id.float_freq, "float_freq", R.drawable.lucide_sliders_horizontal
                 , new View.OnClickListener() {
@@ -645,11 +645,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 });
 
 
-        //观察发射状态按钮的变化 - 加入 null 檢查
+        //Observe the transmit state button; with null check
         Observer<Boolean> transmittingObserver = new Observer<Boolean>() {
             @Override
             public void onChanged(Boolean aBoolean) {
-                // ✅ 防止 ft8TransmitSignal 尚未初始化
+                // ft8TransmitSignal may not be initialized yet
                 if (mainViewModel.ft8TransmitSignal == null) return;
 
                 if (mainViewModel.ft8TransmitSignal.isActivated()) {
@@ -662,7 +662,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     transButton.setImageResource(R.drawable.lucide_send_alert);
                     transButton.setAnimation(AnimationUtils.loadAnimation(getBaseContext(), R.anim.view_blink));
                 } else {
-                    //录音对象也要处于启动状态才可以有发射的状态
+                    //Transmit state requires the recorder to be running too
                     if (mainViewModel.ft8TransmitSignal.isActivated() && mainViewModel.hamRecorder.isRunning()) {
                         transButton.setImageResource(R.drawable.lucide_send);
                     } else {
@@ -674,7 +674,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         };
 
-        //显示当前目标呼号和发射状态 - 使用 coreInitialized 延遲綁定
+        //Show the current target callsign and transmit state; bind late via coreInitialized
         mainViewModel.coreInitialized.observe(this, ready -> {
             if (Boolean.TRUE.equals(ready) && mainViewModel.ft8TransmitSignal != null) {
                 mainViewModel.ft8TransmitSignal.mutableToCallsign.observe(this, new Observer<TransmitCallsign>() {
@@ -685,7 +685,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                                 , transmitCallsign.callsign));
                     }
                 });
-                //显示发射状态
+                //Show transmit state
                 mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(this, transmittingObserver);
                 mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(this, transmittingObserver);
             }
@@ -695,10 +695,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
     /**
-     * 把配置信息写到数据库
+     * Write a config value to the database
      *
-     * @param KeyName 关键词
-     * @param Value   值
+     * @param KeyName key
+     * @param Value   value
      */
     private void writeConfig(String KeyName, String Value) {
         mainViewModel.databaseOpr.writeConfig(KeyName, Value, null);
@@ -752,30 +752,30 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
     /**
-     * 马上对发起者呼叫
+     * Call the sender immediately
      *
-     * @param message 消息
+     * @param message message
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     private void doCallNow(Ft8Message message) {
-        // ✅ 防止 ft8TransmitSignal 尚未初始化
+        // ft8TransmitSignal may not be initialized yet
         if (mainViewModel.ft8TransmitSignal == null) return;
         //mainViewModel.addFollowCallsign(message.getCallsignFrom());
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
             synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
         }
-        //呼叫发启者
+        //Call the sender
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
                 , 1, message.extraInfo);
         mainViewModel.ft8TransmitSignal.transmitNow();
 
-        GeneralVariables.resetLaunchSupervision();//复位自动监管
+        GeneralVariables.resetLaunchSupervision();//reset launch supervision
     }
 
 
     /**
-     * 设置列表滑动动作
+     * Set up list swipe actions
      */
     private void initRecyclerViewAction() {
         new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(ItemTouchHelper.ANIMATION_TYPE_DRAG
@@ -793,7 +793,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 if (direction == ItemTouchHelper.START) {
                     Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
                     if (message != null) {
-                        //呼叫的目标不能是自己
+                        //Cannot call ourselves
                         if (!message.getCallsignFrom().equals("<...>")
                                 //&& !message.getCallsignFrom().equals(GeneralVariables.myCallsign)
                                 && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
@@ -804,7 +804,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     callingListAdapter.refresh();
                     //callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                 }
-                if (direction == ItemTouchHelper.END) {//删除
+                if (direction == ItemTouchHelper.END) {//delete
                     callingListAdapter.deleteMessage(viewHolder.getAdapterPosition()); // notifies the removal itself
                 }
             }
@@ -814,7 +814,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY, int actionState, boolean isCurrentlyActive) {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
                 Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
-                //制作呼叫背景的图标显示
+                //Draw the call icon behind the swiped item
                 final Drawable callIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.lucide_send_alert);
                 final Drawable delIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.lucide_trash_2);
                 final Drawable background = new ColorDrawable(Color.LTGRAY);
@@ -822,7 +822,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 if (message == null) {
                     return;
                 }
-                if (message.getCallsignFrom().equals("<...>")) {//如果属于不能呼叫的消息，就不显示图标
+                if (message.getCallsignFrom().equals("<...>")) {//no icon for messages that cannot be called
                     return;
                 }
                 Drawable icon;
@@ -866,10 +866,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
 
     /**
-     * 菜单选项
+     * Menu selection
      *
-     * @param item 菜单
-     * @return 是否选择
+     * @param item menu item
+     * @return whether handled
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     @Override
@@ -879,12 +879,12 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         Ft8Message ft8Message = callingListAdapter.getMessageByPosition(position);
         if (ft8Message == null) return super.onContextItemSelected(item);
 
-        GeneralVariables.resetLaunchSupervision();//复位自动监管
-        // ✅ 防止 ft8TransmitSignal 尚未初始化
+        GeneralVariables.resetLaunchSupervision();//reset launch supervision
+        // ft8TransmitSignal may not be initialized yet
         if (mainViewModel.ft8TransmitSignal == null) return super.onContextItemSelected(item);
 
         switch (item.getItemId()) {
-            case 1://时序与发送者相反！！！
+            case 1://time slot opposite to the sender!
                 Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
@@ -899,14 +899,14 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 doCallNow(ft8Message);
                 break;
 
-            case 4://回复
+            case 4://reply
                 Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
                 //mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
                     synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                 }
-                //呼叫发启者
+                //Call the sender
                 mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getFromCallTransmitCallsign()
                         , -1, ft8Message.extraInfo);
                 mainViewModel.ft8TransmitSignal.transmitNow();

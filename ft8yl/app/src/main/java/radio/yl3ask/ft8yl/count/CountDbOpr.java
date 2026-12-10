@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.count;
 /**
- * 用于通联日志统计的的数据库操作。
- * 注：目前归属地的统计，是基于网格的，如果基于呼号的前缀统计，虽然准确，但统计速度太慢，用户的交互效果不好。
+ * Database queries for QSO log statistics.
+ * Note: location stats are grid-based. Callsign-prefix stats would be more accurate but too slow for interactive use.
  *
  * @author BGY70Z
  * @date 2023-03-20
@@ -30,7 +30,7 @@ public class CountDbOpr {
     public static final int ChartLine=2;
     public static final int ChartNone=3;
     public static void getQSLTotal(SQLiteDatabase db,AfterCount afterCount){
-        //通联的呼号数量
+        //Number of callsigns worked
         //SELECT count(DISTINCT callsign)  FROM QslCallsigns qc
         new GetTotal(db,afterCount).execute();
     }
@@ -172,7 +172,7 @@ public class CountDbOpr {
 
 
     /**
-     * 统计各波段比例
+     * Share of QSOs per band
      */
     static class GetBandCount extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -216,7 +216,7 @@ public class CountDbOpr {
         }
     }
     /**
-     * 统计通联数量
+     * QSO counts
      */
     static class GetTotal extends AsyncTask<Void, Void, Void>{
         private final SQLiteDatabase db;
@@ -231,12 +231,12 @@ public class CountDbOpr {
         @Override
         protected Void doInBackground(Void... voids) {
 
-            int logCount=0;//日志的数量
-            int callsignCount=0;//呼号的数量
-            int isQslCount=0;//确认的数量
-            int isLotwQslCount=0;//三方平台确认的数量
+            int logCount=0;//log entries
+            int callsignCount=0;//callsigns
+            int isQslCount=0;//confirmed
+            int isLotwQslCount=0;//confirmed via third-party platform
 
-            //通联的呼号数量
+            //Number of callsigns worked
             String querySQL;
             Cursor cursor;
             querySQL="SELECT count(*) AS C FROM QSLTable q";
@@ -267,7 +267,7 @@ public class CountDbOpr {
             if (logCount>0){
                 qslPercent=100f*(float) isQslCount/(float) logCount;
             }
-            //result.append(String.format("通联的呼号数量:%d",cursor.getInt(cursor.getColumnIndex("C"))));
+            //result.append(String.format("Callsigns worked:%d",cursor.getInt(cursor.getColumnIndex("C"))));
 
             if (afterCount!=null){
                 ArrayList<CountValue> values=new ArrayList<>();
@@ -281,8 +281,8 @@ public class CountDbOpr {
                 stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_confirmed_proportion));
                 stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_tota_callsigns));
                 afterCount.countInformation(new CountInfo(
-                        //String.format("日志数:%d\n确认的日志数:%d\n平台确认的日志数:%d" +
-                        //        "\n手动确认的日志数:%d\n日志确认比例:%.1f%%\n呼号数量:%d"
+                        //String.format("Logs:%d\nConfirmed logs:%d\nPlatform-confirmed logs:%d" +
+                        //        "\nManually confirmed logs:%d\nConfirmation rate:%.1f%%\nCallsigns:%d"
                         String.format(stringBuilder.toString()
                         ,logCount,isQslCount,isLotwQslCount,isQslCount-isLotwQslCount,qslPercent,callsignCount)
                         ,ChartType.Pie,GeneralVariables.getStringFromResource(R.string.confirmation_statistics)
@@ -294,7 +294,7 @@ public class CountDbOpr {
     }
 
     /**
-     * 统计ITU分区数量
+     * ITU zone counts
      */
     static class GetItuZoneCount extends AsyncTask<Void, Void, Void> {
         private static final String TAG = "GetItuZoneCount";
@@ -363,7 +363,7 @@ public class CountDbOpr {
 
 
     /**
-     * 统计CQ分区
+     * CQ zone counts
      */
     static class GetCqZoneCount extends AsyncTask<Void, Void, Void> {
         private static final String TAG = "GetCqZoneCount";
@@ -431,7 +431,7 @@ public class CountDbOpr {
         }
     }
     /**
-     * 统计DXCC分区的数据
+     * DXCC entity stats
      */
     static class GetDxccCount extends AsyncTask<Void, Void, Void>{
         private static final String TAG="GetDxccCount";
@@ -458,7 +458,7 @@ public class CountDbOpr {
         @SuppressLint({"Range", "DefaultLocale"})
         @Override
         protected Void doInBackground(Void... voids) {
-            //DXCC的数量
+            //DXCC count
             ArrayList<CountValue> dxccValues=new ArrayList<>();
             int dxccCount=0;
             Cursor cursor;
