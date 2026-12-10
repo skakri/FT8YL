@@ -1263,7 +1263,7 @@ public class GeneralVariables {
 		long minutes = (durationMillis / (1000 * 60)) % 60;
 		long seconds = (durationMillis / 1000) % 60;
 		
-		String durationStr = String.format(Locale.US, "%d 小時 %d 分鐘 %d 秒", hours, minutes, seconds);
+		String durationStr = String.format(Locale.US, "%d h %d min %d s", hours, minutes, seconds);
 		return durationStr;
 	}
 
@@ -1289,7 +1289,7 @@ public class GeneralVariables {
 			writer.write("===== App Version: " + BuildConfig.VERSION_NAME + "\n");  // 加入版本資訊
 			writer.write("===== App Started at " + startTimeStr + " =====\n");
 			writer.write("===== App Crashed at " + crashTimeStr + " =====\n");
-			writer.write("已運行時間：" + durationStr + "\n");
+			writer.write("Uptime: " + durationStr + "\n");
             writer.write(logContent);
         } catch (IOException e) {
             e.printStackTrace();

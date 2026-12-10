@@ -44,7 +44,7 @@ public class GprmcUdpReceiver {
         try {
             socket = new DatagramSocket(port);
         } catch (SocketException e) {
-            callback.onFailed("無法開啟 UDP port " + port + ": " + e.getMessage());
+            callback.onFailed("Cannot open UDP port " + port + ": " + e.getMessage());
             return null;
         }
 
@@ -76,7 +76,7 @@ public class GprmcUdpReceiver {
                     }
                 }
                 Log.d(TAG, "Timeout: 未收到有效 GPRMC/GNRMC");
-                callback.onFailed("Timeout: 未收到有效 GPRMC/GNRMC");
+                callback.onFailed("Timeout: no valid GPRMC/GNRMC received");
 
             } catch (SocketException e) {
                 // close() from outside interrupts the socket: a normal cancel, not an error

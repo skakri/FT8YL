@@ -67,10 +67,10 @@ public class ErrorActivity extends AppCompatActivity {
 				}
 				errorMessage = logBuilder.toString();
 			} catch (IOException e) {
-				errorMessage = "讀取錯誤訊息失敗：" + e.getMessage();
+				errorMessage = "Failed to read the error log: " + e.getMessage();
 			}
 		} else {
-			errorMessage = "未收到錯誤日誌路徑。";
+			errorMessage = "No error log path received.";
 		}
 		
 		if (errorMessage == null || errorMessage.trim().isEmpty()) {

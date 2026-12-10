@@ -487,7 +487,7 @@ public class MyCallingFragment extends Fragment {
 					
                 }
             })
-            .setNegativeButton("取消", (dialog, which) -> dialog.dismiss())
+            .setNegativeButton(android.R.string.cancel, (dialog, which) -> dialog.dismiss())
             .show();
 				
                 

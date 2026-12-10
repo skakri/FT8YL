@@ -64,7 +64,7 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
         // 只取前1000字，避免太長
 		int maxLength = 10000;
         if (stackTrace.length() > maxLength) {
-            stackTrace = stackTrace.substring(0, 1000) + "\n...(略)...";
+            stackTrace = stackTrace.substring(0, 1000) + "\n...(truncated)...";
         }
 
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());

@@ -636,7 +636,7 @@ public class LogHttpServer extends NanoHTTPD {
 			return html + HtmlContext.ListTableContext(cursor, true, 3, false);
 		} catch (Exception e) {
 			Log.e("SQL_ERROR", "查詢 CQZone 發生錯誤: " + e.getMessage(), e);
-		return html + "<br><b>⚠ 查詢錯誤：</b><br>" + e.getMessage();
+		return html + "<br><b>⚠ Query error:</b><br>" + e.getMessage();
 }	
 		
 
@@ -805,7 +805,7 @@ public class LogHttpServer extends NanoHTTPD {
 			}
 			catch (Exception e)
 			{
-			return "Insert fail，錯誤訊息：" + e.getMessage();
+			return "Insert failed, error: " + e.getMessage();
 			}
     }
 
@@ -890,7 +890,7 @@ public class LogHttpServer extends NanoHTTPD {
                 "function myrefresh(){\n" +
                 "window.location.reload();\n" +
                 "}\n" +
-                "setTimeout('myrefresh()',5000); //指定5秒刷新一次，5000处可自定义设置，1000为1秒\n" +
+                "setTimeout('myrefresh()',5000); // reload every 5 s (value in ms)\n" +
                 "</script>");
         result.append(String.format(GeneralVariables.getStringFromResource(R.string.html_callsign_grid_total)
                 , GeneralVariables.callsignAndGrids.size()));
@@ -1021,7 +1021,7 @@ public class LogHttpServer extends NanoHTTPD {
 		// 格式化成 “X天HH時MM分SS秒”
 		String formattedRunTime = String.format(
 				Locale.getDefault(),
-				"%d天%02d时%02d分%02d秒",
+				"%dd %02dh %02dm %02ds",
 				days, hours, minutes, seconds
 		);
 
@@ -1229,7 +1229,7 @@ public class LogHttpServer extends NanoHTTPD {
                 "function myrefresh(){\n" +
                 "window.location.reload();\n" +
                 "}\n" +
-                "setTimeout('myrefresh()',5000); //指定5秒刷新一次，5000处可自定义设置，1000为1秒\n" +
+                "setTimeout('myrefresh()',5000); // reload every 5 s (value in ms)\n" +
                 "</script>");
         HtmlContext.tableBegin(result, true, 3, false).append("\n");
         HtmlContext.tableRowBegin(result);
@@ -1738,7 +1738,7 @@ public class LogHttpServer extends NanoHTTPD {
                 "function myrefresh(){\n" +
                 "window.location.reload();\n" +
                 "}\n" +
-                "setTimeout('myrefresh()',5000); //指定5秒刷新一次，5000处可自定义设置，1000为1秒\n" +
+                "setTimeout('myrefresh()',5000); // reload every 5 s (value in ms)\n" +
                 "</script>");
         HtmlContext.tableBegin(result, false, true).append("\n");
 
