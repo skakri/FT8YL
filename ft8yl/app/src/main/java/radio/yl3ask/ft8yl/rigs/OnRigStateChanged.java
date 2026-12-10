@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.rigs;
 
 /**
- * 电台状态的回调。
+ * Radio state callbacks.
  * @author BGY70Z
  * @date 2023-03-20
  */

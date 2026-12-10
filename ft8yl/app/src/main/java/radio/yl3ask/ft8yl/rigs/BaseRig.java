@@ -14,7 +14,7 @@ import radio.yl3ask.ft8yl.R;
 
 
 /**
- * 电台的抽象类。
+ * Abstract radio class.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -22,27 +22,27 @@ public abstract class BaseRig {
     public boolean tuneNetworkReceive(long hz) { return false; }
 
 	static final String  TAG = "BaseRig";
-    private long freq;//当前频率值
+    private long freq;//Current frequency
     public MutableLiveData<Long> mutableFrequency = new MutableLiveData<>();
-    private int controlMode;//控制模式
-    private OnRigStateChanged onRigStateChanged;//当电台的一些状态发生变化的回调
-    private int civAddress;//CIV地址
-    private int baudRate;//波特率
-    private boolean isPttOn=false;//ptt是否打开
-    private BaseRigConnector connector = null;//连接电台的对象
+    private int controlMode;//Control mode
+    private OnRigStateChanged onRigStateChanged;//Callback when radio state changes
+    private int civAddress;//CI-V address
+    private int baudRate;//Baud rate
+    private boolean isPttOn=false;//Whether PTT is on
+    private BaseRigConnector connector = null;//Radio connection object
 	
 
-    public abstract boolean isConnected();//确认电台是否连接
+    public abstract boolean isConnected();//Whether the radio is connected
 
-    public abstract void setUsbModeToRig();//设置电台上边带方式
+    public abstract void setUsbModeToRig();//Set the radio to USB mode
 
-    public abstract void setFreqToRig();//设置电台频率
+    public abstract void setFreqToRig();//Set the radio frequency
 	
 	
 	public static String bytesToHex(byte[] bytes) {
     StringBuilder sb = new StringBuilder();
 		for (byte b : bytes) {
-			sb.append(String.format("%02X", b)); // 大寫：0A1F，改成 %02x 是小寫：0a1f
+			sb.append(String.format("%02X", b)); // Uppercase: 0A1F; use %02x for lowercase: 0a1f
 		}
 		return sb.toString();
 	}
@@ -67,7 +67,7 @@ public abstract class BaseRig {
     }
 	public static void SendtoSSE(byte[] cmdBytes) { // Send Command
 		try {
-			String msg = new String(cmdBytes, "UTF-8");  // 或可用 StandardCharsets.UTF_8
+			String msg = new String(cmdBytes, "UTF-8");  // or use StandardCharsets.UTF_8
 			BaseRig.SendtoSSE("HEX:["+bytesToHex(cmdBytes) + "] " + msg);
 		} catch (Exception e) {
 			Log.e("SendCommand", "Cannot convert byte[] to string: " + e.getMessage());
@@ -76,7 +76,7 @@ public abstract class BaseRig {
 	
 	public static void SendtoSSE(String msg,byte[] cmdBytes) { // Send Command
 		try {
-			String msg1 = new String(cmdBytes, "UTF-8");  // 或可用 StandardCharsets.UTF_8
+			String msg1 = new String(cmdBytes, "UTF-8");  // or use StandardCharsets.UTF_8
 			BaseRig.SendtoSSE(msg + "Hex:["+bytesToHex(cmdBytes) + "] ["+ msg1+"]");
 		} catch (Exception e) {
 			Log.e("SendCommand", "Cannot convert byte[] to string: " + e.getMessage());
@@ -89,15 +89,15 @@ public abstract class BaseRig {
 	
 	
 
-    public abstract void onReceiveData(byte[] data);//当电台发送回数据的动作
+    public abstract void onReceiveData(byte[] data);//Action when the radio sends data back
 
-    public abstract void readFreqFromRig();//从电台读取频率
+    public abstract void readFreqFromRig();//Read the frequency from the radio
 
-    public abstract String getName();//获取电台的名字
+    public abstract String getName();//Get the radio name
 
 ;
 
-    public void setPTT(boolean on) {//设置PTT打开或关闭
+    public void setPTT(boolean on) {//Turn PTT on or off
 		//LogExt.e(TAG, "setPTT:" );
 		LogExt.d(TAG, "➡️ " + GeneralVariables.getStringFromResource(R.string.SSE_setPTT)+":" + on );
 		//BaseRig.SendtoSSE(TAG + "➡️ " + GeneralVariables.getStringFromResource(R.string.SSE_setPTT)+":" + on);
@@ -230,20 +230,20 @@ public abstract class BaseRig {
         catch (RuntimeException error) { LogExt.e(TAG, "Could not release PTT on disconnect: " + error.getMessage()); }
     }
 	
-	public void setTimeToRig( String timeStr)//設定電台時間
+	public void setTimeToRig( String timeStr)//Set the radio time
 	{
 		//this.SendtoSSE(TAG + "➡️"+ GeneralVariables.getStringFromResource(R.string.sse_setTimeToRig) +":"+timeStr);
 		LogExt.i(TAG, "➡️"+ GeneralVariables.getStringFromResource(R.string.sse_setTimeToRig) +":"+timeStr );
 	}
 	
-	public void SSE_onPttChanged(String tag, boolean onOff)// PTT目前情況
+	public void SSE_onPttChanged(String tag, boolean onOff)// Current PTT state
 	{
 		String state = onOff ? "ON" : "Off";
 		LogExt.d(TAG, "➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_onPttChanged)+":" + state );
 		//SendtoSSE( tag + "ℹ️ "+ GeneralVariables.getStringFromResource(R.string.SSE_onPttChanged)+":" + state  ); 
 	}
 	
-	public void SSE_onFreqChanged(String tag, long freq)// 目前頻率
+	public void SSE_onFreqChanged(String tag, long freq)// Current frequency
 	{
 		LogExt.i(TAG,  String.format(GeneralVariables.getStringFromResource(R.string.SSE_onFreqChanged))
                     + ":"+String.valueOf(freq/1000000f) +" MHz" );
@@ -256,12 +256,12 @@ public abstract class BaseRig {
 	
 	public void SSE_readFreqFromRig(String tag , byte[] cmdBytes )
 	{
-		//SendtoSSE( tag +"️➡️"+ GeneralVariables.getStringFromResource(R.string.sse_read_freq) + ":" , cmdBytes ); // ➡️讀取頻率
+		//SendtoSSE( tag +"️➡️"+ GeneralVariables.getStringFromResource(R.string.sse_read_freq) + ":" , cmdBytes ); // ➡️Read frequency
 		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.sse_read_freq) + ":" + byteToStr(cmdBytes) );
 	}
 	
-	/// 可以傳String 或是 Float
-	public void SSE_readSwr(String tag, String rData) //⬅️收到目前SWR:
+	/// Accepts a String or a Float
+	public void SSE_readSwr(String tag, String rData) //⬅️Received current SWR:
 	{
 		//SendtoSSE( tag + "️ ℹ️" + GeneralVariables.getStringFromResource(R.string.SSE_readSwr)+":"  , rData  );
 		LogExt.i(tag , "️ℹ️"+ GeneralVariables.getStringFromResource(R.string.SSE_readSwr)+":"  + rData );
@@ -269,7 +269,7 @@ public abstract class BaseRig {
 		
 	}
 	
-	public void SSE_readSwr(String tag, Float swr) //⬅️收到目前SWR:
+	public void SSE_readSwr(String tag, Float swr) //⬅️Received current SWR:
 	{
 		SSE_readSwr(tag , String.valueOf( swr));
 		//SendtoSSE( tag + "️ ⬅️" + GeneralVariables.getStringFromResource(R.string.SSE_readSwr)+":"  + String.valueOf( swr)  );
@@ -297,13 +297,13 @@ public abstract class BaseRig {
 	
 	public void SSE_connect(String tag)
 	{
-		//SendtoSSE( tag + "ℹ️ "+ GeneralVariables.getStringFromResource(R.string.SSE_connect) );     //"與電台連線":
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_connect) ); //"與電台連線":
+		//SendtoSSE( tag + "ℹ️ "+ GeneralVariables.getStringFromResource(R.string.SSE_connect) );     //"Connected to radio":
+		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_connect) ); //"Connected to radio":
 	}
 	public void SSE_disConnect(String tag)
 	{
-		//SendtoSSE( tag + "️⚠"+ GeneralVariables.getStringFromResource(R.string.SSE_disconnect ) ); //"與電台中斷":
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_disconnect ) ); //"與電台中斷":
+		//SendtoSSE( tag + "️⚠"+ GeneralVariables.getStringFromResource(R.string.SSE_disconnect ) ); //"Disconnected from radio":
+		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_disconnect ) ); //"Disconnected from radio":
 	}
 	
 }

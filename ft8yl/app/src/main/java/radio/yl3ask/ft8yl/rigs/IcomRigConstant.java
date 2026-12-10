@@ -18,60 +18,60 @@ public class IcomRigConstant {
     public static final int UNKNOWN = -1;
 
 
-    public static final int swr_alert_max=120;//相当于3.0
-    public static final int alc_alert_max=120;//超过，在表上显示红色
+    public static final int swr_alert_max=120;//Equivalent to 3.0
+    public static final int alc_alert_max=120;//Above this, shown red on the meter
 
-    //协谷6100的ALC值的原始值（0～255）在127±50都是最佳线性度范围，转换到0～120的线性范围就是36.17到83.19
-    public static final int xiegu_alc_alert_max=84;//超过，在表上显示红色
-    public static final int xiegu_alc_alert_min=36;//超过，在表上显示红色
+    //Xiegu 6100 raw ALC (0-255) is most linear within 127+-50; mapped to the 0-120 range that is 36.17 to 83.19
+    public static final int xiegu_alc_alert_max=84;//Above this, shown red on the meter
+    public static final int xiegu_alc_alert_min=36;//Below this, shown red on the meter
 
-    //PTT状态
+    //PTT state
     public static final int PTT_ON = 1;
     public static final int PTT_OFF = 0;
 
-    //指令集
+    //Command set
     public static final byte CMD_RESULT_OK = (byte) 0xfb;//
     public static final byte CMD_RESULT_FAILED = (byte) 0xfa;//
 
-    public static final byte[] SEND_FREQUENCY_DATA = {0x00};//发送频率数据
-    public static final byte CMD_SEND_FREQUENCY_DATA = 0x00;//发送频率数据
+    public static final byte[] SEND_FREQUENCY_DATA = {0x00};//Send frequency data
+    public static final byte CMD_SEND_FREQUENCY_DATA = 0x00;//Send frequency data
 
-    public static final byte[] SEND_MODE_DATA = {0x01};//发送模式数据
-    public static final byte CMD_SEND_MODE_DATA = 0x01;//发送模式数据
+    public static final byte[] SEND_MODE_DATA = {0x01};//Send mode data
+    public static final byte CMD_SEND_MODE_DATA = 0x01;//Send mode data
 
-    public static final byte[] READ_BAND_EDGE_DATA = {0x02};//读频率的波段边界
-    public static final byte CMD_READ_BAND_EDGE_DATA = 0x02;//读频率的波段边界
+    public static final byte[] READ_BAND_EDGE_DATA = {0x02};//Read band edge frequencies
+    public static final byte CMD_READ_BAND_EDGE_DATA = 0x02;//Read band edge frequencies
 
-    public static final byte[] READ_OPERATING_FREQUENCY = {0x03};//发送模式数据
-    public static final byte CMD_READ_OPERATING_FREQUENCY = 0x03;//发送模式数据
+    public static final byte[] READ_OPERATING_FREQUENCY = {0x03};//Read operating frequency
+    public static final byte CMD_READ_OPERATING_FREQUENCY = 0x03;//Read operating frequency
 
-    public static final byte[] READ_OPERATING_MODE = {0x04};//读取操作模式
-    public static final byte CMD_READ_OPERATING_MODE = 0x04;//读取操作模式
+    public static final byte[] READ_OPERATING_MODE = {0x04};//Read operating mode
+    public static final byte CMD_READ_OPERATING_MODE = 0x04;//Read operating mode
 
-    public static final byte[] SET_OPERATING_FREQUENCY = {0x05};//设置操作的频率
-    public static final byte CMD_SET_OPERATING_FREQUENCY = 0x05;//设置操作的频率
+    public static final byte[] SET_OPERATING_FREQUENCY = {0x05};//Set operating frequency
+    public static final byte CMD_SET_OPERATING_FREQUENCY = 0x05;//Set operating frequency
 
-    public static final byte[] SET_OPERATING_MODE = {0x06};//设置操作的模式
-    public static final byte CMD_SET_OPERATING_MODE = 0x06;//设置操作的模式
+    public static final byte[] SET_OPERATING_MODE = {0x06};//Set operating mode
+    public static final byte CMD_SET_OPERATING_MODE = 0x06;//Set operating mode
 
-    public static final byte CMD_READ_METER = 0x15;//读meter
-    public static final byte CMD_READ_METER_SWR = 0x12;//读meter子命令，驻波表
-    public static final byte CMD_READ_METER_ALC = 0x13;//读meter子命令，ALC表
-    public static final byte CMD_CONNECTORS = 0x1A;//Connector设置，读取
-    public static final byte CMD_CONNECTORS_DATA_MODE = 0x05;//Connector设置，读取
-    public static final int CMD_CONNECTORS_DATA_WLAN_LEVEL = 0x050117;//Connector设置，读取
-
-
+    public static final byte CMD_READ_METER = 0x15;//Read meter
+    public static final byte CMD_READ_METER_SWR = 0x12;//Read meter sub-command, SWR meter
+    public static final byte CMD_READ_METER_ALC = 0x13;//Read meter sub-command, ALC meter
+    public static final byte CMD_CONNECTORS = 0x1A;//Connector settings, read
+    public static final byte CMD_CONNECTORS_DATA_MODE = 0x05;//Connector settings, read
+    public static final int CMD_CONNECTORS_DATA_WLAN_LEVEL = 0x050117;//Connector settings, read
 
 
 
-    public static final byte CMD_COMMENT_1A = 0x1A;//1A指令
-    public static final byte[] SET_READ_PTT_STATE = {0x1A, 0x00, 0x48};//读取或设置PTT状态,不建议使用
 
-    public static final byte[] READ_TRANSCEIVER_STATE = {0x1A, 0x00, 0x48};//读取电台发射状态
-    public static final byte[] SET_TRANSCEIVER_STATE_ON = {0x1C, 0x00, 0x01};//设置电台处于发射状态TX
-    public static final byte[] SET_TRANSCEIVER_STATE_OFF = {0x1C, 0x00, 0x00};//设置电台关闭发射状态RX
-    public static final byte[] READ_TRANSMIT_FREQUENCY = {0x1C, 0x03};//读取电台发射时的频率
+
+    public static final byte CMD_COMMENT_1A = 0x1A;//1A command
+    public static final byte[] SET_READ_PTT_STATE = {0x1A, 0x00, 0x48};//Read or set PTT state, not recommended
+
+    public static final byte[] READ_TRANSCEIVER_STATE = {0x1A, 0x00, 0x48};//Read radio TX state
+    public static final byte[] SET_TRANSCEIVER_STATE_ON = {0x1C, 0x00, 0x01};//Put the radio in TX
+    public static final byte[] SET_TRANSCEIVER_STATE_OFF = {0x1C, 0x00, 0x00};//Take the radio out of TX (RX)
+    public static final byte[] READ_TRANSMIT_FREQUENCY = {0x1C, 0x03};//Read the radio TX frequency
 
     public static String getModeStr(int mode) {
         switch (mode) {
@@ -100,67 +100,67 @@ public class IcomRigConstant {
 
 
     public static byte[] setPTTState(int ctrAddr, int rigAddr, int state) {
-        //1C指令，例如PTT ON：FE FE A1 E0 1C 00 01 FD
+        //1C command, e.g. PTT ON: FE FE A1 E0 1C 00 01 FD
         byte[] data = new byte[8];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) 0x1c;//主指令代码
-        data[5] = (byte) 0x00;//子指令代码
-        data[6] = (byte) state;//状态 01=tx 00=rx
+        data[4] = (byte) 0x1c;//Command code
+        data[5] = (byte) 0x00;//Sub-command code
+        data[6] = (byte) state;//State 01=tx 00=rx
         data[7] = (byte) 0xfd;
         return data;
     }
 
     /**
-     * 读驻波表
+     * Read the SWR meter
      *
-     * @param ctrAddr 我的地址
-     * @param rigAddr 电台地址
-     * @return 指令数据包
+     * @param ctrAddr my address
+     * @param rigAddr radio address
+     * @return command packet
      */
     public static byte[] getSWRState(int ctrAddr, int rigAddr) {
-        //1C指令，例如PTT ON：FE FE A1 E0 15 12 FD
+        //15 command, e.g. read SWR: FE FE A1 E0 15 12 FD
         byte[] data = new byte[7];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) CMD_READ_METER;//主指令代码
-        data[5] = (byte) CMD_READ_METER_SWR;//子指令代码SWR
+        data[4] = (byte) CMD_READ_METER;//Command code
+        data[5] = (byte) CMD_READ_METER_SWR;//Sub-command code SWR
         data[6] = (byte) 0xfd;
         return data;
     }
 
     /**
-     * 读ALC表
+     * Read the ALC meter
      *
-     * @param ctrAddr 我的地址
-     * @param rigAddr 电台地址
-     * @return 指令数据包
+     * @param ctrAddr my address
+     * @param rigAddr radio address
+     * @return command packet
      */
     public static byte[] getALCState(int ctrAddr, int rigAddr) {
-        //1C指令，例如PTT ON：FE FE A1 E0 15 12 FD
+        //15 command, e.g. read ALC: FE FE A1 E0 15 13 FD
         byte[] data = new byte[7];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) CMD_READ_METER;//主指令代码
-        data[5] = (byte) CMD_READ_METER_ALC;//子指令代码ALC
+        data[4] = (byte) CMD_READ_METER;//Command code
+        data[5] = (byte) CMD_READ_METER_ALC;//Sub-command code ALC
         data[6] = (byte) 0xfd;
         return data;
     }
 
     public static byte[] getConnectorWLanLevel(int ctrAddr, int rigAddr){
-        //1A指令，例如DATA MODE=WLAN：FE FE A1 E0 1A 05 01 17 FD
+        //1A command, e.g. DATA MODE=WLAN: FE FE A1 E0 1A 05 01 17 FD
         byte[] data = new byte[9];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) CMD_CONNECTORS;//主指令代码1A
+        data[4] = (byte) CMD_CONNECTORS;//Command code 1A
         data[5] = (byte) CMD_CONNECTORS_DATA_MODE;//WLan level
         data[6] = (byte) 0x01;
         data[7] = (byte) 0x17;
@@ -169,14 +169,14 @@ public class IcomRigConstant {
     }
 
     public static byte[] setConnectorWLanLevel(int ctrAddr, int rigAddr,int level){
-        //1A指令，例如DATA MODE=WLAN：FE FE A1 E0 1A 05 01 17 FD
+        //1A command, e.g. DATA MODE=WLAN: FE FE A1 E0 1A 05 01 17 FD
         byte[] data = new byte[11];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) CMD_CONNECTORS;//主指令代码1A
-        data[5] = (byte) CMD_CONNECTORS_DATA_MODE;//子指令代码ALC
+        data[4] = (byte) CMD_CONNECTORS;//Command code 1A
+        data[5] = (byte) CMD_CONNECTORS_DATA_MODE;//Sub-command code 05
         data[6] = (byte) 0x01;
         data[7] = (byte) 0x17;
         data[8] = (byte)  (level >> 8 & 0xff);
@@ -185,30 +185,30 @@ public class IcomRigConstant {
         return data;
     }
 
-    //设置数据通讯方式
+    //Set the data connection mode
     public static byte[] setConnectorDataMode(int ctrAddr, int rigAddr,byte mode){
-        //1A指令，例如DATA MODE=WLAN：FE FE A1 E0 1A 05 01 19 FD
+        //1A command, e.g. DATA MODE=WLAN: FE FE A1 E0 1A 05 01 19 FD
         byte[] data = new byte[10];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) CMD_CONNECTORS;//主指令代码1A
-        data[5] = (byte) CMD_CONNECTORS_DATA_MODE;//子指令代码ALC
+        data[4] = (byte) CMD_CONNECTORS;//Command code 1A
+        data[5] = (byte) CMD_CONNECTORS_DATA_MODE;//Sub-command code 05
         data[6] = (byte) 0x01;//
         data[7] = (byte) 0x19;//
-        data[8] = (byte) mode;//数据连接的方式
+        data[8] = (byte) mode;//Data connection mode
         data[9] = (byte) 0xfd;
         return data;
     }
     public static byte[] setOperationMode(int ctrAddr, int rigAddr, int mode) {
-        //06指令，例如USB=01：FE FE A1 E0 06 01 FD
+        //06 command, e.g. USB=01: FE FE A1 E0 06 01 FD
         byte[] data = new byte[8];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) 0x06;//指令代码
+        data[4] = (byte) 0x06;//Command code
         data[5] = (byte) mode;//USB=01
         data[6] = (byte) 0x01;//fil1
         data[7] = (byte) 0xfd;
@@ -216,42 +216,42 @@ public class IcomRigConstant {
     }
 
     public static byte[] setOperationDataMode(int ctrAddr, int rigAddr, int mode) {
-        //26指令，例如USB-D=01：FE FE A1 E0 26 01 01 01 FD
+        //26 command, e.g. USB-D=01: FE FE A1 E0 26 01 01 01 FD
         byte[] data = new byte[10];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;//70
         data[3] = (byte) ctrAddr;//E0
-        data[4] = (byte) 0x26;//指令代码
-        data[5] = (byte) 0x00;//指令代码
+        data[4] = (byte) 0x26;//Command code
+        data[5] = (byte) 0x00;//Sub-command code (selected VFO)
         data[6] = (byte) mode;//USB=01
-        data[7] = (byte) 0x01;//data模式
+        data[7] = (byte) 0x01;//Data mode
         data[8] = (byte) 0x01;//fil1
         data[9] = (byte) 0xfd;
         return data;
     }
 
     public static byte[] setReadFreq(int ctrAddr, int rigAddr) {
-        //06指令，例如USB=01：FE FE A1 E0 06 01 FD
+        //03 command, read frequency: FE FE A1 E0 03 FD
         byte[] data = new byte[6];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) 0x03;//指令代码
+        data[4] = (byte) 0x03;//Command code
         data[5] = (byte) 0xfd;
         return data;
     }
 
 
     public static byte[] setOperationFrequency(int ctrAddr, int rigAddr, long freq) {
-        //05指令，例如14.074M：FE FE A4 E0 05 00 40 07 14 00 FD
+        //05 command, e.g. 14.074M: FE FE A4 E0 05 00 40 07 14 00 FD
         byte[] data = new byte[11];
         data[0] = (byte) 0xfe;
         data[1] = (byte) 0xfe;
         data[2] = (byte) rigAddr;
         data[3] = (byte) ctrAddr;
-        data[4] = (byte) 0x05;//指令代码
+        data[4] = (byte) 0x05;//Command code
         data[5] = (byte) (((byte) (freq % 100 / 10) << 4) + (byte) (freq % 10));
         data[6] = (byte) (((byte) (freq % 10000 / 1000) << 4) + (byte) (freq % 1000 / 100));
         data[7] = (byte) (((byte) (freq % 1000000 / 100000) << 4) + (byte) (freq % 100000 / 10000));
@@ -265,18 +265,18 @@ public class IcomRigConstant {
 
     public static int twoByteBcdToInt(byte[] data) {
         if (data.length < 2) return 0;
-        return (int) (data[1] & 0x0f)//取个位
-                + ((int) (data[1] >> 4) & 0xf) * 10//取十位
-                + (int) (data[0] & 0x0f) * 100//百位
-                + ((int) (data[0] >> 4) & 0xf) * 1000;//千位
+        return (int) (data[1] & 0x0f)//ones digit
+                + ((int) (data[1] >> 4) & 0xf) * 10//tens digit
+                + (int) (data[0] & 0x0f) * 100//hundreds digit
+                + ((int) (data[0] >> 4) & 0xf) * 1000;//thousands digit
 
     }
     public static int twoByteBcdToIntBigEnd(byte[] data) {
         if (data.length < 2) return 0;
-        return (int) (data[0] & 0x0f)//取个位
-                + ((int) (data[0] >> 4) & 0xf) * 10//取十位
-                + (int) (data[1] & 0x0f) * 100//百位
-                + ((int) (data[1] >> 4) & 0xf) * 1000;//千位
+        return (int) (data[0] & 0x0f)//ones digit
+                + ((int) (data[0] >> 4) & 0xf) * 10//tens digit
+                + (int) (data[1] & 0x0f) * 100//hundreds digit
+                + ((int) (data[1] >> 4) & 0xf) * 1000;//thousands digit
 
     }
 }

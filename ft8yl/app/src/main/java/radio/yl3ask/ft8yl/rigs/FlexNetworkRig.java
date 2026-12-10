@@ -22,12 +22,12 @@ public class FlexNetworkRig extends BaseRig {
     }
 
     private static final String TAG = "FlexNetworkRig";
-    private int commandSeq = 1;//指令的序列
+    private int commandSeq = 1;//Command sequence
     private FlexCommand flexCommand;
     private String commandStr;
 
-    //private final int ctrAddress=0xE0;//接收地址，默认0xE0;电台回复命令有时也可以是0x00
-    //private byte[] dataBuffer=new byte[0];//数据缓冲区
+    //private final int ctrAddress=0xE0;//Receive address, default 0xE0; radio replies may also use 0x00
+    //private byte[] dataBuffer=new byte[0];//Data buffer
     @SuppressLint("DefaultLocale")
     public void sendCommand(FlexCommand command, String cmdContent) {
         if (getConnector().isConnected()) {
@@ -69,7 +69,7 @@ public class FlexNetworkRig extends BaseRig {
     @Override
     public void setUsbModeToRig() {
         if (getConnector() != null) {
-            commandSliceSetMode(0, FlexRadio.FlexMode.DIGU);//设置操作模式
+            commandSliceSetMode(0, FlexRadio.FlexMode.DIGU);//Set operating mode
         }
     }
 
