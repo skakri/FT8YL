@@ -60,14 +60,14 @@ public class ShareLogs {
     }
 
     /**
-     * 把日志数据写入到文件中，用于分享等处理
+     * Write log data to a file, for sharing etc.
      *
-     * @param db             数据库
-     * @param queryKey       关键词
-     * @param queryFilter    过滤条件
-     * @param adiFile        临时文件
-     * @param isSWL          是否是swl模式
-     * @param onGetShareLogs 回调
+     * @param db             database
+     * @param queryKey       keyword
+     * @param queryFilter    filter
+     * @param adiFile        temporary file
+     * @param isSWL          whether in SWL mode
+     * @param onGetShareLogs callback
      */
     @SuppressLint({"DefaultLocale", "Range"})
     private void downQSLTableToFile(SQLiteDatabase db, String queryKey, int queryFilter, File adiFile
@@ -196,7 +196,7 @@ public class ShareLogs {
                 String comment = cursor.getString(cursor.getColumnIndex("comment"));
 
                 //<comment:15>Distance: 99 km <eor>
-                //在写库的时候，一定要加" km"
+                //when writing to the database, " km" must be appended
                 fileOutputStream.write(String.format("<comment:%d>%s <eor>\n"
                         , comment.length()
                         , comment).getBytes());
@@ -230,11 +230,11 @@ public class ShareLogs {
     }
 
     /**
-     * 分享文件
+     * Share a file
      *
      * @param context Context
-     * @param file    文件对象
-     * @param title   标题
+     * @param file    file object
+     * @param title   title
      */
     public void doShareLogs(Context context, File file, String title
             , SQLiteDatabase db, String queryKey, int queryFilter, File adiFile
@@ -276,7 +276,7 @@ public class ShareLogs {
                 if (!isCancel) {
                     Intent sharingIntent = new Intent(Intent.ACTION_SEND);
                     Uri fileUri = FileProvider.getUriForFile(context.getApplicationContext()
-                            , context.getPackageName() + ".fileprovider", file); //BV6LC Change 因為有不同Pakage Name (FT8TW/FT8TW_DEV)
+                            , context.getPackageName() + ".fileprovider", file); //BV6LC change: package names differ (FT8TW/FT8TW_DEV)
                     sharingIntent.setType("text/plain");
                     sharingIntent.putExtra(Intent.EXTRA_STREAM, fileUri);
                     sharingIntent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

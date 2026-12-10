@@ -1,10 +1,10 @@
 package radio.yl3ask.ft8yl.log;
 
 /**
- * 匯入QSO 紀錄
+ * Import QSO records
  * @author BGY70Z
  * @date 2023-03-20
- * @date 2025/7/2 BV6LC 修改記憶體滲漏
+ * @date 2025/7/2 BV6LC fix memory leak
  */
 
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -67,40 +67,40 @@ public class ImportSharedLogs {
     }
 
     /**
-     * 获取日志文件中全部的记录，每条记录是以HashMap保存的。HashMap的Key是字段名（大写），Value是值。
+     * Get all records in the log file; each record is a HashMap with the field name (uppercase) as key and the value as value.
      *
-     * @return 记录列表。ArrayList
+     * @return list of records. ArrayList
      */
     public ArrayList<HashMap<String, String>> getLogRecords() {
-        String[] temp = getLogBody().split("[<][Ee][Oo][Rr][>]");//拆解出每个记录的原始内容
+        String[] temp = getLogBody().split("[<][Ee][Oo][Rr][>]");//split out the raw content of each record
         ArrayList<HashMap<String, String>> records = new ArrayList<>();
-        int count = 0;//解析计数器
-        for (String s : temp) {//对每一个原始记录内容做拆解
+        int count = 0;//parse counter
+        for (String s : temp) {//split each raw record
             count++;
             if (!s.contains("<")) {
                 continue;
-            }//说明没有标签，不做拆解
+            }//no tags, don't split
             try {
-                HashMap<String, String> record = new HashMap<>();//创建一个记录
-                String[] fields = s.split("<");//拆解记录的每一个字段
+                HashMap<String, String> record = new HashMap<>();//create a record
+                String[] fields = s.split("<");//split the record into fields
 
-                for (String field : fields) {//对每一个原始记录做拆解
+                for (String field : fields) {//split each raw field
 
-                    if (field.length() > 1) {//如果是可拆解的
-                        String[] values = field.split(">");//拆解记录的字段名和值
+                    if (field.length() > 1) {//if it can be split
+                        String[] values = field.split(">");//split into field name and value
 
-                        if (values.length > 1) {//如果是可拆解的
-                            if (values[0].contains(":")) {//拆解字段名和字段的长度，冒号前的字段名，后面是长度
+                        if (values.length > 1) {//if it can be split
+                            if (values[0].contains(":")) {//split field name and length: name before the colon, length after
                                 String[] ttt = values[0].split(":");
                                 if (ttt.length > 1) {
-                                    String name = ttt[0];//字段名
-                                    int valueLen = Integer.parseInt(ttt[1]);//字段长度
+                                    String name = ttt[0];//field name
+                                    int valueLen = Integer.parseInt(ttt[1]);//field length
                                     if (valueLen > 0) {
                                         if (values[1].length() < valueLen) {
                                             valueLen = values[1].length() - 1;
                                         }
-                                        String value = values[1].substring(0, valueLen);//字段值
-                                        record.put(name.toUpperCase(), value);//保存字段,key要大写
+                                        String value = values[1].substring(0, valueLen);//field value
+                                        record.put(name.toUpperCase(), value);//store the field; key must be uppercase
                                     }
                                 }
 
@@ -108,9 +108,9 @@ public class ImportSharedLogs {
                         }
                     }
                 }
-                records.add(record);//保存记录
+                records.add(record);//store the record
             } catch (Exception e) {
-                //errorLines.put(count,s);//把错误的内容保存下来。
+                //errorLines.put(count,s);//keep the bad content.
                 //importTask.readErrorCount=errorLines.size();
             }
         }

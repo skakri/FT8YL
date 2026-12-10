@@ -9,14 +9,14 @@ import java.io.InputStreamReader;
 import java.util.HashMap;
 
 /**
- * 日志文件导入（串流版）。
- * 使用 BufferedReader 逐區塊讀取，遇到 <eor> 就解析一筆記錄並透過 callback 回傳，
- * 記憶體使用量為 O(單筆記錄大小) 而非 O(整個檔案大小)，避免大檔案 OOM。
+ * Log file import (streaming).
+ * Reads with a BufferedReader chunk by chunk; on each <eor> it parses one record and returns it via callback,
+ * so memory use is O(record size) instead of O(file size), avoiding OOM on large files.
  *
  * @author BGY70Z
  * @date 2023-03-20
  * @author BV6LC
- * @date 2025-02 改為串流處理，解決大檔匯入 OOM
+ * @date 2025-02 switched to streaming to fix OOM on large imports
  */
 
 public class LogFileImport {
@@ -25,7 +25,7 @@ public class LogFileImport {
     private final HashMap<Integer,String> errorLines = new HashMap<>();
     private ImportTaskList.ImportTask importTask;
 
-    /** 每筆記錄的 callback */
+    /** Callback for each record */
     public interface RecordCallback {
         void onRecord(HashMap<String, String> record, int index);
     }
@@ -36,12 +36,12 @@ public class LogFileImport {
     }
 
     /**
-     * 串流處理所有記錄。逐區塊讀取檔案，遇到 &lt;eor&gt; 就解析一筆並 callback，
-     * 不會將整個檔案載入記憶體。
+     * Stream all records. Reads the file chunk by chunk; on each &lt;eor&gt; it parses one record and calls back,
+     * without loading the whole file into memory.
      *
-     * @param callback 每筆記錄解析完成後的回呼
-     * @return 總記錄數
-     * @throws IOException 讀檔錯誤
+     * @param callback called after each record is parsed
+     * @return total number of records
+     * @throws IOException on read errors
      */
     public int processRecords(RecordCallback callback) throws IOException {
         int count = 0;
@@ -57,14 +57,14 @@ public class LogFileImport {
             while ((charsRead = reader.read(readBuf)) != -1) {
                 buf.append(readBuf, 0, charsRead);
 
-                // 尚未跳過檔頭，尋找 <eoh>
+                // header not skipped yet, look for <eoh>
                 if (!pastHeader) {
                     int eohIdx = indexOfIgnoreCase(buf, "<eoh>");
                     if (eohIdx >= 0) {
                         pastHeader = true;
-                        buf.delete(0, eohIdx + 5); // 移除檔頭
+                        buf.delete(0, eohIdx + 5); // remove the header
                     } else {
-                        // 保留尾端 5 字元（防止 <eoh> 跨區塊切割）
+                        // keep the last 5 characters (in case <eoh> is split across chunks)
                         if (buf.length() > 4096) {
                             buf.delete(0, buf.length() - 5);
                         }
@@ -72,11 +72,11 @@ public class LogFileImport {
                     }
                 }
 
-                // 逐筆處理 <eor> 標記的記錄
+                // process records ending with <eor> one by one
                 count = processBuffer(buf, callback, count);
             }
 
-            // 處理最後可能殘留的記錄（沒有 <eor> 結尾的情況）
+            // process any leftover record (one without a trailing <eor>)
             if (pastHeader && buf.length() > 0 && buf.toString().contains("<")) {
                 count++;
                 try {
@@ -95,8 +95,8 @@ public class LogFileImport {
     }
 
     /**
-     * 從 buf 中取出所有完整記錄（以 &lt;eor&gt; 分隔），逐筆解析並 callback。
-     * 處理完的資料從 buf 中移除，剩餘不完整的部分留在 buf 中等下一批資料。
+     * Take all complete records (separated by &lt;eor&gt;) from buf, parse each and call back.
+     * Processed data is removed from buf; any incomplete remainder stays for the next chunk.
      */
     private int processBuffer(StringBuilder buf, RecordCallback callback, int count) {
         while (true) {
@@ -121,8 +121,8 @@ public class LogFileImport {
     }
 
     /**
-     * 解析一筆 ADIF 記錄字串為 HashMap。
-     * 與原本 getLogRecords() 中的解析邏輯完全相同。
+     * Parse one ADIF record string into a HashMap.
+     * Same parsing logic as the original getLogRecords().
      */
     private HashMap<String, String> parseOneRecord(String recordStr) {
         HashMap<String, String> record = new HashMap<>();
@@ -153,8 +153,8 @@ public class LogFileImport {
     }
 
     /**
-     * 在 StringBuilder 中搜尋不分大小寫的子字串，回傳起始位置。
-     * 不產生新的 String 物件，避免額外記憶體分配。
+     * Case-insensitive substring search in a StringBuilder; returns the start index.
+     * Creates no new String objects, avoiding extra allocation.
      */
     private static int indexOfIgnoreCase(StringBuilder sb, String target) {
         int targetLen = target.length();
@@ -174,9 +174,9 @@ public class LogFileImport {
     }
 
     /**
-     * 快速預掃檔案，只數 &lt;eor&gt; 數量以取得總記錄數。
-     * 不做任何解析，記憶體用量極低，速度快。
-     * 用於在 processRecords() 之前設定進度條總數。
+     * Quick pre-scan that only counts &lt;eor&gt; to get the total number of records.
+     * No parsing, very low memory use, fast.
+     * Used to set the progress bar total before processRecords().
      */
     public int countRecords() throws IOException {
         int count = 0;
@@ -204,7 +204,7 @@ public class LogFileImport {
                     }
                 }
 
-                // 只數 <eor> 數量，不解析內容
+                // only count <eor>, don't parse content
                 while (true) {
                     int eorIdx = indexOfIgnoreCase(buf, "<eor>");
                     if (eorIdx < 0) break;
@@ -212,7 +212,7 @@ public class LogFileImport {
                     buf.delete(0, eorIdx + 5);
                 }
 
-                // 保留尾端防止跨區塊切割
+                // keep the tail in case of a split across chunks
                 if (buf.length() > 5) {
                     String tail = buf.substring(buf.length() - 5);
                     buf.setLength(0);

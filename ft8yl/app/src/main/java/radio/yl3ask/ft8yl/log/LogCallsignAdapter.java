@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.log;
 /**
- * 日志中通联呼号的列表
+ * List of worked callsigns in the log
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -48,16 +48,16 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
 
 
     /**
-     * 获取记录
-     * @param position 位置
-     * @return 记录
+     * Get a record
+     * @param position position
+     * @return record
      */
     public QSLCallsignRecord getRecord(int position){
         return mainViewModel.callsignRecords.get(position);
     }
     /**
-     * 返回查询结题
-     * @param records 记录
+     * Return the query results
+     * @param records records
      */
     @SuppressLint("NotifyDataSetChanged")
     public void setQSLCallsignList(ArrayList<QSLCallsignRecord> records){
@@ -67,7 +67,7 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
     }
 
     /**
-     * 清空记录
+     * Clear records
      */
     public void clearRecords(){
         mainViewModel.callsignRecords.clear();
@@ -118,7 +118,7 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
         holder.callsignQSOModeTextView.setText(String.format(
                 GeneralVariables.getStringFromResource(R.string.log_mode)
                 ,holder.record.getMode()));
-        //计算距离
+        //compute the distance
         holder.callsignQSLDistTextView.setText(MaidenheadGrid.getDistStr(
                 GeneralVariables.getMyMaidenheadGrid()
                 , holder.record.getGrid()));
@@ -130,7 +130,7 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
     }
 
 
-    //查呼号的归属地
+    //look up the callsign location
     private void setQueryHolderCallsign(@NonNull LogCallsignAdapter.LogCallsignItemHolder holder) {
         GeneralVariables.callsignDatabase.getCallsignInformation(holder.record.getCallsign()
                 , new OnAfterQueryCallsignLocation() {
