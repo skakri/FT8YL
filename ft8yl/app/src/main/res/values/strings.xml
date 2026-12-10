@@ -137,11 +137,6 @@ Dxcc prefix:%9$s"</string>
     <string name="clear_cache_data_help">clear_cache_data_en.txt</string>
     <string name="clear_text_end_icon_content_description">Clear text</string>
     <string name="close">Close</string>
-    <string name="cloudlog_addr">Server Address</string>
-    <string name="cloudlog_api_key">API Key</string>
-    <string name="cloudlog_help">cloudlog.txt</string>
-    <string name="cloudlog_settings">Cloudlog Settings</string>
-    <string name="cloudlog_station_id">Station ID</string>
     <string name="compass">Compass</string>
     <string name="config_Syn_time">Sync</string>
     <string name="config_clear_qso_cnt">Clear QSO Cnt</string>
@@ -152,7 +147,6 @@ Dxcc prefix:%9$s"</string>
     <string name="config_disable_swr_alert">(X) No SWR/ALC Alert</string>
     <string name="config_donot_save_swl">"Don't save SWL Decoded"</string>
     <string name="config_donot_save_swl_qso">"Don't save QSO for SWL"</string>
-    <string name="config_enable_cloudlog">Auto-upload to Cloudlog</string>
     <string name="config_enable_qrz">Auto-upload to QRZ.com</string>
     <string name="config_enable_swr_alert">(O) SWR/ALC Alert</string>
     <string name="config_keep_screen_on_enabled">(O) Keep Screen On</string>
@@ -207,6 +201,10 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="count_up">Up</string>
     <string name="count_zone">Zone %s</string>
     <string name="cqFilterOpt">Exclude QSOs</string>
+    <string name="config_enable_wavelog">Upload QSOs to Wavelog</string>
+    <string name="wavelog_url">Server URL</string>
+    <string name="wavelog_api_key">API key</string>
+    <string name="wavelog_station_id">Station ID</string>
     <string name="clear_hidden_stations">Clear hidden stations (%d)</string>
     <string name="cqOrderOpt">CQ method</string>
     <string name="cqzone">cq zone</string>
@@ -725,7 +723,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tcp_connect_closed">The network connection has been disconnected.</string>
     <string name="telemetry">Telemetry</string>
     <string name="test">Test</string>
-    <string name="test_cloudlog_config">Test</string>
     <string name="testing">Testing...</string>
     <string name="timeOffset">Time offset</string>
     <string name="time_sync_fail_detail">Time sync failed: %1$s</string>

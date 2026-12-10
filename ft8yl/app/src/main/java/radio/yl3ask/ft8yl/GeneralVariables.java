@@ -77,7 +77,7 @@ public class GeneralVariables {
     public static int MESSAGE_COUNT = 3000; // maximum number of cached messages
     public static boolean saveSWLMessage=false; // save decoded messages
     public static boolean saveSWL_QSO=false;//保存解码消息消息中的QSO开关
-	public static boolean enableCloudlog=false;//是否启用Cloudlog自动同步
+	public static boolean enableWavelog=false; // upload each logged QSO to Wavelog
 	public static boolean enableQRZ=false;//是否启用qrz自动同步
 	public static int qrzUploadOpt=0; // 上傳Qrz選項
 	
@@ -358,9 +358,9 @@ public class GeneralVariables {
     public static boolean useMiles = false; // distance unit; kilometres unless chosen in Settings
 
     public static MutableLiveData<Float> mutableBaseFrequency = new MutableLiveData<>();
-	public static String cloudlogServerAddress = ""; // Cloudlog server address
-	public static String cloudlogApiKey = ""; // Cloudlog API key
-	public static String cloudlogStationID = ""; // Cloudlog station ID
+	public static String wavelogUrl = ""; // Wavelog server URL
+	public static String wavelogApiKey = ""; // Wavelog API key (stored encrypted)
+	public static String wavelogStationId = ""; // Wavelog station profile ID
 	
 	public static String qrzApiKey = ""; //qrz的key
 	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
@@ -460,14 +460,14 @@ public class GeneralVariables {
 		GeneralVariables.connectMode=mode;
 	}
 
-	public static String getCloudlogServerAddress() {
-		 return cloudlogServerAddress;
+	public static String getWavelogUrl() {
+		 return wavelogUrl;
 	}
-	public static String getCloudlogStationID() {
-		return cloudlogStationID;
+	public static String getWavelogStationId() {
+		return wavelogStationId;
 	}
-	public static String getCloudlogServerApiKey() {
-		return cloudlogApiKey;
+	public static String getWavelogApiKey() {
+		return wavelogApiKey;
 	}
 	public static String getQrzApiKey() {
 		return qrzApiKey;

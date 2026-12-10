@@ -5439,11 +5439,7 @@
     <public type="string" name="clear_cache_data_help" id="0x7f120087" />
     <public type="string" name="clear_text_end_icon_content_description" id="0x7f120088" />
     <public type="string" name="close" id="0x7f120089" />
-    <public type="string" name="cloudlog_addr" id="0x7f12008a" />
     <public type="string" name="cloudlog_api_key" id="0x7f12008b" />
-    <public type="string" name="cloudlog_help" id="0x7f12008c" />
-    <public type="string" name="cloudlog_settings" id="0x7f12008d" />
-    <public type="string" name="cloudlog_station_id" id="0x7f12008e" />
     <public type="string" name="compass" id="0x7f12008f" />
     <public type="string" name="config_Syn_time" id="0x7f120090" />
     <public type="string" name="config_clear_qso_cnt" id="0x7f120091" />
@@ -5454,7 +5450,6 @@
     <public type="string" name="config_disable_swr_alert" id="0x7f120096" />
     <public type="string" name="config_donot_save_swl" id="0x7f120097" />
     <public type="string" name="config_donot_save_swl_qso" id="0x7f120098" />
-    <public type="string" name="config_enable_cloudlog" id="0x7f120099" />
     <public type="string" name="config_enable_qrz" id="0x7f12009a" />
     <public type="string" name="config_enable_swr_alert" id="0x7f12009b" />
     <public type="string" name="config_keep_screen_on_disabled" id="0x7f12009c" />
@@ -6027,7 +6022,6 @@
     <public type="string" name="tcp_connect_closed" id="0x7f1202d3" />
     <public type="string" name="telemetry" id="0x7f1202d4" />
     <public type="string" name="test" id="0x7f1202d5" />
-    <public type="string" name="test_cloudlog_config" id="0x7f1202d6" />
     <public type="string" name="testing" id="0x7f1202d7" />
     <public type="string" name="timeOffset" id="0x7f1202d8" />
     <public type="string" name="time_sync_fail" id="0x7f1202d9" />

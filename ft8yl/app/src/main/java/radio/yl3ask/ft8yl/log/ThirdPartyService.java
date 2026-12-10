@@ -25,10 +25,9 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
 import org.json.JSONStringer;
-import org.osmdroid.tileprovider.modules.DatabaseFileArchive;
 
 /* JADX INFO: loaded from: classes15.dex */
-enum ServiceType { Cloudlog, QRZ }
+enum ServiceType { Wavelog, QRZ }
 
 public class ThirdPartyService {
     public static String TAG = "ThirdPartyService";
@@ -66,7 +65,7 @@ public class ThirdPartyService {
         if (String.valueOf(qslRecord.getBandFreq()) != null) {
             String freq = "";
             Log.d(TAG, String.valueOf(qslRecord.getBandFreq()));
-            if (serv == ServiceType.Cloudlog || serv == ServiceType.QRZ) {
+            if (serv == ServiceType.Wavelog || serv == ServiceType.QRZ) {
                 double i = qslRecord.getBandFreq() / 1000000.0d;
                 freq = freq_df.format(i);
             }
@@ -93,41 +92,51 @@ public class ThirdPartyService {
         return logStr.toString();
     }
 
-    public static void UploadToCloudLog(QSLRecord qslRecord) {
-        String logStr = QSLRecordToADIF(qslRecord, ServiceType.Cloudlog);
-        Log.d(TAG, logStr);
-        String address = GeneralVariables.getCloudlogServerAddress();
-        if (!address.endsWith("/")) {
-            address = address + "/";
-        }
-        JSONStringer js = new JSONStringer();
+    /**
+     * Wavelog's API root for the configured server: accepts "https://log.example.org",
+     * a trailing slash, or a pasted ".../index.php", and always goes through index.php so it
+     * works with or without URL rewriting.
+     */
+    static String wavelogApi(String serverUrl) {
+        String base = serverUrl == null ? "" : serverUrl.trim();
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        if (base.endsWith("/index.php")) base = base.substring(0, base.length() - "/index.php".length());
+        return base + "/index.php/api/";
+    }
+
+    /** Uploads one QSO to Wavelog as ADIF; failures are shown, since they would be lost otherwise. */
+    public static void uploadToWavelog(QSLRecord qslRecord) {
+        String adif = QSLRecordToADIF(qslRecord, ServiceType.Wavelog);
         try {
-            String result = js.object().key(DatabaseFileArchive.COLUMN_KEY).value(GeneralVariables.getCloudlogServerApiKey()).key("station_profile_id").value(GeneralVariables.getCloudlogStationID()).key("type").value("adif").key("string").value(logStr).endObject().toString();
-            String clRes = sendPostRequest(address + "api/qso/", result);
-            Log.d(TAG, "Updated to Cloudlog successfully. result:" + clRes);
-        } catch (Exception k) {
-            Log.d(TAG, k.toString());
+            String stationId = GeneralVariables.getWavelogStationId().trim();
+            JSONStringer json = new JSONStringer().object()
+                    .key("key").value(GeneralVariables.getWavelogApiKey())
+                    .key("station_profile_id").value(stationId.matches("\\d+") ? (Object) Long.parseLong(stationId) : stationId)
+                    .key("type").value("adif")
+                    .key("string").value(adif)
+                    .endObject();
+            String reply = sendPostRequest(wavelogApi(GeneralVariables.getWavelogUrl()) + "qso", json.toString());
+            Log.d(TAG, "Wavelog upload: " + reply);
+            if (reply.contains("\"failed\"")) ToastMessage.show("Wavelog upload failed: " + reply);
+        } catch (Exception error) {
+            LogExt.e(TAG, "Wavelog upload failed: " + error.getMessage());
+            ToastMessage.show("Wavelog upload failed: " + error.getMessage());
         }
     }
 
-    public static boolean CheckCloudlogConnection() {
-        String address = GeneralVariables.getCloudlogServerAddress();
-        String apiKey = GeneralVariables.getCloudlogServerApiKey();
-        if (!address.endsWith("/")) {
-            address = address + "/";
-        }
+    /** Null if the API key is valid with write access, otherwise what is wrong. */
+    public static String checkWavelogConnection() {
+        String url = GeneralVariables.getWavelogUrl();
+        String key = GeneralVariables.getWavelogApiKey();
+        if (url == null || url.trim().isEmpty()) return "no server URL";
+        if (key == null || key.trim().isEmpty()) return "no API key";
         try {
-            String url = address + "api/auth/" + apiKey;
-            Log.d(TAG, "URL: " + url);
-            String result = sendGetRequest(url);
-            Log.d(TAG, result);
-            if (!result.equals("<auth><status>Valid</status><rights>rw</rights></auth>")) {
-                return false;
-            }
-            return true;
-        } catch (Exception e) {
-            Log.d(TAG, e.toString());
-            return false;
+            String reply = sendGetRequest(wavelogApi(url) + "auth/" + java.net.URLEncoder.encode(key.trim(), "UTF-8"));
+            if (!reply.contains("<status>Valid</status>")) return "API key not accepted";
+            if (!reply.contains("<rights>rw</rights>")) return "API key is read-only";
+            return null;
+        } catch (Exception error) {
+            return error.getMessage();
         }
     }
 

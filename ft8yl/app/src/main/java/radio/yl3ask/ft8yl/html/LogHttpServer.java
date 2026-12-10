@@ -587,7 +587,7 @@ public class LogHttpServer extends NanoHTTPD {
      */
     private String getConfig() {
         Cursor cursor = mainViewModel.databaseOpr.getDb()
-                .rawQuery("select KeyName, case when KeyName in ('icomPassword','cloudlogApiKey','qrzApiKey')"
+                .rawQuery("select KeyName, case when KeyName in ('icomPassword','wavelogApiKey','qrzApiKey')"
                         + " and Value <> '' then '(hidden)' else Value end as Value"
                         + " from config order by KeyName", null);
         return HtmlContext.ListTableContext(cursor, true, 4, false);

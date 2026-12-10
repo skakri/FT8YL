@@ -118,11 +118,6 @@ DXCC前綴:%9$s"</string>
     <string name="clear_cache_data_help">clear_cache_data_tw.txt</string>
     <string name="clear_text_end_icon_content_description">清除文字</string>
     <string name="close">關閉</string>
-    <string name="cloudlog_addr">伺服器地址</string>
-    <string name="cloudlog_api_key">API 金鑰</string>
-    <string name="cloudlog_help">cloudlog.txt</string>
-    <string name="cloudlog_settings">Cloudlog 設定</string>
-    <string name="cloudlog_station_id">站點 ID</string>
     <string name="config_Syn_time">同步時間</string>
     <string name="config_clear_share_data">清除暫存檔</string>
     <string name="config_clear_swl_qso">SWL記錄</string>
@@ -130,7 +125,6 @@ DXCC前綴:%9$s"</string>
     <string name="config_disable_swr_alert">(X) 不提示SWR/ALC警報</string>
     <string name="config_donot_save_swl">不保存解碼</string>
     <string name="config_donot_save_swl_qso">不保存SWL記錄</string>
-    <string name="config_enable_cloudlog">自動上傳至 Cloudlog</string>
     <string name="config_enable_qrz">自動上傳至 QRZ.com</string>
     <string name="config_enable_swr_alert">(O) 提示SWR/ALC警報</string>
     <string name="config_keep_screen_on_enabled">(O) 防止螢幕關閉</string>
@@ -606,7 +600,6 @@ DXCC前綴:%9$s"</string>
     <string name="tcp_connect_closed">網路連接已經斷開！</string>
     <string name="telemetry">遙測</string>
     <string name="test">測試連線</string>
-    <string name="test_cloudlog_config">測試</string>
     <string name="testing">測試中...</string>
     <string name="timeOffset">時間偏移</string>
     <string name="time_sync_fail_detail">時間同步失敗：%1$s</string>

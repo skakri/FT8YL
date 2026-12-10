@@ -119,11 +119,6 @@ Dxcc prefix:%9$s"</string>
     <string name="clear_cache_data_help">clear_cache_data_en.txt</string>
     <string name="clear_text_end_icon_content_description">Wyczyść tekst</string>
     <string name="close">Zamknij</string>
-    <string name="cloudlog_addr">Adres serwera</string>
-    <string name="cloudlog_api_key">API Key</string>
-    <string name="cloudlog_help">cloudlog.txt</string>
-    <string name="cloudlog_settings">Ustawienia Cloudlog</string>
-    <string name="cloudlog_station_id">Station ID</string>
     <string name="config_Syn_time">Sync</string>
     <string name="config_clear_qso_cnt">Clear QSO Cnt</string>
     <string name="config_clear_qso_cnt_cleared">QSO count has been cleared.</string>
@@ -133,7 +128,6 @@ Dxcc prefix:%9$s"</string>
     <string name="config_disable_swr_alert">(X) No SWR/ALC Alert</string>
     <string name="config_donot_save_swl">"Don't save SWL Decoded"</string>
     <string name="config_donot_save_swl_qso">"Don't save QSO for SWL"</string>
-    <string name="config_enable_cloudlog">Auto-upload do Cloudlog</string>
     <string name="config_enable_qrz">Auto-upload to QRZ.com</string>
     <string name="config_enable_swr_alert">(O) SWR/ALC Alert</string>
     <string name="config_msg_mode">Message mode</string>
@@ -606,7 +600,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tcp_connect_closed">The network connection has been disconnected.</string>
     <string name="telemetry">Telemetria</string>
     <string name="test">Test</string>
-    <string name="test_cloudlog_config">Test</string>
     <string name="testing">Testing...</string>
     <string name="timeOffset">Przesunięcie czasu</string>
     <string name="timeoffset_help">timeoffset_en.txt</string>

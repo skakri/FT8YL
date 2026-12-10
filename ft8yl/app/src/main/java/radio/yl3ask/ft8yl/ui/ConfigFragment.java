@@ -293,63 +293,32 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 
-		// Cloudlog地址
-		private final TextWatcher onCloudlogAddressChanged=new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
+		// Wavelog: server URL, API key (stored encrypted, like the QRZ key) and station profile ID.
+		private final TextWatcher onWavelogUrlChanged = afterTextChanged(text -> {
+			GeneralVariables.wavelogUrl = text.trim();
+			writeConfig("wavelogUrl", GeneralVariables.wavelogUrl);
+		});
+		private final TextWatcher onWavelogApiKeyChanged = afterTextChanged(text -> {
+			GeneralVariables.wavelogApiKey = text.trim();
+			try {
+				writeConfig("wavelogApiKey", EncryptionUtil.encryptPassword(GeneralVariables.wavelogApiKey, requireContext()));
+			} catch (Exception e) {
+				LogExt.e(TAG, "Could not store the Wavelog API key: " + e.getMessage());
 			}
+		});
+		private final TextWatcher onWavelogStationIdChanged = afterTextChanged(text -> {
+			GeneralVariables.wavelogStationId = text.trim();
+			writeConfig("wavelogStationId", GeneralVariables.wavelogStationId);
+		});
 
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
+		private static TextWatcher afterTextChanged(java.util.function.Consumer<String> onChange) {
+			return new TextWatcher() {
+				@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+				@Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+				@Override public void afterTextChanged(Editable editable) { onChange.accept(editable.toString()); }
+			};
+		}
 
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-				GeneralVariables.cloudlogServerAddress = editable.toString();
-				writeConfig("cloudlogServerAddress", GeneralVariables.getCloudlogServerAddress());
-			}
-		};
-
-		// Cloudlog APIKEY
-		private final TextWatcher onCloudlogApiKeyChanged=new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-				GeneralVariables.cloudlogApiKey = editable.toString();
-				writeConfig("cloudlogApiKey", GeneralVariables.getCloudlogServerApiKey());
-			}
-		};
-		// Cloudlog地址
-		private final TextWatcher onCloudlogStationIDChanged=new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-				GeneralVariables.cloudlogStationID = editable.toString();
-				writeConfig("cloudlogStationID", GeneralVariables.getCloudlogStationID());
-			}
-		};
-
-		// qrz的api
 		private final TextWatcher onQrzApiKeyChanged=new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -677,7 +646,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.excludedCallsignEdit.setText(GeneralVariables.getExcludeCallsigns());
         binding.excludedCallsignEdit.addTextChangedListener(onExcludedCallsigns);
 
-        // cloudlog相关配置
+        // Wavelog
+        binding.wavelogUrlEdit.removeTextChangedListener(onWavelogUrlChanged);
+        binding.wavelogUrlEdit.setText(GeneralVariables.wavelogUrl);
+        binding.wavelogUrlEdit.addTextChangedListener(onWavelogUrlChanged);
+        binding.wavelogApiKeyEdit.removeTextChangedListener(onWavelogApiKeyChanged);
+        binding.wavelogApiKeyEdit.setText(GeneralVariables.wavelogApiKey);
+        binding.wavelogApiKeyEdit.addTextChangedListener(onWavelogApiKeyChanged);
+        binding.wavelogStationIdEdit.removeTextChangedListener(onWavelogStationIdChanged);
+        binding.wavelogStationIdEdit.setText(GeneralVariables.wavelogStationId);
+        binding.wavelogStationIdEdit.addTextChangedListener(onWavelogStationIdChanged);
 
 		
         // qrz相关配置
@@ -789,7 +767,25 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         //设置无回应中断
         binding.noResponseCountSpinner.setSelection(GeneralVariables.noReplyLimit);
 
-        //设置保存Cloudlog选项
+        binding.enableWavelogSwitch.setOnCheckedChangeListener(null);
+        binding.enableWavelogSwitch.setChecked(GeneralVariables.enableWavelog);
+        binding.enableWavelogSwitch.setOnCheckedChangeListener((button, checked) -> {
+            GeneralVariables.enableWavelog = checked;
+            mainViewModel.databaseOpr.writeConfig("enableWavelog", checked ? "1" : "0", null);
+        });
+        binding.testWavelogButton.setOnClickListener(v -> {
+            binding.testWavelogButton.setEnabled(false);
+            binding.testWavelogButton.setText(R.string.testing);
+            new Thread(() -> {
+                String problem = ThirdPartyService.checkWavelogConnection();
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    if (binding == null || !isAdded()) return;
+                    binding.testWavelogButton.setEnabled(true);
+                    binding.testWavelogButton.setText(problem == null ? R.string.pass : R.string.fail);
+                    if (problem != null) ToastMessage.show("Wavelog: " + problem);
+                });
+            }, "wavelog-test").start();
+        });
         //设置保存QRZ选项
 		
         binding.enableQrzSwitch.setOnCheckedChangeListener(null);

@@ -2064,18 +2064,22 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("parityBits")) {//串口校验位
                     GeneralVariables.serialParity =Integer.parseInt(result);
                 }
-				// cloudlogs
-				if (name.equalsIgnoreCase("enableCloudlog")) {
-					GeneralVariables.enableCloudlog = result.equals("1");
+				// Wavelog
+				if (name.equalsIgnoreCase("enableWavelog")) {
+					GeneralVariables.enableWavelog = result.equals("1");
 				}
-				if (name.equalsIgnoreCase("cloudlogServerAddress")) {
-					GeneralVariables.cloudlogServerAddress = result;
+				if (name.equalsIgnoreCase("wavelogUrl")) {
+					GeneralVariables.wavelogUrl = result;
 				}
-				if (name.equalsIgnoreCase("cloudlogApiKey")) {
-					GeneralVariables.cloudlogApiKey = result;
+				if (name.equalsIgnoreCase("wavelogApiKey")) {
+					try {
+						GeneralVariables.wavelogApiKey = EncryptionUtil.decryptPassword(result, context);
+					} catch (Exception e) {
+						GeneralVariables.wavelogApiKey = "";
+					}
 				}
-				if (name.equalsIgnoreCase("cloudlogStationID")) {
-					GeneralVariables.cloudlogStationID = result;
+				if (name.equalsIgnoreCase("wavelogStationId")) {
+					GeneralVariables.wavelogStationId = result;
 				}
 				
 				//QRZ

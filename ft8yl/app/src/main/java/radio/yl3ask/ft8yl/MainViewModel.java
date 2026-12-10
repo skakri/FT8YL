@@ -976,8 +976,8 @@ public class MainViewModel extends AndroidViewModel {
 				new Thread(new Runnable() {
 					@Override
 					public void run() {
-						if (GeneralVariables.enableCloudlog){
-							ThirdPartyService.UploadToCloudLog(qslRecord);
+						if (GeneralVariables.enableWavelog){
+							ThirdPartyService.uploadToWavelog(qslRecord);
 						}
 						if (GeneralVariables.enableQRZ){
 							ThirdPartyService.UploadToQRZ(qslRecord);
