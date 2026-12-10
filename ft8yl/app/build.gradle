@@ -23,7 +23,7 @@ android {
      viewBinding = true
      buildConfig = true
  }
- sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs', 'build/generated/digibrig-jni', 'build/generated/hamlib-jni'] } }
+ sourceSets { main { jniLibs.srcDirs = ['build/generated/digibrig-jni', 'build/generated/hamlib-jni'] } }
 }
 dependencies {
  implementation project(':radio-core')
