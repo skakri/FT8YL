@@ -527,7 +527,7 @@ DXCC前綴:%9$s"</string>
     <string name="pl_trans_delay">發射延遲時間（毫秒）</string>
     <string name="preparing_import_logs">Preparing to import logs…</string>
     <string name="preparing_log_data">Preparing log data…</string>
-    <string name="psk_help">psk.txt</string>
+    <string name="psk_help">psk_tw.txt</string>
     <string name="ptt_delay">PTT延遲</string>
     <string name="pttdelay_help">pttdelay_tw.txt</string>
     <string name="qrz_api_key">API 金鑰</string>
