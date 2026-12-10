@@ -128,11 +128,4 @@ public class BaseRigOperation {
         return String.format("%d.%06d", freq / 1000000, (freq % 1000000));
     }
 
-    public static String byteToStr(byte[] data) {
-        StringBuilder s = new StringBuilder();
-        for (int i = 0; i < data.length; i++) {
-            s.append(String.format("0x%02x ", data[i] & 0xff));
-        }
-        return s.toString();
-    }
 }

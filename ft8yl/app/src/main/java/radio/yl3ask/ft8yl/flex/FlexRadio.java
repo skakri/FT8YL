@@ -549,13 +549,6 @@ public class FlexRadio {
         //设置发送音频包
         //streamClient.sendData();
     }
-    public static String byteToStr(byte[] data) {
-        StringBuilder s = new StringBuilder();
-        for (int i = 0; i < data.length; i++) {
-            s.append(String.format("%02x ", data[i] & 0xff));
-        }
-        return s.toString();
-    }
     @SuppressLint("DefaultLocale")
     public static String floatToStr(float[] data) {
         StringBuilder s = new StringBuilder();
