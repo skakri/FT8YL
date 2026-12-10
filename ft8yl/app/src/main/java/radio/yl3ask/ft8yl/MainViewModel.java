@@ -1741,8 +1741,6 @@ public class MainViewModel extends AndroidViewModel {
         radioPanel.postValue(null);
         if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
 		LogExt.d(TAG, "### disconnectRig() called");
-		// 印出呼叫堆疊
-		LogExt.d(TAG, "======================"+Log.getStackTraceString(new Exception("Stack Trace")));
 		try {
 			if (baseRig != null) {
 				LogExt.d(TAG, "# baseRig != null: " + baseRig.getClass().getSimpleName());

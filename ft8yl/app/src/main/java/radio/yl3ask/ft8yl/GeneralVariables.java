@@ -146,7 +146,6 @@ public class GeneralVariables {
     }
 
     public static boolean isChina = true;//语言是不是中国
-    public static boolean isTraditionalChinese = true;//语言是不是繁体中文
     //public static double maxDist = 0;//最远距离
 
     //各已经通联的分区列表
@@ -167,9 +166,7 @@ public class GeneralVariables {
 		fullTimeFormatter_yymmddhhmmss.setTimeZone(TimeZone.getDefault()); // 用手機目前的時區
 	}
 	
-	private static String LastErrorMessage="";
 	private static BufferedWriter logWriter = null; // 寫入用File Handel
-	private static final Object logLock = new Object(); // 為避免多執行緒寫入錯亂
 	
 	private static final long MIN_LOG_INTERVAL_MS = 3000; // 最短記錄間隔：3秒
 	private static final Map<String, Long> throttledLogMap = new HashMap<>();
@@ -1151,8 +1148,7 @@ public class GeneralVariables {
 			String candedateCallSign = (String) topCandidate.get("callSign");
 
 			if (callSign.equals(candedateCallSign)) {
-				iterator.remove(); // 安全移除當前元素
-				System.out.println("Removed candidate: " + callSign);
+				iterator.remove();
 			}
 		}
     }
@@ -1367,20 +1363,12 @@ public class GeneralVariables {
 		
 		
 
-        // 將日誌寫入檔案
-		if(LastErrorMessage!=message){
-			//File logFile = new File(getMainContext().getFilesDir(),LOG_FILE_NAME);
-			//try (FileWriter writer = new FileWriter(logFile, true)) {
-			//	writer.write(tag + ": " + message + "\n");
-			//} catch (IOException e) {
-			//	Log.e("CustomLog", "Failed to write log to file", e);
-			//}
-			try{
-				logWriter.write(timeFormatter.format(new Date()) + " " + tag + ": " + message + "\n");
-				logWriter.flush();
-			}catch (IOException e) {
-				Log.e(TAG, "Failed to write log to file", e);
-			}
+		// Write the line to the log file
+		try {
+			logWriter.write(timeFormatter.format(new Date()) + " " + tag + ": " + message + "\n");
+			logWriter.flush();
+		} catch (IOException e) {
+			Log.e(TAG, "Failed to write log to file", e);
 		}
     }
 	

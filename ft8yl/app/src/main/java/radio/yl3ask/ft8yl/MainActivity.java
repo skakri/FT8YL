@@ -711,9 +711,6 @@ public class MainActivity extends AppCompatActivity {
 		
 		//全域 Context / 地區設定
 		GeneralVariables.getInstance().setMainContext(getApplicationContext());
-        //判断是不是简体中文
-        GeneralVariables.isTraditionalChinese =
-                getResources().getConfiguration().locale.getDisplayCountry().equals("中國");
         //确定是不是中国、香港、澳门、台湾
         GeneralVariables.isChina = (getResources().getConfiguration().locale
                 .getLanguage().toUpperCase().startsWith("ZH"));

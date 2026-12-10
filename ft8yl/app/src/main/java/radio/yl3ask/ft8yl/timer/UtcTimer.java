@@ -58,7 +58,6 @@ public class UtcTimer {
 		synchronized (format) { return format.format(date); }
 	}
 	private static final SimpleDateFormat sdf_yyyyMMdd = new SimpleDateFormat("yyyyMMdd");
-	private static final SimpleDateFormat sdf_HHmmss = new SimpleDateFormat("HHmmss");
 	private static final SimpleDateFormat sdf_HHmmss_phone_timezone = new SimpleDateFormat("HHmmss");
 	private static final SimpleDateFormat sdf_HH_mm_ss = new SimpleDateFormat("HH:mm:ss");
 	private static final SimpleDateFormat sdf_yyyyMMdd_HHmmss = new SimpleDateFormat("yyyyMMdd-HHmmss");
@@ -69,7 +68,6 @@ public class UtcTimer {
 		TimeZone currentTimeZone = TimeZone.getDefault();
 		
 		sdf_yyyyMMdd.setTimeZone(UtcTimeZone);
-		sdf_HHmmss.setTimeZone(UtcTimeZone);
 		sdf_HHmmss_phone_timezone.setTimeZone(currentTimeZone);
 		
 		sdf_HH_mm_ss.setTimeZone(UtcTimeZone);
