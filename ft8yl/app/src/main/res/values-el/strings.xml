@@ -32,7 +32,6 @@
     <string name="abc_shareactionprovider_share_with">Κοινοποίηση σε</string>
     <string name="abc_shareactionprovider_share_with_application">Κοινοποίηση στην εφαρμογή %s</string>
     <string name="abc_toolbar_collapse_description">Σύμπτυξη</string>
-    <string name="about_me">Σχετικά με το FT8YL</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">Follow callsigns</string>
     <string name="added_followcallsign">Followed callsigns %s</string>
@@ -50,10 +49,8 @@
     <string name="audio_rate_24k">24kHz</string>
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">Audio stream</string>
-    <string name="auto_call_follow">Αυτόματος έλεγχος κλήσης</string>
     <string name="auto_follow_cq">Αυτόματο track CQ</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
-    <string name="automatic_call_following">Αυτόματη παρακολούθηση κλήσης</string>
     <string name="average_offset_seconds">Μέσο Offset : %.2f δευτ</string>
     <string name="band_statistics">Στατιστικά μπάντας</string>
     <string name="band_total">Ζώνη \t Σύνολο</string>
@@ -64,7 +61,6 @@
     <string name="bluetooth_headset_mode">Επιλέξτε κατάσταση ακουστικών Bluetooth</string>
     <string name="bluetooth_is_connected">Η συσκευή Bluetooth %s έχει συνδεθεί.</string>
     <string name="bluetooth_is_diconnected">Η συσκευή Bluetooth %s αποσυνδέθηκε.</string>
-    <string name="bluetooth_set">Ρυθμίσεις Bluetooth</string>
     <string name="bluetooth_turn_off">Το Bluetooth έκλεισε.</string>
     <string name="bluetooth_turn_on">Το Bluetooth ξεκίνησε.</string>
     <string name="bottomsheet_action_collapse">Σύμπτυξη του φύλλου κάτω μέρους</string>
@@ -95,12 +91,10 @@ ITU ζώνη:%4$d
 Γεωγραφικό μήκος και πλάτος:%6$.2f,%7$.2f
 Χρονική ζώνη:%8$.0f
 Dxcc πρόθεμα:%9$s"</string>
-    <string name="can_not_location">Δε μπορεί να βρεθεί. Παρακαλώ επιβεβαιώστε αν έχει δοθεί η άδεια.</string>
     <string name="cancel">Ακύρωση</string>
     <string name="cancel_clear_cache">ακύρωση</string>
     <string name="character_counter_content_description">Εισήχθησαν %1$d από %2$d χαρακτήρες</string>
     <string name="character_counter_overflowed_content_description">Υπέρβαση ορίου χαρακτήρων %1$d από %2$d</string>
-    <string name="check">"'Ελεγχος"</string>
     <string name="civ_address">CI-V</string>
     <string name="civ_help">civ_help_en.txt</string>
     <string name="civ_stream">CI-V stream</string>
@@ -174,7 +168,6 @@ Dxcc πρόθεμα:%9$s"</string>
     <string name="db">dB</string>
     <string name="de_noise">Αφαίρεση θόρυβου</string>
     <string name="debug">Αποσφαλμάτωση</string>
-    <string name="debug_title">Last error dump.</string>
     <string name="decode">Αποκωδικοποίηση</string>
     <string name="decode_mode_text">Λειτουργία αποκωδικοποίησης</string>
     <string name="decoding">Αποκωδικοποίηση…</string>
@@ -187,7 +180,6 @@ Dxcc πρόθεμα:%9$s"</string>
     <string name="dist">Απόσταση</string>
     <string name="distance">%.0f km</string>
     <string name="distance_statistics">Στατιστικά απόστασης</string>
-    <string name="do_not_call_the_following_callsign">Οχι παρακολούθηση διακριτικού</string>
     <string name="does_not_support_recording">Η συσκευή Bluetooth δεν υποστηρίζει καταγραφή</string>
     <string name="dt">Δt</string>
     <string name="dxcc_completion_statistics">DXCC στατιστικά</string>
@@ -206,7 +198,6 @@ Dxcc πρόθεμα:%9$s"</string>
 Please connect to a valid Wi-Fi"</string>
     <string name="exposed_dropdown_menu_content_description">Εμφάνιση αναπτυσσόμενου μενού</string>
     <string name="fail">Failed!</string>
-    <string name="fast_mode">Γρήγορη λειτουργία</string>
     <string name="field_day">Field Day</string>
     <string name="filter">Φίλτρο</string>
     <string name="filter_all">Δείξε όλα</string>
@@ -268,7 +259,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="html_from_jtdx_lotw">Εξαγωγή log (για backup και ανέβασμα log σε πλατφόρμες τρίτων για επιβεβαίωση), συγχρονισμό με τα JTDX logs και συγχρονισμό για επιβεβαίωση μέσω LoTW. Συνίσταται η χρήση δεδομένων ADI των JTDX, LoTW, Log32 και του N1mm για συγχρονισμό)</string>
     <string name="html_hash_value">Hash</string>
     <string name="html_illegal_command">Παράτυπη εντολή, το ανέβασμα απέτυχε!</string>
-    <string name="html_import_count">Υπάρχουν %1$d εγγραφές στο αρχείο ADI και %2$d εγγραφές έχουν εισαχθεί. Η μορφή των %3$d-αρχείων καταγραφής είναι λανθασμένη.</string>
     <string name="html_import_failed">Η εισαγωγή απέτυχε! %s</string>
     <string name="html_import_log">Εισαγωγή log</string>
     <string name="html_in_recording_state">Κατάσταση καταγραφής</string>
@@ -314,7 +304,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="html_qso_source">Data sources</string>
     <string name="html_qso_unconfirmed">Unconfirmed</string>
     <string name="html_query_all_table">Αναζήτηση σε όλους τους πίνακες</string>
-    <string name="html_query_communication_message">Αναζήτηση QSO</string>
     <string name="html_query_configuration_information">Αναζήτηση πληροφοριών ρυθμίσεων</string>
     <string name="html_query_logs">Query the logs</string>
     <string name="html_query_qso_swl">Query the QSOs of SWL</string>
@@ -326,7 +315,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="html_rst_sent">Rst που στάλθηξε</string>
     <string name="html_seconds">%.3f δευτ</string>
     <string name="html_sequential">Διαδοχικό</string>
-    <string name="html_serial_port_in_use">Σειριακή θύρα σε χρήση</string>
     <string name="html_show_communication_callsigns">Δείξε διακριτικά από QSO</string>
     <string name="html_sound_frequency">Συχνότητα σήματος</string>
     <string name="html_start_date_swl_message">Start date</string>
@@ -374,18 +362,12 @@ Please connect to a valid Wi-Fi"</string>
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
     <string name="launch_supervision_ignore">Αγνόηση</string>
     <string name="locate">Θέση</string>
-    <string name="location">Θέση</string>
-    <string name="log_cancel_confirmation">Ακύρωση επιβεβαίωσης (%s)</string>
-    <string name="log_end_time">Χρόνος τερματισμού:%s</string>
     <string name="log_grid">Grid : %s</string>
     <string name="log_import_finished_html">Τελειώσει!</string>
     <string name="log_importing_html">Εισαγωγή...</string>
     <string name="log_last_time">Τελευταίο QSO:%s</string>
-    <string name="log_manual_confirmation">Manual confirmation (%s)</string>
     <string name="log_menu_location">Locaiton</string>
     <string name="log_mode">Κατάσταση λειτουργίας : %s</string>
-    <string name="log_start_time">Χρόνος έναρξης : %s</string>
-    <string name="log_statistics_cache">Αριθμός αποθηκευμένων αρχείων καταγραφής</string>
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Login to the ICom</string>
@@ -488,7 +470,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="nav_menu_title_my_calling">Κλήση</string>
     <string name="network_connect">Network</string>
     <string name="network_exception">%1$s : Network transmission exception : %2$s</string>
-    <string name="network_time_sync_failed">Network time synchronization failed.</string>
     <string name="no_response_count">Καμιά απόκριση</string>
     <string name="no_response_help">no_response_help_en.txt</string>
     <string name="none">Κανένα</string>
@@ -525,7 +506,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="pttdelay_help">pttdelay_en.txt</string>
     <string name="qrz_api_key">Api_key</string>
     <string name="qrz_help">qrz.txt</string>
-    <string name="qrz_settings">QRZ.com Settings</string>
     <string name="qrz_upload">Upload</string>
     <string name="qrz_uploaded">uploading</string>
     <string name="qrz_uploading">uploading...</string>
@@ -553,8 +533,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="rig_model_help">rig_model_help_en.txt</string>
     <string name="rig_name">"'Ονομα ασύρματου"</string>
     <string name="rtty_ru_msg">RTTY RU</string>
-    <string name="run_decode">"'Εναρξη αποκωδικοποίησης"</string>
-    <string name="scroll_down">▾</string>
     <string name="search_menu_title">Αναζήτηση</string>
     <string name="searchview_clear_text_content_description">Διαγραφή κειμένου</string>
     <string name="searchview_navigation_content_description">Πίσω</string>
@@ -563,8 +541,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="select_xiegu_device">Select XieguRadio device : %s</string>
     <string name="send">TX</string>
     <string name="sendDefaultFreq">Συχνότητα</string>
-    <string name="sendFreq">TX συχν.</string>
-    <string name="sequence">S.</string>
     <string name="serial_connect_failed">Serial port opening failed</string>
     <string name="serial_connect_no_access">Unable to connect to the serial port, please confirm if you have access to the USB device!</string>
     <string name="serial_data_bits">Data bit</string>
@@ -576,7 +552,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="serial_parity_none">None</string>
     <string name="serial_parity_odd">Odd</string>
     <string name="serial_parity_space">Space</string>
-    <string name="serial_port">Σειριακή θύρα</string>
     <string name="serial_setting_help">serial_help_en.txt</string>
     <string name="serial_stop_bits">Stop bits</string>
     <string name="share_import_log_data">Importing log data…</string>
@@ -633,7 +608,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="trans_standard_messge_mode">Τυπική λειτουργία μηνυμάτων</string>
     <string name="transmission_sequence">Seq:%1$d/%2$d</string>
     <string name="transmit_freeText">Παρακαλώ εισάγετε ελεύθερο κείμενο</string>
-    <string name="transmitting">TX …</string>
     <string name="unMarkMessage">Κρύψε μήνυμα</string>
     <string name="unconfirmed">Χωρίς επιβεβαίωση</string>
     <string name="use_wspr2_error">Η τρέχουσα συχνότητα %s είναι σε χρήση από το wspr-2. Δεν επιτρέπεται να εκπέμπονται σήματα FT8 εδώ!</string>

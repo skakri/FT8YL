@@ -32,7 +32,6 @@
     <string name="abc_shareactionprovider_share_with">分享对象</string>
     <string name="abc_shareactionprovider_share_with_application">与%s分享</string>
     <string name="abc_toolbar_collapse_description">收起</string>
-    <string name="about_me">你应当知道的</string>
     <string name="add_followcallsign">新增關注呼號</string>
     <string name="adjust_call_target">调整呼叫目标:%s</string>
     <string name="alc_high_alert">警告！ALC太高了。</string>
@@ -48,10 +47,8 @@
     <string name="audio_rate_24k">24kHz</string>
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">音频流</string>
-    <string name="auto_call_follow">自动呼叫关注的呼号</string>
     <string name="auto_follow_cq">自动关注CQ</string>
     <string name="auto_follow_help">auto_follow_help.txt</string>
-    <string name="automatic_call_following">自动呼叫关注的呼号</string>
     <string name="average_offset_seconds">平均偏移%.2f秒</string>
     <string name="band_statistics">各波段统计</string>
     <string name="band_total">频段 \t 数量</string>
@@ -62,7 +59,6 @@
     <string name="bluetooth_headset_mode">进入到蓝牙耳机模式</string>
     <string name="bluetooth_is_connected">蓝牙设备%s已经连接</string>
     <string name="bluetooth_is_diconnected">蓝牙设备%s已断开</string>
-    <string name="bluetooth_set">蓝牙设置</string>
     <string name="bluetooth_turn_off">蓝牙已关闭</string>
     <string name="bluetooth_turn_on">蓝牙已开启</string>
     <string name="bottomsheet_action_collapse">收起底部动作条</string>
@@ -93,12 +89,10 @@ ITU分区:%4$d
 经纬度:%6$.2f,%7$.2f
 时区:%8$.0f
 DXCC前缀:%9$s"</string>
-    <string name="can_not_location">无法定位，请确认是否有定位的权限</string>
     <string name="cancel">取消</string>
     <string name="cancel_clear_cache">取消</string>
     <string name="character_counter_content_description">输入了 %1$d 个字符（上限为 %2$d 个）</string>
     <string name="character_counter_overflowed_content_description">超出字符数限制（共 %1$d 个，上限为 %2$d 个）</string>
-    <string name="check">选择</string>
     <string name="civ_address">CI-V地址</string>
     <string name="civ_help">civ_help.txt</string>
     <string name="civ_stream">CI-V流</string>
@@ -172,7 +166,6 @@ DXCC前缀:%9$s"</string>
     <string name="dist">距离</string>
     <string name="distance">%.0f公里</string>
     <string name="distance_statistics">距离统计</string>
-    <string name="do_not_call_the_following_callsign">不呼叫关注的呼号</string>
     <string name="does_not_support_recording">蓝牙设备不支持录音</string>
     <string name="dt">Δt</string>
     <string name="dxcc_completion_statistics">DXCC分区完成统计</string>
@@ -190,7 +183,6 @@ http://%1$s:%2$d"</string>
 在浏览器的地址栏中输入如下内容：
 无法获取合适的IP地址，请连接到一个有效的Wifi。"</string>
     <string name="exposed_dropdown_menu_content_description">显示下拉菜单</string>
-    <string name="fast_mode">快速解码</string>
     <string name="field_day">野外日</string>
     <string name="filter">过滤</string>
     <string name="filter_all">显示全部</string>
@@ -250,7 +242,6 @@ http://%1$s:%2$d"</string>
     <string name="html_from_jtdx_lotw">（用于同步JTDX日志、同步LoTW确认。建议使用JTDX、LoTW、Log32、N1MM的ADI数据做同步）</string>
     <string name="html_hash_value">哈希值</string>
     <string name="html_illegal_command">非法指令，上传失败！</string>
-    <string name="html_import_count">adi文件中共有效的记录%1$d条，导入%2$d条。格式不正确 %3$d 条。</string>
     <string name="html_import_failed">导入失败！%s</string>
     <string name="html_import_log">导入日志</string>
     <string name="html_in_recording_state">是否处于录音状态</string>
@@ -296,7 +287,6 @@ http://%1$s:%2$d"</string>
     <string name="html_qso_source">数据来源</string>
     <string name="html_qso_unconfirmed">未确认</string>
     <string name="html_query_all_table">查询全部数据表</string>
-    <string name="html_query_communication_message">查询通联消息</string>
     <string name="html_query_configuration_information">查询配置信息</string>
     <string name="html_query_logs">查询日志</string>
     <string name="html_query_qso_swl">查询SWL的通联日志</string>
@@ -308,7 +298,6 @@ http://%1$s:%2$d"</string>
     <string name="html_rst_sent">发送报告</string>
     <string name="html_seconds">%.3f秒</string>
     <string name="html_sequential">发射时序</string>
-    <string name="html_serial_port_in_use">在用的串口</string>
     <string name="html_show_communication_callsigns">显示通联过的呼号</string>
     <string name="html_sound_frequency">信号的声音频率</string>
     <string name="html_start_date_swl_message">起始日期</string>
@@ -355,18 +344,12 @@ http://%1$s:%2$d"</string>
     <string name="launch_supervision_help">launch_supervision_help.txt</string>
     <string name="launch_supervision_ignore">" 忽略"</string>
     <string name="locate">位置</string>
-    <string name="location">定位</string>
-    <string name="log_cancel_confirmation">取消确认%s</string>
-    <string name="log_end_time">结束时间:%s</string>
     <string name="log_grid">网格:%s</string>
     <string name="log_import_finished_html">导入结束！</string>
     <string name="log_importing_html">正在导入...</string>
     <string name="log_last_time">最近通联:%s</string>
-    <string name="log_manual_confirmation">手工确认%s</string>
     <string name="log_menu_location">定位</string>
     <string name="log_mode">模式:%s</string>
-    <string name="log_start_time">开始时间:%s</string>
-    <string name="log_statistics_cache">缓存的日志数</string>
     <string name="log_statistics_decode_msg">解码的消息数</string>
     <string name="log_statistics_swl_qso">守听到的QSO数</string>
     <string name="login_icom_help">登录到ICom电台</string>
@@ -523,8 +506,6 @@ http://%1$s:%2$d"</string>
     <string name="rig_model_help">rig_model_help.txt</string>
     <string name="rig_name">电台型号</string>
     <string name="rtty_ru_msg">RTTY RU</string>
-    <string name="run_decode">开始解码</string>
-    <string name="scroll_down">▾</string>
     <string name="search_menu_title">搜索</string>
     <string name="searchview_clear_text_content_description">清除文字</string>
     <string name="searchview_navigation_content_description">返回</string>
@@ -533,8 +514,6 @@ http://%1$s:%2$d"</string>
     <string name="select_xiegu_device">选择协谷电台：%s</string>
     <string name="send">发射</string>
     <string name="sendDefaultFreq">默认频率</string>
-    <string name="sendFreq">发射频率</string>
-    <string name="sequence">S.</string>
     <string name="serial_connect_failed">串口打开失败！</string>
     <string name="serial_connect_no_access">无法连接串口，请确认是否有访问USB设备的权限！</string>
     <string name="serial_data_bits">数据位</string>
@@ -546,7 +525,6 @@ http://%1$s:%2$d"</string>
     <string name="serial_parity_none">无校验位</string>
     <string name="serial_parity_odd">奇数校验</string>
     <string name="serial_parity_space">总为0</string>
-    <string name="serial_port">通讯端口</string>
     <string name="serial_setting_help">serial_help.txt</string>
     <string name="serial_stop_bits">停止位</string>
     <string name="show_password">显示密码</string>
@@ -596,7 +574,6 @@ http://%1$s:%2$d"</string>
     <string name="trans_standard_messge_mode">标准消息模式</string>
     <string name="transmission_sequence">发射时序:%1$d 当前:%2$d</string>
     <string name="transmit_freeText">请输入自由文本</string>
-    <string name="transmitting">发射中…</string>
     <string name="unMarkMessage">不标记消息</string>
     <string name="unconfirmed">未确认</string>
     <string name="use_wspr2_error">当前使用的频率%s是WSPR-2使用的频率，禁止用于发射FT8信号！</string>

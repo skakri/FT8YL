@@ -28,7 +28,6 @@
     <string name="abc_shareactionprovider_share_with_application">Mit %s teilen</string>
     <string name="abc_toolbar_collapse_description">Minimieren</string>
     <string name="about">Über</string>
-    <string name="about_message">Diese Software benutzt Kartenmaterial von OpenStreetMap.org</string>
     <string name="base">OSM Basislayer</string>
     <string name="bottomsheet_action_collapse">Ansicht am unteren Rand minimieren</string>
     <string name="bottomsheet_action_expand">Ansicht am unteren Rand maximieren</string>
@@ -52,7 +51,6 @@
     <string name="icon_content_description">Dialogfeldsymbol</string>
     <string name="item_view_role_description">Tab</string>
     <string name="m3_loading_indicator_content_description">Wird geladen</string>
-    <string name="map_mode">Kartenmodus</string>
     <string name="material_clock_toggle_content_description">Vormittags oder Nachmittags auswählen</string>
     <string name="material_hour_24h_suffix">%1$s Stunden</string>
     <string name="material_hour_selection">Stunde auswählen</string>

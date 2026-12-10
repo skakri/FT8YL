@@ -32,7 +32,6 @@
     <string name="abc_shareactionprovider_share_with">共有</string>
     <string name="abc_shareactionprovider_share_with_application">%sと共有</string>
     <string name="abc_toolbar_collapse_description">折りたたむ</string>
-    <string name="about_me">FT8YLについて</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">新增關注</string>
     <string name="added_followcallsign">新增關注呼號%s</string>
@@ -50,10 +49,8 @@
     <string name="audio_rate_24k">24kHz</string>
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">オーディオストリーム</string>
-    <string name="auto_call_follow">特定局に自動応答</string>
     <string name="auto_follow_cq">CQを追跡する</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
-    <string name="automatic_call_following">CQを自動応答</string>
     <string name="average_offset_seconds">平均時刻ずれ：%.2f秒</string>
     <string name="band_statistics">バンド統計</string>
     <string name="band_total">バンド合計 \t</string>
@@ -64,7 +61,6 @@
     <string name="bluetooth_headset_mode">Bluetoothヘッドホンモード</string>
     <string name="bluetooth_is_connected">Bluetoothデバイス %s と接続済み</string>
     <string name="bluetooth_is_diconnected">Bluetoothデバイス %s と接続中止</string>
-    <string name="bluetooth_set">Bluetooth設定</string>
     <string name="bluetooth_turn_off">Bluetoothオフ</string>
     <string name="bluetooth_turn_on">Bluetoothオン</string>
     <string name="bottomsheet_action_collapse">ボトムシートを閉じる</string>
@@ -95,12 +91,10 @@ ITUゾーン:%4$d
 経度と緯度:%6$.2f,%7$.2f
 タイムゾーン:%8$.0f
  DXCCのプリフィックス:%9$s"</string>
-    <string name="can_not_location">現在地取得不可能、権限を確認してください</string>
     <string name="cancel">キャンセル</string>
     <string name="cancel_clear_cache">キャンセル</string>
     <string name="character_counter_content_description">入力済み文字数: %1$d/%2$d</string>
     <string name="character_counter_overflowed_content_description">文字数制限を超えています（%1$d/%2$d 文字）</string>
-    <string name="check">チェック</string>
     <string name="civ_address">CI-Vアドレス</string>
     <string name="civ_help">civ_help_en.txt</string>
     <string name="civ_stream">CI-Vストリーム</string>
@@ -174,7 +168,6 @@ ITUゾーン:%4$d
     <string name="db">dB</string>
     <string name="de_noise">ノイズ抑制</string>
     <string name="debug">デバッグ</string>
-    <string name="debug_title">Last error dump.</string>
     <string name="decode">デコ—ド</string>
     <string name="decode_mode_text">デコードモード</string>
     <string name="decoding">デコード中…</string>
@@ -187,7 +180,6 @@ ITUゾーン:%4$d
     <string name="dist">距離</string>
     <string name="distance">%.0f km</string>
     <string name="distance_statistics">距離の統計</string>
-    <string name="do_not_call_the_following_callsign">自動応答しない</string>
     <string name="does_not_support_recording">Bluetoothデバイスにマイク機能がありません</string>
     <string name="dt">Δt</string>
     <string name="dxcc_completion_statistics">DXCCゾーン達成比率の統計</string>
@@ -207,7 +199,6 @@ ITUゾーン:%4$d
 有効なWiFiに接続してください。"</string>
     <string name="exposed_dropdown_menu_content_description">プルダウン メニューを表示</string>
     <string name="fail">Failed!</string>
-    <string name="fast_mode">高速</string>
     <string name="field_day">フィールドデー</string>
     <string name="filter">フィルター</string>
     <string name="filter_all">クリアー</string>
@@ -269,7 +260,6 @@ ITUゾーン:%4$d
     <string name="html_from_jtdx_lotw">ログをインポート（JTDX、LoTW、Log32、N1MMのADIデータを推奨）</string>
     <string name="html_hash_value">ハッシュ値</string>
     <string name="html_illegal_command">不正なコマンド アップロードに失敗しました</string>
-    <string name="html_import_count">ADIファイル中のレコード数：%1$d，%2$d件のレコードをインポート。%3$d件のログのフォーマットが正しくありません。</string>
     <string name="html_import_failed">インポートに失敗しました%s</string>
     <string name="html_import_log">ログをインポート</string>
     <string name="html_in_recording_state">マイクへのアクセス状況</string>
@@ -315,7 +305,6 @@ ITUゾーン:%4$d
     <string name="html_qso_source">データソース</string>
     <string name="html_qso_unconfirmed">未確認</string>
     <string name="html_query_all_table">全てのデータテーブルをクエリー</string>
-    <string name="html_query_communication_message">通信メッセージをクエリー</string>
     <string name="html_query_configuration_information">設定インフォメーションをクエリー</string>
     <string name="html_query_logs">ログを検索</string>
     <string name="html_query_qso_swl">SWL QSOデータ読込み中</string>
@@ -327,7 +316,6 @@ ITUゾーン:%4$d
     <string name="html_rst_sent">相手局RST</string>
     <string name="html_seconds">%.3f秒</string>
     <string name="html_sequential">シーケンス</string>
-    <string name="html_serial_port_in_use">利用中のポート</string>
     <string name="html_show_communication_callsigns">交信済みのコールサインを表示</string>
     <string name="html_sound_frequency">信号の音声周波数</string>
     <string name="html_start_date_swl_message">開始日時</string>
@@ -375,18 +363,12 @@ ITUゾーン:%4$d
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
     <string name="launch_supervision_ignore">無視</string>
     <string name="locate">ポジション</string>
-    <string name="location">ロケーション</string>
-    <string name="log_cancel_confirmation">確認をキャンセル%s</string>
-    <string name="log_end_time">以前:%s</string>
     <string name="log_grid">グリッド:%s</string>
     <string name="log_import_finished_html">インポート済み！</string>
     <string name="log_importing_html">インポート中…</string>
     <string name="log_last_time">最新の交信:%s</string>
-    <string name="log_manual_confirmation">手動で確認%s</string>
     <string name="log_menu_location">ロケーション</string>
     <string name="log_mode">モード:%s</string>
-    <string name="log_start_time">以降:%s</string>
-    <string name="log_statistics_cache">キャッシュされたログ数</string>
     <string name="log_statistics_decode_msg">デコード総件数</string>
     <string name="log_statistics_swl_qso">デコードされたQSO総件数</string>
     <string name="login_icom_help">IComの無線機にログイン</string>
@@ -489,7 +471,6 @@ ITUゾーン:%4$d
     <string name="nav_menu_title_my_calling">コール</string>
     <string name="network_connect">ネットワーク</string>
     <string name="network_exception">%1$s : ネットワーク送信例外 : %2$s</string>
-    <string name="network_time_sync_failed">Network time synchronization failed.</string>
     <string name="no_response_count">応答なし</string>
     <string name="no_response_help">no_response_help_en.txt</string>
     <string name="none">空白</string>
@@ -526,7 +507,6 @@ ITUゾーン:%4$d
     <string name="pttdelay_help">pttdelay_en.txt</string>
     <string name="qrz_api_key">api_key</string>
     <string name="qrz_help">qrz.txt</string>
-    <string name="qrz_settings">QRZ.com Settings</string>
     <string name="qrz_upload">Upload</string>
     <string name="qrz_uploaded">uploading</string>
     <string name="qrz_uploading">uploading...</string>
@@ -554,8 +534,6 @@ ITUゾーン:%4$d
     <string name="rig_model_help">rig_model_help_en.txt</string>
     <string name="rig_name">リグ</string>
     <string name="rtty_ru_msg">RTTY RU</string>
-    <string name="run_decode">デコ—ドを開始</string>
-    <string name="scroll_down">▾</string>
     <string name="search_menu_title">検索</string>
     <string name="searchview_clear_text_content_description">テキストを消去</string>
     <string name="searchview_navigation_content_description">戻る</string>
@@ -564,8 +542,6 @@ ITUゾーン:%4$d
     <string name="select_xiegu_device">選択されたXieguRadioデバイス: %s</string>
     <string name="send">送信</string>
     <string name="sendDefaultFreq">デフォルト送信周波数</string>
-    <string name="sendFreq">送信周波数</string>
-    <string name="sequence">S.</string>
     <string name="serial_connect_failed">シリアルポートのオープンに失敗しました</string>
     <string name="serial_connect_no_access">シリアルポートに接続できません。USBデバイスへのアクセス権限があるか確認してください！</string>
     <string name="serial_data_bits">Data bit</string>
@@ -577,7 +553,6 @@ ITUゾーン:%4$d
     <string name="serial_parity_none">None</string>
     <string name="serial_parity_odd">Odd</string>
     <string name="serial_parity_space">Space</string>
-    <string name="serial_port">ポート</string>
     <string name="serial_setting_help">serial_help_en.txt</string>
     <string name="serial_stop_bits">Stop bits</string>
     <string name="share_import_log_data">Importing log data…</string>
@@ -634,7 +609,6 @@ ITUゾーン:%4$d
     <string name="trans_standard_messge_mode">定形文モード</string>
     <string name="transmission_sequence">シーケンス : %1$d/%2$d</string>
     <string name="transmit_freeText">自由文を入力</string>
-    <string name="transmitting">送信中…</string>
     <string name="unMarkMessage">メッセージを隠す</string>
     <string name="unconfirmed">未確認</string>
     <string name="use_wspr2_error">現在の周波数 %s はWSPR-2向けのためFT8の送信は禁止です</string>

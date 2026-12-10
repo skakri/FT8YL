@@ -32,7 +32,6 @@
     <string name="abc_shareactionprovider_share_with">Compartir con</string>
     <string name="abc_shareactionprovider_share_with_application">Compartir con %s</string>
     <string name="abc_toolbar_collapse_description">Ocultar</string>
-    <string name="about_me">Sobre FT8YL</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">Follow callsigns</string>
     <string name="added_followcallsign">Followed callsigns %s</string>
@@ -50,10 +49,8 @@
     <string name="audio_rate_24k">24kHz</string>
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">Audio stream</string>
-    <string name="auto_call_follow">Seguimiento automático indicativo</string>
     <string name="auto_follow_cq">Auto sequimiento CQ</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
-    <string name="automatic_call_following">Auto indicativo rastreado</string>
     <string name="average_offset_seconds">Compensar promedio : %.2f Sec</string>
     <string name="band_statistics">Band statistics</string>
     <string name="band_total">Banda de frecuencia \t total</string>
@@ -64,7 +61,6 @@
     <string name="bluetooth_headset_mode">Ingrese al modo de auriculares Bluetooth</string>
     <string name="bluetooth_is_connected">Bluetooth device %s is connected.</string>
     <string name="bluetooth_is_diconnected">Bluetooth device %s disconnected.</string>
-    <string name="bluetooth_set">Bluetooth ajustes</string>
     <string name="bluetooth_turn_off">Bluetooth está apagado.</string>
     <string name="bluetooth_turn_on">El Bluetooth está encendido.</string>
     <string name="bottomsheet_action_collapse">Ocultar la hoja inferior</string>
@@ -95,12 +91,10 @@ Continent:%5$s
 Longitude and latitude:%6$.2f,%7$.2f
 Time zone:%8$.0f
 Dxcc prefix:%9$s"</string>
-    <string name="can_not_location">Unable to locate. Please confirm whether you have permission to locate.</string>
     <string name="cancel">Cancelar</string>
     <string name="cancel_clear_cache">Cancelación</string>
     <string name="character_counter_content_description">Caracteres introducidos: %1$d de %2$d</string>
     <string name="character_counter_overflowed_content_description">Límite de caracteres superado (%1$d de %2$d)</string>
-    <string name="check">Controlar</string>
     <string name="civ_address">CI-V</string>
     <string name="civ_help">civ_help_en.txt</string>
     <string name="civ_stream">CI-V stream</string>
@@ -174,7 +168,6 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="db">dB</string>
     <string name="de_noise">Eliminar ruido</string>
     <string name="debug">Depurador</string>
-    <string name="debug_title">Last error dump.</string>
     <string name="decode">Descodificar</string>
     <string name="decode_mode_text">Modo de decodificación</string>
     <string name="decoding">Descodificación…</string>
@@ -187,7 +180,6 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="dist">Distancia</string>
     <string name="distance">%.0f km</string>
     <string name="distance_statistics">Distance statistics</string>
-    <string name="do_not_call_the_following_callsign">No indicativo rastreado</string>
     <string name="does_not_support_recording">El dispositivo Bluetooth no admite la grabación</string>
     <string name="dt">Δt</string>
     <string name="dxcc_completion_statistics">DXCC statistics</string>
@@ -206,7 +198,6 @@ Introduzca la URL en el navegador:
 Please connect to a valid Wi-Fi"</string>
     <string name="exposed_dropdown_menu_content_description">Mostrar menú desplegable</string>
     <string name="fail">Failed!</string>
-    <string name="fast_mode">Modo rápido</string>
     <string name="field_day">Dia di campo</string>
     <string name="filter">Filtrar</string>
     <string name="filter_all">Mostrar todos</string>
@@ -268,7 +259,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="html_from_jtdx_lotw">Exportar el registro (se utiliza para la copia de seguridad, la carga de registros en una plataforma de terceros para su confirmación, la sincronización de registros JTDX y la sincronización de LoTW para su confirmación. Se recomienda utilizar datos ADI de JTDX, LoTW, Log32 y N1mm para la sincronización)</string>
     <string name="html_hash_value">Hash</string>
     <string name="html_illegal_command">Comando ilegal, la carga falló!</string>
-    <string name="html_import_count">Existen %1$d registros en el ADI archivo es %2$d registros importados. El formato de %3$d registros no es correcto.</string>
     <string name="html_import_failed">Importación falló! %s</string>
     <string name="html_import_log">Importar el registro</string>
     <string name="html_in_recording_state">Estado de grabación</string>
@@ -314,7 +304,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="html_qso_source">Data sources</string>
     <string name="html_qso_unconfirmed">Unconfirmed</string>
     <string name="html_query_all_table">Consultar todas las tablas de datos</string>
-    <string name="html_query_communication_message">Consulta QSO</string>
     <string name="html_query_configuration_information">Consultar información de configuración</string>
     <string name="html_query_logs">Query the logs</string>
     <string name="html_query_qso_swl">Query the QSOs of SWL</string>
@@ -326,7 +315,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="html_rst_sent">Rst enviado</string>
     <string name="html_seconds">%.3f secundos</string>
     <string name="html_sequential">Secuential</string>
-    <string name="html_serial_port_in_use">Puerto serie en uso</string>
     <string name="html_show_communication_callsigns">Mostrar QSO indicativos</string>
     <string name="html_sound_frequency">Frecuencia de sonido de la señal.</string>
     <string name="html_start_date_swl_message">Start date</string>
@@ -374,18 +362,12 @@ Please connect to a valid Wi-Fi"</string>
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
     <string name="launch_supervision_ignore">Ignorar</string>
     <string name="locate">Localizar</string>
-    <string name="location">Posición</string>
-    <string name="log_cancel_confirmation">Cancelar confirmación (%s)</string>
-    <string name="log_end_time">Hora de finalización:%s</string>
     <string name="log_grid">Quadrícula : %s</string>
     <string name="log_import_finished_html">¡Terminado!</string>
     <string name="log_importing_html">Importador...</string>
     <string name="log_last_time">Ultimo QSO:%s</string>
-    <string name="log_manual_confirmation">Confirmación manual (%s)</string>
     <string name="log_menu_location">Location</string>
     <string name="log_mode">Modo: %s</string>
-    <string name="log_start_time">Hora de inicio : %s</string>
-    <string name="log_statistics_cache">Número de registros en caché</string>
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Login to the ICom</string>
@@ -488,7 +470,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="nav_menu_title_my_calling">Calling</string>
     <string name="network_connect">Network</string>
     <string name="network_exception">%1$s : Network transmission exception : %2$s</string>
-    <string name="network_time_sync_failed">Network time synchronization failed.</string>
     <string name="no_response_count">Ninguna respuesta</string>
     <string name="no_response_help">no_response_help_en.txt</string>
     <string name="none">Ninguno</string>
@@ -525,7 +506,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="pttdelay_help">pttdelay_en.txt</string>
     <string name="qrz_api_key">api_key</string>
     <string name="qrz_help">qrz.txt</string>
-    <string name="qrz_settings">QRZ.com Settings</string>
     <string name="qrz_upload">Upload</string>
     <string name="qrz_uploaded">uploading</string>
     <string name="qrz_uploading">uploading...</string>
@@ -553,8 +533,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="rig_model_help">rig_model_help_en.txt</string>
     <string name="rig_name">Equipo</string>
     <string name="rtty_ru_msg">RTTY RU</string>
-    <string name="run_decode">Empezar a decodificar</string>
-    <string name="scroll_down">▾</string>
     <string name="search_menu_title">Buscar</string>
     <string name="searchview_clear_text_content_description">Borrar texto</string>
     <string name="searchview_navigation_content_description">Atrás</string>
@@ -563,8 +541,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="select_xiegu_device">Select XieguRadio device : %s</string>
     <string name="send">TX</string>
     <string name="sendDefaultFreq">Audio freq</string>
-    <string name="sendFreq">TX Freq</string>
-    <string name="sequence">S.</string>
     <string name="serial_connect_failed">Serial port opening failed</string>
     <string name="serial_connect_no_access">Unable to connect to the serial port, please confirm if you have access to the USB device!</string>
     <string name="serial_data_bits">Bits de datos</string>
@@ -576,7 +552,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="serial_parity_none">None</string>
     <string name="serial_parity_odd">Odd</string>
     <string name="serial_parity_space">Space</string>
-    <string name="serial_port">Puerto serial</string>
     <string name="serial_setting_help">serial_help_en.txt</string>
     <string name="serial_stop_bits">Stop bits</string>
     <string name="share_import_log_data">Importing log data…</string>
@@ -633,7 +608,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="trans_standard_messge_mode">Modo de mensaje estándar</string>
     <string name="transmission_sequence">Seq: %1$d/%2$d</string>
     <string name="transmit_freeText">Introduzca texto libre</string>
-    <string name="transmitting">TX …</string>
     <string name="unMarkMessage">Ocultar mensaje</string>
     <string name="unconfirmed">Inconfirmado</string>
     <string name="use_wspr2_error">The currently used frequency %s is the frequency used by wspr-2. It is prohibited to transmit FT8 signals!</string>

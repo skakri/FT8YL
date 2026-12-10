@@ -49,14 +49,12 @@
     <string name="abc_shareactionprovider_share_with">分享對象</string>
     <string name="abc_shareactionprovider_share_with_application">與「%s」分享</string>
     <string name="abc_toolbar_collapse_description">收合</string>
-    <string name="about_me">關於我</string>
     <string name="add_follow_help">add_follow_help_tw.txt</string>
     <string name="add_followcallsign">新增關注</string>
     <string name="added_followcallsign">新增關注呼號 %s</string>
     <string name="adjust_call_target">調整呼叫目標:%s</string>
     <string name="alc_high_alert">警告！ALC太高了。%d</string>
     <string name="alc_low_alert">警告！ALC太低了。</string>
-    <string name="alert_gps_time_sync">自動時間已關閉；無法使用GPS時間，改用時間伺服器以避免時間同步錯誤.</string>
     <string name="are_you_sure_delete">確認要刪除嗎？</string>
     <string name="audio16_bit">16位整型</string>
     <string name="audio32_bit">32位浮點</string>
@@ -68,10 +66,8 @@
     <string name="audio_rate_24k">24kHz</string>
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">音頻流</string>
-    <string name="auto_call_follow">自動呼叫關注的呼號</string>
     <string name="auto_follow_cq">自動回應CQ</string>
     <string name="auto_follow_help">auto_follow_help_tw.txt</string>
-    <string name="automatic_call_following">呼叫時順便關注呼號</string>
     <string name="average_offset_seconds">平均偏移%.2f秒</string>
     <string name="band_statistics">各波段統計</string>
     <string name="band_total">頻段 \t 數量</string>
@@ -82,7 +78,6 @@
     <string name="bluetooth_headset_mode">進入到藍牙耳機模式</string>
     <string name="bluetooth_is_connected">藍牙設備%s已經連接</string>
     <string name="bluetooth_is_diconnected">藍牙設備%s已斷開</string>
-    <string name="bluetooth_set">藍牙設置</string>
     <string name="bluetooth_turn_off">藍牙已關閉</string>
     <string name="bluetooth_turn_on">藍牙已開啟</string>
     <string name="bottomsheet_action_collapse">收合底部功能表</string>
@@ -113,12 +108,10 @@ ITU分區:%4$d
 經緯度:%6$.2f,%7$.2f
 時區:%8$.0f
 DXCC前綴:%9$s"</string>
-    <string name="can_not_location">無法定位，請確認是否有定位的權限</string>
     <string name="cancel">取消</string>
     <string name="cancel_clear_cache">取消</string>
     <string name="character_counter_content_description">已輸入 %1$d 個字元 (上限為 %2$d 個字元)</string>
     <string name="character_counter_overflowed_content_description">超過字元限制 (共 %1$d 字元，上限 %2$d 字元)</string>
-    <string name="check">選擇</string>
     <string name="civ_address">CI-V地址</string>
     <string name="civ_help">civ_help_tw.txt</string>
     <string name="civ_stream">CI-V流</string>
@@ -140,7 +133,6 @@ DXCC前綴:%9$s"</string>
     <string name="config_enable_cloudlog">自動上傳至 Cloudlog</string>
     <string name="config_enable_qrz">自動上傳至 QRZ.com</string>
     <string name="config_enable_swr_alert">(O) 提示SWR/ALC警報</string>
-    <string name="config_keep_screen_on_disabled">(X) 允許螢幕熄滅（FT8 背景持續解碼）</string>
     <string name="config_keep_screen_on_enabled">(O) 防止螢幕關閉</string>
     <string name="config_msg_mode">顯示模式</string>
     <string name="config_msg_simple_mode">簡要</string>
@@ -199,7 +191,6 @@ DXCC前綴:%9$s"</string>
     <string name="db">dB</string>
     <string name="de_noise">噪聲抑制</string>
     <string name="debug">除錯</string>
-    <string name="debug_title">最後一次錯誤訊息</string>
     <string name="decode">解碼</string>
     <string name="decode_mode_text">解碼模式</string>
     <string name="decoding">解碼中…</string>
@@ -212,7 +203,6 @@ DXCC前綴:%9$s"</string>
     <string name="dist">距離</string>
     <string name="distance">%.0f km</string>
     <string name="distance_statistics">距離統計</string>
-    <string name="do_not_call_the_following_callsign">呼叫時不關注呼號</string>
     <string name="does_not_support_recording">藍牙設備不支持錄音</string>
     <string name="dt">Δt</string>
     <string name="dxcc_completion_statistics">DXCC分區完成統計</string>
@@ -234,7 +224,6 @@ DXCC前綴:%9$s"</string>
 如果可能，請連接到一個有效的Wifi。"</string>
     <string name="exposed_dropdown_menu_content_description">顯示下拉式選單</string>
     <string name="fail">失敗！</string>
-    <string name="fast_mode">快速解碼</string>
     <string name="field_day">野外日</string>
     <string name="filter">過濾</string>
     <string name="filter_all">顯示全部</string>
@@ -296,7 +285,6 @@ DXCC前綴:%9$s"</string>
     <string name="html_from_jtdx_lotw">（用於同步JTDX日誌、同步LoTW確認。建議使用JTDX、LoTW、Log32、N1MM的ADI數據做同步）</string>
     <string name="html_hash_value">哈希值</string>
     <string name="html_illegal_command">非法指令，上傳失敗！</string>
-    <string name="html_import_count">adi檔案中有效記錄%1$d條，匯入%2$d條。格式不正確 %3$d 條</string>
     <string name="html_import_failed">匯入失敗！%s</string>
     <string name="html_import_log">匯入日誌</string>
     <string name="html_in_recording_state">是否處於錄音狀態</string>
@@ -342,7 +330,6 @@ DXCC前綴:%9$s"</string>
     <string name="html_qso_source">數據來源</string>
     <string name="html_qso_unconfirmed">未確認</string>
     <string name="html_query_all_table">查詢全部數據表</string>
-    <string name="html_query_communication_message">查詢通聯訊息</string>
     <string name="html_query_configuration_information">查詢配置資訊</string>
     <string name="html_query_logs">查詢日誌</string>
     <string name="html_query_qso_swl">查詢SWL的記錄日誌</string>
@@ -354,9 +341,7 @@ DXCC前綴:%9$s"</string>
     <string name="html_rst_sent">發送報告</string>
     <string name="html_seconds">%.3f秒</string>
     <string name="html_sequential">發射時序</string>
-    <string name="html_serial_port_in_use">使用中的通訊埠</string>
     <string name="html_show_communication_callsigns">顯示通聯過的呼號</string>
-    <string name="html_sota_summit_ref">山峰編號</string>
     <string name="html_sound_frequency">信號的聲音頻率</string>
     <string name="html_start_date_swl_message">起始日期</string>
     <string name="html_successful_callsign">通聯成功的呼號，%s</string>
@@ -403,18 +388,12 @@ DXCC前綴:%9$s"</string>
     <string name="launch_supervision_help">launch_supervision_help_tw.txt</string>
     <string name="launch_supervision_ignore">忽略</string>
     <string name="locate">位置</string>
-    <string name="location">定位</string>
-    <string name="log_cancel_confirmation">取消確認%s</string>
-    <string name="log_end_time">結束時間:%s</string>
     <string name="log_grid">網格:%s</string>
     <string name="log_import_finished_html">匯入結束！</string>
     <string name="log_importing_html">正在匯入...</string>
     <string name="log_last_time">最近通聯:%s</string>
-    <string name="log_manual_confirmation">手工確認%s</string>
     <string name="log_menu_location">定位</string>
     <string name="log_mode">模式:%s</string>
-    <string name="log_start_time">開始時間:%s</string>
-    <string name="log_statistics_cache">緩存的日誌數</string>
     <string name="log_statistics_decode_msg">解碼的訊息數</string>
     <string name="log_statistics_swl_qso">收聽到的QSO數</string>
     <string name="login_icom_help">登錄到ICom電臺</string>
@@ -517,7 +496,6 @@ DXCC前綴:%9$s"</string>
     <string name="nav_menu_title_my_calling">呼叫</string>
     <string name="network_connect">網路連接</string>
     <string name="network_exception">%1$s：網路傳輸異常：%2$s</string>
-    <string name="network_time_sync_failed">網路時間同步失敗.</string>
     <string name="no_response_count">沒回應</string>
     <string name="no_response_help">no_response_help_tw.txt</string>
     <string name="none">空</string>
@@ -554,7 +532,6 @@ DXCC前綴:%9$s"</string>
     <string name="pttdelay_help">pttdelay_tw.txt</string>
     <string name="qrz_api_key">API 金鑰</string>
     <string name="qrz_help">qrz_tw.txt</string>
-    <string name="qrz_settings">QRZ.com 設定</string>
     <string name="qrz_upload">手動上傳</string>
     <string name="qrz_uploaded">上傳結束</string>
     <string name="qrz_uploading">上傳中...</string>
@@ -581,8 +558,6 @@ DXCC前綴:%9$s"</string>
     <string name="reply_to">回覆 %1$s(%2$s)</string>
     <string name="rig_model_help">rig_model_help_tw.txt</string>
     <string name="rig_name">電台型號</string>
-    <string name="run_decode">開始解碼</string>
-    <string name="scroll_down">▾</string>
     <string name="search_menu_title">搜尋</string>
     <string name="searchview_clear_text_content_description">清除文字</string>
     <string name="searchview_navigation_content_description">返回</string>
@@ -591,8 +566,6 @@ DXCC前綴:%9$s"</string>
     <string name="select_xiegu_device">選擇協谷電臺：%s</string>
     <string name="send">發射</string>
     <string name="sendDefaultFreq">預設頻率</string>
-    <string name="sendFreq">發射頻率</string>
-    <string name="sequence">S.</string>
     <string name="serial_connect_failed">通訊埠打開失敗！</string>
     <string name="serial_connect_no_access">無法連接通訊埠，請確認是否有訪問USB設備的權限！</string>
     <string name="serial_data_bits">數據位</string>
@@ -604,7 +577,6 @@ DXCC前綴:%9$s"</string>
     <string name="serial_parity_none">無校驗位</string>
     <string name="serial_parity_odd">奇數校驗</string>
     <string name="serial_parity_space">總爲0</string>
-    <string name="serial_port">連接埠</string>
     <string name="serial_setting_help">serial_help_tw.txt</string>
     <string name="serial_stop_bits">停止位</string>
     <string name="set_you_callsign">設定你的呼號</string>
@@ -621,7 +593,6 @@ DXCC前綴:%9$s"</string>
     <string name="spectrum">頻譜</string>
     <string name="spp_device">藍牙通訊設備</string>
     <string name="sse_read_freq">讀取頻率</string>
-    <string name="sse_received_current_freq">收到目前頻率</string>
     <string name="sse_received_data">電台回應</string>
     <string name="sse_rigModel">電台模組</string>
     <string name="sse_setTimeToRig">對電台設定時間</string>
@@ -670,7 +641,6 @@ DXCC前綴:%9$s"</string>
     <string name="trans_standard_messge_mode">標準顯示模式</string>
     <string name="transmission_sequence">週期:%1$d/%2$d</string>
     <string name="transmit_freeText">請輸入自由文本</string>
-    <string name="transmitting">發射中…</string>
     <string name="tx_skip_not_activated">TX 跳過：發射未啟用 (activated=false)</string>
     <string name="tx_skip_slot_timeout">TX 跳過：時隙內已過 %1$dms (>2500ms)</string>
     <string name="tx_skip_wrong_sequence">TX 跳過：時序不對 (目前=%1$d 需要=%2$d)</string>

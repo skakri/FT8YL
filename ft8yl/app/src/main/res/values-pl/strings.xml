@@ -49,14 +49,12 @@
     <string name="abc_shareactionprovider_share_with">Udostępnij przez:</string>
     <string name="abc_shareactionprovider_share_with_application">Udostępnij przez: %s</string>
     <string name="abc_toolbar_collapse_description">Zwiń</string>
-    <string name="about_me">O FT8YL</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">Add follow</string>
     <string name="added_followcallsign">Add follow callsign %s</string>
     <string name="adjust_call_target">Adjust call target : %s</string>
     <string name="alc_high_alert">Warning ! ALC is too high .%d</string>
     <string name="alc_low_alert">Warning ! ALC is too low .</string>
-    <string name="alert_gps_time_sync">Auto time is off; using Time Server instead to avoid sync errors.</string>
     <string name="are_you_sure_delete">Are you sure you want to delete?</string>
     <string name="audio16_bit">16-bit int</string>
     <string name="audio32_bit">32-bit float</string>
@@ -68,10 +66,8 @@
     <string name="audio_rate_24k">24kHz</string>
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">Audio stream</string>
-    <string name="auto_call_follow">Automatyczne śledzenie wywołań</string>
     <string name="auto_follow_cq">Auto response CQ</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
-    <string name="automatic_call_following">Auto call tracked</string>
     <string name="average_offset_seconds">Offset Avg : %.2f Sec</string>
     <string name="band_statistics">Band statistics</string>
     <string name="band_total">Band \t Total</string>
@@ -82,7 +78,6 @@
     <string name="bluetooth_headset_mode">Wejdź w tryb zestawu słuchawkowego Bluetooth</string>
     <string name="bluetooth_is_connected">Bluetooth device %s is connected.</string>
     <string name="bluetooth_is_diconnected">Bluetooth device %s disconnected.</string>
-    <string name="bluetooth_set">Ustawienia Bluetooth</string>
     <string name="bluetooth_turn_off">Bluetooth is turned off.</string>
     <string name="bluetooth_turn_on">Bluetooth is turned on.</string>
     <string name="bottomsheet_action_collapse">Zwiń planszę dolną</string>
@@ -114,12 +109,10 @@ Continent:%5$s
 Longitude and latitude:%6$.2f,%7$.2f
 Time zone:%8$.0f
 Dxcc prefix:%9$s"</string>
-    <string name="can_not_location">Unable to locate. Please confirm whether you have permission to locate.</string>
     <string name="cancel">Anuluj</string>
     <string name="cancel_clear_cache">Cancel</string>
     <string name="character_counter_content_description">%1$d z %2$d znaków</string>
     <string name="character_counter_overflowed_content_description">Przekroczono limit znaków (%1$d z %2$d)</string>
-    <string name="check">Sprawdź</string>
     <string name="civ_address">CI-V</string>
     <string name="civ_help">civ_help_en.txt</string>
     <string name="civ_stream">CI-V stream</string>
@@ -196,7 +189,6 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="db">dB</string>
     <string name="de_noise">DeNoise</string>
     <string name="debug">Debug</string>
-    <string name="debug_title">Last error dump.</string>
     <string name="decode">Dekoduj</string>
     <string name="decode_mode_text">Decode mode</string>
     <string name="decoding">Dekodowanie…</string>
@@ -209,7 +201,6 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="dist">Dystans</string>
     <string name="distance">%.0f km</string>
     <string name="distance_statistics">Distance statistics</string>
-    <string name="do_not_call_the_following_callsign">No call tracked</string>
     <string name="does_not_support_recording">Urządzenie Bluetooth nie obsługuje nagrywania</string>
     <string name="dt">Δt</string>
     <string name="dxcc_completion_statistics">DXCC statistics</string>
@@ -232,7 +223,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
 &lt;A href=http://%1$s:%2$d>http://%1$s:%2$d&lt;/a> "</string>
     <string name="exposed_dropdown_menu_content_description">Pokaż menu</string>
     <string name="fail">Failed!</string>
-    <string name="fast_mode">Fast decode</string>
     <string name="field_day">Field Day</string>
     <string name="filter">Filtr</string>
     <string name="filter_all">Pokaż wszystkie</string>
@@ -294,7 +284,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_from_jtdx_lotw">(used for backup, uploading logs to a third-party platform for confirmation, synchronizing JTDX logs and synchronizing LoTW for confirmation. It is recommended to use ADI data of JTDX, LoTW, Log32 and N1mm for synchronization)</string>
     <string name="html_hash_value">Hash</string>
     <string name="html_illegal_command">Illegal command, upload failed!</string>
-    <string name="html_import_count">There are %1$d records in the ADI file and %2$d imported records . The format of %3$d logs is incorrect .</string>
     <string name="html_import_failed">Import failed! %s</string>
     <string name="html_import_log">Import log</string>
     <string name="html_in_recording_state">Recording state</string>
@@ -340,7 +329,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_qso_source">Data sources</string>
     <string name="html_qso_unconfirmed">Unconfirmed</string>
     <string name="html_query_all_table">Query all data tables</string>
-    <string name="html_query_communication_message">Query QSO</string>
     <string name="html_query_configuration_information">Query configuration information</string>
     <string name="html_query_logs">Query the logs</string>
     <string name="html_query_qso_swl">Query the QSOs of SWL</string>
@@ -352,7 +340,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_rst_sent">Rst send</string>
     <string name="html_seconds">%.3f seconds</string>
     <string name="html_sequential">Sequential</string>
-    <string name="html_serial_port_in_use">Serial port in use</string>
     <string name="html_show_communication_callsigns">Show QSO callsigns</string>
     <string name="html_sound_frequency">Sound frequency of the signal</string>
     <string name="html_start_date_swl_message">Start date</string>
@@ -400,18 +387,12 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
     <string name="launch_supervision_ignore">Ignore</string>
     <string name="locate">Pozycja</string>
-    <string name="location">Lokalizacja</string>
-    <string name="log_cancel_confirmation">Cancel confirmation (%s)</string>
-    <string name="log_end_time">End time:%s</string>
     <string name="log_grid">Grid : %s</string>
     <string name="log_import_finished_html">Finished !</string>
     <string name="log_importing_html">Importing...</string>
     <string name="log_last_time">Last QSO:%s</string>
-    <string name="log_manual_confirmation">Manual confirmation (%s)</string>
     <string name="log_menu_location">Location</string>
     <string name="log_mode">Mode : %s</string>
-    <string name="log_start_time">Start time : %s</string>
-    <string name="log_statistics_cache">Number of logs cached</string>
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Login to the ICom</string>
@@ -515,7 +496,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="nav_menu_title_my_calling">Wywołania</string>
     <string name="network_connect">Network</string>
     <string name="network_exception">%1$s : Network transmission exception : %2$s</string>
-    <string name="network_time_sync_failed">Network time synchronization failed.</string>
     <string name="no_response_count">Brak odpowiedzi</string>
     <string name="no_response_help">no_response_help_en.txt</string>
     <string name="none">None</string>
@@ -552,7 +532,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="pttdelay_help">pttdelay_en.txt</string>
     <string name="qrz_api_key">Api_key</string>
     <string name="qrz_help">qrz.txt</string>
-    <string name="qrz_settings">QRZ.com Settings</string>
     <string name="qrz_upload">Upload</string>
     <string name="qrz_uploaded">uploading</string>
     <string name="qrz_uploading">uploading...</string>
@@ -580,8 +559,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="rig_model_help">rig_model_help_en.txt</string>
     <string name="rig_name">Radio</string>
     <string name="rtty_ru_msg">RTTY RU</string>
-    <string name="run_decode">Rozpocznij dekodowanie</string>
-    <string name="scroll_down">▾</string>
     <string name="search_menu_title">Szukaj</string>
     <string name="searchview_clear_text_content_description">Wyczyść tekst</string>
     <string name="searchview_navigation_content_description">Wstecz</string>
@@ -590,8 +567,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="select_xiegu_device">Select XieguRadio device : %s</string>
     <string name="send">TX</string>
     <string name="sendDefaultFreq">Częst. audio</string>
-    <string name="sendFreq">Częstotliwość TX</string>
-    <string name="sequence">Sekw.</string>
     <string name="serial_connect_failed">Serial port opening failed !</string>
     <string name="serial_connect_no_access">Unable to connect to the serial port, please confirm if you have access to the USB device!</string>
     <string name="serial_data_bits">Data bit</string>
@@ -603,7 +578,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="serial_parity_none">None</string>
     <string name="serial_parity_odd">Odd</string>
     <string name="serial_parity_space">Space</string>
-    <string name="serial_port">Port szeregowy</string>
     <string name="serial_setting_help">serial_help_en.txt</string>
     <string name="serial_stop_bits">Stop bits</string>
     <string name="share_import_log_data">Importing log data…</string>
@@ -619,7 +593,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="spectrum">Spektrum</string>
     <string name="spp_device">Urządzenie Bluetooth SPP</string>
     <string name="sse_read_freq">Read Frequency</string>
-    <string name="sse_received_current_freq">Received current frequency</string>
     <string name="sse_received_data">Radio response</string>
     <string name="sse_rigModel">Rig Model</string>
     <string name="sse_setTimeToRig">Set Time To Rig</string>
@@ -666,7 +639,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="trans_standard_messge_mode">Standard Message Mode</string>
     <string name="transmission_sequence">Seq:%1$d/%2$d</string>
     <string name="transmit_freeText">Please enter free text</string>
-    <string name="transmitting">TX …</string>
     <string name="unMarkMessage">Hide Msg</string>
     <string name="unconfirmed">Unconfirmed</string>
     <string name="use_wspr2_error">The currently used frequency %s is the frequency used by wspr-2. It is prohibited to transmit FT8 signals!</string>
