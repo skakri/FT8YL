@@ -1182,7 +1182,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				
 				// 根据 position 或值来保存具体设置
 				if (cqOrderSpinnerAdapter.getValue(position) == GeneralVariables.autoFollowCQOrder) return;
-				writeConfig("cqOrderOpt", selectedOpt);
+				writeConfig("cqOrderOpt", String.valueOf(cqOrderSpinnerAdapter.getValue(position)));
 				GeneralVariables.autoFollowCQOrder = cqOrderSpinnerAdapter.getValue(position);
 			}
 

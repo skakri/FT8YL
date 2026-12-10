@@ -39,6 +39,7 @@ public final class QsoSequencerTest {
         ownSlotAndForcedSlotAreIgnored();
         hiddenCallerIsNotQueued();
         followedStationEndingAnotherQsoGetsAFreshCall();
+        priorityChangedAfterStartTakesEffect();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -254,6 +255,23 @@ public final class QsoSequencerTest {
     }
 
     // ---------------------------------------------------------------------------------------
+
+    /** Switching auto-follow to "far first" after the transmitter was built changes the pick. */
+    private static void priorityChangedAfterStartTakesEffect() throws Exception {
+        fresh();
+        GeneralVariables.autoFollowCQ = true;
+        signal.resetToCQ();
+        parse(rx("CQ", "SP5AAA", "KO02", 5), rx("CQ", "W1AW", "FN31", -15));
+        expect(1, "SP5AAA", "SP5AAA YL3ASK KO26");
+        GeneralVariables.autoFollowCQOrder = 1; // far first
+        try {
+            signal.resetToCQ();
+            parse(rx("CQ", "SP5AAA", "KO02", 5), rx("CQ", "W1AW", "FN31", -15));
+            expect(1, "W1AW", "W1AW YL3ASK KO26");
+        } finally {
+            GeneralVariables.autoFollowCQOrder = 0;
+        }
+    }
 
     /** A followed station finishing a QSO with someone else is called afresh with our grid. */
     private static void followedStationEndingAnotherQsoGetsAFreshCall() throws Exception {

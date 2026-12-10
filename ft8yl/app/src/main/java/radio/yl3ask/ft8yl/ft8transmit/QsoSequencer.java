@@ -24,6 +24,8 @@ final class QsoSequencer {
         RETURN_TO_CQ
     }
 
+    /** The priority the weights were last set for; -1 until the first score. */
+    private int appliedPriority = -1;
     private double weightCqZone = 20.0;
     private double weightItuZone = 20.0;
     private double weightDxccZone = 20.0;
@@ -37,9 +39,15 @@ final class QsoSequencer {
     /**
      * Applies the auto-follow priority (GeneralVariables.autoFollowCQOrder): 0 soonest,
      * 1 far, 2 near, 3 any new zone, 4 new ITU zone, 5 new CQ zone, 6 new DXCC entity.
-     * Weights not named by a priority keep their previous value.
+     * Every call starts from the defaults, so switching priorities never adds weights together.
      */
     void setScoreWeight(int priority) {
+        appliedPriority = priority;
+        weightCqZone = 20.0;
+        weightItuZone = 20.0;
+        weightDxccZone = 20.0;
+        weightDistance = 1;
+        weightSnr = 1.0;
         switch (priority) {
             case 1:
                 weightDistance = 200.0;
@@ -127,6 +135,8 @@ final class QsoSequencer {
      */
     double score(Ft8Message msg, int heardOrder, int snr, String grid, String myGrid,
                  String myCallsign) {
+        // The setting can change in Settings or load after this object was built.
+        if (GeneralVariables.autoFollowCQOrder != appliedPriority) setScoreWeight(GeneralVariables.autoFollowCQOrder);
         double score = 0;
         if (GeneralVariables.callsignInFollow(msg.getCallsignFrom()) && !msg.isQSL_Callsign) {
             score += WEIGHT_FOLLOWED;

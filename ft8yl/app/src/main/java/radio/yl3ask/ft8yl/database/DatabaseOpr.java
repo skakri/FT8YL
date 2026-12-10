@@ -2230,7 +2230,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 				
 				if (name.equalsIgnoreCase("cqOrderOpt")) { // 讀入CQ優先方案參數
-                    GeneralVariables.autoFollowCQOrder = result.equals("") ? 0 : Integer.parseInt(result);
+                    GeneralVariables.autoFollowCQOrder = parseCqOrderOpt(result);
                 }
 				
 				// SwrAlert
@@ -2280,6 +2280,21 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
 
+
+    /** Older builds saved the auto-follow priority's label instead of its number. */
+    static int parseCqOrderOpt(String saved) {
+        if (saved == null) return 0;
+        String value = saved.trim();
+        if (value.matches("\\d+")) return Math.min(Integer.parseInt(value), 6);
+        String[][] labels = {
+                {"Strong & Nearby", "Grid Distance: Far", "Grid Distance: Near", "More(ITU/CQ/DX)Zone",
+                        "ITU Zone Priority", "CQ Zone Priority", "Dx Zone Priority"},
+                {"距離短、強度強優先", "遠距優先", "近距優先", "區域最多優先(ITU/CQ/DX)", "ITU 區域優先",
+                        "CQ 區域優先", "Dx 區域優先"}};
+        for (String[] set : labels)
+            for (int i = 0; i < set.length; i++) if (set[i].equals(value)) return i;
+        return 0;
+    }
 
     /** Older builds saved the option's label ("1 Hour", "今天") instead of its number. */
     static int parseQsoFilterOpt(String saved) {
