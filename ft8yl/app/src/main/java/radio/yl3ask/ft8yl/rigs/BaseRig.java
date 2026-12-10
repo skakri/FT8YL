@@ -15,8 +15,6 @@ import java.nio.charset.StandardCharsets;
 
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 
-import radio.yl3ask.ft8yl.rigs.policy.YaesuCatPolicy;
-
 /**
  * 电台的抽象类。
  * @author BGY70Z
@@ -45,17 +43,6 @@ public abstract class BaseRig {
     public abstract void setUsbModeToRig();//设置电台上边带方式
 
     public abstract void setFreqToRig();//设置电台频率
-	
-	
-	//電台策略
-	protected YaesuCatPolicy catPolicy;
-	protected YaesuCatPolicy getCatPolicy() {
-        return catPolicy;
-    }
-	
-	protected void setCatPolicy(YaesuCatPolicy policy) {
-        this.catPolicy = policy;
-    }
 	
 	
 	public static String bytesToHex(byte[] bytes) {
