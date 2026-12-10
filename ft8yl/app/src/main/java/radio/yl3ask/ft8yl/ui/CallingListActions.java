@@ -116,6 +116,14 @@ final class CallingListActions {
             this.adapter = adapter;
         }
 
+        /** Our own transmit row and early decodes can be neither called nor hidden. */
+        @Override
+        public int getSwipeDirs(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+            Ft8Message row = adapter.getMessageByViewHolder(viewHolder);
+            if (row == null || row.isTransmitRow || row.isEarlyDecode) return 0;
+            return super.getSwipeDirs(recyclerView, viewHolder);
+        }
+
         @Override
         public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder
                 , @NonNull RecyclerView.ViewHolder target) {
@@ -130,14 +138,14 @@ final class CallingListActions {
             Ft8Message message = adapter.getMessageByViewHolder(viewHolder);
             if (dX == 0 || message == null || message.getCallsignFrom().equals("<...>")) return;
             android.content.Context context = fragment.requireContext();
-            boolean delete = dX > 0;
-            // Theme colours (light and dark): call uses the accent, delete the alert colour.
-            int backgroundColor = ContextCompat.getColor(context, delete ? R.color.ui_alert : R.color.ui_accent);
+            boolean delete = dX > 0; // swipe right hides the station; it deletes nothing
+            // Theme colours (light and dark): call uses the accent, hide a neutral surface.
+            int backgroundColor = ContextCompat.getColor(context, delete ? R.color.ui_selected_surface : R.color.ui_accent);
             Drawable icon = ContextCompat.getDrawable(context,
-                    delete ? R.drawable.lucide_trash_2 : R.drawable.lucide_send_alert);
+                    delete ? R.drawable.lucide_eye_off : R.drawable.lucide_send_alert);
             if (icon == null) return;
             icon = icon.mutate();
-            icon.setTint(ContextCompat.getColor(context, R.color.ui_on_accent));
+            icon.setTint(ContextCompat.getColor(context, delete ? R.color.ui_icon : R.color.ui_on_accent));
 
             // Cover only the message card, not the slot header above it.
             View itemView = viewHolder.itemView;

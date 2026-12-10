@@ -337,12 +337,6 @@ public class CallingListFragment extends Fragment {
 
     private void initRecyclerViewAction() {
         itemTouchHelper = new ItemTouchHelper(new CallingListActions.SwipeCallback(this, callingListAdapter) {
-            @Override
-            public int getSwipeDirs(@NonNull RecyclerView recyclerView,
-                                    @NonNull RecyclerView.ViewHolder viewHolder) {
-                Ft8Message row = callingListAdapter.getMessageByViewHolder(viewHolder);
-                return row != null && !row.isEarlyDecode ? super.getSwipeDirs(recyclerView, viewHolder) : 0;
-            }
 
             //@RequiresApi(api = Build.VERSION_CODES.N)
             @SuppressLint("NotifyDataSetChanged")
