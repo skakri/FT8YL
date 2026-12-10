@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="bottomsheet_action_collapse">Төменгі парақшаны жию</string>
-    <string name="bottomsheet_action_expand">Төменгі парақшаны жаю</string>
-    <string name="call_notification_answer_action">Жауап</string>
-    <string name="mtrl_checkbox_state_description_checked">Құсбелгі қойылды.</string>
-</resources>

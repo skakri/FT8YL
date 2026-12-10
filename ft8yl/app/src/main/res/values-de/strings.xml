@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="bottomsheet_action_collapse">Ansicht am unteren Rand minimieren</string>
-    <string name="bottomsheet_action_expand">Ansicht am unteren Rand maximieren</string>
-</resources>

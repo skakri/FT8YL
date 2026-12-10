@@ -16,6 +16,8 @@ android {
      versionName = 'dev'
      buildConfigField 'String', 'apkBuildTime', '"local"'
  }
+ // English only: also drop the libraries' translations from the APK.
+ androidResources { localeFilters += ['en'] }
  externalNativeBuild {
      cmake { path = file('src/main/cpp/CMakeLists.txt'); version = '3.22.1' }
  }

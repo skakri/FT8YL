@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="bottomsheet_action_collapse">جمع کردن برگ زیرین</string>
-    <string name="bottomsheet_action_expand">ازهم بازکردن برگ زیرین</string>
-    <string name="item_view_role_description">برگه</string>
-    <string name="password_toggle_content_description">نمایش گذرواژه</string>
-</resources>

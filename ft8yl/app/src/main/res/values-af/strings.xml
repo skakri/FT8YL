@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="abc_activitychooserview_choose_application">"Kies 'n program"</string>
-    <string name="bottomsheet_action_collapse">Vou die onderste blad in</string>
-    <string name="bottomsheet_action_expand">Vou die onderste blad uit</string>
-</resources>

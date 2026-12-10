@@ -59,7 +59,6 @@
     <string name="break_launch">stopped</string>
     <string name="cable_connect">USB</string>
     <string name="cable_mode">Connection type</string>
-    <string name="cacheManagerHandlingMessage">正在處理快取：%1$d / %2$d</string>
     <string name="cache_clear">Clear</string>
     <string name="cache_clear_title">Clear cache</string>
     <string name="call_notification_answer_action">Answer</string>
@@ -291,7 +290,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_qsl_freq">Freq</string>
     <string name="html_qsl_grid">Grid</string>
     <string name="html_qsl_import_data_from_external">From external</string>
-    <string name="html_qsl_lotw_confirmation">LoTW确认</string>
+    <string name="html_qsl_lotw_confirmation">LoTW confirmed</string>
     <string name="html_qsl_manual_confirmation">Manually confirmed</string>
     <string name="html_qsl_mode">Mode</string>
     <string name="html_qsl_native_data">Native</string>

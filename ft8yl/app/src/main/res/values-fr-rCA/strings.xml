@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="abc_activitychooserview_choose_application">Sélectionner une application</string>
-    <string name="bottomsheet_action_collapse">"Réduire la zone de contenu dans le bas de l'écran"</string>
-    <string name="bottomsheet_action_expand">"Développer la zone de contenu dans le bas de l'écran"</string>
-</resources>

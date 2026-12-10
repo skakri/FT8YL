@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="bottomsheet_action_collapse">Strnitev razdelka na dnu zaslona</string>
-    <string name="bottomsheet_action_expand">Razširitev razdelka na dnu zaslona</string>
-</resources>

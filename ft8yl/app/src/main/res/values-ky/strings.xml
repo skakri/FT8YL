@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="bottomsheet_action_collapse">Ылдыйкы экранды жыйыштыруу</string>
-    <string name="bottomsheet_action_expand">Ылдыйкы экранды жайып көрсөтүү</string>
-    <string name="call_notification_incoming_text">Кирүүчү чалуу</string>
-</resources>

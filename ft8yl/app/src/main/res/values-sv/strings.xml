@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="bottomsheet_action_collapse">Komprimera arket på nedre delen av skärmen</string>
-    <string name="bottomsheet_action_expand">Utöka arket på nedre delen av skärmen</string>
-</resources>
