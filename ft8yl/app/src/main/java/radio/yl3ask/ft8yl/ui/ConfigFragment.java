@@ -1,15 +1,15 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 設定介面。
+ * Settings screen.
  * @author BGY70Z
  * @date 2023-03-20
- * @date 2025/7/2 BV6LC 增加onDestroyView
- * @date 2025/7/12 BV6LC 增加onDestroyView
- *   1.解除所有 Spinner 與 adapter 的綁定，並置空 adapter 參考
- *   2.如有註冊過 LocationListener，也移除
- *   3.解除 ScrollView listener
+ * @date 2025/7/2 BV6LC added onDestroyView
+ * @date 2025/7/12 BV6LC extended onDestroyView
+ *   1. unbind all Spinners from their adapters and null the adapter references
+ *   2. remove the LocationListener if registered
+ *   3. remove the ScrollView listener
  * @date 2025/7/13 BV6LC scrollHandler
- * @date 2025/8/16 BV6LC 新增FREE/TEXT/SWR警報說明
+ * @date 2025/8/16 BV6LC added FREE/TEXT/SWR alert help
  */
 
 import android.Manifest;
@@ -116,12 +116,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	private boolean isUiReady = false;
 	
 
-	// 用于更新滚动箭头的 Handler + Runnable
+	// Handler + Runnable for updating the scroll arrows
 	private final Handler scrollHandler = new Handler(Looper.getMainLooper());
 	private final Runnable scrollUpdater = new Runnable() {
 		@Override
 		public void run() {
-			// 视图销毁后 binding 已设为 null，就不再调
+			// binding is null once the view is destroyed; stop calling then
 			if (binding != null) {
 				setScrollImageVisible();
 				scrollHandler.postDelayed(this, 500);
@@ -156,12 +156,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 		isUiReady = true;
 		
-		// 觀察MainView Model的getUtcOffsetUpdate
+		// Observe MainViewModel getUtcOffsetUpdate
 		MainViewModel viewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
 		viewModel.getUtcOffsetUpdate().observe(getViewLifecycleOwner(), new Observer<Long>() {
 			@Override
 			public void onChanged(Long offset) {
-				// 當 ViewModel 通知偏移量有更新，就重新設定 Spinner
+				// Reset the Spinner when the ViewModel reports an offset change
 				//
 				setUtcTimeOffsetSpinner();
 			}
@@ -182,16 +182,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-				// 觀察 Connect Mode 變化
+				// Observe Connect Mode changes
 				
-				// 監控 USB 裝置變化
+				// Watch USB device changes
 
-				// 可選: 預防第一次 observer 尚未觸發時先主動拉一次
+				// Optional: pull once up front in case the observer has not fired yet
 				
 			}
 
 
-		//我的网格位置
+		//My grid locator
 		private final TextWatcher onGridEditorChanged = new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -208,7 +208,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				if (!isUiReady || 
 					mainViewModel == null ||
 					mainViewModel.ft8TransmitSignal == null) {
-					return; // 🔒 短期防堵：避免 restore view state 時 NPE
+					return; // short-term guard: avoid NPE while restoring view state
 				}
 				
 				StringBuilder s=new StringBuilder();
@@ -224,7 +224,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 
-		//我的呼号
+		//My callsign
 		private final TextWatcher onMyCallEditorChanged = new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -252,7 +252,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 		
-		//发射频率
+		//Transmit frequency
 		private final TextWatcher onFreqEditorChanged = new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -270,7 +270,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 		
-		//发射延迟时间
+		//Transmit delay
 		private final TextWatcher onTransDelayEditorChanged = new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -367,7 +367,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 
-		//排除的呼号前缀
+		//Excluded callsign prefixes
 		private final TextWatcher onExcludedCallsigns=new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -386,7 +386,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 
-		//修饰符
+		//Modifier
 		private final TextWatcher onModifierEditorChanged = new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -411,7 +411,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 
-		//CI-V地址
+		//CI-V address
 		private final TextWatcher onCIVAddressEditorChanged = new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -429,7 +429,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					return;
 				}
 				String s = "0x" + editable.toString();
-				if (s.matches("\\b0[xX][0-9a-fA-F]+\\b")) {//匹配十六进制
+				if (s.matches("\\b0[xX][0-9a-fA-F]+\\b")) {//hexadecimal
 					String temp = editable.toString().substring(0, 2).toUpperCase();
 					writeConfig("civ", temp);
 					GeneralVariables.civAddress = Integer.parseInt(temp, 16);
@@ -487,51 +487,51 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding = FragmentConfigBinding.inflate(inflater, container, false);
 
 
-        //设置时间偏移
+        //Time offset
         setUtcTimeOffsetSpinner();
 
-        //设置PTT延时
+        //PTT delay
         setPttDelaySpinner();
 
-        //设置操作频段
+        //Operating band
         setBandsSpinner();
 
-        //设置波特率列表
+        //Baud rate list
         setBauRateSpinner();
 
-        //设置数据位列表
+        //Data bits list
         setDataBitsSpinner();
 
-        //设置校验位
+        //Parity
         setParityBitsSpinner();
 
-        //设置停止位
+        //Stop bits
         setStopBitsSpinner();
 		
-		//設定GPS精度
+		//GPS precision
         setGpsSpinner();
 		
-		// 設定上傳Qrz選項
+		// QRZ upload option
 		
-		// 設定CQ順序選項
+		// CQ order option
 		setCqOrderSpinner();
 		
-		// 設定CQ Filter順序選項
+		// CQ filter option
 		setCqFilterSpinner();
 		setClearHiddenButton();
 		
-		// 設定FT4/FT8解碼模式
+		// FT4/FT8 decode mode
 		setFT4FT8ModeSpinner();
 		
-		// 設定解碼模式
+		// Decode mode
 		setDecodeModeSpinner();
 
-        //设置电台名称，参数列表
+        //Radio model and parameter list
         setRigNameSpinner();
 
-        //设置解码模式
+        //Decode mode
 
-        //设置音频输出的位数
+        //Audio output bit depth
         setAudioOutputBitsMode();
 
         // Audio output sample rate
@@ -552,23 +552,23 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         // Control mode: VOX, CAT
         setControlMode();
 
-        //设置连线的方式
+        //Connection type
         setConnectMode();
 
-        //设置发射监管列表
+        //Launch supervision list
         setLaunchSupervision();
 
-        //设置帮助对话框
+        //Help dialogs
         setHelpDialog();
 
-        //设置无回应次数中断
+        //No-reply count limit
         setNoReplyLimitSpinner();
 
-        //设置各个spinner的OnItemSelected事件
+        //OnItemSelected handlers for the spinners
         setSpinnerOnItemSelected();
 
-        //显示滚动箭头
-        // 启动第一次延迟更新
+        //Show scroll arrows
+        // Start the first delayed update
         scrollHandler.postDelayed(scrollUpdater, 500);
 		
         binding.scrollView3.setOnScrollChangeListener(new View.OnScrollChangeListener() {
@@ -578,7 +578,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //FAQ按钮的onClick
+        //FAQ button onClick
         binding.faqButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -592,12 +592,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //梅登海德网格
+        //Maidenhead grid
         binding.inputMyGridEdit.removeTextChangedListener(onGridEditorChanged);
         binding.inputMyGridEdit.setText(GeneralVariables.getMyMaidenheadGrid());
         binding.inputMyGridEdit.addTextChangedListener(onGridEditorChanged);
 
-        //我的呼号
+        //My callsign
         binding.inputMycallEdit.removeTextChangedListener(onMyCallEditorChanged);
         binding.inputMycallEdit.setText(GeneralVariables.myCallsign);
         binding.inputMycallEdit.addTextChangedListener(onMyCallEditorChanged);
@@ -611,8 +611,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					.titleTextSize(20)
 					.descriptionTextSize(14)
 					.outerCircleAlpha(0.8f)
-					.titleTextColor(android.R.color.white)           // 標題白色
-					.descriptionTextColor(android.R.color.white)     // 說明白色
+					.titleTextColor(android.R.color.white)           // white title
+					.descriptionTextColor(android.R.color.white)     // white description
 					.cancelable(true),
 				new TapTargetView.Listener() {
 					@Override
@@ -622,22 +622,22 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				});
 		}		
 
-        //修饰符
+        //Modifier
         binding.modifierEdit.removeTextChangedListener(onModifierEditorChanged);
         binding.modifierEdit.setText(GeneralVariables.toModifier);
         binding.modifierEdit.addTextChangedListener(onModifierEditorChanged);
 
-        //发射频率
+        //Transmit frequency
         binding.inputFreqEditor.removeTextChangedListener(onFreqEditorChanged);
         binding.inputFreqEditor.setText(GeneralVariables.getBaseFrequencyStr());
         binding.inputFreqEditor.addTextChangedListener(onFreqEditorChanged);
 
-        //CIV地址
+        //CI-V address
         binding.civAddressEdit.removeTextChangedListener(onCIVAddressEditorChanged);
         binding.civAddressEdit.setText(GeneralVariables.getCivAddressStr());
         binding.civAddressEdit.addTextChangedListener(onCIVAddressEditorChanged);
 
-        //发射延迟
+        //Transmit delay
         binding.inputTransDelayEdit.removeTextChangedListener(onTransDelayEditorChanged);
         binding.inputTransDelayEdit.setText(GeneralVariables.getTransmitDelayStr());
         binding.inputTransDelayEdit.addTextChangedListener(onTransDelayEditorChanged);
@@ -658,13 +658,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.wavelogStationIdEdit.addTextChangedListener(onWavelogStationIdChanged);
 
 		
-        // qrz相关配置
+        // QRZ settings
         binding.qrzApiKeyTextEdit.removeTextChangedListener(onQrzApiKeyChanged);
         binding.qrzApiKeyTextEdit.setText(GeneralVariables.getQrzApiKey());
         binding.qrzApiKeyTextEdit.addTextChangedListener(onQrzApiKeyChanged);
 		
 		//PSK Report
-		//设置保存PSK Report选项
+		//Save PSK Report option
         binding.pskReportSwitch.setOnCheckedChangeListener(null);
         binding.pskReportSwitch.setChecked(GeneralVariables.enablePskSpot); //PSK
         setPskSwl();
@@ -674,14 +674,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				GeneralVariables.enablePskSpot = binding.pskReportSwitch.isChecked();
 				if (binding.pskReportSwitch.isChecked()) {
 					mainViewModel.databaseOpr.writeConfig("spotPSK", "1", null);
-					GeneralVariables.enablePskSpotChange=true; //設定有更新
+					GeneralVariables.enablePskSpotChange=true; //mark as changed
 				} else {
 					mainViewModel.databaseOpr.writeConfig("spotPSK", "0", null);
 				}
 				setPskSwl();
 			}
 		});
-		//psk帮助
+		//PSK help
 		
         binding.pskspotImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -692,13 +692,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-		//我的天線
+		//My antenna
         binding.inputAntennaEdit.removeTextChangedListener(onAntennaEditorChanged);
         binding.inputAntennaEdit.setText(GeneralVariables.antenna);
         binding.inputAntennaEdit.addTextChangedListener(onAntennaEditorChanged);
 		
 		
-		// SOTAMAT相关配置
+		// SOTAmat settings
         binding.inputSotaMatEdit.removeTextChangedListener(onSotamatEditorChanged);
 		binding.inputSotaMatEdit.setText(GeneralVariables.sotamat);
         binding.inputSotaMatEdit.addTextChangedListener(onSotamatEditorChanged);
@@ -725,10 +725,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		});
 
-        //设置同频发射开关
+        //Same-frequency transmit switch
         binding.synFrequencySwitch.setOnCheckedChangeListener(null);
         binding.synFrequencySwitch.setChecked(GeneralVariables.synFrequency);
-        setSyncFreqText();//设置开关的文本
+        setSyncFreqText();//set the switch text
         binding.synFrequencySwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -744,27 +744,27 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //设置PTT延迟
+        //PTT delay
         binding.pttDelayOffsetSpinner.setSelection(GeneralVariables.pttDelay / 10);
-        //获取电台型号
+        //Radio model
         binding.rigNameSpinner.setSelection(GeneralVariables.modelNo);
 
 	
-		// 取得該選項對應的 RigName 物件
+		// Get the RigName object for this option
 		
 		
-        //串口数据位
+        //Serial data bits
         binding.dataBitsSpinner.setSelection(dataBitsSpinnerAdapter.getPosition(GeneralVariables.serialDataBits));
-        //串口停止位
+        //Serial stop bits
         binding.stopBitsSpinner.setSelection(stopBitsSpinnerAdapter.getPosition(GeneralVariables.serialStopBits));
         binding.parityBitsSpinner.setSelection(parityBitsSpinnerAdapter.getPosition(GeneralVariables.serialParity));
-        //获取波特率
+        //Baud rate
         binding.baudRateSpinner.setSelection(bauRateSpinnerAdapter.getPosition(
                 GeneralVariables.baudRate));
-        //设置发射监管
+        //Launch supervision
         binding.launchSupervisionSpinner.setSelection(launchSupervisionSpinnerAdapter
                 .getPosition(GeneralVariables.launchSupervision)+1);
-        //设置无回应中断
+        //No-reply limit
         binding.noResponseCountSpinner.setSelection(GeneralVariables.noReplyLimit);
 
         binding.enableWavelogSwitch.setOnCheckedChangeListener(null);
@@ -791,7 +791,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 });
             }, "wavelog-test").start();
         });
-        //设置保存QRZ选项
+        //Save to QRZ option
 		
         binding.enableQrzSwitch.setOnCheckedChangeListener(null);
         binding.enableQrzSwitch.setChecked(GeneralVariables.enableQRZ);
@@ -808,7 +808,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });
 		
 
-        //设置自动关注CQ
+        //Auto-follow CQ
 		
         binding.followCQSwitch.setOnCheckedChangeListener(null);
         binding.followCQSwitch.setChecked(GeneralVariables.autoFollowCQ);
@@ -826,10 +826,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //设置自动呼叫关注的呼号
+        //Auto-call followed callsigns
 		
 
-        //设置保存SWL选项
+        //Save SWL option
         binding.saveSWLSwitch.setOnCheckedChangeListener(null);
         binding.saveSWLSwitch.setChecked(GeneralVariables.saveSWLMessage);
         setSaveSwl();
@@ -838,14 +838,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
                 GeneralVariables.saveSWLMessage = binding.saveSWLSwitch.isChecked();
                 if (binding.saveSWLSwitch.isChecked()) {
-					// ✅ 開啟：使用「發射」語意色
+					// On: use the transmit accent color
 					//binding.saveSWLSwitch.setThumbTintList(
 					//		ColorStateList.valueOf(
 					//				requireContext().getColor(R.color.purple_500)
 					//		)
                     mainViewModel.databaseOpr.writeConfig("saveSWL", "1", null);
                 } else {
-					// ❌ 關閉：淡白 + 半透明黑
+					// Off: faint white + translucent black
 					//binding.saveSWLSwitch.setThumbTintList(
 					//		ColorStateList.valueOf(
 					//				requireContext().getColor(R.color.image_button_ground_color)
@@ -856,7 +856,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //设置保存SWL选项
+        //Save SWL option
         binding.saveSWLQSOSwitch.setOnCheckedChangeListener(null);
         binding.saveSWLQSOSwitch.setChecked(GeneralVariables.saveSWLMessage);
         setSaveSwlQSO();
@@ -877,7 +877,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });
 
 
-        //获取梅登海德网格
+        //Get the Maidenhead grid
         binding.configGetGridImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -893,7 +893,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
         });
 
-        //串口默认值设置复位键
+        //Serial defaults reset button
         binding.serialDefaultButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -920,13 +920,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置各个spinner的OnItemSelected事件，防止在进入主界面时，重复向数据库写入配置信息
+     * Set the spinners' OnItemSelected handlers; avoids rewriting config to the database when entering the main screen
      */
     private void setSpinnerOnItemSelected(){
 
 			View root = binding.getRoot();
 			root.post(() -> {
-				// Fragment 视图如果已经销毁，binding 会被置空，这里先检查
+				// binding is nulled once the Fragment view is destroyed; check first
 				if (binding == null) return;
 
 					binding.pttDelayOffsetSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -943,7 +943,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					});
 
 
-					// 選擇電台
+					// Select radio
 					binding.rigNameSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
@@ -954,12 +954,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 							GeneralVariables.rigName=rigNameSpinnerAdapter.getRigDesc(i);
 							writeConfig("rigName", GeneralVariables.rigName);
 
-							//指令集
+							//Instruction set
 							GeneralVariables.instructionSet = rigNameSpinnerAdapter.getRigName(i).instructionSet;
 							writeConfig("instruction", String.valueOf(GeneralVariables.instructionSet));
 							
 							
-							// ⬇️新增這段：切換電台後重新連線
+							// Reconnect after switching radio
 							
 							
 						}
@@ -1009,7 +1009,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 						}
 					});
-					//串口数据位
+					//Serial data bits
 					binding.dataBitsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
@@ -1023,7 +1023,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 						}
 					});
 
-					//串口停止位
+					//Serial stop bits
 					binding.stopBitsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
@@ -1037,7 +1037,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 						}
 					});
 
-					//校验位
+					//Parity
 					binding.parityBitsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
@@ -1055,9 +1055,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置地址和波特率，指令集
+     * Set address, baud rate and instruction set
      *
-     * @param rigName 电台型号
+     * @param rigName radio model
      */
     private void setAddrAndBauRate(RigNameList.RigName rigName) {
         GeneralVariables.civAddress = rigName.address;
@@ -1070,7 +1070,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 
     /**
-     * 设置同频发射开关的显示文本
+     * Set the same-frequency transmit switch text
      */
     private void setSyncFreqText() {
         if (binding.synFrequencySwitch.isChecked()) {
@@ -1081,7 +1081,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置自动关注CQ开关的文本
+     * Set the auto-follow CQ switch text
      */
     private void setFt4Mode(boolean ft4) {
         boolean changed = GeneralVariables.isFT4 != ft4;
@@ -1096,14 +1096,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     private void setAutoFollowCQText() {
-        if (binding.followCQSwitch.isChecked()) { // 自動CQ
+        if (binding.followCQSwitch.isChecked()) { // auto CQ
             binding.followCQSwitch.setText(getString(R.string.auto_follow_cq));
         } else {
             binding.followCQSwitch.setText(getString(R.string.not_concerned_about_CQ));
         }
     }
 
-    //设置自动呼叫关注的呼号
+    //Auto-call followed callsigns
 	
     private void setSaveSwl() {
         if (binding.saveSWLSwitch.isChecked()) {
@@ -1131,7 +1131,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 	
     /**
-     * 设置UTC时间偏移的spinner
+     * Set up the UTC offset spinner
      */
     private void setUtcTimeOffsetSpinner() {
 		
@@ -1148,7 +1148,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.utcTimeOffsetSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-                UtcTimer.delay = i * 500 - 7500;//设置延迟
+                UtcTimer.delay = i * 500 - 7500;//set delay
             }
 
             @Override
@@ -1158,7 +1158,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });
 
     }
-	/* 設定 CQ 優先順序選項
+	/* CQ order option
 	*/
 	private void setCqOrderSpinner(){
 		cqOrderSpinnerAdapter = new CqOrderSpinnerAdapter(requireContext());
@@ -1166,7 +1166,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 		
 		
-		// 设置 OnItemSelectedListener 来保存选中的值
+		// OnItemSelectedListener saves the selected value
 		binding.cqOrderOptSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -1178,21 +1178,21 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 			@Override
 			public void onNothingSelected(AdapterView<?> parent) {
-				// 默認選項，Today
+				// Default option, Today
 				writeConfig("cqOrderOpt", "0");
 				GeneralVariables.autoFollowCQOrder = 0;
 			}
 		});
 
-		// 根據之前的設定值來設置選項
-		//int savedOpt = GeneralVariables.autoFollowCQOrder; // 假設這個變數存了設定值
+		// Select based on the saved setting
+		//int savedOpt = GeneralVariables.autoFollowCQOrder; // assume this holds the setting
 		
 		int currentOpt = GeneralVariables.autoFollowCQOrder;
 		int position = cqOrderSpinnerAdapter.getPosition(currentOpt);
 		binding.cqOrderOptSpinner.setSelection(position);
 	}
 
-	/* 設定 QSO Filter選項
+	/* QSO filter option
 	*/
 	/** Stations hidden with a swipe stay out of auto-calling for the Exclude QSOs window; this clears them. */
 	private void setClearHiddenButton() {
@@ -1211,7 +1211,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 		
 		
-		// 设置 OnItemSelectedListener 来保存选中的值
+		// OnItemSelectedListener saves the selected value
 		binding.cqFilterOptSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -1220,22 +1220,22 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				// Store the option number: reading it back parses an int, not the label.
 				writeConfig("qsoFilterOpt", String.valueOf(cqFilterSpinnerAdapter.getValue(position)));
 				GeneralVariables.qsoFilterOpt=cqFilterSpinnerAdapter.getValue(position);
-				mainViewModel.databaseOpr.getAllQSLCallsigns();//通联成功的呼号读出来
+				mainViewModel.databaseOpr.getAllQSLCallsigns();//load worked callsigns
 			}
 
 			@Override
 			public void onNothingSelected(AdapterView<?> parent) {
-				// 默認選項，Today
+				// Default option, Today
 				writeConfig("qsoFilterOpt", "0");
 				GeneralVariables.qsoFilterOpt=0;
-				mainViewModel.databaseOpr.getAllQSLCallsigns();//通联成功的呼号读出来
+				mainViewModel.databaseOpr.getAllQSLCallsigns();//load worked callsigns
 			}
 		});
 
-		// 根據之前的設定值來設置選項
-		//int savedOpt = GeneralVariables.autoFollowCQOrder; // 假設這個變數存了設定值
+		// Select based on the saved setting
+		//int savedOpt = GeneralVariables.autoFollowCQOrder; // assume this holds the setting
 		
-		// 根據 GeneralVariables.qsoFilterOpt 設定預設選項
+		// Default option from GeneralVariables.qsoFilterOpt
 		int currentOpt = GeneralVariables.qsoFilterOpt;
 		int position = cqFilterSpinnerAdapter.getPosition(currentOpt);
 		binding.cqFilterOptSpinner.setSelection(position);
@@ -1243,7 +1243,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 	}
 	
-	/* 設定 DeCodeMode選項
+	/* DeCodeMode option
 	*/
 	private void setDecodeModeSpinner(){
 		decodeModeSpinnerAdapter = new DecodeModeSpinnerAdapter(requireContext());
@@ -1252,14 +1252,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 		
 		
-		// 设置 OnItemSelectedListener 来保存选中的值
+		// OnItemSelectedListener saves the selected value
 		binding.decodeModeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// 根据选择的项保存设置
+				// Save the setting for the selected item
 				String selectedOpt = parent.getItemAtPosition(position).toString();
 				
-				// 根据 position 或值来保存具体设置
+				// Save the specific setting by position or value
 				if (decodeModeSpinnerAdapter.getValue(position) == GeneralVariables.deepDecodeMode) return;
 				writeConfig("deepMode", selectedOpt);
 				GeneralVariables.deepDecodeMode=decodeModeSpinnerAdapter.getValue(position);
@@ -1267,13 +1267,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 			@Override
 			public void onNothingSelected(AdapterView<?> parent) {
-				// 默認選項，Today
+				// Default option, Today
 				writeConfig("deepMode", "1");
 				GeneralVariables.deepDecodeMode=1;
 			}
 		});
 
-		// 根據之前的設定值來設置選項
+		// Select based on the saved setting
 		int currentOpt = GeneralVariables.deepDecodeMode;
 		int position = decodeModeSpinnerAdapter.getPosition(currentOpt);
 		binding.decodeModeSpinner.setSelection(position);
@@ -1281,7 +1281,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 	}
 
-	/* 設定 FT4FT8Mode選項
+	/* FT4FT8Mode option
 	*/
     private void setFT4FT8ModeSpinner() {
         ft4ft8ModeSpinnerAdapter = new FT4FT8ModeSpinnerAdapter(requireContext());
@@ -1339,7 +1339,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		});
 	}
     /**
-     * 设置GPS精度
+     * Set GPS precision
      */
     private void setGpsSpinner(){
 		
@@ -1349,15 +1349,15 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.precisionSpinner.setAdapter(gpsSpinnerAdapter);
 		
 
-		// 设置 OnItemSelectedListener 来保存选中的值
+		// OnItemSelectedListener saves the selected value
 		binding.precisionSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// 根据选择的项保存设置
+				// Save the setting for the selected item
 				String selectedPrecision = parent.getItemAtPosition(position).toString();
 				String maidenheadGrid;
 				
-				// 根据 position 或值来保存具体设置
+				// Save the specific setting by position or value
 				if (position == GeneralVariables.gpsPrecision) return;
 				writeConfig("gpsPrecision", selectedPrecision);
 				GeneralVariables.gpsPrecision = position;
@@ -1367,7 +1367,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 																				maidenheadGrid.length() )
 														);*/
 				
-				// 如果抓的到GPS就更新										
+				// Update if a GPS fix is available
 				String Gpsgrid = MaidenheadGrid.getMyMaidenheadGrid(getContext() , (GeneralVariables.gpsPrecision*2+4));
                 /*Gpsgrid = Gpsgrid.substring(0, Math.min( (GeneralVariables.gpsPrecision*2+4),
 																				Gpsgrid.length() )
@@ -1383,20 +1383,20 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 			@Override
 			public void onNothingSelected(AdapterView<?> parent) {
-				// 默認選項，低精度
+				// Default option, low precision
 				writeConfig("gpsPrecision", "0");
 				GeneralVariables.gpsPrecision = 0;
 			}
 		});
 
-		// 根據之前的設定值來設置選項
-		int savedPrecision = GeneralVariables.gpsPrecision; // 假設這個變數存了設定值
+		// Select based on the saved setting
+		int savedPrecision = GeneralVariables.gpsPrecision; // saved setting
 		binding.precisionSpinner.setSelection(savedPrecision);
 
     }
 
     /**
-     * 设置操作频段的spinner
+     * Set up the operating band spinner
      */
     private void setBandsSpinner() {
         binding.operationBandSpinner.setOnItemSelectedListener(null);
@@ -1424,7 +1424,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置波特率列表
+     * Set up the baud rate list
      */
     private void setBauRateSpinner() {
         bauRateSpinnerAdapter = new BauRateSpinnerAdapter(requireContext());
@@ -1432,7 +1432,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置数据位列表
+     * Set up the data bits list
      */
     private void setDataBitsSpinner(){
         dataBitsSpinnerAdapter = new SerialDataBitsSpinnerAdapter(requireContext());
@@ -1440,14 +1440,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置校验位列表
+     * Set up the parity list
      */
     private void setParityBitsSpinner(){
         parityBitsSpinnerAdapter = new SerialParityBitsSpinnerAdapter(requireContext());
         binding.parityBitsSpinner.setAdapter(parityBitsSpinnerAdapter);
     }
     /**
-     * 设置停止位列表
+     * Set up the stop bits list
      */
     private void setStopBitsSpinner(){
         stopBitsSpinnerAdapter = new SerialStopBitsSpinnerAdapter(requireContext());
@@ -1455,7 +1455,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置无回应次数中断
+     * Set up the no-reply count limit
      */
     private void setNoReplyLimitSpinner() {
         noReplyLimitSpinnerAdapter = new NoReplyLimitSpinnerAdapter(requireContext());
@@ -1463,7 +1463,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置发射监管列表
+     * Set up the launch supervision list
      */
     private void setLaunchSupervision() {
         launchSupervisionSpinnerAdapter = new LaunchSupervisionSpinnerAdapter(requireContext());
@@ -1471,7 +1471,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置电台名称，参数列表
+     * Set up the radio model and parameter list
      */
     private void setRigNameSpinner() {
         setupHamlibModelSpinner();
@@ -1523,7 +1523,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置PTT延时
+     * Set PTT delay
      */
     private void setPttDelaySpinner() {
         pttDelaySpinnerAdapter = new PttDelaySpinnerAdapter(requireContext());
@@ -1540,7 +1540,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置音频输出的位数
+     * Set audio output bit depth
      */
     private void setAudioOutputBitsMode() {
         binding.audioBitsRadioGroup.clearCheck();
@@ -1548,7 +1548,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.audio16BitsRadioButton.setChecked(!GeneralVariables.audioOutput32Bit);
 
 
-		//BV6LC 我看程式沒有實作，避免使用者花心思去調整
+		//BV6LC: the code does not implement this, so spare users from adjusting it
 		binding.audio32BitsRadioButton.setChecked(true);
 		GeneralVariables.audioOutput32Bit = true;
 		binding.audio32BitsRadioButton.setEnabled(false);
@@ -1569,7 +1569,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 输出音频的采样率设置
+     * Output audio sample rate setting
      */
     private void setAudioOutputRateMode() {
         binding.audioRateRadioGroup.clearCheck();
@@ -1634,21 +1634,21 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	
 	
 	/**
-     * 設定深色模式
+     * Set dark mode
      */
     private void setDarkMode() {
         
-		// 初始化 RadioButton（避免誤觸 listener）
+		// Initialize the RadioButtons (without triggering the listener)
 		binding.darkModeRadioGroup.setOnCheckedChangeListener(null);
 		 
 		switch (GeneralVariables.darkModeSetting) {
-			case 1: // 強制淺色
+			case 1: // force light
 				binding.darkMode1RadioButton.setChecked(true);
 				break;
-			case 2: // 強制深色
+			case 2: // force dark
 				binding.darkMode2RadioButton.setChecked(true);
 				break;
-			default: // 跟隨系統
+			default: // follow system
 				binding.darkMode0RadioButton.setChecked(true);
 				break;
 		}
@@ -1663,7 +1663,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				newMode = 2;
 			}
 			
-			// ✅ ① 切 Theme 前，先關 FloatView（避免 Activity recreate 後殘留）
+			// (1) Close the FloatView before switching theme (so it does not linger after Activity recreate)
 			if (mainViewModel != null) {
 				mainViewModel.showFloatView.postValue(false);
 			}
@@ -1695,7 +1695,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置控制模式VOX CAT
+     * Set control mode: VOX, CAT
      */
     private void setControlMode() {
         binding.controlModeRadioGroup.clearCheck();
@@ -1718,34 +1718,34 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
         View.OnClickListener listener = new View.OnClickListener() {
             @Override
-            public void onClick(View view) { // VOX/CAT/RTS/DTR 選項被按下
+            public void onClick(View view) { // VOX/CAT/RTS/DTR option pressed
                 int buttonId = binding.controlModeRadioGroup.getCheckedRadioButtonId();
                 if (buttonId == binding.ctrVOXradioButton.getId()) {
                     GeneralVariables.controlMode = ControlMode.VOX;
-                } else if (buttonId == binding.ctrCATradioButton.getId()) {//CAT模式
+                } else if (buttonId == binding.ctrCATradioButton.getId()) {//CAT mode
                     GeneralVariables.controlMode = ControlMode.CAT;
 					
-					//neralVariables.hasShownUsbSelectDialog = false; // 點選CAT讓使用者選擇
-					mainViewModel.getUsbDevice(); // 觸發選項
-                } else if (buttonId == binding.ctrRTSradioButton.getId()) {//RTS模式
+					//neralVariables.hasShownUsbSelectDialog = false; // selecting CAT lets the user choose
+					mainViewModel.getUsbDevice(); // trigger device selection
+                } else if (buttonId == binding.ctrRTSradioButton.getId()) {//RTS mode
                     GeneralVariables.controlMode = ControlMode.RTS;
-                } else if (buttonId == binding.ctrDTRradioButton.getId()) {//DTR模式
+                } else if (buttonId == binding.ctrDTRradioButton.getId()) {//DTR mode
                     GeneralVariables.controlMode = ControlMode.DTR;
                 }
-                mainViewModel.setControlMode();//通知一下电台控制模式改变
+                mainViewModel.setControlMode();//notify the radio control mode change
 				
-                //无论CAT还是RTS，CI-V指令还是有效的，都是串口
+                //CI-V commands still work with both CAT and RTS; both use the serial port
                 if (GeneralVariables.controlMode == ControlMode.CAT
                         || GeneralVariables.controlMode == ControlMode.RTS
                         || GeneralVariables.controlMode == ControlMode.DTR) {
                     if (!mainViewModel.isRigConnected()) {
-						//GeneralVariables.hasShownUsbSelectDialog = false; // 讓使用者選擇
+						//GeneralVariables.hasShownUsbSelectDialog = false; // let the user choose
                         mainViewModel.getUsbDevice();
                     } else {
                         mainViewModel.setOperationBand();
                     }
                 }
-				/* 寫入 Control Mode */
+				/* Save Control Mode */
                 writeConfig("ctrMode", String.valueOf(GeneralVariables.controlMode));
                 setConnectMode();
             }
@@ -1758,7 +1758,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     /**
-     * 设置连线的方式，可以是USB，也可以是BLUE_TOOTH
+     * Set the connection type: USB or BLUE_TOOTH
      */
     @Override public void onDigibrigPairing(String address,
             radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing, int modelId) {
@@ -1788,7 +1788,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         if ((GeneralVariables.controlMode == ControlMode.CAT)
                 //&& BluetoothConstants.checkBluetoothIsOpen()
             ) {
-            //此处要改成VISIBLE
+            //This should be VISIBLE
             binding.connectModeLayout.setVisibility(View.VISIBLE);
             binding.serialLayout.setVisibility(View.VISIBLE);
         } else {
@@ -1812,7 +1812,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         }
         View.OnClickListener listener = new View.OnClickListener() {
             @Override
-            public void onClick(View view) { // CABLE/BULETOOTH/NETWORK 選項被按下
+            public void onClick(View view) { // CABLE/BLUETOOTH/NETWORK option pressed
                 int buttonId = binding.connectModeRadioGroup.getCheckedRadioButtonId();
                 int previousMode = GeneralVariables.connectMode;
                 if (buttonId == digibrigRadioButton.getId()) {
@@ -1823,8 +1823,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 if (buttonId == binding.cableConnectRadioButton.getId()) {
                     GeneralVariables.connectMode = ConnectMode.USB_CABLE;
 					
-					//neralVariables.hasShownUsbSelectDialog = false;  // 讓使用者選擇USB
-					//inViewModel.getUsbDevice(); // 觸發選項
+					//neralVariables.hasShownUsbSelectDialog = false;  // let the user choose USB
+					//inViewModel.getUsbDevice(); // trigger device selection
 					
                 } else if (buttonId == binding.bluetoothConnectRadioButton.getId()) {
                     GeneralVariables.connectMode = ConnectMode.BLUE_TOOTH;
@@ -1837,14 +1837,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                         && mainViewModel != null) mainViewModel.disconnectRig();
 
                 updateHamlibModelVisibility();
-				/* 寫入 Connect Mode */
+				/* Save Connect Mode */
                 writeConfig("connectMode", String.valueOf(GeneralVariables.connectMode));
 				
 				
-				// BV6LC 觸發USB檢查
+				// BV6LC trigger USB check
 				if (mainViewModel == null) {
 					Log.e("DEBUG", "mainViewModel is NULL! Cannot proceed setConnectMode");
-					// 你可以選擇在這裡跳出 return，不繼續執行
+					// Could return here to stop
 					return;
 				}
 				
@@ -1858,16 +1858,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					}
 				}
 
-                //------显示蓝牙列表，并选择，然后建立蓝牙连接
+                //------Show the Bluetooth list, select, then connect
                 if (GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) {
-                    //根据安卓12，要判断一下蓝牙权限：
+                    //Android 12+ requires a Bluetooth permission check:
                     new SelectBluetoothDialog(
 							requireContext(),
 							mainViewModel ,
 							new SelectBluetoothDialog.OnBluetoothSelectedListener() {
 								@Override
 								public void onBluetoothSelected(String selectedDevice) {
-								// 這裡儲存選中的藍牙裝置字串
+								// Save the selected Bluetooth device string
 								GeneralVariables.btName=selectedDevice;
 								writeConfig("btName", GeneralVariables.btName);
 								}
@@ -1878,9 +1878,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				{
 				}
 
-                //-----显示网络上的电台，目前是flex电台，-------------------
+                //-----Show network radios (currently Flex), -------------------
                 if (GeneralVariables.connectMode==ConnectMode.NETWORK){
-                    //打开网络电台列表对话框
+                    //Open the network radio list dialog
                     if (GeneralVariables.instructionSet== InstructionSet.FLEX_NETWORK) {
                         new SelectFlexRadioDialog(requireContext(), mainViewModel).show();
                     }else if (GeneralVariables.instructionSet== InstructionSet.XIEGU_6100_FT8CNS) {
@@ -1902,8 +1902,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.networkConnectRadioButton.setOnClickListener(listener);
         digibrigRadioButton.setOnClickListener(listener);
 
-        //cloublog帮助
-        //qrz帮助
+        //Cloudlog help
+        //QRZ help
 		
         binding.qrzSettingsImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1918,17 +1918,17 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 
     /**
-     * 把配置信息写到数据库
+     * Write a config value to the database
      *
-     * @param KeyName 关键词
-     * @param Value   值
+     * @param KeyName key
+     * @param Value   value
      */
     private void writeConfig(String KeyName, String Value) {
         mainViewModel.databaseOpr.writeConfig(KeyName, Value, null);
     }
 
     private void setHelpDialog() {
-        //呼号帮助
+        //Callsign help
         binding.callsignHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1937,7 +1937,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //梅登海德网格的帮助
+        //Maidenhead grid help
         binding.maidenGridImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1946,7 +1946,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //发射频率的帮助
+        //Transmit frequency help
         binding.frequencyImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1955,7 +1955,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //延迟发射帮助
+        //Transmit delay help
         binding.transDelayImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1964,7 +1964,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //时间偏移帮助
+        //Time offset help
         binding.timeOffsetImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1973,7 +1973,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //PTT延时帮助
+        //PTT delay help
         binding.pttDelayImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1982,7 +1982,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //设置串口参数帮助
+        //Serial parameters help
         binding.serialHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1992,7 +1992,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //显示列表方式
+        //List display mode
         binding.messageModeeHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2002,7 +2002,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //设置ABOUT
+        //ABOUT
         binding.aboutButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2011,16 +2011,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });
 		
 		
-		//设置Debug
+		//Debug
         binding.debugButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
 				
 				String filePath = requireContext().getFilesDir() + "/ft8tw_log.txt";
-				// 啟動 ErrorActivity，傳遞檔案路徑
+				// Start ErrorActivity with the file path
 				Intent intent = new Intent(requireContext(), ErrorActivity.class);
 				intent.putExtra("error_title", requireContext().getString(R.string.error_title));
-				intent.putExtra("error_log_path", filePath);  // ✅ 只傳路徑
+				intent.putExtra("error_log_path", filePath);  // pass the path only
 				intent.putExtra("debug", "1");
 				intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 				requireContext().startActivity(intent);
@@ -2029,7 +2029,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });
 		
 		
-        //设置操作频段(Help Icon)
+        //Operating band (help icon)
         binding.operationHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2038,7 +2038,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //设置操作模式
+        //Operating mode
         binding.controlModeHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2047,7 +2047,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //设置CI-V地址和波特率帮助
+        //CI-V address and baud rate help
         binding.baudRateHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2056,7 +2056,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //电台型号列表
+        //Radio model list
         binding.rigNameHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2065,7 +2065,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //发射监管
+        //Launch supervision
         binding.launchSupervisionImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2074,7 +2074,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //无回应次数
+        //No-reply count
         binding.noResponseCountButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2083,7 +2083,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //自动呼叫
+        //Auto call
         binding.autoFollowCountButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2092,7 +2092,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-		//手動輸入關注呼號Help
+		//Manually entered followed callsigns help
         binding.addFollowCallImageHlpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2101,7 +2101,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //连接模式
+        //Connection mode
         binding.connectModeHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2110,7 +2110,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //排除选项
+        //Exclusion options
         binding.excludedHelpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2120,7 +2120,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-		//SWL說明
+		//SWL help
         binding.swlHelpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2130,7 +2130,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //解码模式
+        //Decode mode
         binding.decodeModeHelpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2140,7 +2140,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //音频输出帮助
+        //Audio output help
         binding.audioOutputImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2179,7 +2179,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                                 } else {
                                     binding.testQrzButton.setText(getResources().getString(R.string.fail));
                                 }
-                                // 清空文本
+                                // Clear the text
                                 new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                                     @Override
                                     public void run() {
@@ -2200,7 +2200,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				() -> GeneralVariables.wavelogUploadOpt, option -> GeneralVariables.wavelogUploadOpt = option);
 		
 		
-        //清除缓存
+        //Clear cache
         binding.clearCacheHelpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2234,7 +2234,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 		
-		//删除共享的临时文件
+		//Delete shared temp files
         binding.clearShareDataButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2247,7 +2247,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 		
-		//删除QSO Cnt
+		//Delete QSO count
         binding.clearQsoCntButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -2278,7 +2278,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        // 改成用GPS優先
+        // Prefer GPS
 		binding.synTImeButton.setOnClickListener(
 			new View.OnClickListener()
 			{
@@ -2295,7 +2295,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		}
 
     /**
-     * 设置界面的上下滚动的图标
+     * Set the up/down scroll icons
      */
     private void setScrollImageVisible() {
 
@@ -2317,7 +2317,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	public void onDestroyView() {
 		super.onDestroyView();
 		
-		// 1) 解除所有 Spinner 與 adapter 的綁定，並置空 adapter 參考
+		// 1) Unbind all Spinners from their adapters and null the adapter references
         binding.operationBandSpinner.setOnItemSelectedListener(null);
         binding.ft4ft8ModeSpinner.setOnItemSelectedListener(null);
 		binding.operationBandSpinner.setAdapter(null);
@@ -2371,18 +2371,18 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.noResponseCountSpinner.setAdapter(null);
         noReplyLimitSpinnerAdapter = null;
 
-		// 2) 如有註冊過 LocationListener，也移除
+		// 2) Remove the LocationListener if registered
         //}
 		
-		// 3) 解除 ScrollView listener
+		// 3) Remove the ScrollView listener
         binding.scrollView3.setOnScrollChangeListener(null);
 		
-		// 4) 停掉定时任务，避免 onDestroyView 后还 run()
+		// 4) Stop scheduled tasks so they do not run() after onDestroyView
         scrollHandler.removeCallbacks(scrollUpdater);
 		
-		// 4) 最後釋放 binding
+		// 4) Release binding last
         digibrigRadioButton = null;
-		binding = null; // 釋放 view 相關記憶體，防止記憶體洩漏
+		binding = null; // release view memory to prevent leaks
 	}
 
 }
