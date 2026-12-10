@@ -2373,23 +2373,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-		// BV6LC 手動輸入關注呼號
+		// BV6LC: add a followed callsign by hand
 		binding.addFollowCallButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-				String callsign = "";
-				callsign=binding.addFollowCallEdit.getText().toString().toUpperCase();
+				String callsign = binding.addFollowCallEdit.getText().toString().trim().toUpperCase();
 				if (!callsign.isEmpty()) {
-					try {
-					mainViewModel.databaseOpr.getDb().execSQL("insert into followCallsigns (callsign) values (?)", new String[]{callsign});
-					ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.added_followcallsign),callsign)); 
-					mainViewModel.getFollowCallsignsFromDataBase();
+					// Updates the in-memory list and does an async INSERT OR IGNORE.
+					mainViewModel.addFollowCallsign(callsign);
+					ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.added_followcallsign),callsign));
 					binding.addFollowCallEdit.setText("");
-					}
-					catch (Exception e){
-						ToastMessage.show("Insert fail!\nErr：" + e.getMessage());
-
-					}
 				}
 
 
