@@ -240,9 +240,9 @@ public class FT8TransmitSignal {
             return;
         }
 		if (isTransmitting) {
-			ToastMessage.show("TX 跳過：上一次發射尚未完成");
-			LogExt.d(TAG, "doTransmit() 跳過：isTransmitting=true");
-			GeneralVariables.log(TAG, "TX 跳過：上一次發射尚未完成 (isTransmitting=true)");
+			ToastMessage.show("TX skipped: the previous transmission has not finished");
+			LogExt.d(TAG, "doTransmit() skipped: isTransmitting=true");
+			GeneralVariables.log(TAG, "TX skipped: the previous transmission has not finished (isTransmitting=true)");
             return;
         }
         //检测是不是黑名单频率，WSPR-2的频率，频率=电台频率+声音频率
@@ -595,9 +595,9 @@ public class FT8TransmitSignal {
 		
 				
         if (buffer == null) {
-			ToastMessage.show("TX 失敗：FT8 音訊信號生成失敗 (buffer=null)");
-			LogExt.e(TAG, "playFT8Signal: generateFt8 返回 null");
-			GeneralVariables.log(TAG, "TX 失敗：FT8 音訊信號生成失敗 (buffer=null)");
+			ToastMessage.show("TX failed: could not generate the FT8 audio signal");
+			LogExt.e(TAG, "playFT8Signal: generateFt8 returned null");
+			GeneralVariables.log(TAG, "TX failed: could not generate the FT8 audio signal (buffer=null)");
             afterPlayAudio();
             return;
         }
@@ -643,9 +643,9 @@ public class FT8TransmitSignal {
                 , mySession);
 
 		if (audioTrack == null) {
-			ToastMessage.show("TX 失敗：AudioTrack 初始化失敗，無法播放音訊");
-			Log.e(TAG, "❌ AudioTrack 初始化失敗，無法播放音訊！");
-			GeneralVariables.log(TAG, "TX 失敗：AudioTrack 初始化失敗，無法播放音訊");
+			ToastMessage.show("TX failed: could not initialize audio playback");
+			Log.e(TAG, "AudioTrack initialization failed, cannot play audio");
+			GeneralVariables.log(TAG, "TX failed: AudioTrack initialization failed, cannot play audio");
 			afterPlayAudio();
 			return;
 		}
@@ -698,10 +698,9 @@ public class FT8TransmitSignal {
                 || writeResult == AudioTrack.ERROR_BAD_VALUE
                 || writeResult == AudioTrack.ERROR_DEAD_OBJECT
                 || writeResult == AudioTrack.ERROR) {
-            //出异常情况
-			ToastMessage.show("TX 失敗：AudioTrack 寫入錯誤 (code=" + writeResult + ")");
-            Log.e(TAG, String.format("播放出错：%d", writeResult));
-			GeneralVariables.log(TAG, "TX 失敗：AudioTrack 寫入錯誤 (code=" + writeResult + ")");
+			ToastMessage.show("TX failed: audio write error (code=" + writeResult + ")");
+            Log.e(TAG, String.format("Playback error: %d", writeResult));
+			GeneralVariables.log(TAG, "TX failed: AudioTrack write error (code=" + writeResult + ")");
             afterPlayAudio();
             return;
         }

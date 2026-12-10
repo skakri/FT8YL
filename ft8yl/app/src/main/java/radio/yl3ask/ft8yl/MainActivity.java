@@ -1192,7 +1192,7 @@ public class MainActivity extends AppCompatActivity {
 					
 					if (usbManager == null) {
 						Log.e("USB", "UsbManager is null!");
-						Toast.makeText(MainActivity.this, "USB服務初始化失敗", Toast.LENGTH_SHORT).show();
+						Toast.makeText(MainActivity.this, "USB service unavailable", Toast.LENGTH_SHORT).show();
 						return;
 					}
 
@@ -1501,10 +1501,10 @@ public class MainActivity extends AppCompatActivity {
 					}
 
 					if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-						Toast.makeText(MainActivity.this, "USB 權限已授權", Toast.LENGTH_SHORT).show();
+						Toast.makeText(MainActivity.this, "USB permission granted", Toast.LENGTH_SHORT).show();
 						mainViewModel.getUsbDevice();
 					} else {
-						Toast.makeText(MainActivity.this, "USB 權限被拒絕", Toast.LENGTH_SHORT).show();
+						Toast.makeText(MainActivity.this, "USB permission denied", Toast.LENGTH_SHORT).show();
 					}
 				}
 			}
