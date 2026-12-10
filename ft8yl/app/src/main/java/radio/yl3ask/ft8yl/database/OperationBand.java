@@ -12,7 +12,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 
 /**
- * 用于读取可用的载波波段列表，文件保存在assets/bands.txt中
+ * Reads the list of available bands, stored in assets/bands.txt
  * @author BGY70Z
  * @date 2023-03-20
  * @date 2025/7/12 static operationBand
@@ -36,7 +36,7 @@ public class OperationBand {
         //this.context = context;
 		this.context = context.getApplicationContext(); //BV6LC
 		
-        //把波段数据导入到内存
+        //load band data into memory
         getBandsFromFile(isFT4);
     }
 
@@ -50,7 +50,7 @@ public class OperationBand {
         }
     }
 
-	public static void clearInstance() { // BV6LC 清除 operationBand
+	public static void clearInstance() { // BV6LC clear operationBand
 		operationBand = null;
 	}
 
@@ -58,8 +58,8 @@ public class OperationBand {
 
 
     /**
-     * 获取操作波段的数据，以列表的索引值查找，如果没有返回默认值14.074，20m
-     * @param index 索引
+     * Get operating band data by list index; if not found, return the default 14.074 (20m)
+     * @param index index
      * @return
      */
     public Band getBandByIndex(int index){
@@ -71,7 +71,7 @@ public class OperationBand {
     }
 
     /**
-     * 检查频率是不是在频率列表中，如果不在，把这个频率加到频段中
+     * Check whether the frequency is in the list; if not, add it to the bands
      * @param freq
      * @return
      */
@@ -97,7 +97,7 @@ public class OperationBand {
         return result;
     }
     /**
-     * 从bands.txt文件中读出FT8信号列表。
+     * Read the FT8 frequency list from bands.txt.
      */
     public void getBandsFromFile(boolean isFT4){
         AssetManager assetManager = context.getAssets();
@@ -115,7 +115,7 @@ public class OperationBand {
             }
             inputStream.close();
 			
-			// 載入使用者自定義Band
+			// load user-defined bands
 			bandList.addAll(
 				UserBandStore.load(context, isFT4)
 			);
@@ -135,10 +135,10 @@ public class OperationBand {
     }
 
     /**
-     * 从InputStream中读出字符串
-     * @param inputStream 输入流
-     * @param deLimited 每行数据的分隔符。
-     * @return String 返回字符串,如果失败，返回null
+     * Read a string from an InputStream
+     * @param inputStream input stream
+     * @param deLimited line separator.
+     * @return String the string, or null on failure
      */
     public static String[] getLinesFromInputStream(InputStream inputStream, String deLimited) {
         try {

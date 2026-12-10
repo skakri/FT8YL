@@ -26,7 +26,7 @@ public class UserBandStore {
         return new File(context.getFilesDir(), getFileName(isFT4));
     }
 
-    /** 讀取使用者自訂頻率 */
+    /** Read user-defined frequencies */
     public static List<OperationBand.Band> load(Context context, boolean isFT4) {
         List<OperationBand.Band> result = new ArrayList<>();
         File file = getFile(context, isFT4);
@@ -49,7 +49,7 @@ public class UserBandStore {
                 String wave = o.getString("waveLength");
 
                 OperationBand.Band b = new OperationBand.Band(band, wave);
-                b.marked = true; // ⭐ 使用者頻率標記
+                b.marked = true; // ⭐ user frequency marker
                 result.add(b);
             }
         } catch (Exception e) {
