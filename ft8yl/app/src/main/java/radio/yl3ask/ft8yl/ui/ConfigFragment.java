@@ -2178,7 +2178,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                                     binding.testQrzButton.setText(getResources().getString(R.string.fail));
                                 }
                                 // 清空文本
-                                new Handler().postDelayed(new Runnable() {
+                                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                                     @Override
                                     public void run() {
                                         if (binding == null || !isAdded()) return; // Settings may be closed by now
@@ -2216,7 +2216,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                                     binding.UploadQrzButton.setText(getResources().getString(R.string.fail));
                                 }
                                 // 清空文本
-                                new Handler().postDelayed(new Runnable() {
+                                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                                     @Override
                                     public void run() {
                                         if (binding == null || !isAdded()) return; // Settings may be closed by now

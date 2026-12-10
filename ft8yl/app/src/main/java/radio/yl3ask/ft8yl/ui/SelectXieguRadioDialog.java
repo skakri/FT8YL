@@ -10,6 +10,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -130,8 +131,8 @@ public class SelectXieguRadioDialog extends Dialog {
 
 
 
-        //显示滚动箭头
-        new Handler().postDelayed(new Runnable() {
+        // Show the scroll arrows
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
                 setScrollImageVisible();
