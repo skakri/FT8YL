@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 /**
- * 呼叫过程所记录的呼号信息
+ * Callsign info recorded during a call
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -36,8 +36,8 @@ public class TransmitCallsign {
     }
 
     /**
-     * 当目标呼号为空，或CQ，说明没有目标呼号
-     * @return 是否有目标呼号
+     * An empty target callsign or CQ means there is no target
+     * @return whether there is a target callsign
      */
     public boolean haveTargetCallsign(){
         if (callsign==null){

@@ -1,11 +1,11 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 /**
- * 与发射信号有关的类。包括分析通联过程的自动程序。
+ * Transmit-related class, including the automatic QSO sequencing logic.
  * @author BGY70Z
  * @date 2023-03-20
  * @author BV6LC 
  * @date 2025-10-07
- * 發射及解碼後自動通連程式
+ * Automatic QSO handling after transmit and decode
  * @author BV6LC
   */
 
@@ -58,22 +58,22 @@ public class FT8TransmitSignal {
     private boolean transmitFreeText = false;
     private String freeText = "FREE TEXT";
 
-	private Ft8Message currentMessage; //目前訊息
+	private Ft8Message currentMessage; //current message
 	
-    //private final DatabaseOpr databaseOpr;//配置信息，和相关数据的数据库
-	private static DatabaseOpr databaseOpr;//配置信息，和相关数据的数据库
+    //private final DatabaseOpr databaseOpr;//database for config and related data
+	private static DatabaseOpr databaseOpr;//database for config and related data
 	
-    private TransmitCallsign toCallsign;//目标呼号
+    private TransmitCallsign toCallsign;//target callsign
     public MutableLiveData<TransmitCallsign> mutableToCallsign = new MutableLiveData<>();
 
     private int functionOrder = 6;
-    public MutableLiveData<Integer> mutableFunctionOrder = new MutableLiveData<>();//指令的顺序变化
-    private volatile boolean activated = false;//是否处于可以发射的模式
+    public MutableLiveData<Integer> mutableFunctionOrder = new MutableLiveData<>();//changes of the message order
+    private volatile boolean activated = false;//whether transmitting is enabled
     public MutableLiveData<Boolean> mutableIsActivated = new MutableLiveData<>();
-    public int sequential;//发射的时序
+    public int sequential;//transmit sequence (slot)
     public MutableLiveData<Integer> mutableSequential = new MutableLiveData<>();
 	
-	// 本次發射用的音頻（不寫回設定）
+	// audio frequency for this transmission (not written back to settings)
 	private volatile float currentTxFrequency = -1;
 
     private volatile boolean isTransmitting = false;
@@ -86,32 +86,32 @@ public class FT8TransmitSignal {
     private Thread digibrigTxThread;
     /** The worker setTransmitting(false) interrupted; a replacement waits for it to release PTT. */
     private Thread cancelledTxThread;
-    public MutableLiveData<Boolean> mutableIsTransmitting = new MutableLiveData<>();//是否处于发射状态
-    public MutableLiveData<String> mutableTransmittingMessage = new MutableLiveData<>();//当前消息的内容
+    public MutableLiveData<Boolean> mutableIsTransmitting = new MutableLiveData<>();//whether transmitting
+    public MutableLiveData<String> mutableTransmittingMessage = new MutableLiveData<>();//current message content
 
-    //public MutableLiveData<Integer> currentOrder = new MutableLiveData<>();//当前要发射的指令
+    //public MutableLiveData<Integer> currentOrder = new MutableLiveData<>();//current message to transmit
 
     //********************************************
-    //此处的信息是用于保存QSL的
-    private long messageStartTime = 0;//消息开始的时间
-    private long messageEndTime = 0;//消息结束的时间
-    private String toMaidenheadGrid = "";//目标的网格信息
-    private int sendReport = 0;//我发送到对方的报告
+    //the fields below are used for saving the QSL
+    private long messageStartTime = 0;//message start time
+    private long messageEndTime = 0;//message end time
+    private String toMaidenheadGrid = "";//target's grid
+    private int sendReport = 0;//report I send to the other station
     private int sentTargetReport = -100;//
 	
 
 
-    private int receivedReport = 0;//我接收到的报告
-    private int receiveTargetReport = -100;//发送给对方的信号报告
+    private int receivedReport = 0;//report I received
+    private int receiveTargetReport = -100;//signal report sent to the other station
 	
-	private boolean send73 = false;//已經發送73給對方
-	private boolean saveQso = false;//已經儲存
+	private boolean send73 = false;//73 already sent to the other station
+	private boolean saveQso = false;//already saved
 	
     //********************************************
-    private final OnTransmitSuccess onTransmitSuccess;//一般是用于保存QSL数据
+    private final OnTransmitSuccess onTransmitSuccess;//usually used to save QSL data
 
 
-    //防止播放中止，变量不能放在方法中
+    //keep these as fields, not locals, so playback is not cut off
     private AudioAttributes attributes = null;
     private AudioFormat myFormat = null;
     private volatile AudioTrack audioTrack = null;
@@ -129,33 +129,33 @@ public class FT8TransmitSignal {
 	
 	private final QsoSequencer sequencer = new QsoSequencer();
 
-    private final OnDoTransmitted onDoTransmitted;//一般是用于打开关闭PTT
+    private final OnDoTransmitted onDoTransmitted;//usually used to turn PTT on/off
     
 	
-	//private final ExecutorService doTransmitThreadPool = Executors.newCachedThreadPool(); 把執行續限制為2個，避免記憶體超用
+	//private final ExecutorService doTransmitThreadPool = Executors.newCachedThreadPool(); limit to 2 threads to avoid excessive memory use
 	private final ExecutorService doTransmitThreadPool = Executors.newFixedThreadPool(2);
 
     private final DoTransmitRunnable doTransmitRunnable = new DoTransmitRunnable(this);
 
 
     /**
-     * 发射模块的构造函数，需要两个回调，一个是当发射时（有两个动作，用于打开/关闭PTT），另一个时当成功时(用于保存QSL)。
+     * Constructor of the transmit module. Takes two callbacks: one around transmission (two actions, PTT on/off), and one on success (to save the QSL).
      *
-     * @param databaseOpr       数据库
-     * @param doTransmitted     当发射前后时的回调
-     * @param onTransmitSuccess 当发射成功时的回调
+     * @param databaseOpr       database
+     * @param doTransmitted     callback before/after transmitting
+     * @param onTransmitSuccess callback on successful transmission
      */
     public FT8TransmitSignal(DatabaseOpr databaseOpr
             , OnDoTransmitted doTransmitted, OnTransmitSuccess onTransmitSuccess) {
-        this.onDoTransmitted = doTransmitted;//用于打开关闭PTT的事件
-        this.onTransmitSuccess = onTransmitSuccess;//用于保存QSL的事件
+        this.onDoTransmitted = doTransmitted;//event for turning PTT on/off
+        this.onTransmitSuccess = onTransmitSuccess;//event for saving the QSL
         this.databaseOpr = databaseOpr;
 
         setTransmitting(false);
         setActivated(false);
 
 
-        //观察音量设置的变化
+        //observe volume setting changes
         GeneralVariables.mutableVolumePercent.observeForever(new Observer<Float>() {
             @Override
             public void onChanged(Float aFloat) {
@@ -165,7 +165,7 @@ public class FT8TransmitSignal {
             }
         });
 		
-		//觀察Power的變化
+		//observe Power changes
 		GeneralVariables.mutablePower.observeForever(newPower -> {
 			if (newPower != null && currentMessage != null && newPower > 0) {
 				mutableTransmittingMessage.postValue(
@@ -179,10 +179,10 @@ public class FT8TransmitSignal {
 		});
 		
 		
-		restartTimer(); // 依據isFT4 建立7.5秒 15秒Timer
+		restartTimer(); // create a 7.5 s or 15 s timer depending on isFT4
 		
         
-		setScoreWeight(); // 設定初始權重
+		setScoreWeight(); // set initial weights
     }
 	public void setScoreWeight() {
 		sequencer.setScoreWeight(GeneralVariables.autoFollowCQOrder);
@@ -190,7 +190,7 @@ public class FT8TransmitSignal {
 	
 
     /**
-     * 立即发射
+     * Transmit immediately
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void transmitNow() {
@@ -201,7 +201,7 @@ public class FT8TransmitSignal {
         ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.adjust_call_target)
                 , toCallsign.callsign));
 
-        //把信号报告相关的复位
+        //reset the signal-report fields
 		
 		long slotLength = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
 		
@@ -225,13 +225,13 @@ public class FT8TransmitSignal {
 		}
     }
 
-    //发射信号
+    //transmit the signal
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void doTransmit() {
         if (GeneralVariables.phoneMode) return;
-        //if (!activated) { 如果已經發送中則不要重複執行，避免記憶體OOM
+        //if (!activated) { if already transmitting, don't run again, to avoid OOM
 		
-		mutableSequential.postValue(sequential);//通知发射时序改变
+		mutableSequential.postValue(sequential);//notify the transmit sequence changed
 		
 		if (!activated) {
 			ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tx_skip_not_activated));
@@ -245,7 +245,7 @@ public class FT8TransmitSignal {
 			GeneralVariables.log(TAG, "TX skipped: the previous transmission has not finished (isTransmitting=true)");
             return;
         }
-        //检测是不是黑名单频率，WSPR-2的频率，频率=电台频率+声音频率
+        //check for blacklisted frequencies (WSPR-2); frequency = rig frequency + audio frequency
         if ((onDoTransmitted == null || !onDoTransmitted.validatesTransmitRf())
                 && BaseRigOperation.checkIsWSPR2(
                 GeneralVariables.band + Math.round(GeneralVariables.getBaseFrequency()))) {
@@ -256,15 +256,15 @@ public class FT8TransmitSignal {
         }
         
 		
-		if( GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (functionOrder==4 || functionOrder==5)  ) // 發送RR73或是73完成  本來是4,5 改成3,4加快
+		if( GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (functionOrder==4 || functionOrder==5)  ) // RR73 or 73 sent, done. Originally 4,5; changed to 3,4 to speed up
 		{
 				
-				if( !saveQso){ // 稍後再來檢查，如果是人為選入4,5但是沒有收到任何訊息報告時要怎麼處理
+				if( !saveQso){ // check later: how to handle 4/5 picked manually without any report received
 					LogExt.d(TAG, "4,5 ----doTransmit() TX done, TX time logged (doTransmit)" ); //RR73/RRR, 73
-					doComplete();//保存到数据库
+					doComplete();//save to the database
 				}
 				
-				// 把呼叫完成的，也從候選清單移除
+				// also remove completed calls from the candidate list
 				GeneralVariables.delOneCandidateInfo_CQME(toCallsign.callsign);
 		}
 		
@@ -275,20 +275,20 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 设置呼叫，生成发射消息列表
+     * Set up the call and build the transmit message list
      *
-     * @param transmitCallsign 目标呼号
-     * @param functionOrder    命令顺序
-     * @param toMaidenheadGrid 目标网格
+     * @param transmitCallsign target callsign
+     * @param functionOrder    message order
+     * @param toMaidenheadGrid target grid
      */
     @SuppressLint("DefaultLocale")
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void setTransmit(TransmitCallsign transmitCallsign
             , int functionOrder, String toMaidenheadGrid) {
 
-		//saveQso = false; // 買個保險，設定傳送時把QSO已經記錄設成False
+		//saveQso = false; // just in case, reset the QSO-saved flag when transmitting
 		
-        messageStartTime = 0;//复位起始的时间
+        messageStartTime = 0;//reset the start time
 		
 		if (transmitCallsign == null) {
 			LogExt.e(TAG, "setTransmit: callsign object is empty, abort setting transmit");
@@ -304,30 +304,30 @@ public class FT8TransmitSignal {
         if (transmitCallsign.callsign != null && !transmitCallsign.callsign.isEmpty()
                 && !"CQ".equalsIgnoreCase(transmitCallsign.callsign))
             removeQueuedCandidate(transmitCallsign.callsign);
-        mutableToCallsign.postValue(transmitCallsign);//设定呼叫的目标对象（含报告、时序，频率，呼号）
-        toCallsign = transmitCallsign;//设定呼叫的目标
+        mutableToCallsign.postValue(transmitCallsign);//set the call target (report, sequence, frequency, callsign)
+        toCallsign = transmitCallsign;//set the call target
 
-        //mutableToCallsign.postValue(toCallsign);//设定呼叫的目标
+        //mutableToCallsign.postValue(toCallsign);//set the call target
 
-        if (functionOrder == -1) {//说明是回复消息
-            //此时的toMaidenheadGrid是extraInfo
+        if (functionOrder == -1) {//this is a reply message
+            //here toMaidenheadGrid holds extraInfo
 			
             this.functionOrder = GeneralVariables.checkFunOrderByExtraInfo(toMaidenheadGrid) + 1;
 
 			
-            if (this.functionOrder == 6) {//如果已经是73了，就改到消息1
+            if (this.functionOrder == 6) {//if already at 73, switch to message 1
                 this.functionOrder = 1;
             }
         } else {
-            this.functionOrder = functionOrder;//当前指令的序号
+            this.functionOrder = functionOrder;//current message number
         }
 
-		// 設定呼叫頻率
-		// 檢查是否需要切換聲音頻率
+		// set the call frequency
+		// check whether the audio frequency needs to change
 		updateTxFrequencyForCurrentState();
 
 		
-        //mutableSequential.postValue(GeneralVariables.ft8TransmitSignal.sequential^1);//通知发射时序改变
+        //mutableSequential.postValue(GeneralVariables.ft8TransmitSignal.sequential^1);//notify the transmit sequence changed
 		mutableSequential.postValue(
 				GeneralVariables.ft8TransmitSignal.sequential );
 		
@@ -339,15 +339,15 @@ public class FT8TransmitSignal {
     @SuppressLint("DefaultLocale")
     public void setBaseFrequency(float freq) {
         GeneralVariables.setBaseFrequency(freq);
-        //写到数据中
+        //write to the data
         databaseOpr.writeConfig("freq", String.format("%.0f", freq), null);
     }
 
     /**
-     * 根据消息号，生成对应的消息
+     * Build the message for the given message number
      *
-     * @param order 消息号
-     * @return FT8消息
+     * @param order message number
+     * @return FT8 message
      */
 	 
 	public Ft8Message getFunctionCommand(int order) {
@@ -364,13 +364,13 @@ public class FT8TransmitSignal {
 		
 		
         switch (order) {
-            //发射模式1，BG7YOY BG7YOZ OL50
+            //transmit mode 1, BG7YOY BG7YOZ OL50
             case 1:
-                //resetTargetReport();//把给对方的信号报告记录复位成-100	
+                //resetTargetReport();//reset the report sent to the other station to -100
 				//return new Ft8Message(1, 0, toCallsign.callsign, GeneralVariables.myCallsign
 				return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign
                         , GeneralVariables.getMyMaidenhead4Grid());		
-            //发射模式2，BG7YOY BG7YOZ -10
+            //transmit mode 2, BG7YOY BG7YOZ -10
             case 2:
 				if (toCallsign != null) {
 					sentTargetReport = toCallsign.snr;
@@ -379,12 +379,12 @@ public class FT8TransmitSignal {
 							, GeneralVariables.myCallsign, toCallsign.getSnr());	
 				}else {
 					Log.e(TAG, "toCallsign is null in case 2");
-					sentTargetReport = -100;  // 預設
-					return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign, "-10"); // 給預設報告
+					sentTargetReport = -100;  // default
+					return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign, "-10"); // send a default report
 				}
 
 				
-            //发射模式3，BG7YOY BG7YOZ R-10
+            //transmit mode 3, BG7YOY BG7YOZ R-10
             case 3:
 				if (toCallsign != null) {
 					sentTargetReport = toCallsign.snr;
@@ -394,23 +394,23 @@ public class FT8TransmitSignal {
 				}else {
 					    Log.e(TAG, "toCallsign is null in case 3");
 						sentTargetReport = -100;
-						return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign, "R-10");// 給預設報告
+						return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign, "R-10");// send a default report
 				}
 				
-            //发射模式4，BG7YOY BG7YOZ RRR
+            //transmit mode 4, BG7YOY BG7YOZ RRR
             case 4:
                 //return new Ft8Message(1, 0, toCallsign.callsign
 				return new Ft8Message(1, 0, toCallsignStr
                         , GeneralVariables.myCallsign, "RR73");		
-            //发射模式5，BG7YOY BG7YOZ 73
+            //transmit mode 5, BG7YOY BG7YOZ 73
             case 5:
                 //return new Ft8Message(1, 0, toCallsign.callsign
 				return new Ft8Message(1, 0, toCallsignStr
                         , GeneralVariables.myCallsign, "73");
 						
-            //发射模式6，CQ BG7YOZ OL50
+            //transmit mode 6, CQ BG7YOZ OL50
             case 6:
-                //resetTargetReport();//把给对方的信号报告,接收到对方的信号报告记录复位成-100
+                //resetTargetReport();//reset sent and received signal reports to -100
                 Ft8Message msg = new Ft8Message(1, 0, "CQ", GeneralVariables.myCallsign
                         , GeneralVariables.getMyMaidenhead4Grid());
                 msg.modifier = GeneralVariables.toModifier;
@@ -423,12 +423,12 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 生成指令序列
+     * Build the message sequence
      */
     public void generateFun() {
         functionList.clear();
 		
-		if (functionOrder == 6){ //如果当前的指令序列是6(CQ)，那么就只生成一个消息
+		if (functionOrder == 6){ //if the current sequence is 6 (CQ), build only one message
 			functionList.add(new FunctionOfTransmit(6, getFunctionCommand(6), false));
 		}
 		else{
@@ -442,17 +442,17 @@ public class FT8TransmitSignal {
         }
 		
         mutableFunctions.postValue(functionList);
-        //setCurrentFunctionOrder(functionOrder);//设置当前消息
+        //setCurrentFunctionOrder(functionOrder);//set the current message
     }
 
     /**
-     * 为了最大限度兼容，把32位浮点转换成16位整型，有些声卡不支持32位的浮点。
+     * For maximum compatibility, convert 32-bit float to 16-bit int; some sound cards don't support 32-bit float.
      *
-     * @param buffer 32位浮点音频
-     * @return 16位整型
+     * @param buffer 32-bit float audio
+     * @return 16-bit int
      */
     private short[] float2Short(float[] buffer) {
-        short[] temp = new short[buffer.length + 8];//多出8个为0的数据包，是为了兼容QP-7C的RP2040音频判断
+        short[] temp = new short[buffer.length + 8];//8 extra zero samples, for compatibility with the QP-7C RP2040 audio detection
         for (int i = 0; i < buffer.length; i++) {
             float x = buffer[i];
             if (x > 1.0)
@@ -495,7 +495,7 @@ public class FT8TransmitSignal {
 		}
 		
 		
-		boolean isFT4 = GeneralVariables.isFT4; // 依目前模式決定
+		boolean isFT4 = GeneralVariables.isFT4; // depends on the current mode
 		
 		if(isFT4)
 			LogExt.d(TAG, "--------------playFT4Signal-----------");
@@ -545,24 +545,24 @@ public class FT8TransmitSignal {
             return;
         }
 
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {//网络方式就不播放音频了
+        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {//network mode does not play audio
             Log.d(TAG, "playFT8Signal: network TX, waiting for audio to send.");
 
 
-            if (onDoTransmitted != null) {//处理音频数据，可以给ICOM的网络模式发送
+            if (onDoTransmitted != null) {//handle audio data, can be sent to ICOM network mode
                 onDoTransmitted.onTransmitByWifi(msg);
             }
 
 
 			long now = android.os.SystemClock.elapsedRealtime();
-			int maxDuration = GeneralVariables.isFT4 ? 5500 : 13100; // FT4 大約 4.5 秒音頻，保險抓 5.5 秒
+			int maxDuration = GeneralVariables.isFT4 ? 5500 : 13100; // FT4 audio is about 4.5 s; use 5.5 s to be safe
 			
-            while (isTransmitting) {//等待音频数据包发送完毕再退出，以触发afterTransmitting
+            while (isTransmitting) {//wait for audio packets to finish sending before exiting, to trigger afterTransmitting
                 try {
                     Thread.sleep(1);
 					long current = android.os.SystemClock.elapsedRealtime() - now;
-                    //if (current > 13100) {//实际发射的时长
-					if (current > maxDuration) {//实际发射的时长
+                    //if (current > 13100) {//actual transmit duration
+					if (current > maxDuration) {//actual transmit duration
                         isTransmitting = false;
                         break;
                     }
@@ -575,7 +575,7 @@ public class FT8TransmitSignal {
             return;
         }
 
-        //进入声卡模式
+        //sound card mode
 		// PlayFT8
         float[] buffer;
         //buffer = GenerateFT8.generateFt8(msg, GeneralVariables.getBaseFrequency()
@@ -590,7 +590,7 @@ public class FT8TransmitSignal {
 			localTxTone,
             sampleRate,
             isFT4
-            //GeneralVariables.volumePercent // 若你的 JNI 支援 volume 參數
+            //GeneralVariables.volumePercent // if your JNI supports a volume parameter
 		);
 		
 				
@@ -602,7 +602,7 @@ public class FT8TransmitSignal {
             return;
         }
 
-		int durationMs = isFT4 ? 4500 : 12500; // 粗略長度，用於預留緩衝大小
+		int durationMs = isFT4 ? 4500 : 12500; // rough length, used to size the buffer
 		int bufferSize = sampleRate * durationMs / 1000 * 2;
 		
 		LogExt.d(TAG, String.format("Playing FT%s signal: %.0fHz, about %.1fs long",
@@ -615,8 +615,8 @@ public class FT8TransmitSignal {
                 , GeneralVariables.audioOutput32Bit ? "Float32" : "Int16"
                 , GeneralVariables.audioSampleRate));
 
-        // BT 音訊模式：用 VOICE_COMMUNICATION 路由到 BT SCO 裝置
-        // 非 BT 模式：用 MEDIA 路由到喇叭（原本行為）
+        // BT audio mode: use VOICE_COMMUNICATION to route to the BT SCO device
+        // non-BT mode: use MEDIA to route to the speaker (original behavior)
         if (GeneralVariables.btListen) {
             attributes = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -631,14 +631,14 @@ public class FT8TransmitSignal {
 
         //myFormat = new AudioFormat.Builder().setSampleRate(FT8Common.SAMPLE_RATE)
         myFormat = new AudioFormat.Builder().setSampleRate(GeneralVariables.audioSampleRate)
-                .setEncoding(GeneralVariables.audioOutput32Bit ? //浮点与整型
+                .setEncoding(GeneralVariables.audioOutput32Bit ? //float vs int
                         AudioFormat.ENCODING_PCM_FLOAT : AudioFormat.ENCODING_PCM_16BIT)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build();
         int mySession = 0;
 
         audioTrack = new AudioTrack(attributes, myFormat
                 , GeneralVariables.audioOutput32Bit ? GeneralVariables.audioSampleRate * 15 * 4
-                : GeneralVariables.audioSampleRate * 15 * 2//浮点与整型
+                : GeneralVariables.audioSampleRate * 15 * 2//float vs int
                 , AudioTrack.MODE_STATIC
                 , mySession);
 
@@ -650,7 +650,7 @@ public class FT8TransmitSignal {
 			return;
 		}
 
-		// 嘗試將音訊輸出路由到 USB 設備（含平板常見的 USB_ACCESSORY 類型）
+		// try to route audio output to a USB device (including the USB_ACCESSORY type common on tablets)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
 			try {
 				AudioManager audioManager =
@@ -678,7 +678,7 @@ public class FT8TransmitSignal {
 			}
 		}
 
-        //区分32浮点和整型
+        //distinguish 32-bit float and int
         int writeResult;
         if (GeneralVariables.audioOutput32Bit) {
             writeResult = audioTrack.write(buffer, 0, buffer.length
@@ -693,7 +693,7 @@ public class FT8TransmitSignal {
             Log.e(TAG, String.format("Playback buffer short: %d--->%d", buffer.length, writeResult));
         }
 
-        //检查写入的结果，如果是异常情况，则直接需要释放资源
+        //check the write result; on error, release resources right away
         if (writeResult == AudioTrack.ERROR_INVALID_OPERATION
                 || writeResult == AudioTrack.ERROR_BAD_VALUE
                 || writeResult == AudioTrack.ERROR_DEAD_OBJECT
@@ -743,7 +743,7 @@ public class FT8TransmitSignal {
 				}, 1000L * playbackSamples / sampleRate + 2000);
 			} catch (IllegalStateException e) {
 				LogExt.e(TAG, "❌ play() threw IllegalStateException: " + e.getMessage());
-				afterPlayAudio(); // 強制觸發回收
+				afterPlayAudio(); // force cleanup
 				return;
 			}
         }
@@ -756,7 +756,7 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 播放完声音后的处理动作。包括回调onAfterTransmit,用于关闭PTT
+     * Actions after audio playback, including the onAfterTransmit callback to turn PTT off
      */
     private void removeQueuedCandidate(String callsign) {
         CandidateQueue.removeCallsign(GeneralVariables.candidateCallSignList_CQME, callsign);
@@ -794,10 +794,10 @@ public class FT8TransmitSignal {
         }
     }
 
-    //当通联成功时的动作
+    //actions when the QSO succeeds
     private void doComplete() {
         if (toCallsign != null) removeQueuedCandidate(toCallsign.callsign);
-        //messageEndTime = UtcTimer.getSystemTime();//获取结束的时间
+        //messageEndTime = UtcTimer.getSystemTime();//get the end time
 		
 		
 		if (saveQso) {
@@ -810,12 +810,12 @@ public class FT8TransmitSignal {
 		GeneralVariables.qsoCnt++;
 		databaseOpr.writeConfig("qsoCnt", String.valueOf(GeneralVariables.qsoCnt), null);
 						
-		//GeneralVariables.sendToSSE(TAG , "✅ 雙方交換信號報告，直接視為完成 QSO" );
+		//GeneralVariables.sendToSSE(TAG , "✅ Both sides exchanged reports, treat the QSO as complete" );
 
-        //如对方没有网格，就从历史呼号与网格对应表中查找
+        //if the other station has no grid, look it up in the historical callsign-to-grid table
         toMaidenheadGrid = GeneralVariables.getGridByCallsign(toCallsign.callsign, databaseOpr);
 
-        if (messageStartTime == 0) {//如果起始时间没有，就取现在的
+        if (messageStartTime == 0) {//if there is no start time, use now
             messageStartTime = UtcTimer.getSystemTime();
         }
 
@@ -823,9 +823,9 @@ public class FT8TransmitSignal {
         // The decode thread trims this list concurrently; indexing it live could throw and lose the QSO.
         Object[] sent;
         synchronized (GeneralVariables.transmitMessages) { sent = GeneralVariables.transmitMessages.toArray(); }
-        //从历史记录中查信号报告
-        //此处处理信号报告，是因为保存的信号报告经常与实际通联的信号报告不一致。
-        //遍历接收到对方的信号报告
+        //look up signal reports from history
+        //reports are handled here because the saved report often differs from the one actually exchanged in the QSO.
+        //go through the reports received from the other station
         for (int i = sent.length - 1; i >= 0; i--) {
             Ft8Message message = (Ft8Message) sent[i];
             if (message == null) continue;
@@ -837,7 +837,7 @@ public class FT8TransmitSignal {
                 break;
             }
         }
-        //遍历我发送给对方的信号报告
+        //go through the reports I sent to the other station
         for (int i = sent.length - 1; i >= 0; i--) {
             Ft8Message message = (Ft8Message) sent[i];
             if (message == null) continue;
@@ -862,14 +862,14 @@ public class FT8TransmitSignal {
                     toCallsign.callsign,
                     toMaidenheadGrid,
                     sentTargetReport != -100 ? sentTargetReport : sendReport,
-                    receiveTargetReport != -100 ? receiveTargetReport : receivedReport,//如果给对方的信号报告是不是-100，就用发给对方的信号报告记录
+                    receiveTargetReport != -100 ? receiveTargetReport : receivedReport,//if the report to the other station is not -100, use the recorded sent report
                     GeneralVariables.isFT4 ? "FT4" : "FT8",
                     GeneralVariables.band,
                     //Math.round(GeneralVariables.getBaseFrequency()
 					Math.round(currentTxFrequency)).withTransmitRfHz(transmittedRfFor(toCallsign.callsign))
             );
 
-            GeneralVariables.addQSLCallsign(toCallsign.callsign);//把通联成功的呼号添加到列表中
+            GeneralVariables.addQSLCallsign(toCallsign.callsign);//add the worked callsign to the list
 			ToastMessage.show(String.format("[QSO] : %s , at %s", toCallsign.callsign
                     , BaseRigOperation.getFrequencyAllInfo(GeneralVariables.band)));
         }
@@ -877,16 +877,16 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 设置当前要发射的指令顺序
+     * Set the order of the message to transmit now
      *
-     * @param order 顺序
+     * @param order order
      */
     public void setCurrentFunctionOrder(int order) {
         functionOrder = order;
         for (int i = 0; i < functionList.size(); i++) {
             functionList.get(i).setCurrentOrder(order);
         }
-        //    resetTargetReport();//复位信号报告
+        //    resetTargetReport();//reset signal reports
         //}
         //}
         mutableFunctions.postValue(functionList);
@@ -895,17 +895,17 @@ public class FT8TransmitSignal {
 
 
     /**
-     * 检测本消息列表中对方回复消息的序号，如果没有,返回-1
+     * Find the number of the other station's reply in this message list; -1 if none
      *
-     * @param messages 消息列表
-     * @return 消息的序号
+     * @param messages message list
+     * @return message number
      */
     private int checkFunctionOrdFromMessages(ArrayList<Ft8Message> messages) {
 		int retVal=-1;
 		
-		// 優先處理回應我的呼叫對象的回應，後面才來處理沒回應時，撈別人的CQ
+		// handle replies from my current call target first; only when there is none, pick up other stations' CQs
 		
-		if (toCallsign != null && toCallsign.callsign!=null ) { // 如果目前沒有呼叫對象，傳回預設值-1
+		if (toCallsign != null && toCallsign.callsign!=null ) { // if there is no current call target, return the default -1
 
 			for (int i = messages.size() - 1; i >= 0; i--) 
 			{
@@ -920,18 +920,18 @@ public class FT8TransmitSignal {
 						GeneralVariables.checkIsMyCallsign(ft8Message.getCallsignTo()),
 						ft8Message.getSequence(), sequential, ft8Message.snr))
 				{
-					//--TODO ----检查起始时间是不是0，如果是0，补充起始时间。因为有的呼叫会越过第一步
+					//--TODO ----check whether the start time is 0; if so, fill it in, since some calls skip the first step
 					LogExt.d(TAG, "================= addressed to me---");
 
 					if (GeneralVariables.checkFun3(ft8Message.extraInfo) ||
 							 GeneralVariables.checkFun2(ft8Message.extraInfo)) 
 					{
-						//从消息中取信号报告，如果不正确（-100），那么就取消息中的信号报告
+						//take the signal report from the message; if invalid (-100), take the report in the message
 						receivedReport = getReportFromExtraInfo(ft8Message.extraInfo);
-						receiveTargetReport=receivedReport; //对方给我的信号报告，要保存下来
+						receiveTargetReport=receivedReport; //save the report the other station gave me
 				 
 						if (receivedReport == -100) 
-						{//如果不正确，就取訊息报告
+						{//if invalid, take the report from the message
 							receivedReport = ft8Message.report;
 						}
 					}
@@ -941,19 +941,19 @@ public class FT8TransmitSignal {
 						GeneralVariables.targetCallsignsnr = ft8Message.snr;
 					
 					
-					retVal = GeneralVariables.checkFunOrder(ft8Message);//检查消息的序号
+					retVal = GeneralVariables.checkFunOrder(ft8Message);//check the message number
 					
 					
-					//	//Log.d(TAG, "✅ 雙方交換信號報告，直接視為完成 QSO");
+					//	//Log.d(TAG, "✅ Both sides exchanged reports, treat the QSO as complete");
 					//}
 
 					LogExt.d(TAG, "Yes");
 					
 					
 					break;
-				} // 對象是我
+				} // addressed to me
 				else{
-					Log.d(TAG, "================= not addressed to me--- Ret:"+GeneralVariables.checkFunOrder(ft8Message));//检查消息的序号
+					Log.d(TAG, "================= not addressed to me--- Ret:"+GeneralVariables.checkFunOrder(ft8Message));//check the message number
 					
 				}
 			} // ---- For
@@ -963,10 +963,10 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 从扩展消息中获取对方给的信号报告，获取失败，值-100
+     * Get the other station's signal report from the extra info; -100 on failure
      *
-     * @param extraInfo 扩展消息
-     * @return 信号报告
+     * @param extraInfo extra info
+     * @return signal report
      */
     private int getReportFromExtraInfo(String extraInfo) {
         String s = extraInfo.replace("R", "").trim();
@@ -991,7 +991,7 @@ public class FT8TransmitSignal {
 			String maidenGrid=(String) candidateInfo.get("maidengrid");
 						
 									
-			//移除其它相同的呼號
+			//remove other entries with the same callsign
 			GeneralVariables.delOneCandidateInfo_CQME(toCallSignStr);	
 						
 						
@@ -1007,7 +1007,7 @@ public class FT8TransmitSignal {
 			resetTargetReport();
 			GeneralVariables.noReplyCount=0;
 			generateFun();
-			setCurrentFunctionOrder(functionOrder);//设置当前消息
+			setCurrentFunctionOrder(functionOrder);//set the current message
 			mutableToCallsign.postValue(toCallsign);
 			
 			setTransmit(new TransmitCallsign(0, 0, toCallSignStr,  freq
@@ -1015,9 +1015,9 @@ public class FT8TransmitSignal {
 		}								
 	}
 
-	/* 自動cq AUTOCQ 自動回應模式
-	   解析訊息模式
-	   處理訊息 parse BV6LC
+	/* Auto CQ (AUTOCQ) auto-reply mode
+	   message parsing mode
+	   message handling parse BV6LC
 	*/
 	public void parseMessages(ArrayList<Ft8Message> msgList) 
 	{
@@ -1031,13 +1031,13 @@ public class FT8TransmitSignal {
 		
 		String myCallSign;
 		String myGrid;
-		String fromCallsign; // 發送呼號 getCallsignTo
+		String fromCallsign; // sender callsign getCallsignTo
 		
 		
 		int respOrder=-1;
 		
 		
-		// 儲存最佳呼號資訊
+		// store the best callsign info
 		Ft8Message bestMessage = null;
 		double highestScore = 0;
 		String bestTarget="";
@@ -1050,20 +1050,20 @@ public class FT8TransmitSignal {
 		
 		String DebugStr;
 
-		Ft8Message msg; // 暫存每一則訊息
-		String grid ;	// 暫存每一則訊息的位置
+		Ft8Message msg; // holds each message
+		String grid ;	// holds each message's grid
 		
 		
 		DebugStr="";
 		
 		
-		int loopCount = 0; // 檢查最佳CQ對象用於排除時防呆
-		int maxLoops = 10; // 自行定義最大嘗試次數
+		int loopCount = 0; // safeguard when excluding while searching the best CQ target
+		int maxLoops = 10; // max number of attempts
 
 		if ( GeneralVariables.myCallsign.length() < 3) 
 			{
 				LogExt.d(TAG, "   XXXX ====== myCallsign.length() < 3 ==== own callsign not set, skipping"  );
-				return; // 自己呼號沒設定，不用處理
+				return; // own callsign not set, nothing to do
 			}
 
         // Older versions incorrectly queued POTA/SOTA CQs as direct replies.
@@ -1072,15 +1072,15 @@ public class FT8TransmitSignal {
             return text instanceof String && ((String) text).trim().matches("(?i)^CQ(?:\\s.*)?$");
         });
 
-		ArrayList<Ft8Message> messages = new ArrayList<>(msgList); // 複製一套，避免執行續衝突修改到
-		// 先檢查收到的資訊，依照目前處理進度，決定後續要處理方式
+		ArrayList<Ft8Message> messages = new ArrayList<>(msgList); // work on a copy to avoid concurrent modification
+		// check the received messages first; decide what to do next based on the current progress
 		if( (messages.size() > 0))
 		{
-			parserSeq=messages.get(0).getSequence(); // 取得目前處理順序
+			parserSeq=messages.get(0).getSequence(); // get the current sequence
 		}
 		
-		//mutableSequential.postValue(sequential^1);//通知发射时序改变
-		//mutableSequential.postValue(sequential);//通知发射时序改变
+		//mutableSequential.postValue(sequential^1);//notify the transmit sequence changed
+		//mutableSequential.postValue(sequential);//notify the transmit sequence changed
 
 		
 		LogExt.d(TAG , " ●●●●●●parseMessages() funOrd:"+functionOrder + " parserSeq:" + parserSeq+ " mySeq:"+sequential +" MsgSize:"+messages.size() + isTransmitting);
@@ -1090,10 +1090,10 @@ public class FT8TransmitSignal {
 		}	
 		
 		
-		// 尋找最佳呼號
-		if ( (messages.size() > 0) && parserSeq!=sequential) // 有訊息而且不同周期才跑，避免拖慢速度，顯示太多資訊
+		// find the best callsign
+		if ( (messages.size() > 0) && parserSeq!=sequential) // only when there are messages from the other slot, to avoid slowdowns and excess output
 		{	
-			respOrder = checkFunctionOrdFromMessages(messages);//检查消息中对方回复的消息序号，-1为没有收到
+			respOrder = checkFunctionOrdFromMessages(messages);//number of the other station's reply in the messages, -1 if none
 			DebugStr=DebugStr+ " Resp:"+ respOrder;
 			
 			loopCount = 0;
@@ -1109,10 +1109,10 @@ public class FT8TransmitSignal {
 			long best_freq_hz=0;
 			
 			
-			// 從收到訊息中，檢查最佳CQ對象，以及有呼叫我的對象
+			// from the received messages, find the best CQ target and stations calling me
 			while(true)
 			{	
-				// 依續檢查所有收到訊息
+				// check all received messages in turn
 				highestScore=0;
 				
 				for (int i = messages.size() - 1; i >= 0; i--) 
@@ -1121,13 +1121,13 @@ public class FT8TransmitSignal {
 					FunOrder=-1;
 					
 					msg = messages.get(i);
-					// 獲取呼號和其他資訊
+					// get the callsign and other info
 					
-					fromCallsign = msg.getCallsignFrom(); 				// 發送呼號 getCallsignTo
+					fromCallsign = msg.getCallsignFrom(); 				// sender callsign getCallsignTo
 					grid = msg.getMaidenheadGrid(databaseOpr);
-					parserSeq=msg.getSequence();						// 取得目前處理順序
+					parserSeq=msg.getSequence();						// get the current sequence
 					
-					// 🔁 跟頻：對方是目前通聯對象，就算他在 CQ 也要跟
+					// 🔁 follow frequency: if the station is the current QSO partner, follow even if it is calling CQ
 					if (
 						GeneralVariables.synFrequency
 						&& toCallsign != null
@@ -1178,7 +1178,7 @@ public class FT8TransmitSignal {
 					break;
 				}
 					
-				// 若未找到有效訊息，移除 FailCallSign 的第一個元素並重新計算
+				// if no valid message is found, remove the first FailCallSign element and recompute
 				if ( (bestMessage == null) && (!GeneralVariables.failCallSignList.isEmpty()) ) {
 					GeneralVariables.failCallSignList.remove(0);
 					LogExt.d(TAG,"  No best callsign, removing the first entry from the ignore list");
@@ -1194,28 +1194,28 @@ public class FT8TransmitSignal {
 			LogExt.d(TAG,"   ====== best-callsign search: loop end===Best Target:[ "+bestTarget + " ] Score: ["+highestScore +" ] Ord:"+bestFunOrder);		
 			
 			String candidates = GeneralVariables.candidateCallSignList_CQME.stream()
-								.map(m -> String.valueOf(m.get("callSign"))) // 換成你實際的 key
+								.map(m -> String.valueOf(m.get("callSign"))) // replace with your actual key
 								.collect(Collectors.joining(", "));
 			LogExt.d(TAG, "   1:candidates that have called me: " + candidates );
 			
-			GeneralVariables.SendtoSSE_field("callmelist", "");  // 清除CallMe List
+			GeneralVariables.SendtoSSE_field("callmelist", "");  // clear the CallMe list
 			for (Map<String, Object> m : GeneralVariables.candidateCallSignList_CQME) 
 			{
 				String TmpMsgText = String.valueOf(m.get("msgtext"));
-				GeneralVariables.SendtoSSE_field("callmelist", TmpMsgText);  // 一筆一筆送
-				//LogExt.d(TAG, "📡 呼叫過我的: " + callSign);
+				GeneralVariables.SendtoSSE_field("callmelist", TmpMsgText);  // send one at a time
+				//LogExt.d(TAG, "📡 Called me: " + callSign);
 			}
 			
-			GeneralVariables.SendtoSSE_field("ignorelist", "");  // 清除CallMe List
+			GeneralVariables.SendtoSSE_field("ignorelist", "");  // clear the ignore list
 			for (String TmpcallSign : GeneralVariables.failCallSignList) {
-				GeneralVariables.SendtoSSE_field("ignorelist", TmpcallSign);  // 清除CallMe List
+				GeneralVariables.SendtoSSE_field("ignorelist", TmpcallSign);  // send one at a time
 			}
 			
 			candidates = String.join(",", GeneralVariables.failCallSignList);
 			LogExt.d(TAG, "   3:-current ignore list: " + candidates );
 			
 		}	
-		if( parserSeq==sequential) // ------------我發射中
+		if( parserSeq==sequential) // ------------I am transmitting
 		{
 			LogExt.d(TAG, "    Same TX period, already checked for CQ completion (RR73/73), skipping the rest!!!");
 			return;
@@ -1227,7 +1227,7 @@ public class FT8TransmitSignal {
 		if (messages.isEmpty()) return;
 		
 		if( GeneralVariables.forceOnce )
-		{    //要求Force Once
+		{    //Force Once requested
 			GeneralVariables.forceOnce=false;
 			LogExt.d(TAG, "====== user selection, ignoring received order!!===="  );
 			return;
@@ -1325,9 +1325,9 @@ public class FT8TransmitSignal {
 			resetToCQ();
 		}
 	}
-	// Parser 結束 -----------------------------------------------------------------------------------------------------------
-	// Parser 結束 -----------------------------------------------------------------------------------------------------------
-	// Parser 結束 -----------------------------------------------------------------------------------------------------------
+	// Parser end -----------------------------------------------------------------------------------------------------------
+	// Parser end -----------------------------------------------------------------------------------------------------------
+	// Parser end -----------------------------------------------------------------------------------------------------------
 		
 
     public boolean isSynFrequency() {
@@ -1344,7 +1344,7 @@ public class FT8TransmitSignal {
         if (activated && !this.activated) GeneralVariables.resetLaunchSupervision();
         this.activated = activated;
         if (activated) prestageDigibrig();
-        if (!this.activated) {//强制关闭发射
+        if (!this.activated) {//force transmit off
             setTransmitting(false);
         }
         mutableIsActivated.postValue(activated);
@@ -1399,14 +1399,14 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 复位发射程序到6,时序也会改变
+     * Reset the transmit sequence to 6; the slot also changes
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void restTransmittingAndChangeSeq() {
         if (GeneralVariables.myCallsign.length() < 3) {
             return;
         }
-        //要判断我的呼号类型，才能确定i3n3 !!!
+        //my callsign type must be checked to determine i3n3 !!!
         int i3 = GenerateFT8.checkI3ByCallsign(GeneralVariables.myCallsign);
 		
 		
@@ -1424,7 +1424,7 @@ public class FT8TransmitSignal {
     }
 
     /**
-     * 把给对方的信号记录复位成-100；
+     * Reset the report for the other station to -100;
      */
     public void resetTargetReport() {
         receiveTargetReport = -100;
@@ -1451,7 +1451,7 @@ public class FT8TransmitSignal {
 		
         if (toCallsign == null) {
 			if(GeneralVariables.myCallsign.length()>0){
-				//要判断我的呼号类型，才能确定i3n3 !!!
+				//my callsign type must be checked to determine i3n3 !!!
 				int i3 = GenerateFT8.checkI3ByCallsign(GeneralVariables.myCallsign);
 				//setTransmit(new TransmitCallsign(i3, 0, "CQ", (UtcTimer.getNowSequential() + 1) % 2)
 				setTransmit(new TransmitCallsign(i3, 0, "CQ", sequential )
@@ -1464,10 +1464,10 @@ public class FT8TransmitSignal {
         } else {
             functionOrder = 6;
             toCallsign.callsign = "CQ";
-            //mutableToCallsign.postValue(toCallsign);//设定呼叫的目标
+            //mutableToCallsign.postValue(toCallsign);//set the call target
             
 			
-			// ⭐⭐ 強制重新設定 CQ 的發射頻率 ⭐⭐
+			// ⭐⭐ force-reset the CQ transmit frequency ⭐⭐
 			updateTxFrequencyForCurrentState();
 			mutableToCallsign.postValue(toCallsign);
 			
@@ -1478,7 +1478,7 @@ public class FT8TransmitSignal {
 	
 	
 	/**
-     * 呼叫指定呼號
+     * Call the given callsign
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void callToCallSign(String callSign, int otherSequential, boolean nextseq,int snr,float otherFreqHz) {
@@ -1494,13 +1494,13 @@ public class FT8TransmitSignal {
 		GeneralVariables.noReplyCount = 0;
 		
 		
-		// 決定要用的 slot（根據 useOppositeSeq 決定是否與對方相反）
+		// choose the slot (useOppositeSeq decides whether to use the opposite of the other station)
 		int seq = nextseq  ? (otherSequential + 1) % 2 : sequential;
 		
 		sequential=seq;
 		
 		
-		// 更新 toCallsign 並通知 UI
+		// update toCallsign and notify the UI
 		if (toCallsign == null) {
 			toCallsign = new TransmitCallsign(
 					GenerateFT8.checkI3ByCallsign(GeneralVariables.myCallsign),
@@ -1512,7 +1512,7 @@ public class FT8TransmitSignal {
 			);
 		} else {
 			float txFreq;
-			// 同頻呼叫 → 用對方聲音頻率
+			// same-frequency call -> use the other station's audio frequency
 			if (GeneralVariables.synFrequency && otherFreqHz > 0) {
 				txFreq = otherFreqHz;
 				toCallsign.frequency= otherFreqHz;
@@ -1534,10 +1534,10 @@ public class FT8TransmitSignal {
 		mutableSequential.postValue(sequential);
 		
 		
-		//檢查是否需要切換聲音頻率
+		//check whether the audio frequency needs to change
 		updateTxFrequencyForCurrentState();
 		
-		// 產生發射內容
+		// build the transmit content
 		generateFun();
 		setCurrentFunctionOrder(functionOrder);
 		setTransmit(toCallsign, functionOrder, "");
@@ -1588,15 +1588,15 @@ public class FT8TransmitSignal {
         @SuppressLint("DefaultLocale")
         @Override
         public void run() {
-            //todo 此处可能要修改，维护一个列表。把每个呼号，网格，时间，波段，记录下来
-            if (transmitSignal.functionOrder == 1 || transmitSignal.functionOrder == 2) {//当消息处于1或2时，说明开始了通联
+            //todo may need changing: keep a list recording each callsign, grid, time and band
+            if (transmitSignal.functionOrder == 1 || transmitSignal.functionOrder == 2) {//message 1 or 2 means the QSO has started
                 transmitSignal.messageStartTime = UtcTimer.getSystemTime();
             }
-            if (transmitSignal.messageStartTime == 0) {//如果起始时间没有，就取现在的
+            if (transmitSignal.messageStartTime == 0) {//if there is no start time, use now
                 transmitSignal.messageStartTime = UtcTimer.getSystemTime();
             }
 
-            //用于显示将要发射的消息内容
+            //used to show the message about to be transmitted
             Ft8Message msg;
             if (transmitSignal.transmitFreeText) {
                 msg = new Ft8Message("CQ", GeneralVariables.myCallsign, transmitSignal.freeText);
@@ -1607,7 +1607,7 @@ public class FT8TransmitSignal {
 				
             }
 			
-			transmitSignal.currentMessage = msg; // 將目前發射訊息存下來
+			transmitSignal.currentMessage = msg; // save the current transmit message
 			
             msg.modifier = GeneralVariables.toModifier;
 			msg.freq_hz = currentTxFrequency;
@@ -1669,7 +1669,7 @@ public class FT8TransmitSignal {
             transmitSignal.mutableIsTransmitting.postValue(true);
 
 
-			// 顯示發射訊息
+			// show the transmit message
 			//if(GeneralVariables.Power>0)
 			//	transmitSignal.mutableTransmittingMessage.postValue(String.format(" (%.0fHz) %s (%.1fw)"
 			//			, GeneralVariables.getBaseFrequency()
@@ -1685,7 +1685,7 @@ public class FT8TransmitSignal {
 					, currentTxFrequency
                     , msg.getMessageText() ,GeneralVariables.noReplyCount+1 , GeneralVariables.noReplyLimit) );
 			
-			//mutableSequential.postValue(toCallsign.sequential^1);//通知发射时序改变
+			//mutableSequential.postValue(toCallsign.sequential^1);//notify the transmit sequence changed
 			
 			GeneralVariables.SendtoSSE_field("cq",msg.getMessageText());	
 			GeneralVariables.SendtoSSE_field("maxretry",String.valueOf(GeneralVariables.noReplyLimit));			
@@ -1695,9 +1695,9 @@ public class FT8TransmitSignal {
                 delay = Math.max(500, GeneralVariables.transmitDelay + GeneralVariables.pttDelay);
 				
 
-            //电台动作可能有要有个延迟时间，所以时间并不一定完全准确
-            try {//给电台一个100毫秒的响应时间
-                Thread.sleep(delay); //给PTT指令后，电台一个响应时间，默认100毫秒 (依照Config設定決定)
+            //the rig may need some delay, so the timing is not exact
+            try {//give the rig 100 ms to respond
+                Thread.sleep(delay); //after the PTT command, give the rig time to respond, default 100 ms (set in Config)
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
@@ -1816,7 +1816,7 @@ public class FT8TransmitSignal {
         }
     }
 
-	// 依具目前呼叫狀況，確認是否需要調整聲音頻率
+	// depending on the current call state, check whether the audio frequency needs adjusting
 	private void updateTxFrequencyForCurrentState() {
 		if (toCallsign == null || "CQ".equalsIgnoreCase(toCallsign.callsign)) {
 			currentTxFrequency = GeneralVariables.getBaseFrequency();

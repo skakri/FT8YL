@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 /**
- * 发射的回调
+ * Transmit callback
  * @author BGY70Z
  * @date 2023-03-20
  */
