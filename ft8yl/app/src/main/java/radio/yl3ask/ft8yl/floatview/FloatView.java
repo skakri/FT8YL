@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.floatview;
 /**
- * FloatButton的主界面
+ * Main view of the FloatButton
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -45,8 +45,8 @@ public class FloatView extends ConstraintLayout {
     }
 
 
-    private int parentViewHeight = 100;//上一级view的高度
-    private int parentViewWidth = 100;//上一级view的宽度
+    private int parentViewHeight = 100;//parent view height
+    private int parentViewWidth = 100;//parent view width
     private float mDownX = 0;
     private float mDownY = 0;
     private int lastLeft = 0;
@@ -57,13 +57,13 @@ public class FloatView extends ConstraintLayout {
 
 
 
-    //------------悬浮窗口的属性--------------------
-    private int buttonSize = 96;//按钮的大小
+    //------------float window properties--------------------
+    private int buttonSize = 96;//button size
     private final ArrayList<FloatViewButton> buttons = new ArrayList<>();
-    private boolean originalFromTop = false;//是否上下靠边
-    private int buttonBackgroundResourceId = -1;//按钮的背景
-    private int buttonMargin = 0;//按钮在浮窗中的边界宽度
-    private int floatMargin = 40;//浮窗距离边界的距离
+    private boolean originalFromTop = false;//snap to top/bottom
+    private int buttonBackgroundResourceId = -1;//button background
+    private int buttonMargin = 0;//button margin within the float window
+    private int floatMargin = 40;//float window distance from the edge
     private FLOAT_BOARD floatBoard = FLOAT_BOARD.RIGHT;
 	
 	private boolean locationInitialized = false;
@@ -71,14 +71,14 @@ public class FloatView extends ConstraintLayout {
 
 
     /**
-     * 构造函数，需要大小
+     * Constructor; needs a size
      *
      * @param context    context
-     * @param buttonSize 按钮大小，正方形
+     * @param buttonSize button size (square)
      */
     public FloatView(@NonNull Context context, int buttonSize) {
         this(context);
-		// 触发拖拽的最小移动阈值
+		// minimum movement that starts a drag
 		
 		
         this.buttonSize = buttonSize;
@@ -146,9 +146,9 @@ public class FloatView extends ConstraintLayout {
     }
 
     /**
-     * 通过按钮的名称删除按钮
+     * Remove a button by name
      *
-     * @param name 按钮的名称
+     * @param name button name
      */
     public void deleteButtonByName(String name) {
         for (int i = buttons.size() - 1; i >= 0; i--) {
@@ -180,10 +180,10 @@ public class FloatView extends ConstraintLayout {
     }
 
     /**
-     * 把dp值转换为像素点
+     * Convert dp to pixels
      *
-     * @param dp dp值
-     * @return 像素点
+     * @param dp dp value
+     * @return pixels
      */
     private int dpToPixel(int dp) {
          return (int) TypedValue.applyDimension(
@@ -192,7 +192,7 @@ public class FloatView extends ConstraintLayout {
     }
 
     /**
-     * 重新设置一下按钮
+     * Rebuild the buttons
      */
     public void resetView() {
 		//Log.d(TAG,"--------Resetview"); 
@@ -208,7 +208,7 @@ public class FloatView extends ConstraintLayout {
                 buttonLp.topMargin = buttonMargin;
             } else {
                 buttonLp.topToBottom = buttons.get(i - 1).getId();
-                buttonLp.topMargin = buttonMargin+dpToPixel(4);//按钮之间留一点点空隙
+                buttonLp.topMargin = buttonMargin+dpToPixel(4);//small gap between buttons
             }
             if (i == buttons.size() - 1) {
                 buttonLp.bottomToBottom = ConstraintSet.PARENT_ID;
@@ -224,7 +224,7 @@ public class FloatView extends ConstraintLayout {
     private void initView() {
 		Log.d(TAG,"--------initView ");
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);// LayoutParams.WRAP_CONTENT);
-        lp.startToStart = ConstraintSet.PARENT_ID;//只连接窗口的左边和上边
+        lp.startToStart = ConstraintSet.PARENT_ID;//anchor only to the window's left and top
         lp.topToTop = ConstraintSet.PARENT_ID;
         this.setLayoutParams(lp);
 		
@@ -238,7 +238,7 @@ public class FloatView extends ConstraintLayout {
         initLocation(this.floatBoard);
 		
 		
-		// 最后，延迟到下一次消息循环，再调用贴边
+		// finally, snap to edge on the next message loop
 		//post(() -> {
 		//	if (originalFromLeft)  adsorbLeftAndRight();
 		//	//if (originalFromTop)   adsorbTopAdnBottomByCoordinate();
@@ -247,7 +247,7 @@ public class FloatView extends ConstraintLayout {
 
 
     /**
-     * 初始化浮窗的位置，默认在窗口的右侧，
+     * Initialize the float window position (right side by default).
      */
     public void initLocation(FLOAT_BOARD float_board) {
 		Log.d(TAG,"--------initLocation FLOAT_BOARD");
@@ -259,17 +259,17 @@ public class FloatView extends ConstraintLayout {
               : getResources().getDisplayMetrics().widthPixels;
 		int height = parentViewHeight > 0 ? parentViewHeight
                : getResources().getDisplayMetrics().heightPixels;
-		// 通过 ViewCompat 拿到 WindowInsetsCompat
+		// get WindowInsetsCompat via ViewCompat
 		WindowInsetsCompat wi = ViewCompat.getRootWindowInsets(this);
 		
 		//? wi.getInsets(WindowInsetsCompat.Type.systemBars()
 		//			 | WindowInsetsCompat.Type.displayCutout())
-		// 拿到 navigationBars 的 inset
+		// navigationBars inset
 		//? wi.getInsets(WindowInsetsCompat.Type.navigationBars()) 
 		Insets sys = wi != null 
 			? wi.getInsets(WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.displayCutout() ) 
 			: Insets.NONE;
-		// sys.left/sys.right/sys.top/sys.bottom 就是状态栏、打孔、导航栏的大小（px）
+		// sys.left/right/top/bottom are the status bar, cutout and nav bar sizes (px)
 		int insetLeft   = sys.left;
 		int insetRight  = sys.right;
 		int insetTop    = sys.top;
@@ -323,7 +323,7 @@ public class FloatView extends ConstraintLayout {
     }
 
     /**
-     * 获取父View的高度和宽度
+     * Get the parent view's height and width
      */
     private void getParentViewHeightAndWidth() {
         View view = (View) getParent();
@@ -334,7 +334,7 @@ public class FloatView extends ConstraintLayout {
 
     }
 
-    public void setLayoutLeftTop(int left, int top) { // 設定浮動視窗左上角
+    public void setLayoutLeftTop(int left, int top) { // set the float window's top-left corner
         ConstraintLayout.LayoutParams layoutParams = new Constraints.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT
                 , ViewGroup.LayoutParams.WRAP_CONTENT);
         layoutParams.topToTop = ConstraintSet.PARENT_ID;
@@ -351,10 +351,10 @@ public class FloatView extends ConstraintLayout {
 		super.onConfigurationChanged(newConfig);
 		Log.d(TAG, "Configuration changed → re-init location");
 
-		// 等待 layout 完成再設定位置，避免 getMeasuredWidth() 為 0
+		// wait for layout before positioning so getMeasuredWidth() isn't 0
 		postDelayed(() -> {
 			initLocation(floatBoard);
-		}, 300); // 延遲一點確保視圖已 layout 完成
+		}, 300); // short delay to make sure layout is done
 	}*/
 
     @Override
@@ -362,24 +362,24 @@ public class FloatView extends ConstraintLayout {
 		Log.d(TAG,"--------onInterceptTouchEvent");
         //switch (event.getAction()) {
 		switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: //第一根手指」剛觸碰螢幕的那一刻
+            case MotionEvent.ACTION_DOWN: //first finger touches the screen
                 mDownX = event.getRawX();;
                 mDownY = event.getRawY();
 				isDragging = false;
                 return false;
-            case MotionEvent.ACTION_MOVE: //使用者的手指（或觸控點）在螢幕上「移動」的那一刻
+            case MotionEvent.ACTION_MOVE: //finger (touch point) moves on the screen
 			    float dx = event.getRawX() - mDownX;
 				float dy = event.getRawY() - mDownY;
 				
 				if (!isDragging) {
-					// 只有移动超过阈值才认为是拖拽
+					// only a move past the threshold counts as a drag
 					if (Math.hypot(dx, dy) > touchSlop) {
 						isDragging = true;
 						mDownX = event.getRawX();
 						mDownY = event.getRawY();
-						return true;   // 超过阈值，开始拦截
+						return true;   // past threshold, start intercepting
 					} else {
-						// 还没到拖拽阈值，别拦截，让子 view 继续拿到事件
+						// below drag threshold: don't intercept, let the child view get the event
 						return false;
 					}
 				}
@@ -393,13 +393,13 @@ public class FloatView extends ConstraintLayout {
 				return false;
 
 
-            case MotionEvent.ACTION_UP: //第一根手指」放開螢幕的那一刻
+            case MotionEvent.ACTION_UP: //first finger leaves the screen
                 //setLayoutLeftTop(lastLeft, lastTop);
 
-                //adsorbTopAdnBottom();//吸附上下
-                //adsorbLeftAndRight();//吸附左右
+                //adsorbTopAdnBottom();//snap top/bottom
+                //adsorbLeftAndRight();//snap left/right
                 //break;
-            case MotionEvent.ACTION_CANCEL: //事件被系統取消
+            case MotionEvent.ACTION_CANCEL: //event cancelled by the system
 				Log.d(TAG,"--------onInterceptTouchEvent ACTION_CANCEL");
 				isDragging = false;
 				 
@@ -414,7 +414,7 @@ public class FloatView extends ConstraintLayout {
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
 		if (!isDragging) {
-			// 如果还没进入拖拽状态，别耗事件
+			// not dragging yet: don't consume the event
 			return super.onTouchEvent(event);
 		}
 		
@@ -422,15 +422,15 @@ public class FloatView extends ConstraintLayout {
 
 	
 			case MotionEvent.ACTION_MOVE:
-				// 计算偏移量
+				// compute offset
 				float newRawX = event.getRawX();
 				float newRawY = event.getRawY();
 				float deltaX = newRawX - mDownX;
 				float deltaY = newRawY - mDownY;
-				// 更新位置（这里不用 LayoutParams 了，只用 setX/Y）
+				// update position (setX/Y only, no LayoutParams)
 				float nextX = getX() + deltaX;
 				float nextY = getY() + deltaY;
-				// 钳制到父容器内
+				// clamp to the parent
 				View parent = (View) getParent();
 				int pw = parent != null ? parent.getWidth() : getResources().getDisplayMetrics().widthPixels;
 				int ph = parent != null ? parent.getHeight(): getResources().getDisplayMetrics().heightPixels;
@@ -438,15 +438,15 @@ public class FloatView extends ConstraintLayout {
 				nextY = Math.max(0, Math.min(nextY, ph - getHeight()));
 				setX(nextX);
 				setY(nextY);
-				// 更新基准点
+				// update reference point
 				mDownX = newRawX;
 				mDownY = newRawY;
 				return true;
 			case MotionEvent.ACTION_UP:
 			case MotionEvent.ACTION_CANCEL:
-				// 拖拽结束，可做吸附动画、重置状态等
+				// drag ended: snap animation, reset state, etc.
 				isDragging = false;
-				snapToEdge(); //吸邊
+				snapToEdge(); //snap to edge
 				return true;
 		}
 		return super.onTouchEvent(event);
@@ -460,7 +460,7 @@ public class FloatView extends ConstraintLayout {
 		super.onAttachedToWindow();
 		//adsorbLeftAndRight();
 		//initLocation();
-		//post(() -> initLocation(floatBoard)); // 等待 layout 完成後再對齊位置
+		//post(() -> initLocation(floatBoard)); // align after layout completes
 		if (!locationInitialized) {
 			locationInitialized = true;
 			post(() -> initLocation(floatBoard));
@@ -478,13 +478,13 @@ public class FloatView extends ConstraintLayout {
     private void adsorbTopAdnBottom() {
 		 if (!originalFromTop) return;
 
-		// 1. 父容器高度（或备援屏幕高度）
+		// 1. parent height (or screen height as fallback)
 		View parent = (View) getParent();
 		int parentHeight = parent != null
 			? parent.getHeight()
 			: getResources().getDisplayMetrics().heightPixels;
 
-		// 2a. 上方安全 inset：状态栏 + 摄像头缺口
+		// 2a. top safe inset: status bar + camera cutout
 		WindowInsetsCompat wi = ViewCompat.getRootWindowInsets(this);
 		Insets statusBars = wi != null
 			? wi.getInsets(WindowInsetsCompat.Type.statusBars() 
@@ -492,41 +492,41 @@ public class FloatView extends ConstraintLayout {
 			: Insets.NONE;
 		int insetTop = statusBars.top;
 
-		// 2b. 下方安全 inset：导航栏
+		// 2b. bottom safe inset: nav bar
 		Insets navBars = wi != null
 			? wi.getInsets(WindowInsetsCompat.Type.navigationBars())
 			: Insets.NONE;
 		int insetBottom = navBars.bottom;
 
-		// 3. dp → px（floatMargin 是以 dp 为单位）
+		// 3. dp -> px (floatMargin is in dp)
 		int marginPx = dpToPixel(floatMargin);
 
-		// 4. 计算可用的上边缘 & 下边缘 Y
+		// 4. usable top and bottom edge Y
 		int safeTop    = insetTop + marginPx;
 		int safeBottom = parentHeight - insetBottom - getHeight() - marginPx;
 
-		// 5. 决定贴上还是贴下：取中点
+		// 5. snap to top or bottom, split at the midpoint
 		int midY     = (safeTop + safeBottom) / 2;
 		int currentY = getTop();
 		int targetY  = currentY < midY ? safeTop : safeBottom;
 
-		// 6. 仅在真正需要贴边（位置变化）时才调用
+		// 6. only snap when the position actually changes
 		if (Math.abs(currentY - targetY) > 0) {
 			//setLayoutLeftTop(getLeft(), targetY);
 		}
     }
 
-    private void adsorbLeftAndRight() { //貼齊格線
+    private void adsorbLeftAndRight() { //snap to edge
 		Log.d(TAG,"---------------------adsorbLeftAndRight");
 		//if (!originalFromLeft) return;
 
-			// 1. 取得 parent 真實寬度
+			// 1. actual parent width
 			View parent = (View) getParent();
 			int parentWidth = parent != null
 				? parent.getWidth()
 				: getResources().getDisplayMetrics().widthPixels;
 
-			// 2. 拿到系統欄的左右 inset
+			// 2. left/right system bar insets
 			WindowInsetsCompat wi = ViewCompat.getRootWindowInsets(this);
 			Insets sysBars = wi != null
 				? wi.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -534,11 +534,11 @@ public class FloatView extends ConstraintLayout {
 			int insetLeft  = sysBars.left;
 			int insetRight = sysBars.right;
 
-			// 3. 計算「安全貼邊」的兩個 X
+			// 3. the two safe snap X positions
 			int xLeft  = insetLeft + floatMargin;
 			int xRight = parentWidth - insetRight - getWidth() - floatMargin;
 
-			// 4. 看哪邊近，就貼哪邊
+			// 4. snap to the nearer side
 			int currentX = getLeft();
 			Log.d(TAG,"---------------------currentX"+currentX);
 			Log.d(TAG,"---------------------xLeft"+xLeft);
@@ -547,7 +547,7 @@ public class FloatView extends ConstraintLayout {
 						  ? xLeft
 						  : xRight;
 
-			// 5. 最後貼上去
+			// 5. apply
 			//Log.d("---------------------","getTop:"+getTop());
 			//setLayoutLeftTop(targetX, getTop());
 			Log.d(TAG,"---------------------setX(targetX)"+targetX);
@@ -585,16 +585,16 @@ public class FloatView extends ConstraintLayout {
 
 		float targetX;
 		if (centerX < parentWidth / 2f) {
-			// 吸左
+			// snap left
 			targetX = dpToPixel(4);
 			floatBoard = FLOAT_BOARD.LEFT;
 		} else {
-			// 吸右
+			// snap right
 			targetX = parentWidth - viewWidth - edgeSnapPx();
 			floatBoard = FLOAT_BOARD.RIGHT;
 		}
 
-		// ⭐ 用動畫才有「黏住感」
+		// animate so the snap feels sticky
 		animate()
 			.x(targetX)
 			.setDuration(200)

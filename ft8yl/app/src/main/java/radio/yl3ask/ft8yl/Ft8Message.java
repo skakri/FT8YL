@@ -1,12 +1,12 @@
 package radio.yl3ask.ft8yl;
 /**
- * Ft8Message类是用于展现FT8信号的解析结果。
- * 包括UTC时间、信噪比、时间偏移、频率、得分、消息的文本、消息的哈希值
+ * Ft8Message holds the decoded result of an FT8 signal:
+ * UTC time, SNR, time offset, frequency, score, message text and message hash.
  * ----2022.5.6-----
- * time_sec可能是时间偏移，目前还不能完全确定，待后续解决。
- * 1.为方便在列表中显示，各要素通过Get方法，返回String类型的结果。
+ * time_sec is probably the time offset; not yet confirmed.
+ * 1. For list display, getters return the fields as Strings.
  * -----2022.5.13---
- * 2.增加i3,n3消息类型内容
+ * 2. Added i3, n3 message types
  * @author BG7YOZ
  * @date 2022.5.6
  */
@@ -32,42 +32,42 @@ public class Ft8Message {
     private static String TAG = "Ft8Message";
     public int i3 = 0;
     public int n3 = 0;
-    public int signalFormat = FT8Common.FT8_MODE;//是不是FT8格式的消息
-    public long utcTime;//UTC时间
-    public boolean isValid;//是否是有效信息
-    public int snr = 0;//信噪比
-    public float time_sec = 0;//时间偏移(秒)
-    public float freq_hz = 0;//频率
-    public int score = 0;//得分
-    public int messageHash;//消息的哈希
+    public int signalFormat = FT8Common.FT8_MODE;//message format (FT8 or FT4)
+    public long utcTime;//UTC time
+    public boolean isValid;//valid message
+    public int snr = 0;//SNR
+    public float time_sec = 0;//time offset (s)
+    public float freq_hz = 0;//frequency
+    public int score = 0;//score
+    public int messageHash;//message hash
 
-    public String callsignFrom = null;//发起呼叫的呼号
-    public String callsignTo = null;//接收呼叫的呼号
+    public String callsignFrom = null;//calling station
+    public String callsignTo = null;//called station
 
-    public String modifier = null;//目标呼号的修饰符 如CQ POTA BG7YOZ OL50中的POTA
+    public String modifier = null;//target modifier, e.g. POTA in CQ POTA BG7YOZ OL50
 
     //public String extraInfo = null;
 	public String extraInfo = "";
     //public String maidenGrid = null;
 	public String maidenGrid = "";
 
-    public String rtty_state =null;//RTTY RU(i3=3类型)的地区名，两位字母如：CA、AL
-    public int r_flag=0;//RTTY RU,EU VHF(i3=3,i3=5类型)的R标志
-    public int rtty_tu;//RTTY RU(i3=3类型)的TU;标志
-    public int eu_serial;//EU VHF i3=5中的序列号
-    public String arrl_rac;//Field day 消息，Arrl rac
-    public String arrl_class;//Field day 发射级别
-    public String dx_call_to2;//DXpediton 消息中第二个接收的呼号
+    public String rtty_state =null;//RTTY RU (i3=3) state, two letters, e.g. CA, AL
+    public int r_flag=0;//R flag for RTTY RU, EU VHF (i3=3, i3=5)
+    public int rtty_tu;//TU; flag for RTTY RU (i3=3)
+    public int eu_serial;//serial number in EU VHF i3=5
+    public String arrl_rac;//Field Day message, ARRL/RAC
+    public String arrl_class;//Field Day class
+    public String dx_call_to2;//second called station in a DXpedition message
 
-    public int report = -100;//当-100时，意味着没有信号报告
-    public long callFromHash10 = 0;//12位长度的哈希码
-    public long callFromHash12 = 0;//12位长度的哈希码
-    public long callFromHash22 = 0;//12位长度的哈希码
-    public long callToHash10 = 0;//12位长度的哈希码
-    public long callToHash12 = 0;//12位长度的哈希码
-    public long callToHash22 = 0;//12位长度的哈希码
-    //private boolean isCallMe = false;//是不是CALL我的消息
-    public long band;//载波频率
+    public int report = -100;//-100 means no signal report
+    public long callFromHash10 = 0;//10-bit hash
+    public long callFromHash12 = 0;//12-bit hash
+    public long callFromHash22 = 0;//22-bit hash
+    public long callToHash10 = 0;//10-bit hash
+    public long callToHash12 = 0;//12-bit hash
+    public long callToHash22 = 0;//22-bit hash
+    //private boolean isCallMe = false;//is this message calling me
+    public long band;//carrier frequency
 
     public boolean isEarlyDecode;
     /** A display-only row for our own transmission in progress; never logged or answered. */
@@ -77,11 +77,11 @@ public class Ft8Message {
     public String fromWhere = null; // sender location, for display
     public String toWhere = null; // receiver location, for display
 
-    public boolean isQSL_Callsign = false;//是不是通联过的呼号
+    public boolean isQSL_Callsign = false;//callsign already worked
 	
-	public boolean isFollow_Callsign = false;// 是否為關注呼號
+	public boolean isFollow_Callsign = false;// followed callsign
 	
-	public boolean isPotaSota = false;// 是否為SOTA/POTA
+	public boolean isPotaSota = false;// SOTA/POTA
 
     public static MessageHashMap hashList = new MessageHashMap();
 
@@ -114,7 +114,7 @@ public class Ft8Message {
     }
 
     /**
-     * 创建一个解码消息对象，要确定信号的格式。
+     * Create a decoded message; the signal format must be given.
      *
      * @param signalFormat
      */
@@ -127,7 +127,7 @@ public class Ft8Message {
 
     public Ft8Message(String callTo, String callFrom, String extraInfo) {
 		
-        //如果是自由文本，callTo=CQ,callFrom=MyCall,extraInfo=freeText
+        //free text: callTo=CQ, callFrom=MyCall, extraInfo=freeText
         this.callsignTo = callTo.toUpperCase();
         this.callsignFrom = callFrom.toUpperCase();
         this.extraInfo = extraInfo.toUpperCase();
@@ -145,7 +145,7 @@ public class Ft8Message {
         this.extraInfo = extraInfo;
         this.i3 = i3;
         this.n3 = n3;
-        this.utcTime = UtcTimer.getSystemTime();//用于显示TX
+        this.utcTime = UtcTimer.getSystemTime();//for TX display
 		
 		
 		this.signalFormat = GeneralVariables.isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
@@ -153,9 +153,9 @@ public class Ft8Message {
     }
 
     /**
-     * 创建一个解码消息对象
+     * Create a decoded message
      *
-     * @param message 如果message不为null，则创建一个与message内容一样的解码消息对象
+     * @param message if not null, copy its contents
      */
     public Ft8Message(Ft8Message message) {
 		
@@ -175,13 +175,13 @@ public class Ft8Message {
 
             messageHash = message.messageHash;
 
-            if (message.callsignFrom.equals("<...>")) {//到哈希列表中查一下
+            if (message.callsignFrom.equals("<...>")) {//look up in the hash map
                 callsignFrom = hashList.getCallsign(new long[]{message.callFromHash10, message.callFromHash12, message.callFromHash22});
             } else {
                 callsignFrom = message.callsignFrom;
             }
 
-            if (message.callsignTo.equals("<...>")) {//到哈希列表中查一下
+            if (message.callsignTo.equals("<...>")) {//look up in the hash map
                 callsignTo = hashList.getCallsign(new long[]{message.callToHash10, message.callToHash12, message.callToHash22});
             } else {
                 callsignTo = message.callsignTo;
@@ -211,7 +211,7 @@ public class Ft8Message {
             i3 = message.i3;
             n3 = message.n3;
 
-            //把哈希和呼号对应关系保存到列表里
+            //save hash-to-callsign mappings
             hashList.addHash(callToHash10, callsignTo);
             hashList.addHash(callToHash12, callsignTo);
             hashList.addHash(callToHash22, callsignTo);
@@ -219,17 +219,17 @@ public class Ft8Message {
             hashList.addHash(callFromHash12, callsignFrom);
             hashList.addHash(callFromHash22, callsignFrom);
 
-            //rtty ru(i3=3)消息新增的
+            //added for RTTY RU (i3=3)
             rtty_tu = message.rtty_tu;
             rtty_state = message.rtty_state;
             r_flag =message.r_flag;
             eu_serial =message.eu_serial;
-            //field day 增加的
+            //added for Field Day
             arrl_class = message.arrl_class;
             arrl_rac = message.arrl_rac;
             dx_call_to2 = message.dx_call_to2;
 			
-			// 新增拆解SOTA
+			// parse SOTA
 			this.modifier="";
 			if (callsignTo != null) {
 				//Pattern pattern = Pattern.compile("^CQ\\s+(.+)", Pattern.CASE_INSENSITIVE);
@@ -251,9 +251,9 @@ public class Ft8Message {
     }
 
     /**
-     * 返回解码消息的所使用的频率
+     * Frequency of the decoded message
      *
-     * @return String 为方便显示，返回值是字符串
+     * @return String as a string for display
      */
     @SuppressLint("DefaultLocale")
     public String getFreq_hz() {
@@ -269,7 +269,7 @@ public class Ft8Message {
     }
 
     /**
-     * 返回解码消息的文本内容
+     * Text of the decoded message
      *
      * @return String
      */
@@ -277,14 +277,14 @@ public class Ft8Message {
     public String getMessageText() { 
 		//LogExt.d(TAG , "getMessageText i3="+i3 +" n3:"+n3+" modifier:"+modifier+ " extraInfo:"+extraInfo +" callsignTo:"+callsignTo+" callsignFrom:"+callsignFrom);
 
-        if (i3 == 0 && n3 == 0) {//说明是自由文本
+        if (i3 == 0 && n3 == 0) {//free text
             if (extraInfo.length() < 13) {
                 return String.format("%-13s", extraInfo.toUpperCase());
             } else {
                 return extraInfo.toUpperCase().substring(0, 13);
             }
         }
-        if (i3 == 0 && (n3 == 3 || n3 == 4)) {//说明是野外日
+        if (i3 == 0 && (n3 == 3 || n3 == 4)) {//Field Day
             return String.format("%s %s %s%d%s %s"
                     ,callsignTo
                     ,callsignFrom
@@ -295,7 +295,7 @@ public class Ft8Message {
             );
         }
 
-        if (i3 == 0 && (n3 == 1)) {//说明是DXpedition
+        if (i3 == 0 && (n3 == 1)) {//DXpedition
 
             return String.format("%s RR73; %s %s %s%d"
                     ,callsignTo
@@ -306,7 +306,7 @@ public class Ft8Message {
             );
         }
 
-        if (i3 == 3){//说明是RTTY RU消息
+        if (i3 == 3){//RTTY RU message
             return String.format("%s%s %s %s%d %s"
                     ,rtty_tu==0?"":"TU; "
                     ,callsignTo
@@ -316,7 +316,7 @@ public class Ft8Message {
                     ,rtty_state);
         }
 
-        if (i3 == 5){//说明是EU VHF <G4ABC> <PA9XYZ> R 570007 JO22DB
+        if (i3 == 5){//EU VHF <G4ABC> <PA9XYZ> R 570007 JO22DB
             return String.format("%s %s %s%d%04d %s"
                     , callsignTo
                     , callsignFrom
@@ -327,7 +327,7 @@ public class Ft8Message {
                     ).trim();
         }
 
-        if (modifier != null && checkIsCQ()) {//修饰符
+        if (modifier != null && checkIsCQ()) {//modifier
             if (modifier.matches("[0-9]{3}|[A-Z]{1,4}")) {
                 return String.format("%s %s %s %s", callsignTo, modifier, callsignFrom, extraInfo).trim();
             }
@@ -337,9 +337,9 @@ public class Ft8Message {
 
 
     /**
-     * 返回消息的延迟时间。可能不一定对，待研究清楚解码算法后在确定
+     * Time offset (DT) of the message. May be inaccurate; revisit once the decoder is understood
      *
-     * @return String 为方便显示，返回值是字符串。
+     * @return String as a string for display
      */
     @SuppressLint("DefaultLocale")
     public String getDt() {
@@ -347,9 +347,9 @@ public class Ft8Message {
     }
 
     /**
-     * 返回解码消息的信噪比dB值，该计算方法还为搞定，暂时用000代替
+     * SNR of the decoded message in dB (calculation not finalized; 000 used as placeholder)
      *
-     * @return String 为方便显示，返回值是字符串
+     * @return String as a string for display
      */
     public String getdB() {
         return String.valueOf(snr);
@@ -360,9 +360,9 @@ public class Ft8Message {
     }
 
     /**
-     * 检查消息处于奇数还是偶数序列。
+     * Whether the message is in an odd or even slot.
      *
-     * @return boolean 处于偶数序列true，第0,30秒为true
+     * @return boolean true for even slots (seconds 0 and 30)
      */
     public boolean isEvenSequence() {
         if (signalFormat == FT8Common.FT8_MODE) {
@@ -373,9 +373,9 @@ public class Ft8Message {
     }
 
     /**
-     * 显示当前消息处于哪一个时间序列的。
+     * Which time slot the message is in.
      *
-     * @return String 以时间周期取模为结果。
+     * @return String time modulo the slot period
      */
     public int getSequence() {
         return Math.floorMod(getSlotIndex(), 2);
@@ -401,12 +401,12 @@ public class Ft8Message {
     }
 
     /**
-     * 消息中含有mycall呼号的
+     * Message contains my callsign
      *
      * @return boolean
      */
     public boolean inMyCall() {
-        //判断是不是自己，有时候，我的呼号带/P或/R，对方可能会丢掉这个后缀
+        //check for my call; if mine has /P or /R, the other side may drop the suffix
 //        if (GeneralVariables.myCallsign.length() == 0) return false;
 
          return GeneralVariables.checkIsMyCallsign(this.callsignFrom)
@@ -415,52 +415,52 @@ public class Ft8Message {
 //                || this.callsignTo.contains(GeneralVariables.myCallsign);
     }
 /*
-i3.n3类型	基本目的	消息范例	位字段标签
-0.0	自由文本（Free Text）	TNX BOB 73 GL	f71
-0.1	远征（DXpedition）	K1ABC RR73; W9XYZ <KH1/KH7Z> -08	c28 c28 h10 r5
-0.3	野外日（Field Day）	K1ABC W9XYZ 6A WI	c28 c28 R1 n4 k3 S7
-0.4	野外日（Field Day）	W9XYZ K1ABC R 17B EMA	c28 c28 R1 n4 k3 S7
-0.5	遥测（Telemetry）	123456789ABCDEF012	t71
-1.	标准消息（Std Msg）	K1ABC/R W9XYZ/R R EN37	c28 r1 c28 r1 R1 g15
-2.	欧盟甚高频（EU VHF）	G4ABC/P PA9XYZ JO22	c28 p1 c28 p1 R1 g15
-3.	电传（RTTY RU）	K1ABC W9XYZ 579 WI	t1 c28 c28 R1 r3 s13
-4.	非标准呼叫（NonStd Call）	<W9XYZ> PJ4/K1ABC RRR	h12 c58 h1 r2 c1
-5.	欧盟甚高频（EU VHF）	<G4ABC> <PA9XYZ> R 570007 JO22DB	h12 h22 R1 r3 s11 g25
+i3.n3 type	Purpose	Example	Bit fields
+0.0	Free Text	TNX BOB 73 GL	f71
+0.1	DXpedition	K1ABC RR73; W9XYZ <KH1/KH7Z> -08	c28 c28 h10 r5
+0.3	Field Day	K1ABC W9XYZ 6A WI	c28 c28 R1 n4 k3 S7
+0.4	Field Day	W9XYZ K1ABC R 17B EMA	c28 c28 R1 n4 k3 S7
+0.5	Telemetry	123456789ABCDEF012	t71
+1.	Std Msg	K1ABC/R W9XYZ/R R EN37	c28 r1 c28 r1 R1 g15
+2.	EU VHF	G4ABC/P PA9XYZ JO22	c28 p1 c28 p1 R1 g15
+3.	RTTY RU	K1ABC W9XYZ 579 WI	t1 c28 c28 R1 r3 s13
+4.	NonStd Call	<W9XYZ> PJ4/K1ABC RRR	h12 c58 h1 r2 c1
+5.	EU VHF	<G4ABC> <PA9XYZ> R 570007 JO22DB	h12 h22 R1 r3 s11 g25
 */
 /*
-标签	传达的信息
-c1	第一个呼号是CQ；h12被忽略
-c28	标准呼号、CQ、DE、QRZ或22位哈希
-c58	非标准呼号，最多11个字符
-f71	自由文本，最多13个字符
-g15	4字符网格、报告、RRR、RR73、73或空白
-g25	6字符网格
-h1	哈希呼号是第二个呼号
-h10	哈希呼号，10位
-h12	哈希呼号，12位
-h22	哈希呼号，22位
-k3	野外日级别（Class）：A、B、…F
-n4	发射器数量：1-16、17-32
-p1	呼号后缀 /P
-r1	呼号后缀/R
-r2	RRR、RR73、73、或空白
-r3	报告：2-9，显示为529-599或52-59
+Tag	Meaning
+c1	first callsign is CQ; h12 ignored
+c28	standard callsign, CQ, DE, QRZ or 22-bit hash
+c58	non-standard callsign, up to 11 chars
+f71	free text, up to 13 chars
+g15	4-char grid, report, RRR, RR73, 73 or blank
+g25	6-char grid
+h1	hashed callsign is the second callsign
+h10	hashed callsign, 10 bits
+h12	hashed callsign, 12 bits
+h22	hashed callsign, 22 bits
+k3	Field Day class: A, B, ... F
+n4	number of transmitters: 1-16, 17-32
+p1	callsign suffix /P
+r1	callsign suffix /R
+r2	RRR, RR73, 73 or blank
+r3	report: 2-9, shown as 529-599 or 52-59
 R1	R
-r5	报告：-30到+30，仅偶数
-s11	序列号（0-2047）
-s13	序列号（0-7999）或州/省
-S7	ARRL/RAC部分
+r5	report: -30 to +30, even only
+s11	serial number (0-2047)
+s13	serial number (0-7999) or state/province
+S7	ARRL/RAC section
 t1	TU;
-t71	遥感数据，最多18位十六进制数字
+t71	telemetry, up to 18 hex digits
 
 */
 
 
     /**
-     * 获取发送者的呼号，fromTo的最终解决办法要在decode.c中解决---TO DO----
-     * 可获取发送者呼号的消息类型为i1，i2,i3,i4,i5,i0.1,i0.3,i0.4
+     * Sender's callsign. TODO: the proper fromTo fix belongs in decode.c
+     * Message types with a sender callsign: i1, i2, i3, i4, i5, i0.1, i0.3, i0.4
      *
-     * @return String 返回呼号
+     * @return String the callsign
      */
     public String getCallsignFrom() {
         if (callsignFrom == null) {
@@ -470,7 +470,7 @@ t71	遥感数据，最多18位十六进制数字
     }
 
     /**
-     * 获取通联信息中的接收呼号
+     * Receiving callsign of the QSO message
      *
      * @return
      */
@@ -489,29 +489,29 @@ t71	遥感数据，最多18位十六进制数字
     }
 
     /**
-     * 从消息中获取梅登海德网格信息
+     * Maidenhead grid from the message
      *
-     * @return String，梅登海德网格，如果没有返回""。
+     * @return String, Maidenhead grid, or "" if none.
      */
     public String getMaidenheadGrid(DatabaseOpr db) {
-        if (i3 != 1 && i3 != 2) {//一般只有i3=1或i3=2，标准消息，甚高频消息才有网格
-            return GeneralVariables.getGridByCallsign(callsignFrom, db);//到对应表中找一下网格
+        if (i3 != 1 && i3 != 2) {//only i3=1 (standard) or i3=2 (VHF) messages carry a grid
+            return GeneralVariables.getGridByCallsign(callsignFrom, db);//look up the grid in the table
         } else {
             String[] msg = getMessageText().split(" ");
             if (msg.length < 1) {
-                return GeneralVariables.getGridByCallsign(callsignFrom, db);//到对应表中找一下网格
+                return GeneralVariables.getGridByCallsign(callsignFrom, db);//look up the grid in the table
             }
             String s = msg[msg.length - 1];
             if (MaidenheadGrid.checkMaidenhead(s)) {
                 return s;
-            } else {//不是网格信息，就可能是信号报告
-                return GeneralVariables.getGridByCallsign(callsignFrom, db);//到对应表中找一下网格
+            } else {//not a grid, probably a signal report
+                return GeneralVariables.getGridByCallsign(callsignFrom, db);//look up the grid in the table
             }
         }
     }
 
 
-	// 取得 Modifier
+	// get modifier
     public String getModifier() {		
         if (signalFormat == FT8Common.FT8_MODE) {
 			if (modifier != null) {
@@ -529,9 +529,9 @@ t71	遥感数据，最多18位十六进制数字
     }
 
     /**
-     * 查看消息是不是CQ
+     * Whether the message is a CQ
      *
-     * @return boolean 是CQ返回true
+     * @return boolean true if CQ
      */
     public boolean checkIsCQ() {
         String s = callsignTo.trim().split(" ")[0];
@@ -544,9 +544,9 @@ t71	遥感数据，最多18位十六进制数字
     }
 
     /**
-     * 查消息的类型。i3.n3。
+     * Message type, i3.n3.
      *
-     * @return 消息类型
+     * @return message type
      */
 
     public String getCommandInfo() {
@@ -554,11 +554,11 @@ t71	遥感数据，最多18位十六进制数字
     }
 
     /**
-     * 查消息的类型。i3.n3。
+     * Message type, i3.n3.
      *
      * @param i i3
      * @param n n3
-     * @return 消息类型
+     * @return message type
      */
     @SuppressLint("DefaultLocale")
     public static String getCommandInfoByI3N3(int i, int n) {
@@ -566,39 +566,39 @@ t71	遥感数据，最多18位十六进制数字
         switch (i) {
             case 1:
             case 2:
-                return String.format(format, i, 0, GeneralVariables.getStringFromResource(R.string.std_msg)); //標準訊息
+                return String.format(format, i, 0, GeneralVariables.getStringFromResource(R.string.std_msg)); //standard message
             case 5:
                 return String.format(format, i, 0, "EU VHF");
             case 3:
                 return String.format(format, i, 0, GeneralVariables.getStringFromResource(R.string.rtty_ru_msg)); //RTTY RU
             case 4:
-                return String.format(format, i, 0, GeneralVariables.getStringFromResource(R.string.none_std_msg)); //非標準訊息
+                return String.format(format, i, 0, GeneralVariables.getStringFromResource(R.string.none_std_msg)); //non-standard message
             case 0:
                 switch (n) {
                     case 0:
-                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.free_text)); //自定義訊息
+                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.free_text)); //free text
                     case 1:
-                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.dXpedition)); //遠征
+                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.dXpedition)); //DXpedition
                     case 3:
                     case 4:
-                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.field_day)); //野外日
+                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.field_day)); //Field Day
                     case 5:
-                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.telemetry)); //遙測
+                        return String.format(format, i, n, GeneralVariables.getStringFromResource(R.string.telemetry)); //telemetry
                 }
         }
         return "";
     }
 
-    //获取发送者的传输对象
+    //transmit target for the sender
     public TransmitCallsign getFromCallTransmitCallsign() {
         return new TransmitCallsign(this.i3, this.n3, this.callsignFrom, freq_hz
                 , this.getSequence()
                 , snr);
     }
 
-    //获取发送者的传输对象，注意！！！与发送者的时序是相反的！！！
+    //transmit target for the called station. NOTE: its slot is the opposite of the sender's!
     public TransmitCallsign getToCallTransmitCallsign() {
-        if (report == -100) {//如果消息中没有信号报告，就用发送方的SNR代替
+        if (report == -100) {//no report in the message: use the sender's SNR
             return new TransmitCallsign(this.i3, this.n3, this.callsignTo, freq_hz, (this.getSequence() + 1) % 2, snr);
         } else {
             return new TransmitCallsign(this.i3, this.n3, this.callsignTo, freq_hz, (this.getSequence() + 1) % 2, report);
