@@ -5,7 +5,7 @@ use std::{
     collections::HashMap,
     net::SocketAddr,
     sync::{
-        Arc, Condvar, Mutex, OnceLock,
+        Arc, Condvar, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicI64, Ordering},
     },
     time::Duration,
@@ -60,30 +60,34 @@ const MAX_PTT_HOLD: Duration = Duration::from_secs(20);
 static CLIENTS: OnceLock<Mutex<HashMap<i64, Arc<Client>>>> = OnceLock::new();
 static NEXT_ID: AtomicI64 = AtomicI64::new(1);
 
+impl Client {
+    fn close(&self, reason: &[u8]) {
+        self.connection.close(0_u32.into(), reason);
+    }
+}
+
+fn lock<'a, T>(mutex: &'a Mutex<T>, name: &str) -> Result<MutexGuard<'a, T>> {
+    mutex
+        .lock()
+        .map_err(|_| anyhow::anyhow!("{name} unavailable"))
+}
+
 fn clients() -> &'static Mutex<HashMap<i64, Arc<Client>>> {
     CLIENTS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 fn client(id: i64) -> Result<Arc<Client>> {
-    clients()
-        .lock()
-        .map_err(|_| anyhow::anyhow!("client registry unavailable"))?
+    lock(clients(), "client registry")?
         .get(&id)
         .cloned()
         .context("Digibrig session is closed")
 }
 fn reset_ptt_ack(client: &Client) -> Result<()> {
-    *client
-        .ptt_ack
-        .lock()
-        .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))? = None;
+    *lock(&client.ptt_ack, "PTT acknowledgment")? = None;
     Ok(())
 }
 
 fn wait_ptt_ack(client: &Client, keyed: bool) -> Result<()> {
-    let ack = client
-        .ptt_ack
-        .lock()
-        .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))?;
+    let ack = lock(&client.ptt_ack, "PTT acknowledgment")?;
     let (ack, _) = client
         .ptt_ack_ready
         .wait_timeout_while(ack, PTT_ACK_TIMEOUT, |state| *state != Some(keyed))
@@ -162,10 +166,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
             ptt_ack_ready: Condvar::new(),
         });
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        clients()
-            .lock()
-            .map_err(|_| anyhow::anyhow!("client registry unavailable"))?
-            .insert(id, client);
+        lock(clients(), "client registry")?.insert(id, client);
         Ok(id)
     })
 }
@@ -177,12 +178,9 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_close(
     id: jlong,
 ) {
     jni_call(env, |_| -> Result<()> {
-        let removed = clients()
-            .lock()
-            .map_err(|_| anyhow::anyhow!("client registry unavailable"))?
-            .remove(&id);
+        let removed = lock(clients(), "client registry")?.remove(&id);
         if let Some(client) = removed {
-            client.connection.close(0_u32.into(), b"client disconnect");
+            client.close(b"client disconnect");
         }
         Ok(())
     })
@@ -205,25 +203,18 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendSeria
 /// A stalled stream must not hold `control_send` and block the PTT release behind it.
 /// A timed-out frame may be half written, so the connection cannot be reused.
 fn send_control(client: &Client, message: &Control) -> Result<()> {
-    let mut send = client
-        .control_send
-        .lock()
-        .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+    let mut send = lock(&client.control_send, "control sender")?;
     let sent = client
         .runtime
         .block_on(async { tokio::time::timeout(CONTROL_TIMEOUT, send.sender.send(message)).await });
     match sent {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => {
-            client
-                .connection
-                .close(0_u32.into(), b"control send failed");
+            client.close(b"control send failed");
             Err(error)
         }
         Err(error) => {
-            client
-                .connection
-                .close(0_u32.into(), b"control send timed out");
+            client.close(b"control send timed out");
             Err(error.into())
         }
     }
@@ -254,10 +245,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_supportsC
 ) -> jboolean {
     jni_call(env, |_| -> Result<jboolean> {
         let client = client(id)?;
-        let state = client
-            .control_send
-            .lock()
-            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+        let state = lock(&client.control_send, "control sender")?;
         Ok(if state.sender.supports_teardown() {
             JNI_TRUE
         } else {
@@ -270,10 +258,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_supportsC
 fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
     let generation;
     {
-        let mut state = client
-            .control_send
-            .lock()
-            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+        let mut state = lock(&client.control_send, "control sender")?;
         if !state.sender.supports_teardown() {
             bail!("router does not support the teardown watchdog");
         }
@@ -296,15 +281,11 @@ fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
                 state.registration_pending = true;
             }
             Ok(Err(error)) => {
-                client
-                    .connection
-                    .close(0_u32.into(), b"CAT PTT start failed");
+                client.close(b"CAT PTT start failed");
                 return Err(error);
             }
             Err(error) => {
-                client
-                    .connection
-                    .close(0_u32.into(), b"CAT PTT start timed out");
+                client.close(b"CAT PTT start timed out");
                 return Err(error.into());
             }
         }
@@ -327,9 +308,7 @@ fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
                     break;
                 };
                 let Ok(mut state) = client.control_send.lock() else {
-                    client
-                        .connection
-                        .close(0_u32.into(), b"CAT PTT state unavailable");
+                    client.close(b"CAT PTT state unavailable");
                     break;
                 };
                 if !state.ptt_active || state.generation != generation {
@@ -340,27 +319,21 @@ fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
                 });
                 if !matches!(refreshed, Ok(Ok(()))) {
                     state.ptt_active = false;
-                    client
-                        .connection
-                        .close(0_u32.into(), b"CAT PTT refresh failed");
+                    client.close(b"CAT PTT refresh failed");
                     break;
                 }
             }
         })
         .inspect_err(|_| {
             // The router will unkey on close even if a refresh thread cannot be started.
-            client
-                .connection
-                .close(0_u32.into(), b"CAT PTT refresh unavailable");
+            client.close(b"CAT PTT refresh unavailable");
         })?;
     if let Err(error) = wait_ptt_ack(client, true) {
         if let Ok(mut state) = client.control_send.lock() {
             state.ptt_active = false;
             state.generation = state.generation.wrapping_add(1);
         }
-        client
-            .connection
-            .close(0_u32.into(), b"CAT PTT acknowledgment missing");
+        client.close(b"CAT PTT acknowledgment missing");
         return Err(error);
     }
     Ok(generation)
@@ -380,10 +353,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_armCatPtt
             bail!("invalid CAT PTT release command length");
         }
         let generation = arm_cat_ptt(&client, off)?;
-        let state = client
-            .control_send
-            .lock()
-            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+        let state = lock(&client.control_send, "control sender")?;
         if !state.ptt_active || state.generation != generation {
             bail!("CAT PTT start was cancelled");
         }
@@ -405,10 +375,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendCatPt
         if bytes.is_empty() || bytes.len() > 256 {
             bail!("invalid CAT PTT command length");
         }
-        let mut state = client
-            .control_send
-            .lock()
-            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+        let mut state = lock(&client.control_send, "control sender")?;
         if !state.ptt_active || state.generation != generation as u64 {
             bail!("CAT PTT start was cancelled");
         }
@@ -422,7 +389,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendCatPt
         if !matches!(sent, Ok(Ok(()))) {
             state.ptt_active = false;
             state.generation = state.generation.wrapping_add(1);
-            client.connection.close(0_u32.into(), b"CAT PTT key failed");
+            client.close(b"CAT PTT key failed");
             bail!("could not send CAT PTT key command");
         }
         Ok(())
@@ -438,10 +405,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_stopCatPt
     jni_call(env, |_| -> Result<()> {
         let client = client(id)?;
         {
-            let mut state = client
-                .control_send
-                .lock()
-                .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+            let mut state = lock(&client.control_send, "control sender")?;
             if !state.ptt_active {
                 return Ok(());
             }
@@ -454,23 +418,17 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_stopCatPt
             match stopped {
                 Ok(Ok(())) => (),
                 Ok(Err(error)) => {
-                    client
-                        .connection
-                        .close(0_u32.into(), b"CAT PTT stop failed");
+                    client.close(b"CAT PTT stop failed");
                     return Err(error);
                 }
                 Err(error) => {
-                    client
-                        .connection
-                        .close(0_u32.into(), b"CAT PTT stop timed out");
+                    client.close(b"CAT PTT stop timed out");
                     return Err(error.into());
                 }
             }
         }
         if let Err(error) = wait_ptt_ack(&client, false) {
-            client
-                .connection
-                .close(0_u32.into(), b"CAT PTT release acknowledgment missing");
+            client.close(b"CAT PTT release acknowledgment missing");
             return Err(error);
         }
         Ok(())
@@ -485,10 +443,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readSeria
 ) -> jbyteArray {
     jni_call(env, |env| -> Result<jbyteArray> {
         let client = client(id)?;
-        let mut receive = client
-            .control_receive
-            .lock()
-            .map_err(|_| anyhow::anyhow!("control receiver unavailable"))?;
+        let mut receive = lock(&client.control_receive, "control receiver")?;
         loop {
             match client.runtime.block_on(receive.read_event())? {
                 ControlEvent::Message(Control::Serial { bytes }) => {
@@ -498,10 +453,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readSeria
                 ControlEvent::Message(Control::Error { message }) => bail!("router: {message}"),
                 ControlEvent::TeardownState { armed: keyed } => {
                     let unexpected_release = if !keyed {
-                        let mut state = client
-                            .control_send
-                            .lock()
-                            .map_err(|_| anyhow::anyhow!("control sender unavailable"))?;
+                        let mut state = lock(&client.control_send, "control sender")?;
                         if state.registration_pending {
                             state.registration_pending = false;
                             continue;
@@ -515,16 +467,10 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readSeria
                     } else {
                         false
                     };
-                    *client
-                        .ptt_ack
-                        .lock()
-                        .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))? =
-                        Some(keyed);
+                    *lock(&client.ptt_ack, "PTT acknowledgment")? = Some(keyed);
                     client.ptt_ack_ready.notify_all();
                     if unexpected_release {
-                        client
-                            .connection
-                            .close(0_u32.into(), b"CAT PTT lease expired");
+                        client.close(b"CAT PTT lease expired");
                         bail!("router released CAT PTT unexpectedly");
                     }
                 }
@@ -544,10 +490,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendAudio
     jni_call(env, |env| -> Result<()> {
         let client = client(id)?;
         let pcm = env.convert_byte_array(pcm)?;
-        let mut send = client
-            .audio_send
-            .lock()
-            .map_err(|_| anyhow::anyhow!("audio sender unavailable"))?;
+        let mut send = lock(&client.audio_send, "audio sender")?;
         send.send(&pcm)
     })
 }
@@ -565,10 +508,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAud
             if let Some((sequence, pcm)) =
                 client.runtime.block_on(client.audio_receive.receive())?
             {
-                let mut playout = client
-                    .playout
-                    .lock()
-                    .map_err(|_| anyhow::anyhow!("playout unavailable"))?;
+                let mut playout = lock(&client.playout, "playout")?;
                 playout.push(sequence, &pcm);
                 return Ok(());
             }
@@ -585,14 +525,8 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
 ) -> jfloatArray {
     jni_call(env, |env| -> Result<jfloatArray> {
         let client = client(id)?;
-        let mut playout = client
-            .playout
-            .lock()
-            .map_err(|_| anyhow::anyhow!("playout unavailable"))?;
-        let mut decimator = client
-            .decimator
-            .lock()
-            .map_err(|_| anyhow::anyhow!("audio filter unavailable"))?;
+        let mut playout = lock(&client.playout, "playout")?;
+        let mut decimator = lock(&client.decimator, "audio filter")?;
         let mut samples = [0_i16; protocol::FRAME_SAMPLES];
         let mut output = Vec::with_capacity(protocol::FRAME_SAMPLES / 4);
         // One frame per 10 ms tick, plus any backlog beyond the target: after Android froze the
@@ -603,7 +537,8 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
             playout.render(&mut samples);
             decimator.process(&samples, &mut output);
             frames += 1;
-            if frames >= CATCH_UP_FRAMES || playout.buffered_frames() <= playout.target_frames() + 2 {
+            if frames >= CATCH_UP_FRAMES || playout.buffered_frames() <= playout.target_frames() + 2
+            {
                 break;
             }
         }
