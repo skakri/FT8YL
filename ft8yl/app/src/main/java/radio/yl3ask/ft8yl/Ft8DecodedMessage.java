@@ -1,5 +1,5 @@
 /**
- * FT8解碼相關核心
+ * FT8 decoding core
  *
  * @author BV6LC
  * @date 2025-09-01
@@ -24,7 +24,7 @@ public class Ft8DecodedMessage {
 	public float time_sec;
 	
 	public String callsignFrom="";
-    public String callsignTo="";      // 👈 確保這行存在！
+    public String callsignTo="";      // must exist
     public String maidenGrid="";
     public String report="";
     public float freq_hz=0;
@@ -56,16 +56,16 @@ public class Ft8DecodedMessage {
     }
 	
 	
-	//新增 解碼FT8聲調 Native C
+	//Decode FT8 tones (native C)
 	//public static native Ft8DecodedMessage[]  decodeFromVoice(float[] voice, String[] output, int max);
-	//public static native Ft8DecodedMessage[]  decodeFromVoice(java.nio.ByteBuffer voiceBuf, int max, int decode_mode ); //快速解碼（少量） 0 / 平衡模式（預設） 1 /深度解碼（最多） 2
-	public static Ft8DecodedMessage[] decodeFromVoice(java.nio.ByteBuffer voiceBuf, int max, int decode_mode, boolean is_ft4) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.decodeFromVoice(voiceBuf, max, decode_mode, is_ft4); } //快速解碼（少量） 0 / 平衡模式（預設） 1 /深度解碼（最多） 2
+	//public static native Ft8DecodedMessage[]  decodeFromVoice(java.nio.ByteBuffer voiceBuf, int max, int decode_mode ); //fast (fewest) 0 / balanced (default) 1 / deep (most) 2
+	public static Ft8DecodedMessage[] decodeFromVoice(java.nio.ByteBuffer voiceBuf, int max, int decode_mode, boolean is_ft4) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.decodeFromVoice(voiceBuf, max, decode_mode, is_ft4); } //fast (fewest) 0 / balanced (default) 1 / deep (most) 2
 	
 
-	//新增 產生FT8聲調 Native C
+	//Generate FT8 tones (native C)
 	//public static native float[] generateFt8(Ft8Message msg, float frequency);
 	
-	// ✅ 兩個參數版本，內部自動取得 sample_rate 再呼叫 native 方法
+	// Two-argument version: fetches sample_rate, then calls the native method
     /*public static float[] generateFt8(Ft8Message msg, float frequency) {
         int sampleRate = sample_rate;  
         return generateFt8(msg, frequency, sampleRate);
@@ -77,10 +77,10 @@ public class Ft8DecodedMessage {
 	
 	
 	/**
-     * 检查是不是标准呼号
+     * Check whether this is a standard callsign
      *
-     * @param callsign 呼号
-     * @return 是不是
+     * @param callsign callsign
+     * @return true if so
      */
     public static boolean checkIsStandardCallsign(String callsign) {
         String temp;
@@ -89,15 +89,15 @@ public class Ft8DecodedMessage {
         }else {
             temp=callsign;
         }
-        //FT8的认定：标准业余呼号由一个或两个字符的前缀组成，其中至少一个必须是字母，后跟一个十进制数字和最多三个字母的后缀。
+        //FT8 definition: a standard amateur callsign is a 1-2 char prefix (at least one a letter), then one digit and a suffix of up to three letters.
         return temp.matches("[A-Z0-9]?[A-Z0-9][0-9][A-Z][A-Z0-9]?[A-Z]?");
     }
 	
 	/**
-     * 检查是不是信号报告
+     * Check whether this is a signal report
      *
-     * @param extraInfo 扩展消息
-     * @return 是不是
+     * @param extraInfo extra info
+     * @return true if so
      */
     private static boolean checkIsReport(String extraInfo) {
         if (extraInfo.equals("73") || extraInfo.equals("RRR")
@@ -112,31 +112,31 @@ public class Ft8DecodedMessage {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
             return null;
         }
-        // 首先，将文本数据打包为二进制消息,共12个字节
+        // First pack the text into a 12-byte binary message
         byte[] packed = new byte[FTX_LDPC_K_BYTES];
-        //把"<>"去掉
+        //strip "<>"
         msg.callsignTo = msg.callsignTo.replace("<", "").replace(">", "");
         msg.callsignFrom = msg.callsignFrom.replace("<", "").replace(">", "");
         if (hasModifier) {
-            msg.modifier = GeneralVariables.toModifier;//修饰符
+            msg.modifier = GeneralVariables.toModifier;//modifier
         }else {
             msg.modifier="";
         }
 
 
-        //判定用非标准呼号i3=4的条件：
-        //1.FROMCALL为非标准呼号 ，且 符合2或3
-        //2.扩展消息时 网格、RR73,RRR,73
+        //Use non-standard callsign i3=4 when:
+        //1. FROMCALL is non-standard, and 2 or 3 holds
+        //2. extra info is a grid, RR73, RRR or 73
         //3.CQ,QRZ,DE
 
 
 
-        if (msg.i3 != 0) {//目前只支持i3=1,i3=2,i3=4,i3=0 && n3=0
+        if (msg.i3 != 0) {//only i3=1, i3=2, i3=4, i3=0 && n3=0 supported
             if (!checkIsStandardCallsign(msg.callsignFrom)
                     && (!checkIsReport(msg.extraInfo) || msg.checkIsCQ())) {
                 msg.i3 = 4;
             //} else if (msg.callsignFrom.endsWith("/P")||(msg.callsignTo.endsWith("/P"))) {
-            } else if (msg.callsignFrom.endsWith("/P")//如果目标有/P后缀，则以目标呼号为准。如果目标没有/P后缀，则以发送方是否有/P后缀为准
+            } else if (msg.callsignFrom.endsWith("/P")//if the target has /P, follow the target; otherwise follow whether the sender has /P
                     ||(msg.callsignTo.endsWith("/P")&&(!msg.callsignFrom.endsWith("/P")))) {
                 msg.i3 = 2;
             } else {
@@ -146,7 +146,7 @@ public class Ft8DecodedMessage {
 
         if (msg.i3 == 1 || msg.i3 == 2) {
             packed = FT8Package.generatePack77_i1(msg);
-        } else if (msg.i3 == 4) {//说明是非标准呼号
+        } else if (msg.i3 == 4) {//non-standard callsign
             packed = FT8Package.generatePack77_i4(msg);
         } else {
             packFreeTextTo77(msg.getMessageText(), packed);
@@ -160,10 +160,10 @@ public class Ft8DecodedMessage {
 	
 	public static int packFreeTextTo77(String text, byte[] out) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.packFreeTextTo77(text, out); }	
 
-	// native 方法宣告
+	// native method wrappers
     public static int[] computeHashes(String callsign) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.computeHashes(callsign); }	
 	
-	// 頻譜
+	// Spectrum
 	//public static native void getFFTDataInt(float[] data, int fftData[]);
 	//public static native void getFFTDataIntDeNoise(float[] data, int fftData[]);
 	public static void getFFTDataInt(float[] data, int[] fftData, boolean denoise) { com.bg7yoz.ft8cn.Ft8DecodedMessage.getFFTDataInt(data, fftData, denoise); }

@@ -36,17 +36,17 @@ public class UtcTimer {
 	private static final String TAG = "UtcTimer";
 	private final String instanceId = UUID.randomUUID().toString().substring(0, 6);
 	
-    private final int periodMs; // 週期（毫秒為單位）
+    private final int periodMs; // period in ms
     private final OnUtcTimer onUtcTimer;
 
 
-    public static int delay = 0;		//时钟总的延时，（毫秒）
-	public static int total_delay = 0;	//總體時間延遲(包含分鐘)，（毫秒）
+    public static int delay = 0;		//total clock offset (ms)
+	public static int total_delay = 0;	//total time offset including minutes (ms)
     private volatile boolean running = false;
 
     private final Timer secTimer = new Timer();
 	
-	// 新增這行：給 syncTime 用的 thread pool
+	// thread pool for syncTime
 	private static final ExecutorService ntpThreadPool = Executors.newCachedThreadPool();
 	
     private final ExecutorService threadPool = new ThreadPoolExecutor(
@@ -62,7 +62,7 @@ public class UtcTimer {
 	private static final SimpleDateFormat sdf_HH_mm_ss = new SimpleDateFormat("HH:mm:ss");
 	private static final SimpleDateFormat sdf_yyyyMMdd_HHmmss = new SimpleDateFormat("yyyyMMdd-HHmmss");
 	private static final SimpleDateFormat sdf_fullDatetime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-	// 正確放在 static 區塊內，這樣才合法
+	// timezone setup must live in a static block
 	static {
 		TimeZone UtcTimeZone =TimeZone.getTimeZone("GMT");
 		TimeZone currentTimeZone = TimeZone.getDefault();
@@ -76,10 +76,10 @@ public class UtcTimer {
 	}
 
     /**
-     * 类方法。获得UTC时间的字符串表示结果。
+     * Format a UTC time as a string.
      *
-     * @param time 时间。
-     * @return String 以字符串方式显示UTC时间。
+     * @param time time
+     * @return String UTC time as a string
      */
     public static String getTimeStr(long time) {
         return "UTC : " + formatUtcTime(time);
@@ -88,14 +88,14 @@ public class UtcTimer {
     @SuppressLint("DefaultLocale")
     public static String formatUtcTime(long time) {
         long curtime = time / 1000;
-        long hour = ((curtime) / (60 * 60)) % 24;//小时
-        long sec = (curtime) % 60;//秒
-        long min = ((curtime) % 3600) / 60;//分
+        long hour = ((curtime) / (60 * 60)) % 24;//hours
+        long sec = (curtime) % 60;//seconds
+        long min = ((curtime) % 3600) / 60;//minutes
         return String.format("%02d:%02d:%02d", hour, min, sec);
     }
 
     /**
-     * 以HHMMSS格式显示UTC时间
+     * Format UTC time as HHMMSS
      *
      * @param time
      * @return
@@ -103,9 +103,9 @@ public class UtcTimer {
     @SuppressLint("DefaultLocale")
     public static String getTimeHHMMSS(long time) {
         long curtime = time / 1000;
-        long hour = ((curtime) / (60 * 60)) % 24;//小时
-        long sec = (curtime) % 60;//秒
-        long min = ((curtime) % 3600) / 60;//分
+        long hour = ((curtime) / (60 * 60)) % 24;//hours
+        long sec = (curtime) % 60;//seconds
+        long min = ((curtime) % 3600) / 60;//minutes
         return String.format("%02d%02d%02d", hour, min, sec);
     }
 
@@ -168,14 +168,14 @@ public class UtcTimer {
     }
 
     /**
-     * 根据UTC时间计算时序
+     * Compute the time slot from UTC time
      *
-     * @param utc UTC时间
-     * @return 时序:0,1
+     * @param utc UTC time
+     * @return slot: 0 or 1
      */
     public static int sequential(long utc) {
 		
-		int slotDurationMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND; // FT4: 7.5s 可近似取整為 7
+		int slotDurationMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND; // FT4: 7.5 s may be rounded to 7
 		long adjustedUtc = utc + 50;
 		
 		/*
@@ -201,14 +201,14 @@ public class UtcTimer {
     }
 
     /**
-     * 使用微软的时间服务器同步时间
+     * Sync time against Microsoft's time server
      */
    public static void syncTime(AfterSyncTime afterSyncTime) {
 		ntpThreadPool.execute(new Runnable() {
 			@Override
 			public void run() {
 				NTPUDPClient timeClient = new NTPUDPClient();
-				timeClient.setDefaultTimeout(5000);  // 設定timeout 5秒，避免NTP卡住
+				timeClient.setDefaultTimeout(5000);  // 5 s timeout so NTP can't hang
 				InetAddress inetAddress;
 				TimeInfo timeInfo;
 				try {
@@ -247,7 +247,7 @@ public class UtcTimer {
 
 	public static void ChgsyncTime(int trueDelay)  // Modify BV6LC
 		{
-			UtcTimer.delay = trueDelay ;//延迟的周期
+			UtcTimer.delay = trueDelay ;//clock offset
 		}
 
     public interface AfterSyncTime {
@@ -261,12 +261,12 @@ public class UtcTimer {
 	}	
 	
 	public static String getGPSTimeStr() {
-        // 取得目前時間 + 延後秒數（單位為毫秒）
-        long nowWithDelay = System.currentTimeMillis() + total_delay ; //本來乘1000L好像錯了 (由delay改成total_delay，避免分鐘差太多)
-		// 轉成 Date
+        // current time + offset (ms)
+        long nowWithDelay = System.currentTimeMillis() + total_delay ; //multiplying by 1000L was wrong; total_delay (not delay) so minute offsets are included
+		// to Date
         Date delayedDate = new Date(nowWithDelay);
 		
-		// 格式化成 HHmmss
+		// format as HHmmss
 		android.util.Log.d(TAG, "---------A:" + fmt(sdf_HHmmss_phone_timezone, delayedDate));
 		
 		

@@ -10,10 +10,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 監聽 UDP 廣播的 GPRMC/GNRMC NMEA 句子，解析 GPS 時間與經緯度。
- * 採用「單次短暫監聽」模式：開 socket → 收到第一個有效句子 → 關閉 socket。
+ * Listens for GPRMC/GNRMC NMEA sentences broadcast over UDP and parses GPS time and position.
+ * One-shot mode: open socket -> receive first valid sentence -> close socket.
  *
- * 使用方式：
+ * Usage:
  *   GprmcUdpReceiver.receiveOnce(10100, 3000, new GprmcUdpReceiver.Callback() { ... });
  *
  * @author BV6LC
@@ -22,22 +22,22 @@ public class GprmcUdpReceiver {
     private static final String TAG = "GprmcUdpReceiver";
 
     public interface Callback {
-        /** 成功解析，gpsTimeMs 為 GPS UTC 時間（毫秒），lat/lng 為十進位經緯度 */
+        /** Parsed OK: gpsTimeMs is GPS UTC time (ms), lat/lng in decimal degrees */
         void onSuccess(long gpsTimeMs, double lat, double lng);
-        /** 逾時或解析失敗 */
+        /** Timed out or parse failed */
         void onFailed(String reason);
     }
 
     private static final ExecutorService pool = Executors.newCachedThreadPool();
 
     /**
-     * 在背景執行緒監聽指定 UDP port，收到第一個有效 GPRMC/GNRMC 後回呼 callback。
-     * 若在 timeoutMs 內未收到有效句子，呼叫 onFailed。
+     * Listens on the UDP port in a background thread and calls back on the first valid GPRMC/GNRMC.
+     * Calls onFailed if nothing valid arrives within timeoutMs.
      *
-     * @param port      UDP port（通常 10100）
-     * @param timeoutMs 等待逾時（毫秒），建議 3000
-     * @param callback  結果回呼（在背景執行緒呼叫，呼叫端自行切換至 UI thread）
-     * @return 已開啟的 DatagramSocket，呼叫端可呼叫 close() 提前取消
+     * @param port      UDP port (usually 10100)
+     * @param timeoutMs timeout in ms, 3000 recommended
+     * @param callback  result callback (runs on the background thread; caller switches to the UI thread)
+     * @return the open DatagramSocket; caller may close() it to cancel early
      */
     public static DatagramSocket receiveOnce(int port, int timeoutMs, Callback callback) {
         DatagramSocket socket;
@@ -51,7 +51,7 @@ public class GprmcUdpReceiver {
         final DatagramSocket finalSocket = socket;
         pool.execute(() -> {
             try {
-                finalSocket.setBroadcast(true);  // 接收 UDP broadcast 封包必要
+                finalSocket.setBroadcast(true);  // required to receive UDP broadcasts
                 finalSocket.setSoTimeout(timeoutMs);
                 Log.d(TAG, "Listening on UDP port " + port + ", timeout=" + timeoutMs + "ms");
                 byte[] buf = new byte[512];
@@ -64,7 +64,7 @@ public class GprmcUdpReceiver {
                     Log.d(TAG, "Packet from " + packet.getAddress() + ":" + packet.getPort()
                             + "  data: " + data.replace("\r", "\\r").replace("\n", "\\n"));
 
-                    // 一個封包可能含多行
+                    // a packet may contain several lines
                     for (String line : data.split("[\\r\\n]+")) {
                         ParsedGprmc result = parse(line.trim());
                         if (result != null) {
@@ -94,7 +94,7 @@ public class GprmcUdpReceiver {
     }
 
     // ──────────────────────────────────────────────
-    // 解析邏輯
+    // Parsing
     // ──────────────────────────────────────────────
 
     private static class ParsedGprmc {
@@ -103,27 +103,27 @@ public class GprmcUdpReceiver {
     }
 
     /**
-     * 解析單行 GPRMC 或 GNRMC
-     * 格式: $GPRMC,HHMMSS.ss,A,DDMM.mmmm,N,DDDMM.mmmm,E,...,DDMMYY,...*XX
+     * Parse one GPRMC or GNRMC line
+     * Format: $GPRMC,HHMMSS.ss,A,DDMM.mmmm,N,DDDMM.mmmm,E,...,DDMMYY,...*XX
      *
-     * @return 解析結果，若句子無效或狀態非 Active 則回傳 null
+     * @return parse result, or null if invalid or status is not Active
      */
     static ParsedGprmc parse(String nmea) {
         if (nmea == null || nmea.isEmpty()) return null;
         if (!nmea.startsWith("$GPRMC") && !nmea.startsWith("$GNRMC")) return null;
 
-        // 去掉 checksum（*XX）
+        // strip checksum (*XX)
         int star = nmea.indexOf('*');
         if (star > 0) nmea = nmea.substring(0, star);
 
         String[] f = nmea.split(",", -1);
         if (f.length < 10) return null;
-        if (!"A".equals(f[2])) return null; // 非 Active（無有效定位）
+        if (!"A".equals(f[2])) return null; // not Active (no valid fix)
 
         try {
-            // 時間欄位 HHMMSS.ss
+            // time field HHMMSS.ss
             String t = f[1];
-            // 日期欄位 DDMMYY
+            // date field DDMMYY
             String d = f[9];
             if (t.length() < 6 || d.length() < 6) return null;
 
@@ -138,7 +138,7 @@ public class GprmcUdpReceiver {
             cal.set(YY, MM - 1, DD, hh, mm, ss);
             cal.set(Calendar.MILLISECOND, 0);
 
-            // 經緯度（DDMM.mmmm 格式 → 十進位）
+            // lat/lng (DDMM.mmmm -> decimal)
             double lat = nmeaToDecimal(f[3], f[4]);
             double lng = nmeaToDecimal(f[5], f[6]);
 
@@ -154,9 +154,9 @@ public class GprmcUdpReceiver {
     }
 
     /**
-     * 將 NMEA 的 DDDMM.mmmm 格式轉成十進位度數
+     * Convert NMEA DDDMM.mmmm to decimal degrees
      *
-     * @param value "2503.1234" 或 "12130.4567"
+     * @param value "2503.1234" or "12130.4567"
      * @param hemi  "N"/"S"/"E"/"W"
      */
     private static double nmeaToDecimal(String value, String hemi) {
