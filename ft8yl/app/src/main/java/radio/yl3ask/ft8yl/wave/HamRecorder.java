@@ -15,10 +15,10 @@ import radio.yl3ask.ft8yl.LogExt;
 import radio.yl3ask.ft8yl.GeneralVariables;
 
 /**
- * 录音类。通过AudioRecord对象来实现录音。
- * HamRecorder录音的数据通过监听类GetVoiceData来实现。HamRecorder实例中有一个监听器列表onGetVoiceList。
- * 当有录音数据后，HamRecorder会触发监听器列表中各监听器的OnReceiveData回调。
- * 制作此类的目的，是防止FT8各录音时序因录音启动时间的问题，造成重叠创建录音对象或录音的时长达不到一个时序的时长（15秒）
+ * Recorder class, implemented with an AudioRecord object.
+ * Recorded data is delivered through the GetVoiceData listener class. A HamRecorder instance keeps a listener list, onGetVoiceList.
+ * When recorded data arrives, HamRecorder calls OnReceiveData on every listener in the list.
+ * Purpose: avoid FT8 cycles creating overlapping recorders, or recordings shorter than one cycle (15 s), due to recorder start-up timing
  * <p>
  * @author BG7YOZ
  * @date 2022-05-31
@@ -26,13 +26,13 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 
 public class HamRecorder {
     private static final String TAG = "HamRecorder";
-    //private int bufferSize = 0;//最小缓冲区大小
+    //private int bufferSize = 0;//minimum buffer size
     private static final int sampleRateInHz = 12000;// sample rate
 
-    //private AudioRecord audioRecord = null;//AudioRecord对象
-    private volatile boolean isRunning = false;//是否处于录音的状态。
+    //private AudioRecord audioRecord = null;//AudioRecord object
+    private volatile boolean isRunning = false;//whether recording is in progress.
 
-    private final CopyOnWriteArrayList<VoiceDataMonitor> voiceDataMonitorList = new CopyOnWriteArrayList<>();//监听回调列表，在监听回调中获取数据。
+    private final CopyOnWriteArrayList<VoiceDataMonitor> voiceDataMonitorList = new CopyOnWriteArrayList<>();//listener callbacks; data is obtained in them.
     private OnVoiceMonitorChanged onVoiceMonitorChanged=null;
 
     private volatile boolean isMicRecord=true;
@@ -56,9 +56,9 @@ public class HamRecorder {
     }
 
     /**
-     * 当接收到音频数据，所要处理的事情
-     * @param bufferLen 数据的长度
-     * @param buffer 数据缓冲区
+     * Handle received audio data
+     * @param bufferLen data length
+     * @param buffer data buffer
      */
     public synchronized void doOnWaveDataReceived(int bufferLen,float[] buffer){
         if (!isRunning) return;
@@ -81,22 +81,22 @@ public class HamRecorder {
 
 
     /**
-     * 是否处于录音状态
+     * Whether recording is in progress
      *
-     * @return boolean，是否处于录音状态
+     * @return boolean, whether recording is in progress
      */
     public boolean isRunning() {
         return isRunning;
     }
 
     /**
-     * 开始录音，此方法使设备一直处于录音状态，录音数据的获取通过监听器类GetVoiceData来实现。
-     * 录音对象在读取到数据（audioRecord.read）后，把监听器列表中的所有监听器的OnReceiveData回调都调用一次。
-     * 录音的状态在isRecording中。
+     * Start recording. The device keeps recording; data is obtained through the GetVoiceData listener class.
+     * After each audioRecord.read, OnReceiveData is called once on every listener in the list.
+     * The recording state is in isRecording.
      */
     @SuppressLint("MissingPermission")
     public void startRecord() {
-        if (isMicRecord){//如果是用MIC采集声音
+        if (isMicRecord){//if capturing audio from the MIC
             micRecorder.start();
             micRecorder.setOnDataListener(new MicRecorder.OnDataListener() {
                 @Override
@@ -117,8 +117,8 @@ public class HamRecorder {
         }
     }
     /**
-     * 删除数据监听器
-     * @param monitor 数据监听器
+     * Remove a data listener
+     * @param monitor data listener
      */
     public synchronized void deleteVoiceDataMonitor(VoiceDataMonitor monitor) {
         voiceDataMonitorList.remove(monitor);
@@ -126,15 +126,15 @@ public class HamRecorder {
     }
 
     /**
-     * 获取监听器的数量
-     * @return 返回数量
+     * Get the number of listeners
+     * @return the count
      */
     public int getVoiceMonitorCount(){
         return voiceDataMonitorList.size();
     }
 
     /**
-     * 停止录音。当录音停止后，监听列表中的监听器全部删除。
+     * Stop recording. After recording stops, all listeners in the list are removed.
      */
     public void stopRecord() {
         micRecorder.stopRecord();
@@ -142,18 +142,18 @@ public class HamRecorder {
     }
 
     /**
-     * 获取录音数据的方法，通过加载数据监听器（VoiceDataMonitor）的方法实现。
-     * 录音数据在OnGetVoiceDataDone回调中，当录音达到指定的时长（毫秒）触发。
-     * 获取录音，是给录音对象加载一个监听器对象，在监听器的OnReceiveData回调中获取数据，当数据达到预期的数量时，
-     * 触发OnGetVoiceDataDone回调。该回调动作在另一个线程中，要注意UI的处理。
-     * 监听有两种模式：一次性、循环。
-     * 一次性：获取数据后，此监听器自动删除，不再触发。
-     * 循环，监听器始终存在，获取数据后，重新复位数据，进入下一次监听状态。直到录音停止，监听器才被删除。
-     * duration毫秒
+     * Get recorded data by attaching a data listener (VoiceDataMonitor).
+     * The data is delivered in the OnGetVoiceDataDone callback once the recording reaches the given duration (ms).
+     * A listener is attached to the recorder; its OnReceiveData callback collects data, and when the expected amount is reached
+     * OnGetVoiceDataDone fires. The callback runs on another thread; take care with UI work.
+     * Two listener modes: one-shot and looping.
+     * One-shot: after getting the data, the listener is removed automatically and no longer fires.
+     * Looping: the listener stays; after getting the data it resets and listens again. It is removed only when recording stops.
+     * duration in milliseconds
      *
-     * @param duration         录音数据的时长（毫秒）
-     * @param afterDoneRemove  获取录音后是否删除监听器，false：循环获取录音数据。
-     * @param getVoiceDataDone 当录音数据达到指定的时长后，触发此回调
+     * @param duration         recording duration (ms)
+     * @param afterDoneRemove  whether to remove the listener after getting the data; false: keep recording in a loop.
+     * @param getVoiceDataDone fired when the recording reaches the given duration
      */
     public synchronized VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove, OnGetVoiceDataDone getVoiceDataDone) {
 		Log.d(TAG, "---------------------getVoiceData() called, afterDoneRemove=" + afterDoneRemove);
@@ -166,7 +166,7 @@ public class HamRecorder {
         if (isRunning) {
             VoiceDataMonitor dataMonitor = new VoiceDataMonitor(duration, this,
                     afterDoneRemove, checkpointMs, onCheckpoint, onDone);
-            dataMonitor.voiceDataMonitor = dataMonitor;//用于监听器删除自己用。
+            dataMonitor.voiceDataMonitor = dataMonitor;//lets the listener remove itself.
             voiceDataMonitorList.add(dataMonitor);
             doDataMonitorChanged();
             return dataMonitor;
@@ -176,54 +176,54 @@ public class HamRecorder {
     }
 
     /**
-     * 监听器类，用于录音数据的获取。
-     * 当监听类，需要设定录音的时长（毫秒），当达到指定的时长后，会产生一个OnGetVoiceDataDone回调，在此回调中，可以获得
-     * 该时长的录音数据。可以设定此监听是一次性的（afterDoneRemove=true）,还是循环往复的（afterDoneRemove=false）。
-     * 一次性的，就是监听达到指定时长后，就不继续监听了，录音实例会把该监听删除。
-     * 循环往复，就是监听到指定时长后，复位，继续重新监听。此模式方便形成波表数据。
+     * Listener class for obtaining recorded data.
+     * Set a recording duration (ms); when it is reached, an OnGetVoiceDataDone callback fires with
+     * the data for that duration. The listener can be one-shot (afterDoneRemove=true) or looping (afterDoneRemove=false).
+     * One-shot: stop listening once the duration is reached; the recorder removes the listener.
+     * Looping: reset after the duration is reached and listen again. Handy for building waterfall data.
      */
     public static class VoiceDataMonitor {
         private final String TAG = "GetVoiceData";
-        private final float[] voiceData;//录音数据。大小由时长、采样率、采样位决定的。
-        private int dataCount;//计数器，当前数据的获取量
+        private final float[] voiceData;//recorded data; size depends on duration, sample rate and sample width.
+        private int dataCount;//counter: amount of data collected so far
 
-        //onHamRecord是当录音对象有数据时触发的回调，通过该回调填充voiceData缓冲区，当缓冲区满时，触发OnGetVoiceDataDone回调。
+        //onHamRecord fires when the recorder has data; it fills voiceData, and when the buffer is full OnGetVoiceDataDone fires.
         public OnHamRecord onHamRecord;
-        //getVoiceData是本监听器的地址，用于在录音对象的监听列表中删除本监听器。
-        // 在GetVoiceData构建后，注意！！！一定要对该变量赋值！否则无法删除本监听器。
+        //getVoiceData is this listener's reference, used to remove it from the recorder's listener list.
+        // Note!!! It must be assigned after GetVoiceData is constructed, otherwise this listener cannot be removed.
         public VoiceDataMonitor voiceDataMonitor = null;
 
         /**
-         * 监听类，用于录音数据的获取
-         * GetVoiceData类的构建方法。此类是用于添加到录音类HamRecorder中onGetVoiceList，当有录音数据返回时，产生回调。
-         * 此类的目的就是录音时，可以有多个对象从录音中获取数据，而不产生冲突。
+         * Listener class for obtaining recorded data
+         * Constructor of GetVoiceData. Added to HamRecorder's onGetVoiceList; called back when recorded data arrives.
+         * Lets multiple objects take data from the recording without conflicts.
          *
-         * @param duration           获取录音数据的时长（毫秒）。
-         * @param hamRecorder        录音类的实例。方便删除本监听器等操作。
-         * @param afterDoneRemove    当达到录音的时长后，是否移除本监听实例，true：移除，false：不移除，循环监听
-         * @param onGetVoiceDataDone 达到录音的时长后，触发此回调。为了防止占用太多录音的时间，此回调在另一个线程。
+         * @param duration           duration of data to collect (ms).
+         * @param hamRecorder        recorder instance, e.g. for removing this listener.
+         * @param afterDoneRemove    whether to remove this listener once the duration is reached; true: remove, false: keep, loop
+         * @param onGetVoiceDataDone fired when the duration is reached. Runs on another thread to avoid holding up recording.
          */
         public VoiceDataMonitor(int duration, HamRecorder hamRecorder, boolean afterDoneRemove,
                 int checkpointMs, OnGetVoiceDataDone onCheckpoint, OnGetVoiceDataDone onGetVoiceDataDone) {
-            //时长，毫秒
-            //宿主对象，方便用词对象调用删除数据获取动作列表中的本实例
+            //duration, ms
+            //host object, so this instance can remove itself from the listener list
 
-            dataCount = 0;//当前的数据获取量
-            //生成预期大小中的数据缓冲区。
-            //因为是16Bit采样，所以byte*2。
+            dataCount = 0;//amount of data collected so far
+            //allocate a buffer of the expected size.
+            //16-bit samples, so byte*2.
             //voiceData = new byte[duration * HamRecorder.sampleRateInHz * 2 / 1000];
             voiceData = new float[duration * HamRecorder.sampleRateInHz  / 1000];
             int checkpointSamples = checkpointMs * HamRecorder.sampleRateInHz / 1000;
 
-            //当有录音数据时触发的回调函数。
+            //callback fired when recorded data arrives.
             onHamRecord = new OnHamRecord() {
                 @Override
                 public void OnReceiveData(float[] data, int size) {
                     int previousCount = dataCount;
-                    int remainingSize = size+dataCount-voiceData.length;//如果大于0,就是剩余的数据量，
+                    int remainingSize = size+dataCount-voiceData.length;//if > 0, this is the leftover amount,
 
                     for (int i = 0; (i < size) && (dataCount < voiceData.length); i++) {
-                            voiceData[dataCount] = data[i];//把录音缓冲区的数据搬运到本监听器中来
+                            voiceData[dataCount] = data[i];//copy data from the recorder buffer into this listener
                             dataCount++;
                     }
 
@@ -234,17 +234,17 @@ public class HamRecorder {
                         onCheckpoint.onGetDone(snapshot);
                     }
 
-                    if (dataCount >= (voiceData.length)) {//当数据量达到所需要的。发起回调。
+                    if (dataCount >= (voiceData.length)) {//enough data collected, fire the callback.
 					
-					    // 準備存檔
-						//LogExt.d(TAG, "準備存檔...###");
+					    // prepare to save
+						//LogExt.d(TAG, "Preparing to save...###");
 						
                         onGetVoiceDataDone.onGetDone(voiceData);
-                        if (afterDoneRemove) {//如果是一次性的获取数据，则在录音对象中的监听列表中删除此监听回调。
+                        if (afterDoneRemove) {//one-shot: remove this listener from the recorder's list.
                             hamRecorder.deleteVoiceDataMonitor(voiceDataMonitor);
                         } else {
-                            dataCount = 0;//如果是循环录音，则复位计数器。
-                            if (remainingSize>0) {//把剩余的数据补发到后续事件上
+                            dataCount = 0;//looping: reset the counter.
+                            if (remainingSize>0) {//carry leftover data over to the next round
                                 float[] remainingData = new float[remainingSize];
                                 System.arraycopy(data, size - remainingSize, remainingData, 0, remainingSize);
                                 OnReceiveData(remainingData,remainingSize);
@@ -259,9 +259,9 @@ public class HamRecorder {
     }
 
     /**
-     * 把原始的声音数据转换成16位的数组数据。
-     * @param buffer 原始的声音数据(8位)
-     * @return 返回16位的int格式数组
+     * Convert raw audio data to a 16-bit array.
+     * @param buffer raw audio data (8-bit)
+     * @return 16-bit int array
      */
     public static int[] byteDataTo16BitData(byte[] buffer){
         int[] data=new int[buffer.length /2];
@@ -273,9 +273,9 @@ public class HamRecorder {
     }
 
     /**
-     * 把原始的声音数据转换成浮点数组数据
-     * @param bytes 原始的声音数据（float）
-     * @return 转换成float数组
+     * Convert raw audio data to a float array
+     * @param bytes raw audio data (float)
+     * @return float array
      */
     public static float[] getFloatFromBytes(byte[] bytes) {
         float[] floats = new float[bytes.length / 4];

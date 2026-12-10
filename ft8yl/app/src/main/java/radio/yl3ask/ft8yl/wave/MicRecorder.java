@@ -23,21 +23,21 @@ import radio.yl3ask.ft8yl.ui.ToastMessage;
 public class MicRecorder {
     private static final int READ_INTERVAL_MS = 20;
     private static final String TAG = "MicRecorder";
-    private int bufferSize = 0;//最小缓冲区大小
-    //private static final int sampleRateInHz = 12000;//采样率
-	private static int sampleRateInHz = 12000;//采样率
+    private int bufferSize = 0;//minimum buffer size
+    //private static final int sampleRateInHz = 12000;//sample rate
+	private static int sampleRateInHz = 12000;//sample rate
 	
 	
-    private static final int channelConfig = AudioFormat.CHANNEL_IN_MONO; //单声道
-    //private static final int audioFormat = AudioFormat.ENCODING_PCM_16BIT; //量化位数
-    //private static final int audioFormat = AudioFormat.ENCODING_PCM_FLOAT; //量化位数
-	private static int audioFormat = AudioFormat.ENCODING_PCM_FLOAT; //量化位数
+    private static final int channelConfig = AudioFormat.CHANNEL_IN_MONO; //mono
+    //private static final int audioFormat = AudioFormat.ENCODING_PCM_16BIT; //sample format
+    //private static final int audioFormat = AudioFormat.ENCODING_PCM_FLOAT; //sample format
+	private static int audioFormat = AudioFormat.ENCODING_PCM_FLOAT; //sample format
 	
 	
-	//private static final int audioFormat = AudioFormat.ENCODING_PCM_16BIT; //量化位数
+	//private static final int audioFormat = AudioFormat.ENCODING_PCM_16BIT; //sample format
 
-    private AudioRecord audioRecord = null;//AudioRecord对象
-    private volatile boolean isRunning = false;//是否处于录音的状态。
+    private AudioRecord audioRecord = null;//AudioRecord object
+    private volatile boolean isRunning = false;//whether recording is in progress.
     private OnDataListener onDataListener;
 	
 	
@@ -55,24 +55,24 @@ public class MicRecorder {
 		//audioFormat=AudioFormat.ENCODING_PCM_FLOAT;
 		
 		
-        //计算最小缓冲区
+        //compute the minimum buffer size
         bufferSize = AudioRecord.getMinBufferSize(sampleRateInHz, channelConfig, audioFormat);
 		
 		//audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRateInHz
-		//, channelConfig, audioFormat, bufferSize);//创建AudioRecorder对象
+		//, channelConfig, audioFormat, bufferSize);//create the AudioRecord object
 		
 		
         //audioRecord = new AudioRecord(MediaRecorder.AudioSource.DEFAULT, sampleRateInHz
-        //        , AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize);//创建AudioRecorder对象
+        //        , AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize);//create the AudioRecord object
 		
 		
 			
 		// Nokia T20 48000, SRC=0 MediaRecorder.AudioSource.DEFAULT ,Ch=16 AudioFormat.CHANNEL_IN_MONO,fmt=2 AudioFormat.ENCODING_PCM_16BIT		
-		// 正常版錄音
+		// normal recording
 		audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRateInHz
-		, channelConfig, audioFormat, bufferSize);//创建AudioRecorder对象
+		, channelConfig, audioFormat, bufferSize);//create the AudioRecord object
 
-		// 嘗試將音訊輸入路由到 USB 設備（如果連接的話）
+		// try to route audio input to a USB device (if connected)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
 			try {
 				AudioManager audioManager =
@@ -105,7 +105,7 @@ public class MicRecorder {
         // Keep the platform recording buffer and deliver smaller chunks to listeners.
         float[] buffer = new float[sampleRateInHz * READ_INTERVAL_MS / 1000];
         try {
-            audioRecord.startRecording();//开始录音
+            audioRecord.startRecording();//start recording
         }catch (Exception e){
             ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
                     R.string.recorder_cannot_record),e.getMessage()));
@@ -118,14 +118,14 @@ public class MicRecorder {
             @Override
             public void run() {
                 while (isRunning) {
-                    //判断是否处于录音状态，state!=3，说明没有处于录音的状态
+                    //check whether recording; state!=3 means not recording
                     if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                         isRunning = false;
                         Log.d(TAG, String.format("Recording failed, state: %d", audioRecord.getRecordingState()));
                         break;
                     }
 
-                    //读录音的数据
+                    //read recorded data
                     int bufferReadResult = audioRecord.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
 
                     if (onDataListener!=null){
@@ -134,7 +134,7 @@ public class MicRecorder {
                 }
                 try {
                     if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
-                        audioRecord.stop();//停止录音
+                        audioRecord.stop();//stop recording
                     }
                 }catch (Exception e){
                     ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
@@ -146,7 +146,7 @@ public class MicRecorder {
     }
 
     /**
-     * 停止录音。当录音停止后，监听列表中的监听器全部删除。
+     * Stop recording. After recording stops, all listeners in the list are removed.
      */
     public void stopRecord() {
         isRunning = false;

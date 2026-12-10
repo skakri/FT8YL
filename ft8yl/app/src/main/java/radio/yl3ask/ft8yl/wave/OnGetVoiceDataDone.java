@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.wave;
 
 /**
- * 获取音频的回调
+ * Callback for obtained audio
  * @author BGY70Z
  * @date 2023-03-20
  */

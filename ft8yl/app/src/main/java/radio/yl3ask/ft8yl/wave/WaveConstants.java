@@ -1,8 +1,8 @@
 package radio.yl3ask.ft8yl.wave;
 
 /**
- * Wave文件操作所用的常量。
- * 已经弃用。FT8CN目前不采用文件方式处理音频。
+ * Constants for Wave file operations.
+ * Deprecated. FT8CN no longer processes audio via files.
  * @author BGY70Z
  * @date 2023-03-20
  */
