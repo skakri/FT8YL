@@ -23,4 +23,4 @@ export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384 -C link-
 cargo build --locked --manifest-path "$repo_dir/digibrig-android/Cargo.toml" --target aarch64-linux-android --release
 output_dir=$repo_dir/ft8yl/app/build/generated/digibrig-jni/arm64-v8a
 mkdir -p "$output_dir"
-cp "$repo_dir/digibrig-android/target/aarch64-linux-android/release/libdigibrig_android.so" "$output_dir/"
+cp "${CARGO_TARGET_DIR:-$repo_dir/digibrig-android/target}/aarch64-linux-android/release/libdigibrig_android.so" "$output_dir/"
