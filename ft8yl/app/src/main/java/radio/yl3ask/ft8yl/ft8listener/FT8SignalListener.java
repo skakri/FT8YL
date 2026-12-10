@@ -3,8 +3,6 @@ package radio.yl3ask.ft8yl.ft8listener;
 import android.util.Log;
 import radio.yl3ask.ft8yl.LogExt;
 
-import androidx.lifecycle.MutableLiveData;
-
 import radio.yl3ask.ft8yl.FT8Common;
 import radio.yl3ask.ft8yl.Ft8Message;
 
@@ -15,31 +13,19 @@ import radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone;
 
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 
-
 import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.FloatBuffer; 
-
-import radio.yl3ask.ft8yl.ft8signal.FT8Package;
-
 
 import android.os.Trace;
 import android.os.Handler;
 import android.os.Looper;
 
 import java.util.UUID;
-
-// Test
-import android.media.AudioTrack;
-import android.media.AudioManager;
-import android.media.AudioFormat;
-// Test
 
 /**
  * Captures audio for UTC-aligned decode slots and publishes decoded messages.
@@ -71,14 +57,9 @@ public class FT8SignalListener {
 
     private OnWaveDataListener onWaveDataListener;
 
-
     private DatabaseOpr db;
 
     private final A91List a91List = new A91List();//a91列表
-
-	
-	
-
 
     //static {
         //System.loadLibrary("ft8cn");
@@ -122,10 +103,6 @@ public class FT8SignalListener {
 
     public boolean isListening() {
         return listening;
-    }
-
-    public int time_Offset() {
-        return UtcTimer.delay;
     }
 
     private void captureSlot(long utc, long ticket, long slot, boolean scheduledFt4) {
@@ -192,15 +169,6 @@ public class FT8SignalListener {
     public void decodeFt8(long utc, float[] voiceData) {
         if (GeneralVariables.phoneMode) return;
 
-        //此处是测试用代码-------------------------
-//        String fileName = getCacheFileName("test_01.wav");
-//        Log.e(TAG, "onClick: fileName:" + fileName);
-//        WaveFileReader reader = new WaveFileReader(fileName);
-//        int data[][] = reader.getData();
-        //----------------------------------------------------------
-		
-	    
-		
 		LogExt.d(TAG , instanceId+" decodeFt8" + UtcTimer.getTimeStr(UtcTimer.getSystemTime()) );
         final boolean ft4 = GeneralVariables.isFT4;
         final long band = GeneralVariables.band;
@@ -214,27 +182,6 @@ public class FT8SignalListener {
                     onFt8Listen.beforeListen(utc);
                 }
 
-//                float[] tempData = ints2floats(data);
-
-
-                ///读入音频数据，并做预处理
-                //其实这种方式要注意一个问题，在一个周期之内，必须解码完毕，否则新的解码又要开始了
-				/*
-                long ft8Decoder = InitDecoder(utc, FT8Common.SAMPLE_RATE
-                        , voiceData.length, true);
-//                        , tempData.length, true);
-                DecoderMonitorPressFloat(voiceData, ft8Decoder);//读入音频数据
-//                DecoderMonitorPressFloat(tempData, ft8Decoder);//读入音频数据
-
-				
-                ArrayList<Ft8Message> allMsg = new ArrayList<>();
-//                ArrayList<Ft8Message> msgs = runDecode(utc, voiceData,false);
-                ArrayList<Ft8Message> msgs = runDecode(ft8Decoder, utc, false);
-				*/
-				
-				
-				//playVoiceData(voiceData);  // 非同步播放可放到 thread 裡
-				
 				ArrayList<Ft8Message> allMsg = new ArrayList<>();
 				ArrayList<Ft8Message> msgs;
                 Trace.beginSection(ft4 ? "FT8YL FT4 decode" : "FT8YL FT8 decode");
@@ -243,9 +190,7 @@ public class FT8SignalListener {
                 } finally {
                     Trace.endSection();
                 }
-				//runDecode(voiceData, utc, false);
-				
-				
+
                 if (!dspWorker.isCurrent(ticket) || timerGeneration.get() != captureTimerGeneration
                         || GeneralVariables.isFT4 != ft4 || GeneralVariables.band != band) return;
                 addMsgToList(allMsg, msgs);
@@ -257,8 +202,6 @@ public class FT8SignalListener {
                             + ", samples=" + voiceData.length + ", RMS=" + rms);
                 }
                 long timeSec = System.currentTimeMillis() - time;
-                //decodeTimeSec.postValue(timeSec);//解碼耗時
-				//decodeDurationMs.postValue(timeSec);
 				if (timingListener != null) {
 					timingListener.onDecodeFinished(timeSec);
 				}
@@ -267,129 +210,25 @@ public class FT8SignalListener {
                     onFt8Listen.afterDecode(utc, averageOffset(allMsg), UtcTimer.sequential(utc), msgs, false);
                 }
 
-
-				//不需要深度解碼了
-				/*
-                if (GeneralVariables.deepDecodeMode && false) {//进入深度解码模式
-                    //float[] newSignal=tempData;
-                    msgs = runDecode(voiceData, utc, true);
-                    addMsgToList(allMsg, msgs);
-                    timeSec = System.currentTimeMillis() - time;
-                    decodeTimeSec.postValue(timeSec);//解码耗时
-                    if (onFt8Listen != null) {
-                        onFt8Listen.afterDecode(utc, averageOffset(allMsg), UtcTimer.sequential(utc), msgs, true);
-                    }
-
-                    do {
-                        if (timeSec > FT8Common.DEEP_DECODE_TIMEOUT) break;//此处做超时检测，超过一定时间(7秒)，就不做减码操作了
-                        //减去解码的信号
-
-                        //再做一次解码
-                        msgs = runDecode(voiceData, utc, true);
-                        addMsgToList(allMsg, msgs);
-                        timeSec = System.currentTimeMillis() - time;
-                        decodeTimeSec.postValue(timeSec);//解码耗时
-                        if (onFt8Listen != null) {
-                            onFt8Listen.afterDecode(utc, averageOffset(allMsg), UtcTimer.sequential(utc), msgs, true);
-                        }
-
-                    } while (msgs.size() > 0 );
-
-                }
-				*/
-                //移到finalize() 方法中调用了
-                // remark by bv6lc DeleteDecoder(ft8Decoder);
-
-                Log.d(TAG, String.format("解码耗时:%d毫秒", System.currentTimeMillis() - time));
+                Log.d(TAG, String.format("Decode took %d ms", System.currentTimeMillis() - time));
 
         }, true);
     }
 
-
-	// 原來的解碼程式
-	/*
-    private ArrayList<Ft8Message> runDecode_OLD(long ft8Decoder, long utc, boolean isDeep) {
-        ArrayList<Ft8Message> ft8Messages = new ArrayList<>();
-        Ft8Message ft8Message = new Ft8Message(FT8Common.FT8_MODE);
-
-		LogExt.d(TAG , "runDecode");
-		
-        ft8Message.utcTime = utc;
-        ft8Message.band = GeneralVariables.band;
-        a91List.clear();
-        setDecodeMode(ft8Decoder, isDeep);//设置迭代次数,isDeep==true，迭代次数增加
-
-        int num_candidates = DecoderFt8FindSync(ft8Decoder);//最多120个
-        //long startTime = System.currentTimeMillis();
-        for (int idx = 0; idx < num_candidates; ++idx) {
-			
-            //todo 应当做一下超时计算
-            try {//做一下解码失败保护
-                if (DecoderFt8Analysis(idx, ft8Decoder, ft8Message)) {
-					LogExt.d(TAG , "idx="+idx+"/"+num_candidates);
-                    if (ft8Message.isValid) {
-						
-                        Ft8Message msg = new Ft8Message(ft8Message);//此处使用msg，是因为有的哈希呼号会把<...>替换掉
-                        byte[] a91 = DecoderGetA91(ft8Decoder);
-                        a91List.add(a91, ft8Message.freq_hz, ft8Message.time_sec);
-
-                        if (checkMessageSame(ft8Messages, msg)) {
-                            continue;
-                        }
-
-                        msg.isWeakSignal = isDeep;//是不是弱信号
-						
-						msg.printAllFields();
-						
-                        ft8Messages.add(msg);
-
-                    }
-					else
-					{
-						LogExt.d(TAG , "Not Valid!!");
-					}
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "run: " + e.getMessage());
-            }
-
-        }
-
-
-        return ft8Messages;
-    }
-	*/
-	
-	// 新的解碼程式
-    //private ArrayList<Ft8Message> runDecode(long ft8Decoder, long utc, boolean isDeep) {
 	private ArrayList<Ft8Message> runDecode(float[] voiceData, long utc, boolean isDeep, boolean ft4, long band, int decodeMode) {	
         ArrayList<Ft8Message> ft8Messages = new ArrayList<>();
         Ft8Message ft8Message = new Ft8Message(FT8Common.FT8_MODE);
 
 		LogExt.d(TAG , "runDecode New---------------------");
-		
-		
-		//long time = System.currentTimeMillis();
-		
-		String[] output = new String[50]; // 假設最多解出 50 筆
-		
-		//LogExt.d(TAG , "decodeFromVoice="+decodeFromVoice(voiceData,output,50));
-		//Ft8DecodedMessage[] messages = decodeFromVoice(voiceData,output,50);// 104
-		//Ft8DecodedMessage[] messages = decodeFromVoice(voiceData,output,150);// 113
-		
+
 		int bufBytes = voiceData.length * 4;
         if (ft8Buffer == null || ft8Buffer.capacity() != bufBytes)
             ft8Buffer = ByteBuffer.allocateDirect(bufBytes).order(ByteOrder.nativeOrder());
         ByteBuffer buf = ft8Buffer;
         buf.clear();
         buf.asFloatBuffer().put(voiceData);
-		
-		
-		//Ft8DecodedMessage[] messages = Ft8DecodedMessage.decodeFromVoice(voiceData,output,150);// 113
-		//Ft8DecodedMessage[] messages = Ft8DecodedMessage.decodeFromVoice(buf,256,GeneralVariables.deepDecodeMode);// 113->150, decodeFromVoice
-		
-		
-		LogExt.i(TAG, "Ft8DecodedMessage[] messages = decodeFromVoice(voiceData,output,50);"+GeneralVariables.deepDecodeMode);
+
+		LogExt.i(TAG, "decodeFromVoice, decode mode " + decodeMode);
 		
 		Ft8DecodedMessage[] messages;
         Trace.beginSection("FT8YL native decode");
@@ -398,130 +237,44 @@ public class FT8SignalListener {
         } finally {
             Trace.endSection();
         }
-		
-		
-		
-		/*
-		LogExt.d(TAG, String.format("AAAAA Hash 10 ,%d %d", FT8Package.getHash10("AAAAA"),Ft8DecodedMessage.computeHashes("AAAAA")[2]  ));
-		LogExt.d(TAG, String.format("AAAAA Hash 12 ,%d %d", FT8Package.getHash12("AAAAA"),Ft8DecodedMessage.computeHashes("AAAAA")[1]  ));
-		LogExt.d(TAG, String.format("AAAAA Hash 22 ,%d %d", FT8Package.getHash22("AAAAA"),Ft8DecodedMessage.computeHashes("AAAAA")[0]  ));
-		LogExt.d(TAG, String.format("BBBBB Hash 10 ,%d %d", FT8Package.getHash10("BBBBB"),Ft8DecodedMessage.computeHashes("BBBBB")[2]  ));
-		LogExt.d(TAG, String.format("BBBBB Hash 12 ,%d %d", FT8Package.getHash12("BBBBB"),Ft8DecodedMessage.computeHashes("BBBBB")[1]  ));
-		LogExt.d(TAG, String.format("BBBBB Hash 22 ,%d %d", FT8Package.getHash22("BBBBB"),Ft8DecodedMessage.computeHashes("BBBBB")[0]  ));
-		LogExt.d(TAG, String.format("CCCCC Hash 10 ,%d %d", FT8Package.getHash10("CCCCC"),Ft8DecodedMessage.computeHashes("CCCCC")[2]  ));
-		LogExt.d(TAG, String.format("CCCCC Hash 12 ,%d %d", FT8Package.getHash12("CCCCC"),Ft8DecodedMessage.computeHashes("CCCCC")[1]  ));
-		LogExt.d(TAG, String.format("CCCCC Hash 22 ,%d %d", FT8Package.getHash22("CCCCC"),Ft8DecodedMessage.computeHashes("CCCCC")[0]  ));
-		LogExt.d(TAG, String.format("ABCDE Hash 10 ,%d %d", FT8Package.getHash10("ABCDE"),Ft8DecodedMessage.computeHashes("ABCDE")[2]  ));
-		LogExt.d(TAG, String.format("ABCDE Hash 12 ,%d %d", FT8Package.getHash12("ABCDE"),Ft8DecodedMessage.computeHashes("ABCDE")[1]  ));
-		LogExt.d(TAG, String.format("ABCDE Hash 22 ,%d %d", FT8Package.getHash22("ABCDE") ,Ft8DecodedMessage.computeHashes("ABCDE")[0] ));
-		*/
-
-		
 
         ft8Message.utcTime = utc;
         ft8Message.band = band;
 		ft8Message.isValid=true;
 		ft8Message.callsignFrom="";
 		ft8Message.callsignTo="";
-		
-		
-		
+
         a91List.clear();
-		
-		
+
 		for (Ft8DecodedMessage msg : messages) {
 			
-			Ft8Message newmsg = new Ft8Message(ft8Message);//此处使用msg，是因为有的哈希呼号会把<...>替换掉
+			Ft8Message newmsg = new Ft8Message(ft8Message);// copy: hashed callsigns may replace <...>
 			LogExt.i(TAG,  " ➡️ " +msg.callsignTo + " "+ msg.callsignFrom + " "+msg.maidenGrid+" SNR:" + msg.snr + " I3:"+ msg.i3 + " N3:"+msg.n3 +" Time:"+msg.time_sec+ " "+GeneralVariables.myCallsign);
-			//Ft8Message newmsg = new Ft8Message(2,0,msg.callTo,msg.callFrom,msg.grid);
 			
 			newmsg.callsignFrom=msg.callsignFrom;
 			
-			if( msg.callsignFrom != null && msg.callsignFrom.equalsIgnoreCase(GeneralVariables.myCallsign) ) // 我自己的呼叫不列入
+			if( msg.callsignFrom != null && msg.callsignFrom.equalsIgnoreCase(GeneralVariables.myCallsign) ) // skip my own transmissions
 				continue;
 			
 			newmsg.callsignTo=msg.callsignTo;
 			newmsg.maidenGrid=msg.maidenGrid;
 			newmsg.extraInfo=msg.maidenGrid;
 			newmsg.signalFormat=ft4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE ;
-			
-			
+
 			newmsg.snr=msg.snr;
 			newmsg.i3=msg.i3;
 			newmsg.n3=msg.n3;
-			//newmsg.utcTime=utc;
-			//newmsg.isValid=true;
 			
 			newmsg.time_sec=msg.time_sec;
 			newmsg.freq_hz=msg.freq_hz;
 			
 			newmsg.isValid=true;
-			
-			//newmsg.printAllFields();
-			
+
 			ft8Messages.add(newmsg);
 		}
-		
-		
-		//Ft8Message msg = new Ft8Message(2,0,"CQ","BV6LC","PL05");
-		//public Ft8Message(String callTo, String callFrom, String extraInfo) {
-		
-		//ft8Messages.add(msg);
-		if(1+1==2)
-			return ft8Messages;
-		
-		
-        
-		// 先暫時不設定 setDecodeMode(ft8Decoder, isDeep);//设置迭代次数,isDeep==true，迭代次数增加
 
-		/*
-        int num_candidates = DecoderFt8FindSync(voiceData);//最多120个
-        long startTime = System.currentTimeMillis();
-        for (int idx = 0; idx < num_candidates; ++idx) {
-			
-            //todo 应当做一下超时计算
-            try {//做一下解码失败保护
-				
-                if (DecoderFt8Analysis(idx, voiceData, ft8Message)) {
-					LogExt.d(TAG , "idx="+idx+"/"+num_candidates);
-                    if (ft8Message.isValid) {
-						
-                        //Ft8Message msg = new Ft8Message(ft8Message);//此处使用msg，是因为有的哈希呼号会把<...>替换掉
-                        //byte[] a91 = DecoderGetA91(ft8Decoder);
-                        a91List.add(a91, ft8Message.freq_hz, ft8Message.time_sec);
-
-                        if (checkMessageSame(ft8Messages, msg)) {
-                            continue;
-                        }
-
-                        msg.isWeakSignal = isDeep;//是不是弱信号
-						
-						msg.printAllFields();
-						
-                        ft8Messages.add(msg);
-
-                    }
-					else
-					{
-						LogExt.d(TAG , "Not Valid!!");
-					}
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "run: " + e.getMessage());
-            }
-
-        }
-		
-
-        return ft8Messages;
-		*/
 		return ft8Messages;
     }
-	
-	
-	
-	
-	
 
     /**
      * 计算平均时间偏移值
@@ -556,17 +309,11 @@ public class FT8SignalListener {
 			//LogExt.d(TAG , "To:String:"+msg.toString() );
 			//LogExt.d(TAG , "getMessageText():"+msg.getMessageText() );
 			//LogExt.d(TAG , "Modi:"+msg.getModifier() );
-			
-			
-			
-			
+
             if (checkMessageSame(allMsg, newMsg.get(i))) {
                 newMsg.remove(i--);
             } else {
-				
-				
-				
-				
+
                 allMsg.add(newMsg.get(i));
             }
         }
@@ -591,33 +338,8 @@ public class FT8SignalListener {
         return false;
     }
 
-    public OnWaveDataListener getOnWaveDataListener() {
-        return onWaveDataListener;
-    }
-
     public void setOnWaveDataListener(OnWaveDataListener onWaveDataListener) {
         this.onWaveDataListener = onWaveDataListener;
-    }
-
-
-    public String getCacheFileName(String fileName) {
-        return GeneralVariables.getMainContext().getCacheDir() + "/" + fileName;
-    }
-
-    public float[] ints2floats(int data[][]) {
-        float temp[] = new float[data[0].length];
-        for (int i = 0; i < data[0].length; i++) {
-            temp[i] = data[0][i] / 32768.0f;
-        }
-        return temp;
-    }
-
-    public int[] floats2ints(float data[]) {
-        int temp[] = new int[data.length];
-        for (int i = 0; i < data.length; i++) {
-            temp[i] = (int) (data[i] * 32767.0f);
-        }
-        return temp;
     }
 
     public synchronized void restartTimer() {
@@ -670,36 +392,7 @@ public class FT8SignalListener {
         };
         mainHandler.postDelayed(nextCapture, Math.max(0, captureUtc - UtcTimer.getSystemTime()));
     }
-	
-	
-	
-	
-	// Test
-	private void playVoiceData(float[] data) {
-		int sampleRate = 12000;
-		int bufferSize = data.length * 2; // 16-bit PCM → 2 bytes/sample
 
-		AudioTrack audioTrack = new AudioTrack(
-			AudioManager.STREAM_MUSIC,
-			sampleRate,
-			AudioFormat.CHANNEL_OUT_MONO,
-			AudioFormat.ENCODING_PCM_16BIT,
-			bufferSize,
-			AudioTrack.MODE_STREAM
-		);
-
-		short[] pcmData = new short[data.length];
-		for (int i = 0; i < data.length; i++) {
-			// 將 float -1.0 ~ 1.0 轉為 short
-			pcmData[i] = (short) (Math.max(-1f, Math.min(1f, data[i])) * Short.MAX_VALUE);
-		}
-
-		audioTrack.play();
-		audioTrack.write(pcmData, 0, pcmData.length);
-	}
-	// Test
-	
-	
 	public interface OnDecodeTimingListener {
 		void onDecodeFinished(long costMs);
 	}
@@ -707,5 +400,4 @@ public class FT8SignalListener {
 		this.timingListener = l;
 	}
 
-	
 }

@@ -637,60 +637,6 @@ t71	遥感数据，最多18位十六进制数字
     }
 	
 	
-	public void printAllFields() 
-	{
-		
-		LogExt.d(TAG,"========== Ft8Message Info ==========");
-		LogExt.d(TAG,"UTC Time: " + utcTime + " (" + UtcTimer.getDatetimeStr(utcTime) + ")");
-		LogExt.d(TAG,"Valid: " + isValid);
-		LogExt.d(TAG,"SNR: " + snr);
-		LogExt.d(TAG,"Time Offset (sec): " + time_sec);
-		LogExt.d(TAG,"Frequency (Hz): " + freq_hz);
-		LogExt.d(TAG,"Score: " + score);
-		LogExt.d(TAG,"Message Hash: %#06X\n"+ messageHash);
-		LogExt.d(TAG,"Callsign From: " + callsignFrom);
-		LogExt.d(TAG,"Callsign To: " + callsignTo);
-		LogExt.d(TAG,"Modifier: " + modifier);
-		LogExt.d(TAG,"Extra Info: " + extraInfo);
-		LogExt.d(TAG,"Maiden Grid: " + maidenGrid);
-		LogExt.d(TAG,"RTTY State: " + rtty_state);
-		LogExt.d(TAG,"R Flag: " + r_flag);
-		LogExt.d(TAG,"RTTY TU: " + rtty_tu);
-		LogExt.d(TAG,"EU Serial: " + eu_serial);
-		LogExt.d(TAG,"ARRL RAC: " + arrl_rac);
-		LogExt.d(TAG,"ARRL Class: " + arrl_class);
-		LogExt.d(TAG,"DX Call To2: " + dx_call_to2);
-		LogExt.d(TAG,"Report: " + report);
-		LogExt.d(TAG,"CallFrom Hash10: " + callFromHash10);
-		LogExt.d(TAG,"CallFrom Hash12: " + callFromHash12);
-		LogExt.d(TAG,"CallFrom Hash22: " + callFromHash22);
-		LogExt.d(TAG,"CallTo Hash10: " + callToHash10);
-		LogExt.d(TAG,"CallTo Hash12: " + callToHash12);
-		LogExt.d(TAG,"CallTo Hash22: " + callToHash22);
-		LogExt.d(TAG,"Band: " + band);
-		LogExt.d(TAG,"From Where: " + fromWhere);
-		LogExt.d(TAG,"To Where: " + toWhere);
-		LogExt.d(TAG,"Is QSL Callsign: " + isQSL_Callsign);
-		LogExt.d(TAG,"Is Follow Callsign: " + isFollow_Callsign);
-		LogExt.d(TAG,"Is POTA/SOTA: " + isPotaSota);
-		LogExt.d(TAG,"From DXCC: " + fromDxcc);
-		LogExt.d(TAG,"From ITU: " + fromItu);
-		LogExt.d(TAG,"From CQ: " + fromCq);
-		LogExt.d(TAG,"To DXCC: " + toDxcc);
-		LogExt.d(TAG,"To ITU: " + toItu);
-		LogExt.d(TAG,"To CQ: " + toCq);
-		LogExt.d(TAG,"Has Checked From Location: " + hasCheckedFromLocation);
-		LogExt.d(TAG,"From LatLng: " + (fromLatLng != null ? fromLatLng.toString() : "null"));
-		LogExt.d(TAG,"To LatLng: " + (toLatLng != null ? toLatLng.toString() : "null"));
-		LogExt.d(TAG,"Is Weak Signal: " + isWeakSignal);
-		LogExt.d(TAG,"i3: " + i3 + ", n3: " + n3);
-		LogExt.d(TAG,"Signal Format: " + signalFormat);
-		LogExt.d(TAG,"Message Text: " + getMessageText());
-		LogExt.d(TAG,"Command Type: " + getCommandInfo());
-		LogExt.d(TAG,"======================================");
-	}
-	
-	
 	// BV6LC
 	public int getI3() {
         return i3;
