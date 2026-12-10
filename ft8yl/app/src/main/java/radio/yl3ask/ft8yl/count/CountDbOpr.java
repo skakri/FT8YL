@@ -77,10 +77,10 @@ public class CountDbOpr {
 
             ArrayList<String> bands=new ArrayList<>();
             querySQL="select DISTINCT band from QSLTable q WHERE gridsquare<>\"\"";
-            cursor = db.rawQuery(querySQL,null);
-
-            while (cursor.moveToNext()){
-                bands.add(cursor.getString(cursor.getColumnIndex("band")));
+            try (Cursor c = db.rawQuery(querySQL, null)) {
+                while (c.moveToNext()) {
+                    bands.add(c.getString(c.getColumnIndex("band")));
+                }
             }
 
             for (String band:bands) {
@@ -142,32 +142,27 @@ public class CountDbOpr {
         private String getQSLInfo(String grid){
             String querySQL="SELECT call,band,freq,qso_date,time_on,gridsquare  FROM QSLTable q " +
                     "where SUBSTR(gridsquare,1,4) =? LIMIT 1";
-            Cursor cursor = db.rawQuery(querySQL,new String[]{grid});
             StringBuilder result=new StringBuilder();
             int breakLine=0;
-            while (cursor.moveToNext()){
-                 String call=cursor.getString(cursor.getColumnIndex("call"));
-                 String band=cursor.getString(cursor.getColumnIndex("band"));
-                 String freq=cursor.getString(cursor.getColumnIndex("freq"));
-                 //String qso_date=cursor.getString(cursor.getColumnIndex("qso_date"));
-                 //String time_on=cursor.getString(cursor.getColumnIndex("time_on"));
-                 String gridsquare=cursor.getString(cursor.getColumnIndex("gridsquare"));
+            try (Cursor cursor = db.rawQuery(querySQL, new String[]{grid})) {
+                while (cursor.moveToNext()) {
+                    String call = cursor.getString(cursor.getColumnIndex("call"));
+                    String band = cursor.getString(cursor.getColumnIndex("band"));
+                    String freq = cursor.getString(cursor.getColumnIndex("freq"));
+                    String gridsquare = cursor.getString(cursor.getColumnIndex("gridsquare"));
 
-                 //获取呼号的位置
-                CallsignInfo callsignInfo= GeneralVariables.callsignDatabase.getCallInfo(call);
-				
-				// 檢查 callsignInfo 是否為 null
-				if(callsignInfo==null)
-					//Log.d(TAG, "!!!!!!!!!!!!!==="+call);
-					ToastMessage.show(String.format("Call sign %s country is missing",call));
-				String callInfoStr = (callsignInfo != null && callsignInfo.toString() != null) ? 
-                     callsignInfo.toString() : "ERR"; //BV6LC
-					 
+                    // Look up the callsign's location
+                    CallsignInfo callsignInfo = GeneralVariables.callsignDatabase.getCallInfo(call);
+                    if (callsignInfo == null)
+                        ToastMessage.show(String.format("Call sign %s country is missing", call));
+                    String callInfoStr = (callsignInfo != null && callsignInfo.toString() != null)
+                            ? callsignInfo.toString() : "ERR"; //BV6LC
 
-				if (breakLine>0) result.append("\n");
-				 result.append(String.format("%s %s(%s) %s\n %s", call, freq, band
-						 ,gridsquare,callInfoStr ));
-				 breakLine++;
+                    if (breakLine > 0) result.append("\n");
+                    result.append(String.format("%s %s(%s) %s\n %s", call, freq, band
+                            , gridsquare, callInfoStr));
+                    breakLine++;
+                }
             }
             return  result.toString();
         }
@@ -333,12 +328,13 @@ public class CountDbOpr {
                     "on  il.grid =UPPER(SUBSTR(q.gridsquare,1,4))\n" +
                     "GROUP BY il.itu ORDER BY COUNT(*) DESC";
 
-            cursor = db.rawQuery(querySQL,null);
-            while (cursor.moveToNext()){
-                successCount++;
-                countValues.add(new CountValue(cursor.getInt(cursor.getColumnIndex("c"))
-                        ,String.format(GeneralVariables.getStringFromResource(R.string.count_zone)
-                                ,cursor.getString(cursor.getColumnIndex("itu")))));
+            try (Cursor c = db.rawQuery(querySQL, null)) {
+                while (c.moveToNext()) {
+                    successCount++;
+                    countValues.add(new CountValue(c.getInt(c.getColumnIndex("c"))
+                            , String.format(GeneralVariables.getStringFromResource(R.string.count_zone)
+                                    , c.getString(c.getColumnIndex("itu")))));
+                }
             }
 
             if (afterCount!=null){
@@ -401,12 +397,13 @@ public class CountDbOpr {
                     "on  cl.grid =UPPER(SUBSTR(q.gridsquare,1,4))   \n" +
                     "GROUP BY cl.cqzone ORDER BY COUNT(*) DESC";
 
-            cursor = db.rawQuery(querySQL,null);
-            while (cursor.moveToNext()){
-                successCount++;
-                countValues.add(new CountValue(cursor.getInt(cursor.getColumnIndex("c"))
-                        ,String.format(GeneralVariables.getStringFromResource(R.string.count_zone)
-                                ,cursor.getString(cursor.getColumnIndex("cqzone")))));
+            try (Cursor c = db.rawQuery(querySQL, null)) {
+                while (c.moveToNext()) {
+                    successCount++;
+                    countValues.add(new CountValue(c.getInt(c.getColumnIndex("c"))
+                            , String.format(GeneralVariables.getStringFromResource(R.string.count_zone)
+                                    , c.getString(c.getColumnIndex("cqzone")))));
+                }
             }
 
             if (afterCount!=null){
@@ -495,12 +492,13 @@ public class CountDbOpr {
                         "GROUP BY dg.dxcc ,dl.aname ORDER BY count(*) DESC";
 
             }
-            cursor = db.rawQuery(querySQL,null);
             int successCount=0;
-            while (cursor.moveToNext()){
-                dxccValues.add(new CountValue(cursor.getInt(cursor.getColumnIndex("c"))
-                ,cursor.getString(cursor.getColumnIndex("dxccName"))));
-                successCount++;
+            try (Cursor c = db.rawQuery(querySQL, null)) {
+                while (c.moveToNext()) {
+                    dxccValues.add(new CountValue(c.getInt(c.getColumnIndex("c"))
+                            , c.getString(c.getColumnIndex("dxccName"))));
+                    successCount++;
+                }
             }
 
             if (afterCount!=null){
