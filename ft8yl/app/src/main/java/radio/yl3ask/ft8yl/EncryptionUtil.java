@@ -11,21 +11,21 @@ import javax.crypto.spec.SecretKeySpec;
 
 public class EncryptionUtil {
 
-    // 獲取 Android ID 作為密鑰的基礎
+    // Android ID is the basis for the key
     public static String getAndroidId(Context context) {
         return Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
     }
 
-    // 根據 Android ID 生成 AES 密鑰
+    // Derive an AES key from the Android ID
     public static SecretKey generateKeyFromAndroidId(String androidId) throws Exception {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         byte[] key = sha.digest(androidId.getBytes("UTF-8"));
         byte[] keyBytes = new byte[16];
-        System.arraycopy(key, 0, keyBytes, 0, keyBytes.length); // AES 密鑰必須是 16, 24, 或 32 字節
+        System.arraycopy(key, 0, keyBytes, 0, keyBytes.length); // AES key must be 16, 24 or 32 bytes
         return new SecretKeySpec(keyBytes, "AES");
     }
 
-    // 加密密碼
+    // Encrypt password
     public static String encryptPassword(String password, Context context) throws Exception {
         String androidId = getAndroidId(context);
         SecretKey secretKey = generateKeyFromAndroidId(androidId);
@@ -37,7 +37,7 @@ public class EncryptionUtil {
         return Base64.encodeToString(encryptedValue, Base64.DEFAULT);
     }
 
-    // 解密密碼
+    // Decrypt password
     public static String decryptPassword(String encryptedPassword, Context context) throws Exception {
         String androidId = getAndroidId(context);
         SecretKey secretKey = generateKeyFromAndroidId(androidId);

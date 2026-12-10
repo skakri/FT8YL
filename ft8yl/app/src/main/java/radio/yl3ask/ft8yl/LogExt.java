@@ -27,5 +27,5 @@ public class LogExt {
 	}
 	
 
-    // 如果有需要也可以加 d(), i(), w(), v()
+    // Add d(), i(), w(), v() here if needed
 }

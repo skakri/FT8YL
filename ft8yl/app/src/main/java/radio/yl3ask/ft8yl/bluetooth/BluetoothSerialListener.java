@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.bluetooth;
 
 /**
- * 蓝牙串口的回调接口
+ * Callback interface for the Bluetooth serial port.
  * BG7YOZ
  * 2023-03
  */

@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.bluetooth;
 /**
- * 蓝牙状态广播类。连接、断开、变化
+ * Bluetooth state broadcast receiver: connect, disconnect, state change.
  * @writer bg7yoz
  * @date 2022-07-22
  */

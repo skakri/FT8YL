@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl;
 /**
- * 问题收集的WebView。
+ * WebView for collecting feedback.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -23,13 +23,13 @@ public class FAQActivity extends AppCompatActivity {
 
         WebView webView = (WebView) findViewById(R.id.faqWebView);
         webView.getSettings().setJavaScriptEnabled(true);
-        webView.getSettings().setDomStorageEnabled(true);       // 这个要加上
+        webView.getSettings().setDomStorageEnabled(true);       // required
 
-        /* 获得 webview url，请注意url单词是product而不是products，products是旧版本的参数，用错地址将不能成功提交 */
+        /* WebView URL. Note: "product", not "products" (the old parameter); the wrong one makes submission fail */
         //String url = "https://www.qrz.com/db/BG7YOZ";
         String url = "https://support.qq.com/product/415890";
 
-        /* WebView 内嵌 Client 可以在APP内打开网页而不是跳出到浏览器 */
+        /* Embedded WebViewClient opens pages inside the app instead of the browser */
         WebViewClient webViewClient = new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {

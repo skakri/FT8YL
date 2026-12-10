@@ -29,14 +29,14 @@ public class PermissionManager {
         this.activity = activity;
     }
 
-    // 定義你的所有權限
+    // All permissions used
     public String[] getRequiredPermissions() {
         List<String> permissionList = new ArrayList<>();
 
         permissionList.add(Manifest.permission.RECORD_AUDIO);
         permissionList.add(Manifest.permission.ACCESS_FINE_LOCATION);
         permissionList.add(Manifest.permission.ACCESS_COARSE_LOCATION);
-        // 以下兩個不需要動態授權，但仍需在 Manifest 宣告
+        // These two need no runtime grant, but must still be declared in the manifest
         permissionList.add(Manifest.permission.MODIFY_AUDIO_SETTINGS);
         permissionList.add(Manifest.permission.WAKE_LOCK);
 
@@ -52,7 +52,7 @@ public class PermissionManager {
         return permissionList.toArray(new String[0]);
     }
 
-    // 檢查目前還缺哪些權限
+    // Find permissions still missing
     private String[] getDeniedPermissions() {
         List<String> deniedList = new ArrayList<>();
 
@@ -69,13 +69,13 @@ public class PermissionManager {
         return deniedList.toArray(new String[0]);
     }
 
-    // 判斷是否為需要動態授權的權限
+    // Whether the permission needs a runtime grant
     private boolean isRuntimePermission(String permission) {
         return !(permission.equals(Manifest.permission.MODIFY_AUDIO_SETTINGS)
                 || permission.equals(Manifest.permission.WAKE_LOCK));
     }
 
-    // 外部呼叫：開始檢查並申請權限
+    // Entry point: check and request permissions
     public void checkAndRequestPermissions(PermissionCallback callback) {
         this.callback = callback;
 
@@ -88,7 +88,7 @@ public class PermissionManager {
         }
     }
 
-    // Activity 的 onRequestPermissionsResult 直接呼叫這個
+    // Call this from the Activity's onRequestPermissionsResult
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (requestCode == PERMISSION_REQUEST_CODE) {
             String[] deniedPermissions = getDeniedPermissions();
@@ -113,7 +113,7 @@ public class PermissionManager {
                 .show();
     }
 
-    // 定義 callback 介面
+    // Callback interface
     public interface PermissionCallback {
         void onPermissionGranted();
     }

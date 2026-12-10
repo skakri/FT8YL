@@ -51,7 +51,7 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
             Log.e(TAG, "Failed to start ErrorActivity", t);
         }
 
-        // 關閉App，避免死循環
+        // Close the app to avoid a crash loop
         android.os.Process.killProcess(android.os.Process.myPid());
         System.exit(1);
     }
@@ -61,7 +61,7 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
         ex.printStackTrace(new PrintWriter(sw));
         String stackTrace = sw.toString();
 
-        // 只取前1000字，避免太長
+        // Keep only the first 1000 chars
 		int maxLength = 10000;
         if (stackTrace.length() > maxLength) {
             stackTrace = stackTrace.substring(0, 1000) + "\n...(truncated)...";
