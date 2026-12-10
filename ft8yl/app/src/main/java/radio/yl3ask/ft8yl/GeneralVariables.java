@@ -1278,7 +1278,7 @@ public class GeneralVariables {
 		long hours = durationMillis / (1000 * 60 * 60);
 		long minutes = (durationMillis / (1000 * 60)) % 60;
 		long seconds = (durationMillis / 1000) % 60;
-		String durationStr = String.format(Locale.US, "%d 小時 %d 分鐘 %d 秒", hours, minutes, seconds);
+		String durationStr = String.format(Locale.US, "%d h %d min %d s", hours, minutes, seconds);
 		*/
 		String durationStr = DurationStr();
 		
