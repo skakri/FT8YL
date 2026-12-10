@@ -61,9 +61,7 @@ public class FloatView extends ConstraintLayout {
     private int buttonSize = 96;//按钮的大小
     private final ArrayList<FloatViewButton> buttons = new ArrayList<>();
     private boolean originalFromTop = false;//是否上下靠边
-    private boolean originalFromLeft = true;//是否左右靠边
     private int buttonBackgroundResourceId = -1;//按钮的背景
-    private int backgroundResourceId = -1;//浮窗的背景
     private int buttonMargin = 0;//按钮在浮窗中的边界宽度
     private int floatMargin = 40;//浮窗距离边界的距离
     private FLOAT_BOARD floatBoard = FLOAT_BOARD.RIGHT;
@@ -279,46 +277,25 @@ public class FloatView extends ConstraintLayout {
 	
 		
 		
-		// 把 floatMargin 从 dp 转 px
+		// floatMargin from dp to px
 		int marginPx = dpToPixel(floatMargin);
-		// 计算 floatView 应该放在哪
+		// Work out where the float view goes
 		int centerY = (height - getMeasuredHeight()) / 2;
-		
-		
-			   
-			
-				
-		
-		//ToastMessage.show("Width:" + width + " " + " Left:"+insetLeft +" Right:" + insetRight +" top:"+insetTop +" botoom:"+insetBottom);
-		//Log.d(TAG,"--------Width:"+ width+" Left:"+insetLeft +" Right:" + insetRight +" top:"+insetTop +" botoom:"+insetBottom);
-		
-		
 		
 		
         switch (float_board) {
             case RIGHT:
 				Log.d(TAG,"--------float_board RIGHT");
-				/*int buttonpixel = (int) (dpToPixel(buttonMargin + buttonSize*buttons.size())/2f);
-				
-				int y = (int)((height/2f)
-					  - buttonpixel);
-				
-				int xR = (int) width  - getMeasuredWidth() - marginPx ;
-				if (Build.VERSION.SDK_INT >= 35) {  // 35 是 Android 15 的预览 API 级别
-					xR -= (insetLeft+insetRight);
-				}
-				setLayoutLeftTop(xR, (int) (height / 2f - dpToPixel(buttonMargin + buttonSize * buttons.size() )/2f) );
-				*/
 				int buttonPixelHeight = dpToPixel(buttonMargin + buttonSize * buttons.size());
 				centerY = (height - buttonPixelHeight) / 2;
 
-				int safeRightInset = insetRight; // Android 15 下也可能有 cutout
+				int safeRightInset = insetRight; // Android 15 may also report a cutout here
 				
 				
 				int isLandscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 36 : 16;
 				marginPx = dpToPixel(isLandscape);
 				
-				int xR = width - getMeasuredWidth() - safeRightInset - edgeSnapPx(); // ✅ 建議保守留 8dp
+				int xR = width - getMeasuredWidth() - safeRightInset - edgeSnapPx(); // keep a conservative 8 dp gap
 
 				setLayoutLeftTop(xR, centerY);
 				
@@ -328,24 +305,17 @@ public class FloatView extends ConstraintLayout {
 				Log.d(TAG,"--------float_board LEFT");
                 setLayoutLeftTop(floatMargin + 10
                         , (int) (height / 2f - dpToPixel(buttonMargin + buttonSize * buttons.size() )/2f));
-                //adsorbLeftAndRight();
-				//ToastMessage.show("Float LEFT" );
 				break;
             case TOP:
 				Log.d(TAG,"--------float_board TOP");
                 setLayoutLeftTop((int) (width / 2f - dpToPixel(buttonMargin - buttonSize) / 2f), floatMargin);
-                //adsorbLeftAndRight();
-				//ToastMessage.show("Float TOP" );
 				break;
             case BUTTON:
 				Log.d(TAG,"--------float_board BUTTON");
                 setLayoutLeftTop((int) (width / 2f - dpToPixel(buttonMargin - buttonSize) / 2f)
                         , height - dpToPixel(floatMargin - buttonMargin * 2 - buttonSize * buttons.size()));
-                //adsorbLeftAndRight();
-				//ToastMessage.show("Float BUTTON" );
 				break;
 			default:
-				//ToastMessage.show("default");
 				break;
         }
 		
@@ -585,26 +555,6 @@ public class FloatView extends ConstraintLayout {
     }
 
 
-    public boolean isOriginalFromTop() {
-        return originalFromTop;
-    }
-
-    public void setOriginalFromTop(boolean originalFromTop) {
-        this.originalFromTop = originalFromTop;
-    }
-
-    public boolean isOriginalFromLeft() {
-        return originalFromLeft;
-    }
-
-    public void setOriginalFromLeft(boolean originalFromLeft) {
-        this.originalFromLeft = originalFromLeft;
-    }
-
-    public int getButtonBackgroundResourceId() {
-        return buttonBackgroundResourceId;
-    }
-
     public void setButtonBackgroundResourceId(int buttonBackgroundResourceId) {
         this.buttonBackgroundResourceId = buttonBackgroundResourceId;
         for (ImageButton button : this.buttons) {
@@ -612,29 +562,8 @@ public class FloatView extends ConstraintLayout {
         }
     }
 
-    public int getBackgroundResourceId() {
-        return backgroundResourceId;
-    }
-
-    public void setBackgroundResourceId(int backgroundResourceId) {
-        this.setBackgroundResource(backgroundResourceId);
-        this.backgroundResourceId = backgroundResourceId;
-    }
-
-    public int getButtonMargin() {
-        return buttonMargin;
-    }
-
     public void setButtonMargin(int buttonMargin) {
         this.buttonMargin = buttonMargin;
-    }
-
-    public int getFloatMargin() {
-        return floatMargin;
-    }
-
-    public void setFloatMargin(int floatMargin) {
-        this.floatMargin = floatMargin;
     }
 
     public FLOAT_BOARD getFloatBoard() {

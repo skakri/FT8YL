@@ -215,10 +215,6 @@ public class GridOsmMapView {
         gridMapView.invalidate();
     }
 
-    public GridPolyLine getSelectedLine() {
-        return selectedLine;
-    }
-
     public void clearSelectedLines() {
         if (selectedLine != null) {
             selectedLine.closeInfoWindow();
@@ -263,15 +259,6 @@ public class GridOsmMapView {
         }
         gridPolygons.clear();
         gridMapView.invalidate();
-    }
-
-    /**
-     * 清除全部图层
-     */
-    public void clearAll() {
-        clearMarkers();
-        clearLines();
-        clearGridPolygon();
     }
 
     /**
@@ -407,21 +394,6 @@ public class GridOsmMapView {
         for (GridMarker marker : gridMarkers) {
             if (marker.msg == message) {
                 return marker;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * 查找有没有符合消息的线
-     *
-     * @param message 消息
-     * @return 线
-     */
-    public GridPolyLine getLine(Ft8Message message) {
-        for (GridPolyLine line : gridLines) {
-            if (line.msg == message) {
-                return line;
             }
         }
         return null;

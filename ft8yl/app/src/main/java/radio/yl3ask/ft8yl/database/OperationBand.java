@@ -23,11 +23,6 @@ public class OperationBand {
     private final Context context;
     private static OperationBand operationBand = null;
 
-	public static int ensureCurrentBandExists(long freq , boolean isFT4) {
-		int pos = getIndexByFreq(freq,isFT4); // getIndexByFreq 會自動新增
-		return pos;
-	}
-
     public static long getDefaultBand() {
         return 14074000;
     }
@@ -74,37 +69,7 @@ public class OperationBand {
             return bandList.get(index);
         }
     }
-	
-	
-	// 明確新增（只給 UI / 使用者行為用）
-	public static int addUserBand(long freq, boolean isFT4){
-					
-		//先確認不存在
-		int idx = getIndexByFreq(freq, isFT4, false);
-		if (idx != -1) {
-			return idx; // 已存在，不重複新增
-		}
 
-		// 建立 Band
-		Band b = new Band(freq, BaseRigOperation.getMeterFromFreq(freq));
-		b.marked = true;
-
-		//加入清單
-		bandList.add(b);
-		int result = bandList.size() - 1;
-
-		//永久保存
-		UserBandStore.save(
-			operationBand.context,
-			b,
-			isFT4
-		);
-
-		return result;
-			
-		
-		
-	}
     /**
      * 检查频率是不是在频率列表中，如果不在，把这个频率加到频段中
      * @param freq

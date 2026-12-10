@@ -21,15 +21,6 @@ import org.osmdroid.views.overlay.infowindow.InfoWindow;
 
 public class GridRecordInfoWindow extends InfoWindow {
     public static final int UNDEFINED_RES_ID = 0;
-    //    static int mTitleId = 0;
-//    static int mDescriptionId = 0;
-//    static int mSubDescriptionId = 0;
-//    static int fromDxccImageId = 0;
-//    static int fromItuImageId = 0;
-//    static int fromCqImageId = 0;
-//    static int toDxccImageId = 0;
-//    static int toItuImageId = 0;
-//    static int toCqImageId = 0;
     private final TextView titleView;
     private final TextView descriptionView;
     private final TextView subDescriptionView;

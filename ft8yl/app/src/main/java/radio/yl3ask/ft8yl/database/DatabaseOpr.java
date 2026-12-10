@@ -1748,35 +1748,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 					});
 			
 			
-			Log.d(TAG,"------準備輸出-----");
-			/* 
-			// 如果Debug開了，後面資料會找不到
-			if (cursor != null) {
-				Log.d("SQL_RESULT", "共找到筆數: " + cursor.getCount());
-
-				// 取得欄位數量與欄位名稱
-				String[] columnNames = cursor.getColumnNames();
-
-				while (cursor.moveToNext()) {
-					StringBuilder rowLog = new StringBuilder();
-
-					for (String column : columnNames) {
-						int index = cursor.getColumnIndex(column);
-						String value = cursor.getString(index);
-						rowLog.append(column).append("=").append(value).append("  ");
-					}
-
-					Log.d("SQL_ROW", rowLog.toString());
-				}
-
-				cursor.close();
-			} else {
-				Log.d("SQL_RESULT", "Cursor 為 null");
-			}
-			*/
-
-				
-					
             ArrayList<String> callsigns = new ArrayList<>();
             while (cursor.moveToNext()) {
                 @SuppressLint("Range")

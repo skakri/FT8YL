@@ -178,9 +178,4 @@ public class ImportSharedLogs {
                     , position));
         }
     }
-
-
-    public String getFileContext() {
-        return fileContext;
-    }
 }

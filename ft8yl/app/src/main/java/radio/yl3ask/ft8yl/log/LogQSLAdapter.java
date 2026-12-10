@@ -182,10 +182,6 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
         return qslRecords.size();
     }
 
-    public ArrayList<QSLRecordStr> getRecords() {
-        return qslRecords;
-    }
-
     static class LogQSLItemHolder extends RecyclerView.ViewHolder {
         QSLRecordStr record;
         ConstraintLayout logQSLHolderConstraintLayout;

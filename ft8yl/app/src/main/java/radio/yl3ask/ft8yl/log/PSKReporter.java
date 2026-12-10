@@ -533,10 +533,6 @@ public class PSKReporter {
 	
     }
 	
-	public void startTimer() {
-		timer = new Timer();
-		scheduleNextTask(0); // 啟動首次的計時器任務
-	}
 	public void resetAndStartTimer(int delay) {
 		if (timer != null) {
 			timer.cancel(); // 取消當前計時器
@@ -692,11 +688,6 @@ public class PSKReporter {
 			return false;
 		}
 		
-	}
-	
-	public void setFirstTime(){
-
-		first_time=true;
 	}
 	
 	public void packReport(){

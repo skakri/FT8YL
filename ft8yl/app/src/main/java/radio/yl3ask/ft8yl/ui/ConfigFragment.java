@@ -62,7 +62,6 @@ import java.io.IOException;
 
 import android.content.Context; // BV6LC
 import android.location.Location; // BV6LC
-import android.location.LocationManager; // BV6LC
 import android.location.LocationListener; // BV6LC
 import java.text.SimpleDateFormat; // BV6LC
 import java.util.TimeZone; // BV6LC
@@ -112,7 +111,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private PttDelaySpinnerAdapter pttDelaySpinnerAdapter;
     private NoReplyLimitSpinnerAdapter noReplyLimitSpinnerAdapter;
 	
-    private LocationManager locationManager;
 	
 	private boolean isUiReady = false;
 	
@@ -1165,22 +1163,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		cqOrderSpinnerAdapter = new CqOrderSpinnerAdapter(requireContext());
 		binding.cqOrderOptSpinner.setAdapter(cqOrderSpinnerAdapter);
 		
-		requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                cqOrderSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
 		
 		
 		// 设置 OnItemSelectedListener 来保存选中的值
 		binding.cqOrderOptSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// 根据选择的项保存设置
-				String selectedOpt = parent.getItemAtPosition(position).toString();
-				
-				// 根据 position 或值来保存具体设置
+				// Save the chosen option
 				if (cqOrderSpinnerAdapter.getValue(position) == GeneralVariables.autoFollowCQOrder) return;
 				writeConfig("cqOrderOpt", String.valueOf(cqOrderSpinnerAdapter.getValue(position)));
 				GeneralVariables.autoFollowCQOrder = cqOrderSpinnerAdapter.getValue(position);
@@ -1219,22 +1208,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 		binding.cqFilterOptSpinner.setAdapter(cqFilterSpinnerAdapter);
 		
-		requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                cqFilterSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
 		
 		
 		// 设置 OnItemSelectedListener 来保存选中的值
 		binding.cqFilterOptSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// 根据选择的项保存设置
-				String selectedOpt = parent.getItemAtPosition(position).toString();
-				
-				// 根据 position 或值来保存具体设置
+				// Save the chosen option
 				if (cqFilterSpinnerAdapter.getValue(position) == GeneralVariables.qsoFilterOpt) return;
 				// Store the option number: reading it back parses an int, not the label.
 				writeConfig("qsoFilterOpt", String.valueOf(cqFilterSpinnerAdapter.getValue(position)));
@@ -1269,12 +1249,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
 		binding.decodeModeSpinner.setAdapter(decodeModeSpinnerAdapter);
 		
-		requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                decodeModeSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
 		
 		
 		// 设置 OnItemSelectedListener 来保存选中的值
@@ -1335,12 +1309,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		uploadQrzSpinnerAdapter = new UploadQrzSpinnerAdapter(requireContext());
 		binding.UploadQrzOptSpinner.setAdapter(uploadQrzSpinnerAdapter);
 		
-		requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                uploadQrzSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
 		
 		
 		// 设置 OnItemSelectedListener 来保存选中的值
@@ -1378,12 +1346,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
         binding.precisionSpinner.setAdapter(gpsSpinnerAdapter);
 		
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                gpsSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
 
 		// 设置 OnItemSelectedListener 来保存选中的值
 		binding.precisionSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -1465,12 +1427,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setBauRateSpinner() {
         bauRateSpinnerAdapter = new BauRateSpinnerAdapter(requireContext());
         binding.baudRateSpinner.setAdapter(bauRateSpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                bauRateSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
     }
 
     /**
@@ -1479,12 +1435,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setDataBitsSpinner(){
         dataBitsSpinnerAdapter = new SerialDataBitsSpinnerAdapter(requireContext());
         binding.dataBitsSpinner.setAdapter(dataBitsSpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                dataBitsSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
     }
 
     /**
@@ -1493,12 +1443,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setParityBitsSpinner(){
         parityBitsSpinnerAdapter = new SerialParityBitsSpinnerAdapter(requireContext());
         binding.parityBitsSpinner.setAdapter(parityBitsSpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                parityBitsSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
     }
     /**
      * 设置停止位列表
@@ -1506,12 +1450,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setStopBitsSpinner(){
         stopBitsSpinnerAdapter = new SerialStopBitsSpinnerAdapter(requireContext());
         binding.stopBitsSpinner.setAdapter(stopBitsSpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                stopBitsSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
     }
 
     /**
@@ -1520,12 +1458,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setNoReplyLimitSpinner() {
         noReplyLimitSpinnerAdapter = new NoReplyLimitSpinnerAdapter(requireContext());
         binding.noResponseCountSpinner.setAdapter(noReplyLimitSpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                noReplyLimitSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
     }
 
     /**
@@ -1534,12 +1466,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setLaunchSupervision() {
         launchSupervisionSpinnerAdapter = new LaunchSupervisionSpinnerAdapter(requireContext());
         binding.launchSupervisionSpinner.setAdapter(launchSupervisionSpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                launchSupervisionSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
     }
 
     /**
@@ -1549,12 +1475,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         setupHamlibModelSpinner();
         rigNameSpinnerAdapter = new RigNameSpinnerAdapter(requireContext());
         binding.rigNameSpinner.setAdapter(rigNameSpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                rigNameSpinnerAdapter.notifyDataSetChanged();
-            }
-        });
 
     }
 

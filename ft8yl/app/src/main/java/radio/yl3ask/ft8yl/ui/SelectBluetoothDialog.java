@@ -43,16 +43,11 @@ public class SelectBluetoothDialog extends Dialog {
             this.isHeadSet=isHeadSet;
         }
     }
-	// 定義回傳值介面
+	// Callback with the selected device
     public interface OnBluetoothSelectedListener {
         void onBluetoothSelected(String selectedDevice);
     }
 	private OnBluetoothSelectedListener listener;
-	// 設定回傳值
-    public void setOnBluetoothSelectedListener(OnBluetoothSelectedListener listener) {
-        this.listener = listener;
-    }
-
     private MainViewModel mainViewModel;
     private BluetoothAdapter bluetoothAdapter;
     private final ArrayList<BluetoothDeviceInfo> devices = new ArrayList<>();

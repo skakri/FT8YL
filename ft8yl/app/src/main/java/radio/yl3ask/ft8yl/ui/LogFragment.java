@@ -15,7 +15,6 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.wifi.WifiInfo;
@@ -380,16 +379,6 @@ public class LogFragment extends Fragment {
         }
 
         return super.onContextItemSelected(item);
-    }
-
-    private boolean itemIsOnScreen(View view) {
-        if (view != null) {
-            int width = view.getWidth();
-            int height = view.getHeight();
-            Rect rect = new Rect(0, 0, width, height);
-            return view.getLocalVisibleRect(rect);
-        }
-        return false;
     }
 
     private void loadQueryData(RecyclerView recyclerView) {

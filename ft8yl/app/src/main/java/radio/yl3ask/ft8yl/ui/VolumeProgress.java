@@ -60,12 +60,6 @@ public class VolumeProgress extends View {
         init();
         invalidate();
     }
-    public float getPercent(){
-        return mPercent;
-    }
-    public void reDraw(){
-        setPercent(mPercent);
-    }
 
     public void init() {
         //绘制外部容器
@@ -151,10 +145,6 @@ public class VolumeProgress extends View {
 
     public void setValueColor(int valueColor) {
         this.valueColor = valueColor;
-    }
-
-    public void setAlarmColor(int alarmColor) {
-        this.alarmColor = alarmColor;
     }
 
     public void setAlarmValue(float alarmValue) {
