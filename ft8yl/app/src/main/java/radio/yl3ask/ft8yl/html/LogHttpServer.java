@@ -797,12 +797,11 @@ public class LogHttpServer extends NanoHTTPD {
 					callsign = queryParams.get("callsign").toUpperCase(); ;// 取得input中name="callsign"的值
 					if (!callsign.isEmpty()) 
 						{
-						 Log.i(TAG, "收到呼號: " + callsign);
-						 mainViewModel.databaseOpr.getDb().execSQL("insert into followCallsigns (callsign) values (?)", new String[]{callsign});
+						 // INSERT OR IGNORE off this thread, and the in-memory list the decoder checks.
+						 mainViewModel.addFollowCallsign(callsign);
 						}
 				}
-			mainViewModel.getFollowCallsignsFromDataBase();
-			return "插入成功";
+			return "Added";
 			}
 			catch (Exception e)
 			{

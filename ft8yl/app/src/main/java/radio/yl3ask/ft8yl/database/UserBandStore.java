@@ -59,26 +59,6 @@ public class UserBandStore {
         return result;
     }
 
-    /** 儲存單一使用者頻率（append，不重寫 assets） */
-    public static void save(Context context, OperationBand.Band band, boolean isFT4) {
-        try {
-            List<OperationBand.Band> existing = load(context, isFT4);
-
-            // 防止重複
-            for (OperationBand.Band b : existing) {
-                if (b.band == band.band) {
-                    return;
-                }
-            }
-
-            existing.add(band);
-            writeAll(context, existing, isFT4);
-
-        } catch (Exception e) {
-            Log.e(TAG, "save failed", e);
-        }
-    }
-
     private static void writeAll(Context context,
                                  List<OperationBand.Band> list,
                                  boolean isFT4) throws Exception {
