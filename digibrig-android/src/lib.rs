@@ -489,9 +489,14 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendAudio
 ) {
     jni_call(env, |env| -> Result<()> {
         let client = client(id)?;
-        let pcm = env.convert_byte_array(pcm)?;
+        // Called every 10 ms while transmitting: copy into a stack frame, not a new Vec.
+        if pcm.len(env)? != protocol::PCM_BYTES {
+            bail!("expected one 10 ms PCM frame");
+        }
+        let mut frame = [0_i8; protocol::PCM_BYTES];
+        pcm.get_region(env, 0, &mut frame)?;
         let mut send = lock(&client.audio_send, "audio sender")?;
-        send.send(&pcm)
+        send.send(&frame.map(|byte| byte as u8))
     })
 }
 
@@ -528,7 +533,11 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
         let mut playout = lock(&client.playout, "playout")?;
         let mut decimator = lock(&client.decimator, "audio filter")?;
         let mut samples = [0_i16; protocol::FRAME_SAMPLES];
-        let mut output = Vec::with_capacity(protocol::FRAME_SAMPLES / 4);
+        let backlog = playout
+            .buffered_frames()
+            .saturating_sub(playout.target_frames() + 2);
+        let mut output =
+            Vec::with_capacity(protocol::FRAME_SAMPLES / 4 * backlog.clamp(1, CATCH_UP_FRAMES));
         // One frame per 10 ms tick, plus any backlog beyond the target: after Android froze the
         // app, the queued audio reaches the decoder at once instead of lagging (and shifting DT)
         // until the 0.1% clock correction slowly drains it.
