@@ -69,7 +69,7 @@ public class RigNameList {
             inputStream.close();
         } catch (IOException e) {
             e.printStackTrace();
-            Log.e(TAG, "从地址列表文件提取数据出错："+e.getMessage() );
+            Log.e(TAG, "Error reading the rig address list: "+e.getMessage() );
         }
     }
     public String getRigNameInfo(int index){

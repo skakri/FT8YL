@@ -956,7 +956,7 @@ public class GeneralVariables {
         File tempDir = context.getExternalCacheDir();
         if (tempDir == null) {
             // 处理错误情况，无法获取临时目录
-            Log.e(TAG, "创建临时文件出错！无法获取临时目录");
+            Log.e(TAG, "Failed to create temp file: no temp directory");
             return null;
         }
 
@@ -964,7 +964,7 @@ public class GeneralVariables {
             //tempFile.deleteOnExit(); // 文件会在虚拟机退出时删除
             return File.createTempFile(prefix, suffix, tempDir);
         } catch (IOException e) {
-            Log.e(TAG, "创建临时文件出错！" + e.getMessage());
+            Log.e(TAG, "Failed to create temp file: " + e.getMessage());
             return null;
         }
     }
@@ -980,16 +980,16 @@ public class GeneralVariables {
         try {
             fileOutputStream = new FileOutputStream(file, true);
             fileOutputStream.write(data.getBytes());
-            Log.e(TAG, "文件数据写入完成！");
+            Log.e(TAG, "File data written");
         } catch (IOException e) {
-            Log.e(TAG, String.format("写文件出错：%s", e.getMessage()));
+            Log.e(TAG, String.format("File write error: %s", e.getMessage()));
         } finally {
             try {
                 if (fileOutputStream != null) {
                     fileOutputStream.close();
                 }
             } catch (IOException e) {
-                Log.e(TAG, String.format("关闭写文件出错：%s", e.getMessage()));
+                Log.e(TAG, String.format("Error closing file: %s", e.getMessage()));
             }
         }
     }

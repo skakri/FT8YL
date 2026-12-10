@@ -461,9 +461,9 @@ public class X6100Radio {
 
                     currentCount = vita.packetCount;//复位包计数器
                     if (lossCount > temp) {
-                        Log.e(TAG, String.format("丢包数量:%d", lossCount));
+                        Log.e(TAG, String.format("Lost packets: %d", lossCount));
                         for (int i = 0; i < (lossCount - temp); i++) {
-                            Log.d(TAG, String.format("补发数据,%d,size:%d", i, vita.payload.length));
+                            Log.d(TAG, String.format("Resent data,%d,size:%d", i, vita.payload.length));
                             sendReceivedAudio(vita.payload);//把当前的数据补发给录音对象
                         }
                         mutableLossPackets.postValue(lossCount);

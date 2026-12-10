@@ -422,11 +422,11 @@ public class CallingListFragment extends Fragment {
 
         switch (item.getItemId()) {
             case 0: //关注
-                Log.d(TAG, "关注：" + ft8Message.getCallsignTo());
+                Log.d(TAG, "Follow: " + ft8Message.getCallsignTo());
                 CallingListActions.follow(mainViewModel, ft8Message, ft8Message.getCallsignTo());
                 break;
             case 1://时序与发送者相反！！！
-                Log.d(TAG, "呼叫：" + ft8Message.getCallsignTo());
+                Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
 				//if(GeneralVariables.autoAddFollow){ //要求自動儲存
 				//} BV6LC 調整作法	
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
@@ -440,17 +440,17 @@ public class CallingListFragment extends Fragment {
                 navigateToMyCallFragment();//跳转到发射界面
                 break;
             case 2:
-                Log.d(TAG, "关注：" + ft8Message.getCallsignFrom());
+                Log.d(TAG, "Follow: " + ft8Message.getCallsignFrom());
                 CallingListActions.follow(mainViewModel, ft8Message, ft8Message.getCallsignFrom());
                 break;
             case 3:
-                Log.d(TAG, "呼叫：" + ft8Message.getCallsignFrom());
+                Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
                 CallingListActions.callFrom(mainViewModel, ft8Message);
 				navigateToMyCallFragment();//跳转到发射界面
                 break;
 
             case 4://回复
-                Log.d(TAG, "回复：" + ft8Message.getCallsignFrom());
+                Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
 				//if(GeneralVariables.autoAddFollow){ //要求自動儲存
 				//} BV6LC調整作法
                 CallingListActions.reply(mainViewModel, ft8Message);

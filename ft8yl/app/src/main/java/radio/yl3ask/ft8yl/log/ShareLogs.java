@@ -204,7 +204,7 @@ public class ShareLogs {
 
 
         } catch (IOException e) {
-            Log.e(TAG,String.format("写文件出错：%s",e.getMessage()));
+            Log.e(TAG,String.format("File write error: %s",e.getMessage()));
             ToastMessage.show(String.format(GeneralVariables
                     .getStringFromResource(R.string.write_file_error), e.getMessage()));
         } finally {
@@ -213,7 +213,7 @@ public class ShareLogs {
                     fileOutputStream.close();
                 }
             } catch (IOException e) {
-                Log.e(TAG, String.format("关闭写文件出错：%s", e.getMessage()));
+                Log.e(TAG, String.format("Error closing file: %s", e.getMessage()));
                 ToastMessage.show(String.format(GeneralVariables
                         .getStringFromResource(R.string.write_file_error), e.getMessage()));
             }
@@ -224,7 +224,7 @@ public class ShareLogs {
                     GeneralVariables.getStringFromResource(R.string.total_logs)
                     , position));
         }
-        Log.d(TAG, String.format("写入数据%d条", position));
+        Log.d(TAG, String.format("Wrote %d records", position));
 
         cursor.close();
     }

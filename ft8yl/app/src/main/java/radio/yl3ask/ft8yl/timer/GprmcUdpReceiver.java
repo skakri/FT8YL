@@ -53,7 +53,7 @@ public class GprmcUdpReceiver {
             try {
                 finalSocket.setBroadcast(true);  // 接收 UDP broadcast 封包必要
                 finalSocket.setSoTimeout(timeoutMs);
-                Log.d(TAG, "開始監聽 UDP port " + port + "，timeout=" + timeoutMs + "ms");
+                Log.d(TAG, "Listening on UDP port " + port + ", timeout=" + timeoutMs + "ms");
                 byte[] buf = new byte[512];
                 DatagramPacket packet = new DatagramPacket(buf, buf.length);
 
@@ -61,21 +61,21 @@ public class GprmcUdpReceiver {
                 while (System.currentTimeMillis() < deadline) {
                     finalSocket.receive(packet);
                     String data = new String(packet.getData(), 0, packet.getLength());
-                    Log.d(TAG, "收到封包 from " + packet.getAddress() + ":" + packet.getPort()
-                            + "  內容: " + data.replace("\r", "\\r").replace("\n", "\\n"));
+                    Log.d(TAG, "Packet from " + packet.getAddress() + ":" + packet.getPort()
+                            + "  data: " + data.replace("\r", "\\r").replace("\n", "\\n"));
 
                     // 一個封包可能含多行
                     for (String line : data.split("[\\r\\n]+")) {
                         ParsedGprmc result = parse(line.trim());
                         if (result != null) {
-                            Log.d(TAG, "成功解析 GPRMC，timeMs=" + result.timeMs
+                            Log.d(TAG, "Parsed GPRMC, timeMs=" + result.timeMs
                                     + " lat=" + result.lat + " lng=" + result.lng);
                             callback.onSuccess(result.timeMs, result.lat, result.lng);
                             return;
                         }
                     }
                 }
-                Log.d(TAG, "Timeout: 未收到有效 GPRMC/GNRMC");
+                Log.d(TAG, "Timeout: no valid GPRMC/GNRMC received");
                 callback.onFailed("Timeout: no valid GPRMC/GNRMC received");
 
             } catch (SocketException e) {

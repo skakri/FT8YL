@@ -445,29 +445,29 @@ public class VITA {
      */
     @SuppressLint("DefaultLocale")
     public String showHeadStr() {
-        return String.format("包类型(packetType): %s\n" +
-                        "包数量(packetCount): %d\n" +
-                        "包大小(packetSize): %d\n" +
-                        "是否有流ID(streamIdPresent): %s\n" +
-                        "流ID(streamId): 0x%X\n" +
-                        "是否有类ID(classIdPresent): %s\n" +
-                        "类ID(classId): 0x%X\n" +
-                        "类高位(informationClassCode): 0x%X\n" +
-                        "类低位(packetClassCode): 0x%X\n" +
-                        "公司标识码(oui): 0x%X\n" +
-                        "时间戳类型(tsi): %s\n" +
-                        "时间戳整数部分(integerTimestamp):0x%X\n" +
-                        "时间戳小数部分类型(tsf): %s\n" +
-                        "时间戳小数部分值(fracTimeStamp): 0x%X\n" +
-                        "负载长度(payloadLength): %d\n" +
-                        "是否有尾部(trailerPresent): %s\n"
+        return String.format("packetType: %s\n" +
+                        "packetCount: %d\n" +
+                        "packetSize: %d\n" +
+                        "streamIdPresent: %s\n" +
+                        "streamId: 0x%X\n" +
+                        "classIdPresent: %s\n" +
+                        "classId: 0x%X\n" +
+                        "informationClassCode: 0x%X\n" +
+                        "packetClassCode: 0x%X\n" +
+                        "oui: 0x%X\n" +
+                        "tsi: %s\n" +
+                        "integerTimestamp: 0x%X\n" +
+                        "tsf: %s\n" +
+                        "fracTimeStamp: 0x%X\n" +
+                        "payloadLength: %d\n" +
+                        "trailerPresent: %s\n"
 
                 , packetType.toString()
                 , packetCount
                 , packetSize
-                , streamIdPresent ? "是" : "否"
+                , streamIdPresent ? "yes" : "no"
                 , streamId
-                , classIdPresent ? "是" : "否"
+                , classIdPresent ? "yes" : "no"
                 , classId
                 , informationClassCode
                 , packetClassCode
@@ -477,7 +477,7 @@ public class VITA {
                 , tsf.toString()
                 , fracTimeStamp
                 , (payload == null ? 0 : payload.length)
-                , trailerPresent ? "是" : "否"
+                , trailerPresent ? "yes" : "no"
         );
     }
 
@@ -489,7 +489,7 @@ public class VITA {
     @SuppressLint("DefaultLocale")
     @Override
     public String toString() {
-        return String.format("%s负载(payload):\n%s\n"
+        return String.format("%spayload:\n%s\n"
                 , showHeadStr()
                 , (payload == null ? "" : new String(payload))
         );

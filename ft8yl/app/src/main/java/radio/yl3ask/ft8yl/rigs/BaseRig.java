@@ -70,7 +70,7 @@ public abstract class BaseRig {
 			String msg = new String(cmdBytes, "UTF-8");  // 或可用 StandardCharsets.UTF_8
 			BaseRig.SendtoSSE("HEX:["+bytesToHex(cmdBytes) + "] " + msg);
 		} catch (Exception e) {
-			Log.e("SendCommand", "無法將 byte[] 轉為字串: " + e.getMessage());
+			Log.e("SendCommand", "Cannot convert byte[] to string: " + e.getMessage());
 		}
     }
 	
@@ -79,7 +79,7 @@ public abstract class BaseRig {
 			String msg1 = new String(cmdBytes, "UTF-8");  // 或可用 StandardCharsets.UTF_8
 			BaseRig.SendtoSSE(msg + "Hex:["+bytesToHex(cmdBytes) + "] ["+ msg1+"]");
 		} catch (Exception e) {
-			Log.e("SendCommand", "無法將 byte[] 轉為字串: " + e.getMessage());
+			Log.e("SendCommand", "Cannot convert byte[] to string: " + e.getMessage());
 		}
     }
 	

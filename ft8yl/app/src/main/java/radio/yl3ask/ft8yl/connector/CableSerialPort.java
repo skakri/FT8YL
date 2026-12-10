@@ -108,7 +108,7 @@ public class CableSerialPort {
             }
         }
         if (device == null) {
-            Log.e(TAG, String.format("串口设备打开失败: 没有找到设备0x%04x", vendorId));
+            Log.e(TAG, String.format("Failed to open serial device: device 0x%04x not found", vendorId));
             return false;
         }
         driver = UsbSerialProber.getDefaultProber().probeDevice(device);
@@ -117,7 +117,7 @@ public class CableSerialPort {
             driver = new CdcAcmSerialDriver(device);
         }
         if (driver.getPorts().size() < portNum) {
-            Log.e(TAG, "串口号不存在，无法打开。");
+            Log.e(TAG, "Serial port does not exist, cannot open.");
             return false;
         }
         Log.d(TAG, "connect: port size:" + String.valueOf(driver.getPorts().size()));
@@ -187,7 +187,7 @@ public class CableSerialPort {
             usbSerialPort.open(usbConnection);
             //波特率、停止位
             //usbSerialPort.setParameters(baudRate, 8, 1, UsbSerialPort.PARITY_NONE);
-            Log.d(TAG,String.format("serial:baud rate：%d,data bits:%d,stop bits:%d,parity bit:%d"
+            Log.d(TAG,String.format("serial:baud rate:%d,data bits:%d,stop bits:%d,parity bit:%d"
                     ,baudRate,GeneralVariables.serialDataBits
                     ,GeneralVariables.serialStopBits
                     ,GeneralVariables.serialParity));
@@ -210,7 +210,7 @@ public class CableSerialPort {
                 }
             });
             usbIoManager.start();
-            Log.d(TAG, "串口打开成功！");
+            Log.d(TAG, "Serial port opened");
             connected = true;
 			usbPermission = UsbPermission.Granted;
 
@@ -220,7 +220,7 @@ public class CableSerialPort {
 
 
         } catch (Exception e) {
-            Log.e(TAG, "串口打开失败: " + e.getMessage());
+            Log.e(TAG, "Failed to open serial port: " + e.getMessage());
             if (onStateChanged!=null){
                 onStateChanged.onRunError(GeneralVariables.getStringFromResource(R.string.serial_connect_failed)
                         + e.getMessage());
@@ -238,12 +238,12 @@ public class CableSerialPort {
                 usbSerialPort.write(src, SEND_TIMEOUT);
             } catch (IOException e) {
                 e.printStackTrace();
-                Log.e(TAG, "发送数据出错：" + e.getMessage());
+                Log.e(TAG, "Send error: " + e.getMessage());
                 return false;
             }
             return true;
         } else {
-            Log.e(TAG, "无法发送数据，串口没有打开。");
+            Log.e(TAG, "Cannot send, serial port not open.");
             return false;
         }
 

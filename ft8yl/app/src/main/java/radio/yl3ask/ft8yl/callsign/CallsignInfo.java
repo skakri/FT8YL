@@ -60,7 +60,7 @@ public class CallsignInfo {
     public CallsignInfo(String s) {
         String[] info = s.split(":");
         if (info.length<9){
-            Log.e(TAG,"呼号数据格式错误！"+s);
+            Log.e(TAG,"Bad callsign data format: "+s);
             return;
         }
         CountryNameEn = info[0].replace("\n", "").trim();

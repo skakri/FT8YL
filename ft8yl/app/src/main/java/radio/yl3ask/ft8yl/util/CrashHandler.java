@@ -37,7 +37,7 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
             String logContent = collectExceptionInfo(ex);
             GeneralVariables.writeErrorLog(context, logContent);
         } catch (Throwable t) {
-            Log.e(TAG, "寫入Log時失敗", t);
+            Log.e(TAG, "Failed to write the log", t);
         }
 
         try {
@@ -48,7 +48,7 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (Throwable t) {
-            Log.e(TAG, "跳轉ErrorActivity失敗", t);
+            Log.e(TAG, "Failed to start ErrorActivity", t);
         }
 
         // 關閉App，避免死循環

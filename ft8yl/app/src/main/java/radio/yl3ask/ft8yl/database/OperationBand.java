@@ -123,7 +123,7 @@ public class OperationBand {
 			
         } catch (IOException e) {
             e.printStackTrace();
-            Log.e(TAG, "从波段列表文件提取数据出错："+e.getMessage() );
+            Log.e(TAG, "Error reading the band list: "+e.getMessage() );
         }
     }
     public static String getBandInfo(int index){

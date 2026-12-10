@@ -196,7 +196,7 @@ public class ThirdPartyService {
             Date date = dateFormat.parse(dateTimeString);
             return date.getTime();
         } catch (ParseException e) {
-            System.err.println("解析日期時間失敗: " + e.getMessage());
+            System.err.println("Failed to parse date/time: " + e.getMessage());
             return -1L;
         }
     }

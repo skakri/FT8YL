@@ -154,7 +154,7 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
     public void sendCommand(byte[] data) {
         //Log.d(TAG, "sendCommand: "+BaseRig.byteToStr(data) );
         if (connected != Connected.True) {
-            Log.e(TAG, "sendCommand: 蓝牙没连接");
+            Log.e(TAG, "sendCommand: Bluetooth not connected");
             socketConnect();
             return;
         }

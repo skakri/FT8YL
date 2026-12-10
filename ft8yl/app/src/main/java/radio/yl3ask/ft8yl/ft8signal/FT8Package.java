@@ -243,7 +243,7 @@ public class FT8Package {
 				int irpt = 35 + Integer.parseInt(grid4);
 				return (MAXGRID4 + irpt); // R1 = 0
 			}catch (NumberFormatException e) {
-				Log.e(TAG, "pack_R1_g15: 無法解析字串為數字: "+grid4);
+				Log.e(TAG, "pack_R1_g15: cannot parse as number: "+grid4);
 				return MAXGRID4 + 1; // 作為預設選擇
 			}
 			

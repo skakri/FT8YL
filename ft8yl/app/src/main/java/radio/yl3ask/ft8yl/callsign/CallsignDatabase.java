@@ -128,7 +128,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
 			LogExt.d(TAG, "====Country 2====From " + msg.callsignFrom+ " "+msg.i3 +" "+ msg.n3);
 			
             if (msg.i3==0 && msg.n3==0) {
-				LogExt.d(TAG, "自由文本，就不查了" + msg.callsignFrom+ " "+msg.i3 +" "+ msg.n3);
+				LogExt.d(TAG, "Free text, skipping lookup: " + msg.callsignFrom+ " "+msg.i3 +" "+ msg.n3);
 				continue;//如果是自由文本，就不查了
 			}
 			
@@ -225,7 +225,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
 
         @Override
         protected Void doInBackground(Void... voids) {
-            Log.d(TAG, "开始导入呼号位置数据...");
+            Log.d(TAG, "Importing callsign location data...");
             String insertCountriesSQL = "INSERT INTO countries (id,CountryNameEn,CountryNameCN,CQZone" +
                     ",ITUZone,Continent,Latitude,Longitude,GMT_offset,DXCC)\n" +
                     "VALUES(?,?,?,?,?,?,?,?,?,?)";
@@ -259,10 +259,10 @@ public class CallsignDatabase extends SQLiteOpenHelper {
                     }
 
                 } catch (Exception e) {
-                    Log.e(TAG, "错误：" + e.getMessage());
+                    Log.e(TAG, "Error: " + e.getMessage());
                 }
             }
-            Log.d(TAG, "呼号位置数据导入完毕！");
+            Log.d(TAG, "Callsign location data imported");
             return null;
         }
     }

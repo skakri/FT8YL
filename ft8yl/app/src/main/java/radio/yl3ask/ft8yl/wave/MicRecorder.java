@@ -88,13 +88,13 @@ public class MicRecorder {
 								|| device.getType() == AudioDeviceInfo.TYPE_USB_HEADSET
 								|| device.getType() == AudioDeviceInfo.TYPE_USB_ACCESSORY) {
 							boolean ok = audioRecord.setPreferredDevice(device);
-							Log.d(TAG, "✅ USB 輸入路由結果 = " + ok);
+							Log.d(TAG, "✅ USB input routing result = " + ok);
 							break;
 						}
 					}
 				}
 			} catch (Exception e) {
-				Log.e(TAG, "⚠️ 設置 USB 音訊輸入設備失敗: " + e.getMessage());
+				Log.e(TAG, "⚠️ Failed to set USB audio input device: " + e.getMessage());
 			}
 		}
     }
@@ -121,7 +121,7 @@ public class MicRecorder {
                     //判断是否处于录音状态，state!=3，说明没有处于录音的状态
                     if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                         isRunning = false;
-                        Log.d(TAG, String.format("录音失败，状态码：%d", audioRecord.getRecordingState()));
+                        Log.d(TAG, String.format("Recording failed, state: %d", audioRecord.getRecordingState()));
                         break;
                     }
 

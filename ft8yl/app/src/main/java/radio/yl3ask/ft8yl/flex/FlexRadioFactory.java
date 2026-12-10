@@ -85,7 +85,7 @@ public class FlexRadioFactory {
             refreshTask=new TimerTask() {
                 @Override
                 public void run() {
-                    Log.e(TAG, "run: 检查离线" );
+                    Log.e(TAG, "run: checking for offline radios" );
                     checkOffLineRadios();
                 }
             };

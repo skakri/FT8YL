@@ -635,7 +635,7 @@ public class LogHttpServer extends NanoHTTPD {
 							"HAVING q.qso_date||q.time_on =MAX(q2.qso_date||q2.time_on) \n", new String[]{where});
 			return html + HtmlContext.ListTableContext(cursor, true, 3, false);
 		} catch (Exception e) {
-			Log.e("SQL_ERROR", "查詢 CQZone 發生錯誤: " + e.getMessage(), e);
+			Log.e("SQL_ERROR", "CQZone query failed: " + e.getMessage(), e);
 		return html + "<br><b>⚠ Query error:</b><br>" + e.getMessage();
 }	
 		

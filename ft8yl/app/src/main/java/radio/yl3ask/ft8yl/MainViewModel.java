@@ -688,7 +688,7 @@ public class MainViewModel extends AndroidViewModel {
 							ft8TransmitSignal.parseMessages(messages);//解析消息，并处理
 						}
 					else
-						LogExt.e(TAG, "超過時間:"+ (timecost + GeneralVariables.pttDelay) );
+						LogExt.e(TAG, "Too late: "+ (timecost + GeneralVariables.pttDelay) );
 					//	{
 					//		// 超過呼叫時間
 					//		ToastMessage.show("Over transmit limit!");
@@ -1048,7 +1048,7 @@ public class MainViewModel extends AndroidViewModel {
      * @param messages 消息
      */
     private synchronized void findIncludedCallsigns(ArrayList<Ft8Message> messages) {
-        LogExt.d(TAG, "findIncludedCallsigns: 查找关注的呼号");
+        LogExt.d(TAG, "findIncludedCallsigns: looking up followed callsigns");
 		
 		if (ft8TransmitSignal == null) return; // 避免中斷
 		
@@ -2513,11 +2513,11 @@ public class MainViewModel extends AndroidViewModel {
 	public void restartAllTimersIfNeeded(int offsetMs) {
 		// 門檻值：避免小抖動一直重啟
 		if (Math.abs(offsetMs) < 200) {
-			LogExt.i("MainViewModel", "⏱ offset " + offsetMs + "ms，略過 Timer 重啟");
+			LogExt.i("MainViewModel", "⏱ offset " + offsetMs + "ms, skipping timer restart");
 			return;
 		}
 
-		LogExt.d("MainViewModel", "🔄 offset=" + offsetMs + "ms，重啟所有 Timer");
+		LogExt.d("MainViewModel", "🔄 offset=" + offsetMs + "ms, restarting all timers");
 
 		handler.post(() -> {
 			if (ft8SignalListener != null) {

@@ -885,7 +885,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
         switch (item.getItemId()) {
             case 1://时序与发送者相反！！！
-                Log.d(TAG, "呼叫：" + ft8Message.getCallsignTo());
+                Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
                 }
@@ -895,12 +895,12 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 break;
 
             case 3:
-                Log.d(TAG, "呼叫：" + ft8Message.getCallsignFrom());
+                Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
                 doCallNow(ft8Message);
                 break;
 
             case 4://回复
-                Log.d(TAG, "回复：" + ft8Message.getCallsignFrom());
+                Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
                 //mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);

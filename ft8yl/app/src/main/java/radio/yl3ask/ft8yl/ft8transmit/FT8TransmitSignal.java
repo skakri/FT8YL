@@ -213,15 +213,15 @@ public class FT8TransmitSignal {
                 doTransmit();
             } else {
 				ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.tx_skip_slot_timeout), slotOffset));
-				LogExt.d(TAG, "transmitNow() 跳過：時隙內已過 " + slotOffset + "ms");
-				GeneralVariables.log(TAG, "TX 跳過：時隙內已過 " + slotOffset + "ms (>2500ms)");
+				LogExt.d(TAG, "transmitNow() skipped: slot offset " + slotOffset + "ms");
+				GeneralVariables.log(TAG, "TX skipped: slot offset " + slotOffset + "ms (>2500ms)");
 			}
         }
 		else
 		{
 			ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.tx_skip_wrong_sequence), UtcTimer.getNowSequential(), sequential));
-			LogExt.d(TAG, "transmitNow() 跳過：utc="+ UtcTimer.getNowSequential() + " Seq="+sequential );
-			GeneralVariables.log(TAG, "TX 跳過：時序不對 (目前=" + UtcTimer.getNowSequential() + " 需要=" + sequential + ")");
+			LogExt.d(TAG, "transmitNow() skipped: utc="+ UtcTimer.getNowSequential() + " Seq="+sequential );
+			GeneralVariables.log(TAG, "TX skipped: wrong slot (now=" + UtcTimer.getNowSequential() + " need=" + sequential + ")");
 		}
     }
 
@@ -235,8 +235,8 @@ public class FT8TransmitSignal {
 		
 		if (!activated) {
 			ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tx_skip_not_activated));
-			LogExt.d(TAG, "doTransmit() 跳過：activated=false");
-			GeneralVariables.log(TAG, "TX 跳過：發射未啟用 (activated=false)");
+			LogExt.d(TAG, "doTransmit() skipped: activated=false");
+			GeneralVariables.log(TAG, "TX skipped: transmit not enabled (activated=false)");
             return;
         }
 		if (isTransmitting) {
@@ -260,7 +260,7 @@ public class FT8TransmitSignal {
 		{
 				
 				if( !saveQso){ // 稍後再來檢查，如果是人為選入4,5但是沒有收到任何訊息報告時要怎麼處理
-					LogExt.d(TAG, "4,5 ----doTransmit()發射完成，發射時紀錄(doTransmit)" ); //RR73/RRR, 73
+					LogExt.d(TAG, "4,5 ----doTransmit() TX done, TX time logged (doTransmit)" ); //RR73/RRR, 73
 					doComplete();//保存到数据库
 				}
 				
@@ -291,11 +291,11 @@ public class FT8TransmitSignal {
         messageStartTime = 0;//复位起始的时间
 		
 		if (transmitCallsign == null) {
-			LogExt.e(TAG, "setTransmit: 呼號物件空白, abort setting transmit");
+			LogExt.e(TAG, "setTransmit: callsign object is empty, abort setting transmit");
 			return;
 		}
 
-        Log.d(TAG, "準備發射資料(setTransmit)...");
+        Log.d(TAG, "Preparing TX data (setTransmit)...");
         if (GeneralVariables.checkFun1(toMaidenheadGrid)) {
             this.toMaidenheadGrid = toMaidenheadGrid;
         } else {
@@ -489,7 +489,7 @@ public class FT8TransmitSignal {
 		
 		final int thisPlayback = playbackId.incrementAndGet();
 		if (audioTrack != null) {
-			LogExt.e(TAG, "⚠ 上一次 AudioTrack 尚未清除，強制 release");
+			LogExt.e(TAG, "⚠ Previous AudioTrack not cleared, forcing release");
 			audioTrack.release();
 			audioTrack = null;
 		}
@@ -546,7 +546,7 @@ public class FT8TransmitSignal {
         }
 
         if (GeneralVariables.connectMode == ConnectMode.NETWORK) {//网络方式就不播放音频了
-            Log.d(TAG, "playFT8Signal: 进入网络发射程序，等待音频发送。");
+            Log.d(TAG, "playFT8Signal: network TX, waiting for audio to send.");
 
 
             if (onDoTransmitted != null) {//处理音频数据，可以给ICOM的网络模式发送
@@ -570,7 +570,7 @@ public class FT8TransmitSignal {
                     e.printStackTrace();
                 }
             }
-            Log.d(TAG, "playFT8Signal: 退出网络音频发送。");
+            Log.d(TAG, "playFT8Signal: network audio send finished.");
             afterPlayAudio();
             return;
         }
@@ -582,7 +582,7 @@ public class FT8TransmitSignal {
 
 		int sampleRate = GeneralVariables.audioSampleRate;				
 		
-		LogExt.d(TAG, " 發射頻率="+ currentTxFrequency ); 
+		LogExt.d(TAG, " TX frequency="+ currentTxFrequency ); 
 		
 		buffer = Ft8DecodedMessage.generateFt8(
             msg,
@@ -605,13 +605,13 @@ public class FT8TransmitSignal {
 		int durationMs = isFT4 ? 4500 : 12500; // 粗略長度，用於預留緩衝大小
 		int bufferSize = sampleRate * durationMs / 1000 * 2;
 		
-		LogExt.d(TAG, String.format("播放 FT%s 訊號: %.0fHz, 長度約 %.1fs",
+		LogExt.d(TAG, String.format("Playing FT%s signal: %.0fHz, about %.1fs long",
             isFT4 ? 4 : 8,
             //GeneralVariables.getBaseFrequency(),
 			currentTxFrequency,
             durationMs / 1000.0));
 
-        Log.d(TAG, String.format("playFT8Signal: 准备声卡播放....位数：%s,采样率：%d"
+        Log.d(TAG, String.format("playFT8Signal: preparing sound card playback....format: %s, sample rate: %d"
                 , GeneralVariables.audioOutput32Bit ? "Float32" : "Int16"
                 , GeneralVariables.audioSampleRate));
 
@@ -674,7 +674,7 @@ public class FT8TransmitSignal {
 					GeneralVariables.log(TAG, deviceLog.toString());
 				}
 			} catch (Exception e) {
-				Log.e(TAG, "⚠️ 設置 USB 音訊輸出設備失敗: " + e.getMessage());
+				Log.e(TAG, "⚠️ Failed to set USB audio output device: " + e.getMessage());
 			}
 		}
 
@@ -690,7 +690,7 @@ public class FT8TransmitSignal {
         }
 
         if (buffer.length > writeResult) {
-            Log.e(TAG, String.format("播放缓冲区不足：%d--->%d", buffer.length, writeResult));
+            Log.e(TAG, String.format("Playback buffer short: %d--->%d", buffer.length, writeResult));
         }
 
         //检查写入的结果，如果是异常情况，则直接需要释放资源
@@ -742,13 +742,13 @@ public class FT8TransmitSignal {
 					}
 				}, 1000L * playbackSamples / sampleRate + 2000);
 			} catch (IllegalStateException e) {
-				LogExt.e(TAG, "❌ play() 發生 IllegalStateException：" + e.getMessage());
+				LogExt.e(TAG, "❌ play() threw IllegalStateException: " + e.getMessage());
 				afterPlayAudio(); // 強制觸發回收
 				return;
 			}
         }
 		else {
-			LogExt.d(TAG, "❌ AudioTrack 尚未初始化成功，無法播放！");
+			LogExt.d(TAG, "❌ AudioTrack not initialized, cannot play!");
 			afterPlayAudio();
 			return;
 		}
@@ -806,7 +806,7 @@ public class FT8TransmitSignal {
 		}
 		saveQso = true;
 		
-		LogExt.d(TAG, "   doComplete() ✅ 雙方交換信號報告，直接視為完成 QSO");
+		LogExt.d(TAG, "   doComplete() ✅ both reports exchanged, treating QSO as complete");
 		GeneralVariables.qsoCnt++;
 		databaseOpr.writeConfig("qsoCnt", String.valueOf(GeneralVariables.qsoCnt), null);
 						
@@ -911,7 +911,7 @@ public class FT8TransmitSignal {
 			{
 				Ft8Message ft8Message = messages.get(i);
 				
-				LogExt.d(TAG, String.format("解析訊息: from=%s → to=%s , 我是=%s, 呼叫對象=%s",
+				LogExt.d(TAG, String.format("Parsing message: from=%s → to=%s , me=%s, target=%s",
 					ft8Message.getCallsignFrom(), ft8Message.getCallsignTo(), GeneralVariables.myCallsign, toCallsign.callsign));
 
 				if (ft8Message.getSequence() == sequential) continue;
@@ -921,7 +921,7 @@ public class FT8TransmitSignal {
 						ft8Message.getSequence(), sequential, ft8Message.snr))
 				{
 					//--TODO ----检查起始时间是不是0，如果是0，补充起始时间。因为有的呼叫会越过第一步
-					LogExt.d(TAG, "================= 對象是我---");
+					LogExt.d(TAG, "================= addressed to me---");
 
 					if (GeneralVariables.checkFun3(ft8Message.extraInfo) ||
 							 GeneralVariables.checkFun2(ft8Message.extraInfo)) 
@@ -953,7 +953,7 @@ public class FT8TransmitSignal {
 					break;
 				} // 對象是我
 				else{
-					Log.d(TAG, "================= 對象不是我--- Ret:"+GeneralVariables.checkFunOrder(ft8Message));//检查消息的序号
+					Log.d(TAG, "================= not addressed to me--- Ret:"+GeneralVariables.checkFunOrder(ft8Message));//检查消息的序号
 					
 				}
 			} // ---- For
@@ -981,7 +981,7 @@ public class FT8TransmitSignal {
 	{
 		if(!GeneralVariables.candidateCallSignList_CQME.isEmpty() )
 		{
-			LogExt.d(TAG, "   呼叫後，回到CQ模式前，檢查呼叫我的候選名單中撈取!!!");
+			LogExt.d(TAG, "   After calling, before returning to CQ, picking from the list of stations that called me!!!");
 			Map<String, Object> candidateInfo=GeneralVariables.getCandidateInfo_CQME(false);
 			String toCallSignStr = (String) candidateInfo.get("callSign");
 			int NextOrder = (int) candidateInfo.get("order");
@@ -1002,7 +1002,7 @@ public class FT8TransmitSignal {
 			functionOrder = NextOrder;
 						
 						
-			LogExt.d(TAG , "呼叫對象:"+toCallSignStr+ " functionOrder:"+functionOrder );
+			LogExt.d(TAG , "Target: "+toCallSignStr+ " functionOrder:"+functionOrder );
 						
 			resetTargetReport();
 			GeneralVariables.noReplyCount=0;
@@ -1062,7 +1062,7 @@ public class FT8TransmitSignal {
 
 		if ( GeneralVariables.myCallsign.length() < 3) 
 			{
-				LogExt.d(TAG, "   XXXX ====== myCallsign.length() < 3 ==== 自己呼號沒設定，不用處理"  );
+				LogExt.d(TAG, "   XXXX ====== myCallsign.length() < 3 ==== own callsign not set, skipping"  );
 				return; // 自己呼號沒設定，不用處理
 			}
 
@@ -1083,7 +1083,7 @@ public class FT8TransmitSignal {
 		//mutableSequential.postValue(sequential);//通知发射时序改变
 
 		
-		LogExt.d(TAG , " ●●●●●●解析訊息模式 parseMessages() 目前funOrd:"+functionOrder + " 處理順序:" + parserSeq+ " 我的發射順序:"+sequential +" MsgSize:"+messages.size() + isTransmitting);
+		LogExt.d(TAG , " ●●●●●●parseMessages() funOrd:"+functionOrder + " parserSeq:" + parserSeq+ " mySeq:"+sequential +" MsgSize:"+messages.size() + isTransmitting);
 		if(toCallsign!=null)
 		{
 			DebugStr=" ●● To:" + toCallsign.callsign ;
@@ -1098,7 +1098,7 @@ public class FT8TransmitSignal {
 			
 			loopCount = 0;
 			
-			DebugStr="   ====== 找最佳呼號-循環開始" + DebugStr ;
+			DebugStr="   ====== best-callsign search: loop start" + DebugStr ;
 			
 			LogExt.d(TAG, DebugStr );
 			DebugStr="";
@@ -1138,7 +1138,7 @@ public class FT8TransmitSignal {
 							currentTxFrequency = msg.freq_hz;
 							toCallsign.frequency= msg.freq_hz;
 							prestageDigibrig();
-							LogExt.d(TAG, "🎯 跟頻更新（decode）→ " + currentTxFrequency + " Hz");
+							LogExt.d(TAG, "🎯 Follow frequency update (decode) → " + currentTxFrequency + " Hz");
 						}
 					}
 
@@ -1181,22 +1181,22 @@ public class FT8TransmitSignal {
 				// 若未找到有效訊息，移除 FailCallSign 的第一個元素並重新計算
 				if ( (bestMessage == null) && (!GeneralVariables.failCallSignList.isEmpty()) ) {
 					GeneralVariables.failCallSignList.remove(0);
-					LogExt.d(TAG,"  找不到最佳呼號，將忽略清單第一個元素移除");
+					LogExt.d(TAG,"  No best callsign, removing the first entry from the ignore list");
 				}	
 				
 				loopCount++;
 				if (loopCount > maxLoops) { 
-					LogExt.e(TAG, "超過最大迴圈次數，強制跳出，避免無限循環");
+					LogExt.e(TAG, "Max loop count exceeded, breaking out to avoid an infinite loop");
 					break;
 				}
 			}
 			
-			LogExt.d(TAG,"   ====== 找最佳呼號-循環結束===Best Target:[ "+bestTarget + " ] Score: ["+highestScore +" ] Ord:"+bestFunOrder);		
+			LogExt.d(TAG,"   ====== best-callsign search: loop end===Best Target:[ "+bestTarget + " ] Score: ["+highestScore +" ] Ord:"+bestFunOrder);		
 			
 			String candidates = GeneralVariables.candidateCallSignList_CQME.stream()
 								.map(m -> String.valueOf(m.get("callSign"))) // 換成你實際的 key
 								.collect(Collectors.joining(", "));
-			LogExt.d(TAG, "   1:曾經呼叫過我的候選呼叫清單：" + candidates );
+			LogExt.d(TAG, "   1:candidates that have called me: " + candidates );
 			
 			GeneralVariables.SendtoSSE_field("callmelist", "");  // 清除CallMe List
 			for (Map<String, Object> m : GeneralVariables.candidateCallSignList_CQME) 
@@ -1212,12 +1212,12 @@ public class FT8TransmitSignal {
 			}
 			
 			candidates = String.join(",", GeneralVariables.failCallSignList);
-			LogExt.d(TAG, "   3:-目前忽略清單：" + candidates );
+			LogExt.d(TAG, "   3:-current ignore list: " + candidates );
 			
 		}	
 		if( parserSeq==sequential) // ------------我發射中
 		{
-			LogExt.d(TAG, "    相同發射周期，已檢查是否完成CQ(RR73/73)，後續不處理!!!");
+			LogExt.d(TAG, "    Same TX period, already checked for CQ completion (RR73/73), skipping the rest!!!");
 			return;
 		}
 		
@@ -1229,7 +1229,7 @@ public class FT8TransmitSignal {
 		if( GeneralVariables.forceOnce )
 		{    //要求Force Once
 			GeneralVariables.forceOnce=false;
-			LogExt.d(TAG, "====== 使用者選取動作，忽略收到順序!!===="  );
+			LogExt.d(TAG, "====== user selection, ignoring received order!!===="  );
 			return;
 		}	
 		
@@ -1680,7 +1680,7 @@ public class FT8TransmitSignal {
 						, msg.getMessageText()));
 					
 					
-			LogExt.d(TAG ,  " 開始發射 Ord:"+transmitSignal.functionOrder+String.format(" 發射:(%.0fHz) %s Cnt=%d/%d"
+			LogExt.d(TAG ,  " TX start Ord:"+transmitSignal.functionOrder+String.format(" TX:(%.0fHz) %s Cnt=%d/%d"
                     //, GeneralVariables.getBaseFrequency()
 					, currentTxFrequency
                     , msg.getMessageText() ,GeneralVariables.noReplyCount+1 , GeneralVariables.noReplyLimit) );

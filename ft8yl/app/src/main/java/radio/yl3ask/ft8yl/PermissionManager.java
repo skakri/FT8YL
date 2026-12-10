@@ -57,12 +57,12 @@ public class PermissionManager {
         List<String> deniedList = new ArrayList<>();
 
         for (String permission : getRequiredPermissions()) {
-			Log.d(TAG, "需要的權限: " + permission);
+			Log.d(TAG, "Required permission: " + permission);
             if (!isRuntimePermission(permission)) {
                 continue;
             }
             if (ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED) {
-				Log.d(TAG, "需要申請的權限: " + permission);
+				Log.d(TAG, "Permission to request: " + permission);
                 deniedList.add(permission);
             }
         }

@@ -102,7 +102,7 @@ public class MyCallingFragment extends Fragment {
 									android.view.ContextMenu.ContextMenuInfo menuInfo) {
 		super.onCreateContextMenu(menu, v, menuInfo);
 		// 這裡不需要新增項目，因為 Adapter 已經透過 menuListener 建立好了
-		Log.d(TAG, "📋 onCreateContextMenu 被呼叫"); 
+		Log.d(TAG, "📋 onCreateContextMenu called"); 
 	}
 
 
@@ -124,7 +124,7 @@ public class MyCallingFragment extends Fragment {
         GeneralVariables.resetLaunchSupervision();//复位自动监管
         switch (item.getItemId()) {
             case 1://时序与发送者相反！！！
-                Log.d(TAG, "呼叫：" + ft8Message.getCallsignTo());
+                Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
                 }
@@ -132,12 +132,12 @@ public class MyCallingFragment extends Fragment {
                 break;
 
             case 3:
-                Log.d(TAG, "呼叫：" + ft8Message.getCallsignFrom());
+                Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
                 CallingListActions.callFrom(mainViewModel, ft8Message);
                 break;
 
             case 4://回复
-                Log.d(TAG, "回复：" + ft8Message.getCallsignFrom());
+                Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
                 CallingListActions.reply(mainViewModel, ft8Message);
                 break;
 

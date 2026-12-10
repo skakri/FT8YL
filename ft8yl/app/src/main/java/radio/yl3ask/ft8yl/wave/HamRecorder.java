@@ -156,7 +156,7 @@ public class HamRecorder {
      * @param getVoiceDataDone 当录音数据达到指定的时长后，触发此回调
      */
     public synchronized VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove, OnGetVoiceDataDone getVoiceDataDone) {
-		Log.d(TAG, "---------------------getVoiceData() 被呼叫, afterDoneRemove=" + afterDoneRemove);
+		Log.d(TAG, "---------------------getVoiceData() called, afterDoneRemove=" + afterDoneRemove);
         return getVoiceData(duration, afterDoneRemove, 0, null, getVoiceDataDone);
     }
 

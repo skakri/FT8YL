@@ -40,7 +40,7 @@ public class ErrorActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 		//Log.i("ErrorActivity", "收到的 error_message: " + getIntent().getStringExtra("error_message"));
-		Log.i("ErrorActivity", "收到的錯誤檔案路徑: " + getIntent().getStringExtra("error_log_path"));
+		Log.i("ErrorActivity", "Error log path received: " + getIntent().getStringExtra("error_log_path"));
         setContentView(R.layout.activity_error);
 
 

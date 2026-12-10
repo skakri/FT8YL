@@ -865,7 +865,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             public void run() {
                 String querySQL;
                 Cursor cursor;
-                Log.d(TAG, "run: 开始导入分区...");
+                Log.d(TAG, "run: importing zones...");
 
                 //导入已经通联的dxcc
                 querySQL = "SELECT DISTINCT dl.pp FROM   dxcc_grid dg\n" +
@@ -897,7 +897,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
                 cursor.close();
 
-                Log.d(TAG, "run: 分区导入完毕...");
+                Log.d(TAG, "run: zone import done");
             }
         }).start();
 
@@ -1753,7 +1753,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 @SuppressLint("Range")
                 String s = cursor.getString(cursor.getColumnIndex("call"));
                 if (s != null) {
-					Log.d(TAG,"篩選的Call Sign:"+s);
+					Log.d(TAG,"Filtered callsign: "+s);
                     callsigns.add(s);
                 }
             }

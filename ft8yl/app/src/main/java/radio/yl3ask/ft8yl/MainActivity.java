@@ -172,7 +172,7 @@ public class MainActivity extends AppCompatActivity {
 	// 使用者點選FT8TW的開始點
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-		LogExt.i(TAG, "onCreate 開始");
+		LogExt.i(TAG, "onCreate start");
 		
 		
 		 // ✅ 只有「不碰 View、不碰 Fragment」的東西可以放 super 之前
@@ -526,7 +526,7 @@ public class MainActivity extends AppCompatActivity {
 					
 						
 				} else {
-					Log.d(TAG, "ConnectMode != USB_CABLE，忽略更新設備清單");
+					Log.d(TAG, "ConnectMode != USB_CABLE, not updating the device list");
 				}
             }
         });
@@ -549,8 +549,8 @@ public class MainActivity extends AppCompatActivity {
 				mainViewModel.syncTimeWithGpsOrNetwork(
 					this,      // context
 					this,      // activity
-					() -> LogExt.i("MainActivity", "✅ 時間同步完成"),
-					err -> LogExt.e("MainActivity", "❌ 時間同步失敗: " + err)
+					() -> LogExt.i("MainActivity", "✅ Time sync done"),
+					err -> LogExt.e("MainActivity", "❌ Time sync failed: " + err)
 				);
 			}, 3000); // 延遲 2 秒執行
 			GeneralVariables.timeSynced=true;
@@ -559,7 +559,7 @@ public class MainActivity extends AppCompatActivity {
 		GeneralVariables.mutableDarkModeSetting.observe(this, new Observer<Integer>() {
 			@Override
 			public void onChanged(Integer mode) {
-				Log.d(TAG, "🌗 DarkMode 改變為: " + mode);
+				Log.d(TAG, "🌗 DarkMode changed to: " + mode);
 				
 				
 				Fragment navHost =
@@ -666,7 +666,7 @@ public class MainActivity extends AppCompatActivity {
 					fos = new FileOutputStream(filePath);
 					fos.write(fullLog.getBytes());
 				} catch (IOException e) {
-					Log.e(TAG, "寫入錯誤日誌失敗：" + e.getMessage());
+					Log.e(TAG, "Failed to write the error log: " + e.getMessage());
 				} finally {
 					if (fos != null) {
 						try {
@@ -812,7 +812,7 @@ public class MainActivity extends AppCompatActivity {
 		GeneralVariables.mutableIsFT4.observe(this, isFT4 -> {
 		   int max = isFT4 ? 7500 : 15000;  // FT4 = 7.5s, FT8 = 15s
 		   binding.utcProgressBar.setMax(max);
-		   LogExt.d(TAG, "🚀🚀🚀🚀🚀---------------設定binding.utcProgressBar.setMax(max)-------------"+max +" "+isFT4);
+		   LogExt.d(TAG, "🚀🚀🚀🚀🚀---------------set binding.utcProgressBar.setMax(max)-------------"+max +" "+isFT4);
 		   
 		   
         });
@@ -952,7 +952,7 @@ public class MainActivity extends AppCompatActivity {
             try {
 
                 importSharedLogs = new ImportSharedLogs(mainViewModel);
-                Log.e(TAG,"开始导入。。。");
+                Log.e(TAG,"Import started...");
                 mainViewModel.mutableImportShareRunning.setValue(true);
                 importSharedLogs.doImport(getBaseContext().getContentResolver().openInputStream(uri)
                         ,new OnShareLogEvents() {
@@ -1154,14 +1154,14 @@ public class MainActivity extends AppCompatActivity {
      * 显示串口设备列表
      */
     public void setSelectUsbDevice() {
-		Log.d(TAG, "######################  setSelectUsbDevice() 被呼叫");
+		Log.d(TAG, "######################  setSelectUsbDevice() called");
 		
 		if(GeneralVariables.btListen){
-			Log.d(TAG, "#####################已經連線，不再顯示選項");
+			Log.d(TAG, "#####################Already connected, not showing options");
 			return;
 		}
 		else
-			Log.d(TAG, "#####################顯示選項");
+			Log.d(TAG, "#####################Showing options");
 		// 如果已經顯示過，就直接跳出，不再顯示選擇視窗
         //    Log.d("FT8TW", "已經顯示過USB選擇畫面，這次不再顯示");
         //}
@@ -1493,7 +1493,7 @@ public class MainActivity extends AppCompatActivity {
 				synchronized (this) {
 					UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
 					if (device == null) {
-						Log.e(TAG, "收到 USB 權限事件但沒有取得 device");
+						Log.e(TAG, "Got a USB permission event without a device");
 						return;
 					}
 

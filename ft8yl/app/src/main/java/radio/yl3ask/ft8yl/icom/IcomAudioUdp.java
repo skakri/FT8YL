@@ -85,7 +85,7 @@ public class IcomAudioUdp extends AudioUdp {
                 nextPacket += 20_000_000L;
                 java.util.concurrent.locks.LockSupport.parkNanos(nextPacket - System.nanoTime());
             }
-            Log.d(TAG, "run: 音频发送完毕！！" );
+            Log.d(TAG, "run: audio sent" );
             Thread.currentThread().interrupt();
         }
 
