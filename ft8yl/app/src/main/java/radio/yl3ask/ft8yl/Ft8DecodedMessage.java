@@ -167,11 +167,6 @@ public class Ft8DecodedMessage {
 	//public static native void getFFTDataInt(float[] data, int fftData[]);
 	//public static native void getFFTDataIntDeNoise(float[] data, int fftData[]);
 	public static void getFFTDataInt(float[] data, int[] fftData, boolean denoise) { com.bg7yoz.ft8cn.Ft8DecodedMessage.getFFTDataInt(data, fftData, denoise); }
-	
-	//重新抽樣(TrUSDXRig.java使用)
-	public static float[] get32Resample16(short[] inputData, int inputRate, int outputRate, int channels) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.get32Resample16(inputData, inputRate, outputRate, channels); }
-	//TrUSDXRig.javajava使用)
-	public static byte[] get8Resample32(float[] inputData, int inputRate, int outputRate, int channels) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.get8Resample32(inputData, inputRate, outputRate, channels); }
 
 }
 

@@ -213,66 +213,6 @@ void synth_gfsk(const uint8_t* symbols, int n_sym, float f0, float symbol_bt, fl
 }
 
 // ---------------------------------------------------------------------------
-// Linear resampling. The channels argument of the JNI wrappers is ignored.
-
-static float lerp_at(float pos, float a, float b) { return a + (b - a) * (pos - truncf(pos)); }
-
-float* linear_resample(const int16_t* in, int n_in, int in_rate, int out_rate, int* n_out) {
-    float ratio = (float)out_rate / (float)in_rate;
-    int n = (int)(ratio * n_in);
-    *n_out = n;
-    float* out = malloc((size_t)n * sizeof(float));
-    for (int i = 0; i < n; i++) {
-        float pos = i / ratio;
-        int idx = (int)pos;
-        float a = idx < n_in ? in[idx] : 0;
-        float b = idx + 1 < n_in ? in[idx + 1] : 0;
-        out[i] = lerp_at(pos, a, b) * (1.0f / 32768.0f);
-    }
-    return out;
-}
-
-JNIEXPORT jfloatArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_get32Resample16(
-    JNIEnv* env, jclass cls, jshortArray data, jint in_rate, jint out_rate, jint channels) {
-    (void)cls;
-    (void)channels;
-    jsize n_in = (*env)->GetArrayLength(env, data);
-    jshort* in = (*env)->GetShortArrayElements(env, data, NULL);
-    int n;
-    float* out = linear_resample(in, n_in, in_rate, out_rate, &n);
-    (*env)->ReleaseShortArrayElements(env, data, in, 0);
-    jfloatArray result = (*env)->NewFloatArray(env, n);
-    (*env)->SetFloatArrayRegion(env, result, 0, n, out);
-    free(out);
-    return result;
-}
-
-JNIEXPORT jbyteArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_get8Resample32(
-    JNIEnv* env, jclass cls, jfloatArray data, jint in_rate, jint out_rate, jint channels) {
-    (void)cls;
-    (void)channels;
-    jsize n_in = (*env)->GetArrayLength(env, data);
-    jfloat* in = (*env)->GetFloatArrayElements(env, data, NULL);
-    float ratio = (float)out_rate / (float)in_rate;
-    int n = (int)(ratio * n_in);
-    uint8_t* out = malloc((size_t)n);
-    for (int i = 0; i < n; i++) {
-        float pos = i / ratio;
-        int idx = (int)pos;
-        float a = idx < n_in ? in[idx] : 0;
-        float b = idx + 1 < n_in ? in[idx + 1] : 0;
-        float v = fmaxf(fminf(lerp_at(pos, a, b), 1.0f), -1.0f);
-        int s = (int)(v * 127.5f + 127.5f);
-        out[i] = (uint8_t)(s < 255 ? (s > 0 ? s : 0) : 255);
-    }
-    (*env)->ReleaseFloatArrayElements(env, data, in, 0);
-    jbyteArray result = (*env)->NewByteArray(env, n);
-    (*env)->SetByteArrayRegion(env, result, 0, n, (const jbyte*)out);
-    free(out);
-    return result;
-}
-
-// ---------------------------------------------------------------------------
 // Spectrum for the waterfall view. State persists between calls.
 
 static struct {
@@ -369,43 +309,6 @@ JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
 done:
     (*env)->ReleasePrimitiveArrayCritical(env, data, in, 0);
     (*env)->ReleasePrimitiveArrayCritical(env, fft, out, 0);
-}
-
-// No Java declaration binds this export; it is kept for symbol parity.
-JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataIntDeNoisex(
-    JNIEnv* env, jclass cls, jfloatArray data, jintArray fft) {
-    (void)cls;
-    jsize n = (*env)->GetArrayLength(env, data);
-    jfloat* in = (*env)->GetFloatArrayElements(env, data, NULL);
-    jint* out = (*env)->GetIntArrayElements(env, fft, NULL);
-    if (in == NULL || out == NULL) return;
-    kiss_fft_cfg cfg = kiss_fft_alloc(n, 0, NULL, NULL);
-    if (cfg != NULL) {
-        kiss_fft_cpx* cin = malloc((size_t)n * sizeof(kiss_fft_cpx));
-        kiss_fft_cpx* cout = malloc((size_t)n * sizeof(kiss_fft_cpx));
-        for (int i = 0; i < n; i++) cin[i] = (kiss_fft_cpx){ in[i], 0 };
-        kiss_fft(cfg, cin, cout);
-        int half = n / 2;
-        float* mag = malloc((size_t)(half > 0 ? half : 1) * sizeof(float));
-        float sum = 0;
-        for (int k = 0; k < half; k++) {
-            mag[k] = sqrtf(cout[k].r * cout[k].r + cout[k].i * cout[k].i);
-            sum += mag[k];
-        }
-        if (n >= 2) {
-            float threshold = 2 * sum / half;
-            for (int k = 0; k < half; k++) {
-                float v = mag[k] < threshold ? 0 : fminf(fmaxf(log10f(mag[k] + 1e-6f) * 200.0f + -100.0f, 0), 254.0f);
-                out[k] = (jint)v * 10;
-            }
-        }
-        free(mag);
-        free(cin);
-        free(cout);
-        free(cfg);
-    }
-    (*env)->ReleaseFloatArrayElements(env, data, in, 0);
-    (*env)->ReleaseIntArrayElements(env, fft, out, 0);
 }
 
 // ---------------------------------------------------------------------------

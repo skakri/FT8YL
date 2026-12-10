@@ -15,6 +15,4 @@ public final class Ft8DecodedMessage extends radio.yl3ask.ft8yl.Ft8DecodedMessag
     public static native int packFreeTextTo77(String text, byte[] output);
     public static native int[] computeHashes(String callsign);
     public static native void getFFTDataInt(float[] data, int[] fft, boolean denoise);
-    public static native float[] get32Resample16(short[] data, int inputRate, int outputRate, int channels);
-    public static native byte[] get8Resample32(float[] data, int inputRate, int outputRate, int channels);
 }
