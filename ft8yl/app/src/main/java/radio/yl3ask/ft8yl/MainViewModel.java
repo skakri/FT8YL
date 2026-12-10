@@ -834,14 +834,14 @@ public class MainViewModel extends AndroidViewModel {
 
         //创建发射对象，回调：发射前，发射后、QSL成功后。
         ft8TransmitSignal = new FT8TransmitSignal(databaseOpr, new OnDoTransmitted() {
-            private boolean needControlSco() {//根据控制模式，确定是不是需要开启SCO
+            private boolean needControlSco() {// whether the control mode needs Bluetooth SCO audio
                 if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
                     return false;
                 }
                 if (GeneralVariables.controlMode != ControlMode.CAT) {
                     return true;
                 }
-                return baseRig != null && !baseRig.supportWaveOverCAT();
+                return baseRig != null;
             }
 
             @Override
@@ -968,30 +968,6 @@ public class MainViewModel extends AndroidViewModel {
                         }
                     }
                 }
-            }
-
-            //2023-08-16 由DS1UFX提交修改（基于0.9版），用于(tr)uSDX audio over cat的支持。
-            @Override
-            public boolean supportTransmitOverCAT() {
-                if (GeneralVariables.controlMode != ControlMode.CAT) {
-                    return false;
-                }
-                if (baseRig == null) {
-                    return false;
-                }
-                if (!baseRig.isConnected() || !baseRig.supportWaveOverCAT()) {
-                    return false;
-                }
-                return true;
-            }
-
-            @Override
-            public void onTransmitOverCAT(Ft8Message msg) {//通过CAT发送音频消息
-                if (!supportTransmitOverCAT()) {
-                    return;
-                }
-                final BaseRig rig = baseRig;
-                sendWaveDataThreadPool.execute(() -> { if (rig != null) rig.sendWaveData(msg); });
             }
 
         }, new OnTransmitSuccess() {//当通联成功时
@@ -2111,12 +2087,7 @@ public class MainViewModel extends AndroidViewModel {
                 && GeneralVariables.connectMode == ConnectMode.NETWORK)) {
             hamRecorder.setDataFromLan();
         } else {
-            if (GeneralVariables.controlMode != ControlMode.CAT || baseRig == null
-                    || !baseRig.supportWaveOverCAT()) {
-                hamRecorder.setDataFromMic();
-            } else {
-                hamRecorder.setDataFromLan();
-            }
+            hamRecorder.setDataFromMic();
         }
 
         mutableIsFlexRadio.postValue(GeneralVariables.instructionSet == InstructionSet.FLEX_NETWORK);

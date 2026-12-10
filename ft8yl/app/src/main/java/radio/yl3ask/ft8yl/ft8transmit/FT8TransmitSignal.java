@@ -29,7 +29,6 @@ import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
-import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 import radio.yl3ask.ft8yl.log.QSLRecord;
@@ -576,40 +575,6 @@ public class FT8TransmitSignal {
             afterPlayAudio();
             return;
         }
-
-        //进入到CAT串口传输音频方式
-        //2023-08-16 由DS1UFX提交修改（基于0.9版），用于(tr)uSDX audio over cat的支持。
-        if (GeneralVariables.controlMode == ControlMode.CAT) {
-            Log.d(TAG, "playFT8Signal: try to transmit over CAT");
-
-            if (onDoTransmitted != null) {//处理音频数据，可以给truSDX的CAT模式发送
-                if (onDoTransmitted.supportTransmitOverCAT()) {
-                    onDoTransmitted.onTransmitOverCAT(msg);
-
-					long now = android.os.SystemClock.elapsedRealtime();
-					int maxDuration = GeneralVariables.isFT4 ? 5500 : 13000; // FT4 大約 4.5 秒音頻，保險抓 5.5 秒
-					
-                    while (isTransmitting) {//等待音频数据包发送完毕再退出，以触发afterTransmitting
-                        try {
-                            Thread.sleep(1);
-							long current = android.os.SystemClock.elapsedRealtime() - now;
-							
-                            //if (current > 13000) {//实际发射的时长
-							if (current > maxDuration) {//实际发射的时长
-                                isTransmitting = false;
-                                break;
-                            }
-                        } catch (InterruptedException e) {
-                            e.printStackTrace();
-                        }
-                    }
-                    Log.d(TAG, "playFT8Signal: transmitting over CAT is finished.");
-                    afterPlayAudio();
-                    return;
-                }
-            }
-        }
-
 
         //进入声卡模式
 		// PlayFT8

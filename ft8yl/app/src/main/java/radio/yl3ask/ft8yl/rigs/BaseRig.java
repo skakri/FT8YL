@@ -260,13 +260,6 @@ public abstract class BaseRig {
     }
 
 
-    /**
-     * 2023-08-16 由DS1UFX提交修改（基于0.9版），增加(tr)uSDX audio over cat的支持。
-     */
-    public boolean supportWaveOverCAT() {
-        return false;
-    }
-
     /** Rigs without their own teardown are unkeyed here, before the connector closes. */
     public void onDisconnecting() {
         if (!isPttOn()) return;

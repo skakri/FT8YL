@@ -125,19 +125,6 @@ public class BaseRigConnector {
     }
 
 
-    /**
-     * 2023-08-16 由DS1UFX提交修改（基于0.9版），用于(tr)uSDX audio over cat的支持。
-     * 发送音频数据流，把16位int格式转为32位float格式
-     * @param data byte格式，实际上是16位的int
-     */
-    public void sendWaveData(byte[] data){
-        float[] waveFloat=new float[data.length/2];
-        for (int i = 0; i <waveFloat.length ; i++) {
-            waveFloat[i]=readShortBigEndianData(data,i*2)/32768.0f;
-        }
-        sendWaveData(waveFloat);
-    }
-
     public void sendWaveData(float[] data){
         //留给网络方式发送音频流
     }
@@ -147,24 +134,6 @@ public class BaseRigConnector {
 
     public void setRFVolume(int volume){
         //用于给x6100的ft8cns模式
-    }
-
-    //2023-08-16 由DS1UFX提交修改（基于0.9版），用于(tr)uSDX audio over cat的支持。
-    public void receiveWaveData(byte[] data){
-        float[] waveFloat=new float[data.length/2];
-        for (int i = 0; i <waveFloat.length ; i++) {
-            waveFloat[i]=readShortBigEndianData(data,i*2)/32768.0f;
-        }
-        receiveWaveData(waveFloat);
-    }
-    public void receiveWaveData(short[] data){
-        float[] waveFloat=new float[data.length];
-        for (int i = 0; i <waveFloat.length ; i++) {
-            waveFloat[i]=data[i]/32768.0f;
-        }
-        receiveWaveData(waveFloat);
-    }
-    public void receiveWaveData(float[] data){
     }
 
     public OnConnectReceiveData getOnConnectReceiveData() {

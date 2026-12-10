@@ -17,8 +17,4 @@ public interface OnDoTransmitted {
     radio.yl3ask.ft8yl.radio.RadioController.Plan onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException;
     void onTransmitDigibrig(float[] samples, int pttDelayMillis, radio.yl3ask.ft8yl.radio.RadioController.Plan plan,
                                    java.util.function.IntConsumer progress) throws java.io.IOException;
-
-    //2023-08-16 由DS1UFX提交修改（基于0.9版），增加(tr)uSDX audio over cat的支持。
-    boolean supportTransmitOverCAT();
-    void onTransmitOverCAT(Ft8Message message);
 }
