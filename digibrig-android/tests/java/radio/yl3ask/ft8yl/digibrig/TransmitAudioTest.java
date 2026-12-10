@@ -14,12 +14,17 @@ public class TransmitAudioTest {
     private static final class TestSink implements TransmitAudio.Sink {
         boolean watchdog = true;
         boolean fail;
+        long lead;
+        TransmitAudio.Clock clock;
+        final List<Long> sentAt = new ArrayList<>();
+        public long leadMillis() { return lead; }
         final List<String> events = new ArrayList<>();
         final List<byte[]> frames = new ArrayList<>();
         public boolean hasWatchdog() { return watchdog; }
         public void key() { events.add("key"); }
         public void send(byte[] pcm) throws IOException {
             events.add("audio");
+            if (clock != null) sentAt.add(clock.now());
             if (fail) throw new IOException("send failed");
             frames.add(pcm);
         }
@@ -109,6 +114,20 @@ public class TransmitAudioTest {
         if (!measuredEvents.toString().equals("[key, off, metrics]")) throw new AssertionError(measuredEvents);
         if (measured[0] != 2 || measured[1] != 3_000_000L || measured[3] != 13_000_000L)
             throw new AssertionError(java.util.Arrays.toString(measured));
+        // With a 2 s lead a 1.5 s freeze loses nothing: the router plays what it holds.
+        TestSink leading = new TestSink(); leading.lead = 2000;
+        TransmitAudio.Clock freezeClock = new TransmitAudio.Clock() {
+            long time; int waits;
+            public long now() { return time; }
+            public void await(long deadline) { time = Math.max(time, deadline) + (++waits == 250 ? 1_500_000_000L : 0); }
+        };
+        leading.clock = freezeClock;
+        TransmitAudio.send(new float[480 * 300], 1, 100, leading, freezeClock);
+        if (leading.frames.size() != 300) throw new AssertionError("lead lost " + (300 - leading.frames.size()) + " frames");
+        if (leading.sentAt.get(0) != 100_000_000L) throw new AssertionError("audio before the PTT delay");
+        if (leading.sentAt.get(1) != 100_000_000L) throw new AssertionError("lead not sent ahead");
+        if (freezeClock.now() != 100_000_000L + 3_000_000_000L + TransmitAudio.DRAIN_NANOS)
+            throw new AssertionError("unkeyed before the held audio played: " + freezeClock.now());
         TestSink retry = new TestSink();
         TransmitAudio.send(samples, 1, 0, retry, new TestClock());
         if (!retry.events.toString().equals("[key, audio, audio, off]")) throw new AssertionError(retry.events);

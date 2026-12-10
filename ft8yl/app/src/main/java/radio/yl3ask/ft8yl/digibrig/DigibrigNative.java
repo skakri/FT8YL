@@ -16,6 +16,8 @@ public final class DigibrigNative {
     public static native void close(long handle) throws IOException;
     public static native void setBaud(long handle, int baud) throws IOException;
     public static native boolean supportsCatPtt(long handle) throws IOException;
+    /** How far ahead of air time the router accepts TX audio, in ms; 0 on older routers. */
+    public static native int txLeadMillis(long handle) throws IOException;
     /** Returns the generation of an acknowledged router release lease. */
     public static native long armCatPtt(long handle, byte[] off) throws IOException;
     /** Accepts a keying write only while its exact release lease is active. */

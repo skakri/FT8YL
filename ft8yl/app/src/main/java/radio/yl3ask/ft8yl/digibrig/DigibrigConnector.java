@@ -378,6 +378,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                     @Override public boolean hasWatchdog() throws IOException {
                         return active.get() && handle == session && DigibrigNative.supportsCatPtt(session);
                     }
+                    @Override public long leadMillis() throws IOException {
+                        return DigibrigNative.txLeadMillis(session);
+                    }
                     @Override public void key() throws IOException {
                         radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx =
                                 radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal;

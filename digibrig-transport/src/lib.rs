@@ -42,10 +42,13 @@ impl Session {
         let connection = time::timeout(CONNECT_TIMEOUT, connecting)
             .await
             .context("QUIC connection timed out")??;
+        // Ask to send TX audio ahead of air time; older routers ignore it and answer 0.
         let handshake =
-            protocol::transport::authenticate_client_with_capabilities(&connection, token).await?;
+            protocol::transport::authenticate_client_with_options(&connection, token, true)
+                .await?;
         let cat_ptt_watchdog = handshake.cat_ptt_watchdog;
         let teardown_watchdog = handshake.teardown_watchdog;
+        let tx_lead_ms = handshake.tx_lead_ms;
         let send = handshake.send;
         let receive = handshake.receive;
         Ok(Self {
@@ -55,6 +58,7 @@ impl Session {
                 stream: send,
                 cat_ptt_watchdog,
                 teardown_watchdog,
+                tx_lead_ms,
             },
             control_receive: ControlReceiver(receive),
             audio_send: AudioSender {
@@ -87,6 +91,7 @@ pub struct ControlSender {
     stream: quinn::SendStream,
     cat_ptt_watchdog: bool,
     teardown_watchdog: bool,
+    tx_lead_ms: u32,
 }
 pub struct ControlReceiver(quinn::RecvStream);
 pub struct AudioSender {
@@ -138,6 +143,11 @@ impl ControlSender {
 
     pub fn supports_teardown(&self) -> bool {
         self.teardown_watchdog
+    }
+
+    /// How far ahead of air time the router accepts TX audio; 0 means real time.
+    pub fn tx_lead_ms(&self) -> u32 {
+        self.tx_lead_ms
     }
 
     pub async fn register_teardown(&mut self, steps: &[Vec<u8>]) -> Result<()> {

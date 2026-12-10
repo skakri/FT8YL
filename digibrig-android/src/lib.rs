@@ -258,6 +258,19 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_supportsC
     })
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_txLeadMillis(
+    env: EnvUnowned<'_>,
+    _: JClass<'_>,
+    id: jlong,
+) -> jint {
+    jni_call(env, |_| -> Result<jint> {
+        let client = client(id)?;
+        let state = lock(&client.control_send, "control sender")?;
+        Ok(jint::try_from(state.sender.tx_lead_ms()).unwrap_or(0))
+    })
+}
+
 // Wait for the router to acknowledge the release lease before permitting any key bytes.
 fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
     let generation;

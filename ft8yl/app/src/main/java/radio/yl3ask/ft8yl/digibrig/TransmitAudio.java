@@ -12,14 +12,21 @@ public final class TransmitAudio {
     // A stall this long means the phone froze. Kept under the router's 2 s PTT lease: a shorter
     // freeze only loses the audio it skipped, which FT8 decoding can often absorb.
     private static final long MAX_LATENESS_NANOS = 1_800_000_000L;
-    // Android throttles a backgrounded app now and then. A stall the router's buffer can absorb is
-    // caught up by sending the late frames at once, keeping the waveform continuous. The router
-    // holds only 30-40 ms, so a longer stall drains it and a catch-up would only shift the rest
-    // late; its frames are skipped instead and the router resumes on time.
+    // A stall past a frame's air time has already drained the router. A short one is caught up by
+    // sending the late frames at once, keeping the waveform continuous; past the router's 30-40 ms
+    // jitter buffer a catch-up would only shift the rest late, so those frames are skipped and the
+    // router resumes on time. With a lead (see Sink.leadMillis) a stall shorter than the lead
+    // never gets here.
     private static final long MAX_CATCH_UP_NANOS = 30_000_000L;
 
     public interface Sink {
         boolean hasWatchdog() throws IOException;
+        /**
+         * How far ahead of air time audio may be sent: the router holds that much, so a phone
+         * freeze (One UI pauses an app for 1-3 s as it leaves the foreground) or a network stall
+         * shorter than this leaves no gap. 0 sends in real time.
+         */
+        default long leadMillis() throws IOException { return 0; }
         void key() throws IOException;
         void send(byte[] pcm) throws IOException;
         void unkey() throws IOException;
@@ -75,6 +82,7 @@ public final class TransmitAudio {
                 throw new IllegalArgumentException("Audio contains non-finite samples");
         }
         if (!sink.hasWatchdog()) throw new IOException("Router does not support the CAT PTT watchdog");
+        long lead = Math.max(0, sink.leadMillis()) * 1_000_000L;
         if (Thread.currentThread().isInterrupted()) throw new IOException("Transmission interrupted");
         boolean attemptedKey = false;
         Throwable failure = null;
@@ -87,9 +95,13 @@ public final class TransmitAudio {
             long firstFrame = clock.now() + pttDelayMillis * 1_000_000L;
             long deadline = firstFrame;
             for (int offset = 0; offset < samples.length; offset += FRAME_SAMPLES) {
-                clock.await(deadline);
-                long lateness = clock.now() - deadline;
-                maxWake = Math.max(maxWake, lateness);
+                // deadline is the frame's air time; it may go out up to the lead earlier, but never
+                // before the PTT delay has passed, since the router plays audio as it arrives.
+                long sendAt = Math.max(firstFrame, deadline - lead);
+                clock.await(sendAt);
+                long woke = clock.now();
+                maxWake = Math.max(maxWake, woke - sendAt);
+                long lateness = woke - deadline;
                 if (lateness > MAX_LATENESS_NANOS)
                     throw new IOException("Transmit audio fell behind its clock by "
                             + (lateness / 1_000_000L) + " ms at frame " + (offset / FRAME_SAMPLES));

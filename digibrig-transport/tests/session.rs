@@ -28,6 +28,7 @@ async fn transfers_cat_and_audio_with_a_pinned_local_server() {
                 version: protocol::PROTOCOL_VERSION,
                 cat_ptt_watchdog: false,
                 teardown_watchdog: false,
+                tx_lead_ms: 0,
             },
         )
         .await
@@ -57,6 +58,7 @@ async fn transfers_cat_and_audio_with_a_pinned_local_server() {
     });
     let mut client = Session::connect(address, cert, token).await.unwrap();
     assert!(!client.control_send.supports_cat_ptt());
+    assert_eq!(client.control_send.tx_lead_ms(), 0, "an older router keeps TX in real time");
     client
         .control_send
         .send(&Control::Serial {
@@ -120,15 +122,19 @@ async fn teardown_messages_reach_the_router_in_order() {
     let token = "0123456789abcdef0123456789abcdef";
     let server_task = tokio::spawn(async move {
         let connection = server.accept().await.unwrap().await.unwrap();
-        let (mut send, mut recv) = protocol::transport::authenticate_server(&connection, token)
-            .await
-            .unwrap();
+        let accepted =
+            protocol::transport::authenticate_server_with_capabilities(&connection, token)
+                .await
+                .unwrap();
+        assert!(accepted.tx_lead, "the app asks for a TX lead");
+        let (mut send, mut recv) = (accepted.send, accepted.receive);
         protocol::write_control(
             &mut send,
             &Control::Ready {
                 version: protocol::PROTOCOL_VERSION,
                 cat_ptt_watchdog: true,
                 teardown_watchdog: true,
+                tx_lead_ms: protocol::TX_LEAD_MS,
             },
         )
         .await
@@ -146,6 +152,7 @@ async fn teardown_messages_reach_the_router_in_order() {
     });
     let mut client = Session::connect(address, cert, token).await.unwrap();
     assert!(client.control_send.supports_teardown());
+    assert_eq!(client.control_send.tx_lead_ms(), protocol::TX_LEAD_MS);
     assert!(client.control_send.register_teardown(&[]).await.is_err());
     client
         .control_send
