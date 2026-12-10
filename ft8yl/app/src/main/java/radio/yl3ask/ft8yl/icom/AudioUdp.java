@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.icom;
 /**
- * 处理音频流的基本类。
+ * Base class for handling the audio stream.
  * @author BGY70Z
  * @date 2023-08-26
  */

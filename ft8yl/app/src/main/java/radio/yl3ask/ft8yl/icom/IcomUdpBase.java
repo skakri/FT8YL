@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.icom;
 /**
- * 简单封装的udp流处理。
+ * Thin UDP stream wrapper.
  *
  * @author BGY70Z
  * @date 2023-03-20
@@ -21,7 +21,7 @@ import java.util.TimerTask;
 
 
 public class IcomUdpBase {
-    public enum IcomUdpStyle {//数据流的类型
+    public enum IcomUdpStyle {//Stream type
         UdpBase,
         ControlUdp,
         CivUdp,
@@ -42,7 +42,7 @@ public class IcomUdpBase {
     }
 
     /**
-     * 事件接口
+     * Event interface
      */
     public interface OnStreamEvents {
         void OnReceivedIAmHere(byte[] data);
@@ -63,37 +63,37 @@ public class IcomUdpBase {
     public int rigPort;
     public String rigIp;
     public int localPort;
-    public int localId = (int) System.currentTimeMillis();//随机码，以时间为随机变量
+    public int localId = (int) System.currentTimeMillis();//Random ID, seeded from the current time
     public int remoteId;
-    public boolean authDone = false;//登录
-    public boolean rigReadyDone = false;//电台已经ready,control可以执行登录，ci-v可以执行open.
-    public short trackedSeq = 1;//因为are you there=0,are you ready=1。从are you ready之后才发track包
-    public short pingSeq = 0;//ping的起始值是0
+    public boolean authDone = false;//Logged in
+    public boolean rigReadyDone = false;//Radio is ready: control can log in, CI-V can open.
+    public short trackedSeq = 1;//are you there=0, are you ready=1; tracked packets are sent only after are you ready
+    public short pingSeq = 0;//Ping starts at 0
     public short innerSeq = 0x30;
-    public int rigToken;//电台提供的令牌
-    public short localToken = (short) System.currentTimeMillis();//本地生成的令牌，可以是随机数
+    public int rigToken;//Token provided by the radio
+    public short localToken = (short) System.currentTimeMillis();//Locally generated token, can be random
     public boolean isPttOn = false;
 
 
-    public IcomSeqBuffer txSeqBuffer = new IcomSeqBuffer();//发送命令的历史列表
-    //public IcomSeqBuffer rxSeqBuffer = new IcomSeqBuffer();//接收命令的历史列表
-    public long lastReceivedTime = System.currentTimeMillis();//最后收到数据的时间
-    public long lastSentTime = System.currentTimeMillis();//最后收到数据的时间
+    public IcomSeqBuffer txSeqBuffer = new IcomSeqBuffer();//History of sent commands
+    //public IcomSeqBuffer rxSeqBuffer = new IcomSeqBuffer();//History of received commands
+    public long lastReceivedTime = System.currentTimeMillis();//Time data was last received
+    public long lastSentTime = System.currentTimeMillis();//Time data was last sent
 
 
-    public IcomUdpClient udpClient;//用于与电台通讯的udp
+    public IcomUdpClient udpClient;//UDP client for talking to the radio
 
 
-    public OnStreamEvents onStreamEvents;//一些事件处理
-    //Timer，执行代码部分：TimerTask，具体执行：timer.schedule(task,delay,period)
+    public OnStreamEvents onStreamEvents;//Event handlers
+    //Timer: the code to run is a TimerTask, scheduled with timer.schedule(task,delay,period)
     public Timer areYouThereTimer;
     private AreYouThereTimerTask areYouThereTask = null;
     public Timer pingTimer;
-    public Timer idleTimer;//发送空数据包的时钟
+    public Timer idleTimer;//Timer for sending idle packets
 
 
     public void close() {
-        onStreamEvents = null;//不用弹出网络异常的消息了
+        onStreamEvents = null;//No need to show network error messages anymore
         sendUntrackedPacket(IComPacketTypes.ControlPacket.toBytes(IComPacketTypes.CMD_DISCONNECT
                 , (short) 0, localId, remoteId));
         stopTimer(areYouThereTimer);
@@ -103,7 +103,7 @@ public class IcomUdpBase {
     }
 
     /**
-     * 关闭udpClient
+     * Close udpClient
      */
     public void closeStream() {
         if (udpClient != null) {
@@ -117,19 +117,19 @@ public class IcomUdpBase {
     }
 
     /**
-     * 打开Udp流端口，如果Udp端口已经打开了，会再打开一次，本地端口应该会变化
+     * Open the UDP stream port. If already open it is opened again, and the local port will likely change
      */
-    public void openStream() {//打开
+    public void openStream() {//Open
         if (udpClient == null) {
             udpClient = new IcomUdpClient(-1);
         }
         udpClient.setOnUdpEvents(new IcomUdpClient.OnUdpEvents() {
             @Override
             public void OnReceiveData(DatagramSocket socket, DatagramPacket packet, byte[] data) {
-                //屏蔽掉非法的数据包
-                if (data.length < IComPacketTypes.CONTROL_SIZE) return;//如果小于最小的控制包，退出
+                //Drop invalid packets
+                if (data.length < IComPacketTypes.CONTROL_SIZE) return;//Bail out if shorter than the smallest control packet
                 if (IComPacketTypes.ControlPacket.getRcvdId(data) != localId)
-                    return;//如果接收的ID与我的ID不同，也退出
+                    return;//Also bail out if the received ID differs from mine
 
                 onDataReceived(packet, data);
             }
@@ -154,8 +154,8 @@ public class IcomUdpBase {
     }
 
     /**
-     * 查看udp是否打开
-     * @return 是否
+     * Whether UDP is open
+     * @return whether
      */
     public boolean streamOpened() {
         if (udpClient == null) {
@@ -166,66 +166,66 @@ public class IcomUdpBase {
     }
 
     /**
-     * 当接收到数据之后的操作，后代类可以重载
+     * Handling after data is received; subclasses may override
      *
-     * @param data 数据
+     * @param data data
      */
     public void onDataReceived(DatagramPacket packet, byte[] data) {
 
-        //此处是对共性的数据接包做处理，不是共性的，可以在后续继承的类中override.
+        //Common packet handling here; anything specific can be overridden in subclasses.
         switch (data.length) {
-            case IComPacketTypes.CONTROL_SIZE://控制包,处理I'm here和重新传输
+            case IComPacketTypes.CONTROL_SIZE://Control packet, handles I'm here and retransmit
                 onReceivedControlPacket(data);
                 break;
-            case IComPacketTypes.PING_SIZE://ping包
-                onReceivedPingPacket(data);//回复ping
+            case IComPacketTypes.PING_SIZE://Ping packet
+                onReceivedPingPacket(data);//Reply to ping
                 break;
-            case IComPacketTypes.RETRANSMIT_RANGE_SIZE://0x18，请求按序号范围重新发送
+            case IComPacketTypes.RETRANSMIT_RANGE_SIZE://0x18, request retransmit of a sequence range
                 break;
 
         }
 
-        //一次性处理多个重传请求：type=0x01,len!=0x10，多个重传的序号是个short数组，在0x10字节之后。
+        //Handle multiple retransmit requests at once: type=0x01, len!=0x10; the sequence numbers are a short array after byte 0x10.
         if (data.length != IComPacketTypes.CONTROL_SIZE
                 && IComPacketTypes.ControlPacket.getType(data) == IComPacketTypes.CMD_RETRANSMIT) {
             retransmitMultiPacket(data);
         }
 
-        //todo-接收数据，如果不是Ping包，且type=0x00&&seq!=0x00，说明是指令，考虑把指令添加到rxSeqBuffer中。
-        //todo-接收指令的缓冲区是rxSeqBuffer
+        //todo- On receive, if not a ping packet and type=0x00&&seq!=0x00 it is a command; consider adding it to rxSeqBuffer.
+        //todo- The receive command buffer is rxSeqBuffer
 
     }
 
     /**
-     * 当接收到Control（0x10）包
+     * On receiving a Control (0x10) packet
      *
-     * @param data 数据包
+     * @param data packet
      */
     public void onReceivedControlPacket(byte[] data) {
-        //todo 应当实现回复type=0x01的指令，也就是retransmit
+        //todo Should implement replying to type=0x01 commands, i.e. retransmit
         switch (IComPacketTypes.ControlPacket.getType(data)) {
             case IComPacketTypes.CMD_I_AM_HERE:
                 if (onStreamEvents != null) {
                     onStreamEvents.OnReceivedIAmHere(data);
                 }
-                remoteId = IComPacketTypes.ControlPacket.getSentId(data);//记录下对方的ID
-                stopTimer(areYouThereTimer);//停止are you there Timer
-                startPingTimer();//打开Ping时钟，3个端口都有ping
-                //发送are you ready?
+                remoteId = IComPacketTypes.ControlPacket.getSentId(data);//Record the peer's ID
+                stopTimer(areYouThereTimer);//Stop the are you there timer
+                startPingTimer();//Start the ping timer; all 3 ports ping
+                //Send are you ready?
                 sendUntrackedPacket(IComPacketTypes.ControlPacket.toBytes(
                         IComPacketTypes.CMD_ARE_YOU_READY, (short) 1, localId, remoteId
                 ));
-                //在control流中启动idle timer
-                //如果Ping time没有启动，启动500ms,3个端口都有Ping
+                //Start the idle timer in the control stream
+                //If the ping timer is not running, start it at 500ms; all 3 ports ping
                 break;
             case IComPacketTypes.CMD_I_AM_READY:
-                //startIdleTimer();//打开发送空包时钟
-                //不同的端口处理方法不同，要在子类的override中实现
-                //control 是login
-                //civ 是openClose
-                //audio 没看到
+                //startIdleTimer();//Start the idle-packet timer
+                //Each port handles this differently, implemented in subclass overrides
+                //control: login
+                //civ: openClose
+                //audio: none seen
                 break;
-            case IComPacketTypes.CMD_RETRANSMIT://说明是有一个需要重传的数据包
+            case IComPacketTypes.CMD_RETRANSMIT://A packet needs retransmitting
                 retransmitPacket(data);
                 break;
         }
@@ -233,49 +233,49 @@ public class IcomUdpBase {
     }
 
     /**
-     * 查找并重新传输单个数据包
+     * Find and retransmit a single packet
      *
-     * @param data 电台发送的请求数据包
+     * @param data request packet from the radio
      */
     public void retransmitPacket(byte[] data) {
         retransmitPacket(IComPacketTypes.ControlPacket.getSeq(data));
     }
 
     /**
-     * 查找并重新传输单个数据包
+     * Find and retransmit a single packet
      *
-     * @param retransmitSeq 请求重新传输的序号
+     * @param retransmitSeq sequence number to retransmit
      */
     public void retransmitPacket(short retransmitSeq) {
         byte[] packet = txSeqBuffer.get(retransmitSeq);
 
-        if (packet != null) {//找到了历史发送的数据包
+        if (packet != null) {//Found the previously sent packet
             sendUntrackedPacket(packet);
-        } else {//没有找到数据包，就发送一个空包
+        } else {//Packet not found, send an empty packet
             sendUntrackedPacket(IComPacketTypes.ControlPacket.idlePacketData(retransmitSeq, localId, remoteId));
         }
     }
 
     /**
-     * 查找并重新传输多个数据包，数据的格式是：controlPacket+short数组
+     * Find and retransmit multiple packets; format is controlPacket + short array
      *
-     * @param data 电台发送的请求数据包
+     * @param data request packet from the radio
      */
     public void retransmitMultiPacket(byte[] data) {
         if (data.length <= IComPacketTypes.CONTROL_SIZE) return;
         if (IComPacketTypes.ControlPacket.getType(data) != IComPacketTypes.CMD_RETRANSMIT) return;
         for (int i = 0x10; i < data.length; i = i + 2) {
-            if (i + 1 > data.length - 1) break;//做一个保护，如果字节数不是偶数，防止数组下标溢出
-            //重新传输指令
+            if (i + 1 > data.length - 1) break;//Guard against index overflow if the byte count is odd
+            //Retransmit the command
             retransmitPacket(IComPacketTypes.readShortBigEndianData(data, i));
         }
     }
 
 
     /**
-     * 启动Are you there 时钟
-     * 每500ms触发一次
-     * Are you there包是控制包0x10包，类型 0x03
+     * Start the Are you there timer
+     * Fires every 500ms
+     * The Are you there packet is a control packet 0x10, type 0x03
      */
     public void startAreYouThereTimer() {
         Log.e(TAG, "startAreYouThereTimer: stop timer:" + this.toString());
@@ -288,17 +288,17 @@ public class IcomUdpBase {
     }
 
     /**
-     * 启动ping时钟
+     * Start the ping timer
      */
     public void startPingTimer() {
-        stopTimer(pingTimer);//如果之前有打开的时钟，就关闭
+        stopTimer(pingTimer);//Stop any previously running timer
         Log.d(TAG, String.format("start PingTimer: local port:%d,remote port %d", localPort, rigPort));
         pingTimer = new Timer();
         pingTimer.scheduleAtFixedRate(new PingTimerTask(), 0, IComPacketTypes.PING_PERIOD_MS);
     }
 
     /**
-     * 发送空包时钟
+     * Idle-packet timer
      */
     public void startIdleTimer() {
         stopTimer(idleTimer);
@@ -309,9 +309,9 @@ public class IcomUdpBase {
     }
 
     /**
-     * 停止时钟
+     * Stop a timer
      *
-     * @param timer 时钟
+     * @param timer timer
      */
     public void stopTimer(Timer timer) {
         if (timer != null) {
@@ -323,11 +323,11 @@ public class IcomUdpBase {
 
 
     public void onReceivedPingPacket(byte[] data) {
-        //两种情况，一种是电台ping我，另一个是电台回复我的Ping包
+        //Two cases: the radio pings me, or the radio replies to my ping
         if (IComPacketTypes.ControlPacket.getType(data) == IComPacketTypes.CMD_PING) {
-            if (IComPacketTypes.PingPacket.getReply(data) == 0x00) {//电台ping我
-                sendReplyPingPacket(data);//回复电台Ping
-            } else {//回复我的ping，序号++
+            if (IComPacketTypes.PingPacket.getReply(data) == 0x00) {//Radio is pinging me
+                sendReplyPingPacket(data);//Reply to the radio's ping
+            } else {//Reply to my ping, increment the sequence
                 if (IComPacketTypes.ControlPacket.getSeq(data) == pingSeq) {
                     pingSeq++;
                 }
@@ -336,8 +336,8 @@ public class IcomUdpBase {
     }
 
     /**
-     * 发送令牌包0x40
-     * @param requestType 令牌类型，0x02确认，0x05续订
+     * Send a token packet (0x40)
+     * @param requestType token type: 0x02 confirm, 0x05 renew
      */
     public void sendTokenPacket(byte requestType) {
         sendTrackedPacket(IComPacketTypes.TokenPacket.getTokenPacketData((short) 0
@@ -346,18 +346,18 @@ public class IcomUdpBase {
     }
 
     /**
-     * 发Ping电台数据包
+     * Send a ping packet to the radio
      */
     public void sendPingPacket() {
         byte[] data = IComPacketTypes.PingPacket.sendPingData(localId, remoteId, pingSeq);
-        sendUntrackedPacket(data);//因为Ping包走自己的序列，所以发送unTracked包
-        //pingSeq++;要在电台回复我之后，再自增
+        sendUntrackedPacket(data);//Ping has its own sequence, so send it untracked
+        //pingSeq++; increment only after the radio replies
     }
 
     /**
-     * 回复电台的ping
+     * Reply to the radio's ping
      *
-     * @param data 对方的ping数据
+     * @param data the peer's ping data
      */
     public void sendReplyPingPacket(byte[] data) {
         byte[] packet = IComPacketTypes.PingPacket.sendReplayPingData(data, localId, remoteId);
@@ -365,9 +365,9 @@ public class IcomUdpBase {
     }
 
     /**
-     * 发送指令数据包
+     * Send a command packet
      *
-     * @param data 数据包
+     * @param data packet
      */
     public synchronized void sendUntrackedPacket(byte[] data) {
         try {
@@ -378,15 +378,15 @@ public class IcomUdpBase {
     }
 
     /**
-     * 发送tracked数据包
+     * Send a tracked packet
      *
-     * @param data 数据包
+     * @param data packet
      */
     public synchronized void sendTrackedPacket(byte[] data) {
         try {
             lastSentTime = System.currentTimeMillis();
             System.arraycopy(IComPacketTypes.shortToBigEndian(trackedSeq), 0
-                    , data, 6, 2);//把序号写到数据列表里
+                    , data, 6, 2);//Write the sequence number into the data
             udpClient.sendData(data, rigIp, rigPort);
             txSeqBuffer.add(trackedSeq, data);
             trackedSeq++;
@@ -400,10 +400,10 @@ public class IcomUdpBase {
     }
 
     /**
-     * 发送空数据包，是Tracked发送。此函数，一般在idleTimer中调用。放在此处，是为了方便调用。
+     * Send an empty packet, tracked. Usually called from idleTimer; kept here for convenience.
      */
     public void sendIdlePacket() {
-        //seq设置为0，是因为:在sendTrackedPacket中，会把trackedSeq写到数据包中
+        //seq is set to 0 because sendTrackedPacket writes trackedSeq into the packet
         sendTrackedPacket(IComPacketTypes.ControlPacket.idlePacketData((short) 0, localPort, remoteId));
     }
 
@@ -417,8 +417,8 @@ public class IcomUdpBase {
     }
 
     /**
-     * Are you there时钟任务
-     * 控制包0x10，类型0x03
+     * Are you there timer task
+     * Control packet 0x10, type 0x03
      */
     public class AreYouThereTimerTask extends TimerTask {
         @Override
@@ -431,23 +431,23 @@ public class IcomUdpBase {
     }
 
     /**
-     * Ping时钟任务
+     * Ping timer task
      */
     public class PingTimerTask extends TimerTask {
         @Override
         public void run() {
-            sendPingPacket();//发送Ping包
+            sendPingPacket();//Send ping packet
         }
     }
 
     /**
-     * 空指令时钟任务
+     * Idle command timer task
      */
     public class IdleTimerTask extends TimerTask {
 
         @Override
         public void run() {
-            if (txSeqBuffer.getTimeOut() > 200) {//当超过200毫秒没有发送指令，就发送一个空指令
+            if (txSeqBuffer.getTimeOut() > 200) {//If no command was sent for over 200 ms, send an empty one
                 sendTrackedPacket(
                         IComPacketTypes.ControlPacket.toBytes(IComPacketTypes.CMD_NULL
                                 , (short) 0, localId, remoteId));
