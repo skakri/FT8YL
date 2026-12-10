@@ -266,7 +266,6 @@ public class FT8TransmitSignal {
 				
 				// 把呼叫完成的，也從候選清單移除
 				GeneralVariables.delOneCandidateInfo_CQME(toCallsign.callsign);
-				GeneralVariables.delOneCandidateInfo_CQ(toCallsign.callsign);
 		}
 		
 		
@@ -761,8 +760,7 @@ public class FT8TransmitSignal {
      * 播放完声音后的处理动作。包括回调onAfterTransmit,用于关闭PTT
      */
     private void removeQueuedCandidate(String callsign) {
-        CandidateQueue.removeCallsign(GeneralVariables.candidateCallSignList_CQME,
-                GeneralVariables.candidateCallSignList_CQ, callsign);
+        CandidateQueue.removeCallsign(GeneralVariables.candidateCallSignList_CQME, callsign);
     }
 
     private boolean isSameTransmitTarget(int sentOrder, String sentTarget) {
@@ -996,7 +994,6 @@ public class FT8TransmitSignal {
 									
 			//移除其它相同的呼號
 			GeneralVariables.delOneCandidateInfo_CQME(toCallSignStr);	
-			GeneralVariables.delOneCandidateInfo_CQ(toCallSignStr);	
 						
 						
 			NextOrder += 1;
@@ -1262,7 +1259,6 @@ public class FT8TransmitSignal {
 					}
 					LogExt.d(TAG, "Fail list: " + String.join(", ", GeneralVariables.failCallSignList));
 					GeneralVariables.delOneCandidateInfo_CQME(toCallsign.callsign);
-					GeneralVariables.delOneCandidateInfo_CQ(toCallsign.callsign);
 					GeneralVariables.noReplyCount = 0;
 					toCallsign.callsign = "CQ";
 					resetTargetReport();

@@ -314,7 +314,6 @@ public final class QsoSequencerTest {
         GeneralVariables.synFrequency = false;
         GeneralVariables.failCallSignList.clear();
         GeneralVariables.candidateCallSignList_CQME.clear();
-        GeneralVariables.candidateCallSignList_CQ.clear();
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.transmitMessages.clear();
         GeneralVariables.clearHiddenCallsigns();

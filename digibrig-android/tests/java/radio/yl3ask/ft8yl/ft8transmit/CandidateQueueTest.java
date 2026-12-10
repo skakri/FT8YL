@@ -12,16 +12,13 @@ public final class CandidateQueueTest {
         return item;
     }
     public static void main(String[] args) {
-        List<Map<String, Object>> callers = new ArrayList<>(), cq = new ArrayList<>();
+        List<Map<String, Object>> callers = new ArrayList<>();
         callers.add(candidate("R2ZDO")); callers.add(candidate("r2zdo")); callers.add(candidate("OTHER"));
-        cq.add(candidate("R2ZDO")); cq.add(candidate("OTHER"));
-        CandidateQueue.removeCallsign(callers, cq, "R2ZDO");
-        if (callers.size() != 1 || cq.size() != 1
-                || !"OTHER".equals(callers.get(0).get("callSign"))
-                || !"OTHER".equals(cq.get(0).get("callSign")))
+        CandidateQueue.removeCallsign(callers, "R2ZDO");
+        if (callers.size() != 1 || !"OTHER".equals(callers.get(0).get("callSign")))
             throw new AssertionError("completed or selected target remained queued");
-        CandidateQueue.removeCallsign(callers, cq, null);
-        if (callers.size() != 1 || cq.size() != 1) throw new AssertionError("unrelated caller removed");
+        CandidateQueue.removeCallsign(callers, null);
+        if (callers.size() != 1) throw new AssertionError("unrelated caller removed");
         System.out.println("Selected and completed candidate cleanup passed");
     }
 }

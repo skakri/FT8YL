@@ -411,7 +411,6 @@ public class GeneralVariables {
 	// 候選呼叫清單
     //public static List<String> candidateCallSignList = new ArrayList<>();
 	public static List<Map<String, Object>> candidateCallSignList_CQME = new ArrayList<>(); // 候選清單
-	public static List<Map<String, Object>> candidateCallSignList_CQ = new ArrayList<>();   // CQ清單
 
 
     public static final ArrayList<String> followCallsign = new ArrayList<>();//关注的呼号
@@ -1110,7 +1109,6 @@ public class GeneralVariables {
 		if (callsign == null || callsign.isEmpty() || callsign.startsWith("<")) return;
 		hiddenCallsigns.put(callsign, UtcTimer.getSystemTime());
 		delOneCandidateInfo_CQME(callsign);
-		delOneCandidateInfo_CQ(callsign);
 		mutableHiddenCount.postValue(hiddenCallsigns.size());
 	}
 
@@ -1247,126 +1245,6 @@ public class GeneralVariables {
 	
 	
 	
-	 /* =============================================================================
-     *  CQ ONLY － 只在對方純 CQ 且「沒有」呼叫我的情況下才用到的候選清單
-     *  與 candidateCallSignList_CQME 的差異：
-     *    - 沒有 order 欄位，改用 score 來排序
-     *    - 檢索時預設挑最高分；若 newest==true 則拿最後一筆
-     * ============================================================================= */
-	 
-	 
-	 //-------------------------------CQ清單，每組呼叫一次需要15*2 =30 秒 10分鐘*60=600 600/30= 20 保留最後二十組
-    /**
-     * 新增或更新 CQ-Only 候選<br/>
-     * - 相同呼號若已存在，只有在『score 更高』時才覆寫（freq / seq / snr 同步更新）<br/>
-     * - score 由呼叫端計算（距離、SNR…）後傳入
-     */
-    public static void addOneCandidateInfo_CQ(String callSign,
-											  int order,
-                                              float freq,
-                                              int   seq,
-                                              int   snr,
-											  String maidenGrid,
-											  double score
-                                              ) {
-
-        boolean updated = false;
-		int finalOrder=order;
-		if (finalOrder==6)
-		{
-			finalOrder=0;
-		}
-			
-		
-		// 清除兩百個以上的Queue
-		while (GeneralVariables.candidateCallSignList_CQ.size() >= 20) {
-            GeneralVariables.candidateCallSignList_CQ.remove(0); // 移除最舊的元素
-            LogExt.d(TAG, "Removed oldest candidate due to queue size exceeding MaxQueue");
-        }
-		
-
-        for (Map<String, Object> item : candidateCallSignList_CQ) {
-            if (callSign.equals(item.get("callSign"))) {
-                double oldScore = ((Number) item.get("score")).doubleValue();
-                if (score > oldScore) {      
-				// 只有更高分才更新
-				
-                    item.put("order",  finalOrder);
-					
-					item.put("freq",  freq);
-					item.put("seq",   seq);
-					item.put("snr",   snr);
-					item.put("maidengrid",   maidenGrid);
-					item.put("score", score);
-					
-                }
-                updated = true;
-                break;
-            }
-        }
-
-        if (!updated) {
-            Map<String, Object> m = new HashMap<>();
-            m.put("callSign", callSign);
-            m.put("order",     finalOrder);
-            m.put("freq",      freq);
-			m.put("seq",      seq);
-            m.put("snr",      snr);
-			m.put("maidengrid",   maidenGrid);
-			m.put("score",    score);
-            candidateCallSignList_CQ.add(m);
-        }
-    }
-	
-	
-	 
-	 
-
-    /** 取得一筆 CQ-Only 候選；回傳後即從清單中移除 */
-    public static Map<String, Object> getCandidateInfo_CQ(boolean newest) {
-
-        if (candidateCallSignList_CQ.isEmpty()) {
-            return null;
-        }
-
-        Map<String, Object> picked;
-
-        if (newest) {
-            // 直接拿最後一筆
-            picked = candidateCallSignList_CQ.remove(candidateCallSignList_CQ.size() - 1);
-        } else {
-            /* 找 score 最高（分數相同時，保留較新的那一筆） */
-            int bestIndex = 0;
-            double bestScore = ((Number) candidateCallSignList_CQ.get(0).get("score")).doubleValue();
-
-            for (int i = 1; i < candidateCallSignList_CQ.size(); i++) {
-                double score = ((Number) candidateCallSignList_CQ.get(i).get("score")).doubleValue();
-                if (score >= bestScore) {          // >= 可確保較新的覆蓋較舊的
-                    bestScore = score;
-                    bestIndex = i;
-                }
-            }
-            picked = candidateCallSignList_CQ.remove(bestIndex);
-        }
-
-        /* 順手把同呼號的殘留項清掉，避免重複 */
-        delOneCandidateInfo_CQ((String) picked.get("callSign"));
-
-        return picked;
-    }
-
-    /** 從 CQ-Only 清單中刪掉指定呼號（安全 Iterator） */
-    public static void delOneCandidateInfo_CQ(String callSign) {
-        Iterator<Map<String, Object>> it = candidateCallSignList_CQ.iterator();
-        while (it.hasNext()) {
-            Map<String, Object> item = it.next();
-            if (callSign.equals(item.get("callSign"))) {
-                it.remove();
-            }
-        }
-    }
-
-    
 	// 初始化錯誤紀錄檔案Handle
 	public static void initLogFile(Context context) {
 		try {
