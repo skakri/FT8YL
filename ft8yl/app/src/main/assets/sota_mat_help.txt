@@ -1,4 +1,4 @@
 FREE TEXT<BR>
-當你長按CQ按鈕時，會進入FREE TEXT模式，而此處的設定會自動帶入FREE TEXT文字中，方便通報SOTA MATE<BR>
+Long-press the CQ button to enter FREE TEXT mode. The text set here is filled into the FREE TEXT message automatically, making it easy to spot yourself on SOTAmat.<BR>
 
 <BR>

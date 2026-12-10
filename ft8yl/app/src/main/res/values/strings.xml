@@ -460,7 +460,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="qsl_rst_sent">Rst send : %s</string>
     <string name="qsl_start_time">Start time : %s</string>
     <string name="qsl_unconfirmed">Unconfirmed</string>
-    <string name="radio_communication_error">Communication error with rig：%s</string>
+    <string name="radio_communication_error">Communication error with rig: %s</string>
     <string name="raw_spectrum_data">Original</string>
     <string name="recorder_cannot_record">Cannot record. Please check permissions or hardware support. %s</string>
     <string name="recorder_stop_record_error">Stop record error! %s</string>
