@@ -26,7 +26,7 @@ public class ShareLogsProgressDialog extends Dialog {
     private ProgressBar shareFileDataProgressBar;
     private final boolean isImportMode;
 	
-	private final LifecycleOwner owner; //增加 LifecycleOwner BV6LC
+	private final LifecycleOwner owner; //added LifecycleOwner BV6LC
     //private final int progressMax;
 
 
@@ -46,11 +46,11 @@ public class ShareLogsProgressDialog extends Dialog {
         super.onCreate(savedInstanceState);
 		
         setContentView(R.layout.share_file_progress_dialog);
-        setCancelable(false);//禁止点击旁边退出
+        setCancelable(false);//do not close on outside tap
 		
         shareDataInfoTextView = findViewById(R.id.shareDataInfoTextView);
         shareProgressTextView = findViewById(R.id.shareProgressTextView);
-        if (isImportMode){ //  依據模式設定標題
+        if (isImportMode){ // set title by mode
             shareProgressTextView.setText(R.string.share_import_log_data);
         }else {
             shareProgressTextView.setText(R.string.preparing_log_data);

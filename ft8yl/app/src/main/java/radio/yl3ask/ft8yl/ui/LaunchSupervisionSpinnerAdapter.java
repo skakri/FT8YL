@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 发射监管的列表。
+ * Launch supervision list.
  * @author BGY70Z
  * @date 2023-03-20
  */

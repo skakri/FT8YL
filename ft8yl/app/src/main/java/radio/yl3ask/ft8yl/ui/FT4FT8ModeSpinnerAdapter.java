@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * FT4/FT8 MODE選單 解碼模式界面
+ * FT4/FT8 mode list
  * @author BV6LC
  * @date 2025-09-16
  */

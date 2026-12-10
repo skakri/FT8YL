@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 包含瀑布图、频率柱状图、标尺的自定义控件。
+ * Custom view with waterfall, frequency bars and ruler.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -43,14 +43,14 @@ public class SpectrumView extends ConstraintLayout {
     private Fragment fragment;
 
 
-    private int frequencyLineTimeOut = 0;//画频率线的时间量
+    private int frequencyLineTimeOut = 0;//how long to draw the frequency line
 	
 	private SpectrumRenderOptions renderOptions =
-            new SpectrumRenderOptions(); // 預設 FULL
+            new SpectrumRenderOptions(); // default FULL
 	private MainViewModel viewModel;
     private LifecycleOwner owner;
 	
-	private boolean observerRegistered = false; // 避免重複 observe
+	private boolean observerRegistered = false; // avoid observing twice
     	
 			
 			
@@ -85,7 +85,7 @@ public class SpectrumView extends ConstraintLayout {
 	
 	
 	public void run(MainViewModel mainViewModel, Fragment fragment) {
-		// 預設用 FULL 或你想要的模式
+		// Default to FULL or another desired mode
 		run(mainViewModel, fragment, new SpectrumRenderOptions());
 	}
 
@@ -106,7 +106,7 @@ public class SpectrumView extends ConstraintLayout {
 		
 		
 		if (options != null) {
-			this.renderOptions = options;   // ✅ 外部指定才覆蓋
+			this.renderOptions = options;   // override only when set externally
 		}		
 		
 		
@@ -117,7 +117,7 @@ public class SpectrumView extends ConstraintLayout {
 		
 		Log.d(TAG, "run() started");
 		
-		// ===== 防止 MainViewModel / SpectrumListener 尚未初始化就 crash =====
+		// ===== Avoid crashing if MainViewModel / SpectrumListener are not initialized yet =====
 		if (mainViewModel == null) {
 			Log.e(TAG, "SpectrumView.run(): mainViewModel is null");
 			return;
@@ -157,7 +157,7 @@ public class SpectrumView extends ConstraintLayout {
 		}	
 
 
-        //原始频谱开关
+        //Raw spectrum switch
         controlDeNoiseSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -165,7 +165,7 @@ public class SpectrumView extends ConstraintLayout {
                 setDeNoiseSwitchState();
             }
         });
-        //标记消息开关
+        //Message marker switch
         controlShowMessageSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -174,7 +174,7 @@ public class SpectrumView extends ConstraintLayout {
             }
         });
 
-        //當聲音變化時，更新頻譜畫面
+        //Update the spectrum when audio changes
 		if (fragment == null) {
 			Log.e(TAG, "SpectrumView.run(): fragment is null");
 			return;
@@ -204,12 +204,12 @@ public class SpectrumView extends ConstraintLayout {
 		}
 
 
-        //触摸频谱时的动作
+        //Touch action on the spectrum
         SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
                 waterfallView, columnarView, rulerFrequencyView,
                 () -> frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS);
         waterfallView.setOnTouchListener(touchListener);
-		// ⭐ 最後再套用 render options（確保狀態正確）
+		// Apply render options last (so the state is correct)
 		applyRenderOptions();
 		//if (!renderOptions.simpleMode) {
 		//	setDeNoiseSwitchState();
@@ -217,7 +217,7 @@ public class SpectrumView extends ConstraintLayout {
 		//}
 
 		// =========================
-		// ⭐【加在這裡】強制拉一次目前 FFT
+		// Force-pull the current FFT once
 		// =========================
 		post(() -> {
 			if (this.mainViewModel == null
@@ -284,10 +284,10 @@ public class SpectrumView extends ConstraintLayout {
 	
 	// Stop -------------
 	public void stop() {
-		// 停止任何定時刷新 / 動畫 / handler 執行緒（如有）
+		// Stop any periodic refresh / animation / handler threads (if any)
 		frequencyLineTimeOut = 0;
 
-		// 清空 UI 的暫存資料
+		// Clear UI cached data
 		if (columnarView != null) {
 			columnarView.setWaveData(null);
 		}
@@ -296,7 +296,7 @@ public class SpectrumView extends ConstraintLayout {
 			waterfallView.setSpectrumSource(null);
 		}
 
-		// 清掉觸控狀態
+		// Clear touch state
 		if (waterfallView != null) {
 			waterfallView.showFrequencyGuide(-1);
 		}
@@ -317,12 +317,12 @@ public class SpectrumView extends ConstraintLayout {
 	
 	// ---- Release
 	public void release() {
-		stop();  // 先確保停止
+		stop();  // make sure it is stopped first
 
-		// 移除 LiveData observers
+		// Remove LiveData observers
 		unregisterObservers();
 
-		// 清空變數引用（加速 GC 回收）
+		// Clear references (faster GC)
 		columnarView = null;
 		waterfallView = null;
 		rulerFrequencyView = null;
@@ -340,7 +340,7 @@ public class SpectrumView extends ConstraintLayout {
 		if (renderOptions == null) return;
 
 		if (renderOptions.simpleMode) {
-			// simple mode：隱藏控制按鈕
+			// simple mode: hide control buttons
 			if (controlDeNoiseSwitch != null) {
 				controlDeNoiseSwitch.setVisibility(View.GONE);
 			}
@@ -348,7 +348,7 @@ public class SpectrumView extends ConstraintLayout {
 				controlShowMessageSwitch.setVisibility(View.GONE);
 			}
 		} else {
-			// full mode：顯示控制按鈕
+			// full mode: show control buttons
 			if (controlDeNoiseSwitch != null) {
 				controlDeNoiseSwitch.setVisibility(View.VISIBLE);
 			}

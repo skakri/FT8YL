@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * PTT延迟发射列表。
+ * PTT transmit delay list.
  * @author BGY70Z
  * @date 2023-03-20
  */

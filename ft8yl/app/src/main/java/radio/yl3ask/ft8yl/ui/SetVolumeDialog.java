@@ -1,9 +1,9 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 设置信号输出强度的对话框。
+ * Dialog for setting the output signal level.
  * @author BGY70Z
  * @date 2023-03-20
- * @date 2025/7/12 把volumeObserver記錄起來，結束時 dimiss他
+ * @date 2025/7/12 Keep volumeObserver in a field and remove it on dismiss
  */
  
 import android.annotation.SuppressLint;
@@ -29,7 +29,7 @@ public class SetVolumeDialog extends Dialog {
     private VolumeProgress volumeProgress;
 	
 	
-	// 把 Observer 提取成 field (volumeObserver)
+	// Observer kept as a field (volumeObserver)
     private final Observer<Float> volumeObserver = new Observer<Float>() {
         @Override
         public void onChanged(Float aFloat) {
@@ -55,7 +55,7 @@ public class SetVolumeDialog extends Dialog {
 		volumeSeekBar = (SeekBar) findViewById(R.id.volumeSeekBar);
 		volumeProgress=(VolumeProgress) findViewById(R.id.volumeProgress);
 		volumeProgress.setAlarmValue(1.1f);
-		volumeProgress.setValueColor(getContext().getColor(R.color.volume_progress_value));//白色
+		volumeProgress.setValueColor(getContext().getColor(R.color.volume_progress_value));//white
 		setVolumeText(GeneralVariables.volumePercent);
 		volumeSeekBar.setProgress((int) (GeneralVariables.volumePercent*100));
         
@@ -67,7 +67,7 @@ public class SetVolumeDialog extends Dialog {
             }
         });
 		*/
-		GeneralVariables.mutableVolumePercent.observeForever(volumeObserver); // 改用 Class中物件(BV6LC)
+		GeneralVariables.mutableVolumePercent.observeForever(volumeObserver); // use the class field instead (BV6LC)
 		
 		
 		
@@ -109,9 +109,9 @@ public class SetVolumeDialog extends Dialog {
     }
 
     /**
-     * 把配置信息写到数据库
+     * Write a config value to the database
      *
-     * @param Value 值
+     * @param Value value
      */
     private void writeConfig(String Value) {
         mainViewModel.databaseOpr.writeConfig("volumeValue", Value, null);
@@ -121,7 +121,7 @@ public class SetVolumeDialog extends Dialog {
     public void show() {
         super.show();
         WindowManager.LayoutParams params = getWindow().getAttributes();
-        //设置对话框的大小，以百分比0.6
+        //Dialog size: 60% of the screen
         int height = getWindow().getWindowManager().getDefaultDisplay().getHeight();
         int width = getWindow().getWindowManager().getDefaultDisplay().getWidth();
         if (width > height) {
@@ -134,7 +134,7 @@ public class SetVolumeDialog extends Dialog {
         getWindow().setAttributes(params);
     }
 
-    // 3) 在 dismiss 時移除 observer
+    // 3) Remove the observer on dismiss
     @Override
     public void dismiss() {
         GeneralVariables.mutableVolumePercent.removeObserver(volumeObserver);

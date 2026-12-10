@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * GPS精確度界面
+ * GPS precision list
  * @author BV6LC
  * @date 2024-11-25
  */

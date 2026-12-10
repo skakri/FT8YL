@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * QRZ 上傳清單界面
+ * QRZ upload list
  * @author BV6LC
  * @date 2024-12-10
  */

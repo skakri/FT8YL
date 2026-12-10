@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * CQ 優先順序界面
+ * CQ priority list
  * @author BV6LC
  * @date 2024-12-14
  */

@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * FlexRadio选择对话框。
+ * Xiegu radio selection dialog.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -73,7 +73,7 @@ public class SelectXieguRadioDialog extends Dialog {
                 xieguRadio.setRig_ip(inputXieguAddressEdit.getText().toString());
                 xieguRadio.setModelName("Xiegu Rig");
                 ToastMessage.show(xieguRadio.getRig_ip());
-                //此处添加连接6100电台的动作
+                //Connect to the X6100 here
                 mainViewModel.connectXieguRadioRig(GeneralVariables.getMainContext(),xieguRadio);
 
                 dismiss();
@@ -152,7 +152,7 @@ public class SelectXieguRadioDialog extends Dialog {
     public void show() {
         super.show();
         WindowManager.LayoutParams params = getWindow().getAttributes();
-        //设置对话框的大小，以百分比0.6
+        //Dialog size: 60% of the screen
         int height = getWindow().getWindowManager().getDefaultDisplay().getHeight();
         int width = getWindow().getWindowManager().getDefaultDisplay().getWidth();
 //        params.height = (int) (height * 0.6);
@@ -167,7 +167,7 @@ public class SelectXieguRadioDialog extends Dialog {
     }
 
     /**
-     * 设置界面的上下滚动的图标
+     * Set the up/down scroll icons
      */
     private void setScrollImageVisible() {
 
@@ -210,7 +210,7 @@ public class SelectXieguRadioDialog extends Dialog {
                             GeneralVariables.getStringFromResource(R.string.select_xiegu_device)
                             ,holder.xieguRadio.getModelName()));
                     ToastMessage.show(holder.xieguRadio.getRig_ip());
-                    //此处添加连接6100电台的动作
+                    //Connect to the X6100 here
                     mainViewModel.connectXieguRadioRig(GeneralVariables.getMainContext(),holder.xieguRadio);
                     dismiss();
                 }

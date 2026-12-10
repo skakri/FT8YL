@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 频率标尺，自定义控件。
+ * Frequency ruler custom view.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -10,7 +10,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.Color; // ✅ 新增
+import android.graphics.Color;
 
 
 import android.util.AttributeSet;
@@ -46,10 +46,10 @@ public class RulerFrequencyView extends View {
     }
 
     /**
-     * 把dp值转换为像素点
+     * Convert dp to pixels
      *
-     * @param dp dp值
-     * @return 像素点
+     * @param dp dp value
+     * @return pixels
      */
     private int dpToPixel(int dp) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp
@@ -103,14 +103,14 @@ public class RulerFrequencyView extends View {
 
             }
         }
-        //主线
+        //Main line
         rect.top = 1;
         rect.left = 0;
         rect.right = rulerWidth;
         rect.bottom = (int) (rect.top + 2*getResources().getDisplayMetrics().density);
         canvas.drawRect(rect, paint);
 
-        //当前频率范围标记。红色块
+        //Current frequency range marker, red block
         if (radio.yl3ask.ft8yl.GeneralVariables.phoneMode) return;
         Rect mark = new Rect();
         paint.setColor(0xffff0000);
@@ -123,13 +123,13 @@ public class RulerFrequencyView extends View {
 		
 		
 		
-		// === 安全範圍半透明綠區 ===
+		// === Semi-transparent green safe zone ===
         Paint zonePaint = new Paint();
         zonePaint.setColor(Color.GREEN);
-        zonePaint.setAlpha(60);  // 半透明 (0~255)
+        zonePaint.setAlpha(60);  // semi-transparent (0-255)
         zonePaint.setStyle(Paint.Style.FILL);
 
-        boolean isFT4 = GeneralVariables.isFT4; // 判斷目前模式
+        boolean isFT4 = GeneralVariables.isFT4; // current mode
 
         //int safeStartHz   = isFT4 ? 1200 : 1000;
         //int safeEndHz   = isFT4 ? 1800 : 2000;
@@ -147,26 +147,26 @@ public class RulerFrequencyView extends View {
 		
 		
 		
-        // === Hz → 畫面座標 ===
+        // === Hz -> screen coordinates ===
         int safeStartX = width_rate * (safeStartHz / 100);
         int safeEndX   = width_rate * (safeEndHz / 100);
         int cautionStartX = width_rate * (cautionStartHz / 100);
         int cautionEndX   = width_rate * (cautionEndHz / 100);
 		
-		// === 畫黃色外側半透明警示區 ===
+		// === Yellow semi-transparent outer warning zones ===
         Paint cautionPaint = new Paint();
         cautionPaint.setColor(Color.YELLOW);
         cautionPaint.setAlpha(45);
         cautionPaint.setStyle(Paint.Style.FILL);
 
-        // 左側區
+        // Left zone
         Rect leftCaution = new Rect(cautionStartX, 0, safeStartX, getHeight());
         canvas.drawRect(leftCaution, cautionPaint);
-        // 右側區
+        // Right zone
         Rect rightCaution = new Rect(safeEndX, 0, cautionEndX, getHeight());
         canvas.drawRect(rightCaution, cautionPaint);
 
-        // === 畫中間綠色安全區 ===
+        // === Green safe zone in the middle ===
         Paint safePaint = new Paint();
         safePaint.setColor(Color.GREEN);
         safePaint.setAlpha(70);

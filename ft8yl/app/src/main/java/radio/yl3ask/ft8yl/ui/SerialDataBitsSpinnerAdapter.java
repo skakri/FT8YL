@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 串口数据位列表界面
+ * Serial data bits list
  * @author BGY70Z
  * @date 2024-01-03
  */

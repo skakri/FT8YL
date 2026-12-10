@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * FT8通联的6步列表。
+ * The 6-step FT8 QSO list.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -69,12 +69,12 @@ public class FunctionOrderSpinnerAdapter extends BaseAdapter {
 			{
 				TextView tv = new TextView(mContext);
 				tv.setText("");
-				return tv; // 保命用
+				return tv; // safety fallback
 				
-				//return new View(mContext); // 保命用
+				//return new View(mContext); // safety fallback
 			}
 		int size = mainViewModel.ft8TransmitSignal.functionList.size();
-		// ⭐⭐ 關鍵：防止 Spinner 傳進來舊 index
+		// Key: guard against Spinner passing in a stale index
 		if (i < 0 || i >= size) {
 			i = 0;
 		}

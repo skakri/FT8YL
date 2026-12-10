@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 频段列表界面
+ * Band list
  * @author BGY70Z
  * @date 2023-03-20
  */

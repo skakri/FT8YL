@@ -1,9 +1,9 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 频谱图的主界面。
+ * Main spectrum screen.
  * @author BGY70Z
  * @date 2023-03-20
- * @date 2025/7/2 BV6LC 增加onDestroyView
+ * @date 2025/7/2 BV6LC added onDestroyView
  */
 
 import android.annotation.SuppressLint;
@@ -43,7 +43,7 @@ public class SpectrumFragment extends Fragment {
     private int inputStatus;
 
 
-    private int frequencyLineTimeOut = 0;//画频率线的时间量
+    private int frequencyLineTimeOut = 0;//how long to draw the frequency line
 	
 	private boolean spectrumInited = false;
 
@@ -84,7 +84,7 @@ public class SpectrumFragment extends Fragment {
 		
 		
 		binding.columnarView.setShowBlock(true);
-        binding.deNoiseSwitch.setChecked(mainViewModel.deNoise);//噪声抑制
+        binding.deNoiseSwitch.setChecked(mainViewModel.deNoise);//noise reduction
         binding.waterfallView.setSpectrumSource(listener);
         listener.annotationChanges.observe(getViewLifecycleOwner(), changed -> {
             if (binding != null) binding.waterfallView.updateHistory();
@@ -95,7 +95,7 @@ public class SpectrumFragment extends Fragment {
         binding.rulerFrequencyView.setFreq(Math.round(GeneralVariables.getBaseFrequency()));
 
 
-        //原始频谱开关
+        //Raw spectrum switch
         binding.deNoiseSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -103,7 +103,7 @@ public class SpectrumFragment extends Fragment {
                 setDeNoiseSwitchState();
             }
         });
-        //标记消息开关
+        //Message marker switch
         binding.showMessageSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -114,7 +114,7 @@ public class SpectrumFragment extends Fragment {
 
 		
 
-        //当声音变化，画频谱
+        //Draw the spectrum when audio changes
         mainViewModel.spectrumListener.spectra.observe(getViewLifecycleOwner(), new Observer<SpectrumListener.Frame>() {
             @Override
             public void onChanged(SpectrumListener.Frame frame) {
@@ -124,7 +124,7 @@ public class SpectrumFragment extends Fragment {
 
 
 
-        //观察解码的时长
+        //Observe decode duration
         mainViewModel.getDecodeDurationMs().observe(getViewLifecycleOwner(), new Observer<Long>() {
             @SuppressLint("DefaultLocale")
             @Override
@@ -135,7 +135,7 @@ public class SpectrumFragment extends Fragment {
             }
         });
         binding.freqBandTextView.setOnClickListener(view -> new FreqDialog(requireContext(), mainViewModel).show());
-        //显示UTC时间
+        //Show UTC time
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
@@ -210,7 +210,7 @@ public class SpectrumFragment extends Fragment {
 		mainViewModel.isReady.observe(getViewLifecycleOwner(), ready -> {
 			if (Boolean.TRUE.equals(ready) && !spectrumInited) {
 				spectrumInited = true;
-				initSpectrum(); // 👈 真正初始化
+				initSpectrum(); // actual initialization
 			}
 		});
 	}

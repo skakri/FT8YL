@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 用于可以自动换行的RadioGroup控件
- * 原生RadioGroup控件在布局不够宽度时，无法把RadioButton自动换行，此控件可以自动换行
+ * RadioGroup that wraps its children onto new lines
+ * The stock RadioGroup cannot wrap RadioButtons when the layout is too narrow; this one can
  * @author BGY70Z
  * @date 2023-08-30
  */
@@ -26,59 +26,59 @@ public class RadioGroupFt8cn extends RadioGroup {
         int heightSize = MeasureSpec.getSize(heightMeasureSpec);
         int heightMode = MeasureSpec.getMode(heightMeasureSpec);
 
-        //调用ViewGroup的方法，测量子view
+        //Measure children via ViewGroup
         measureChildren(widthMeasureSpec, heightMeasureSpec);
 
-        //最大的宽
+        //Max width
         int maxWidth = 0;
-        //累计的高
+        //Accumulated height
         int totalHeight = 0;
 
-        //当前这一行的累计行宽
+        //Accumulated width of the current row
         int lineWidth = 0;
-        //当前这行的最大行高
+        //Max height of the current row
         int maxLineHeight = 0;
-        //用于记录换行前的行宽和行高
+        //Row width and height before wrapping
         int oldHeight;
         int oldWidth;
 
         int count = getChildCount();
-        //假设 widthMode和heightMode都是AT_MOST
+        //Assume widthMode and heightMode are both AT_MOST
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             MarginLayoutParams params = (MarginLayoutParams) child.getLayoutParams();
-            //得到这一行的最高
+            //Tallest in this row
             oldHeight = maxLineHeight;
-            //当前最大宽度
+            //Current max width
             oldWidth = maxWidth;
 
             int deltaX = child.getMeasuredWidth() + params.leftMargin + params.rightMargin;
-            if (lineWidth + deltaX + getPaddingLeft() + getPaddingRight() > widthSize) {//如果折行,height增加
-                //和目前最大的宽度比较,得到最宽。不能加上当前的child的宽,所以用的是oldWidth
+            if (lineWidth + deltaX + getPaddingLeft() + getPaddingRight() > widthSize) {//wrap: height grows
+                //Compare with the max width so far; the current child's width is excluded, hence oldWidth
                 maxWidth = Math.max(lineWidth, oldWidth);
-                //重置宽度
+                //Reset width
                 lineWidth = deltaX;
-                //累加高度
+                //Add height
                 totalHeight += oldHeight;
-                //重置行高,当前这个View，属于下一行，因此当前最大行高为这个child的高度加上margin
+                //Reset row height: this view starts the next row, so the row height is its height plus margin
                 maxLineHeight = child.getMeasuredHeight() + params.topMargin + params.bottomMargin;
 
             } else {
-                //不换行，累加宽度
+                //No wrap: add width
                 lineWidth += deltaX;
-                //不换行，计算行最高
+                //No wrap: update row max height
                 int deltaY = child.getMeasuredHeight() + params.topMargin + params.bottomMargin;
                 maxLineHeight = Math.max(maxLineHeight, deltaY);
             }
             if (i == count - 1) {
-                //前面没有加上下一行的搞，如果是最后一行，还要再叠加上最后一行的最高的值
+                //The next row's height was not added above; for the last row, add its max height too
                 totalHeight += maxLineHeight;
-                //计算最后一行和前面的最宽的一行比较
+                //Compare the last row with the widest earlier row
                 maxWidth = Math.max(lineWidth, oldWidth);
             }
         }
 
-        //加上当前容器的padding值
+        //Add the container's padding
         maxWidth += getPaddingLeft() + getPaddingRight();
         totalHeight += getPaddingTop() + getPaddingBottom();
         setMeasuredDimension(widthMode == MeasureSpec.EXACTLY ? widthSize : maxWidth,
@@ -89,33 +89,33 @@ public class RadioGroupFt8cn extends RadioGroup {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int count = getChildCount();
-        //pre为前面所有的child的相加后的位置
+        //pre is the accumulated position of all previous children
         int preLeft = getPaddingLeft();
         int preTop = getPaddingTop();
-        //记录每一行的最高值
+        //Max height of each row
         int maxHeight = 0;
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             MarginLayoutParams params = (MarginLayoutParams) child.getLayoutParams();
-            //r-l为当前容器的宽度。如果子view的累积宽度大于容器宽度，就换行。
+            //r-l is the container width. Wrap when the children's accumulated width exceeds it.
             if (preLeft + params.leftMargin + child.getMeasuredWidth() + params.rightMargin + getPaddingRight() > (r - l)) {
-                //重置
+                //Reset
                 preLeft = getPaddingLeft();
-                //要选择child的height最大的作为设置
+                //Use the tallest child's height
                 preTop = preTop + maxHeight;
                 maxHeight = getChildAt(i).getMeasuredHeight() + params.topMargin + params.bottomMargin;
-            } else { //不换行,计算最大高度
+            } else { //no wrap: compute max height
                 maxHeight = Math.max(maxHeight, child.getMeasuredHeight() + params.topMargin + params.bottomMargin);
             }
-            //left坐标
+            //left coordinate
             int left = preLeft + params.leftMargin;
-            //top坐标
+            //top coordinate
             int top = preTop + params.topMargin;
             int right = left + child.getMeasuredWidth();
             int bottom = top + child.getMeasuredHeight();
-            //为子view布局
+            //Lay out the child
             child.layout(left, top, right, bottom);
-            //计算布局结束后，preLeft的值
+            //preLeft after layout
             preLeft += params.leftMargin + child.getMeasuredWidth() + params.rightMargin;
 
         }

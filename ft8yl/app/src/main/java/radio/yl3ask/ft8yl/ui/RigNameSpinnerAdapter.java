@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 电台型号列表。
+ * Radio model list.
  * @author BGY70Z
  * @date 2023-03-20
  */

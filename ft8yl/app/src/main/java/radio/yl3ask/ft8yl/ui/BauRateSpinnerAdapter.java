@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 波特率列表界面
+ * Baud rate list
  * @author BGY70Z
  * @date 2023-03-20
  */

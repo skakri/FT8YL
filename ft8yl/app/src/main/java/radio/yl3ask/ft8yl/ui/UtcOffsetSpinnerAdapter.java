@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 时间偏移列表。
+ * Time offset list.
  * @author BGY70Z
  * @date 2023-03-20
  */

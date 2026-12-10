@@ -1,8 +1,8 @@
 /**
- * ErrorActivity 類別，用來將讓使用者可以查看錯誤訊息
+ * ErrorActivity: lets the user view the error message
  * @author BV6LC
  * @date 2025/1/1
- * @date 2025/7/1 取消透過Email寄送，避免Google偵測到有Email字樣
+ * @date 2025/7/1 Removed sending via email, so Google does not detect the word Email
  */
 
 
@@ -39,25 +39,25 @@ public class ErrorActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-		//Log.i("ErrorActivity", "收到的 error_message: " + getIntent().getStringExtra("error_message"));
+		//Log.i("ErrorActivity", "Received error_message: " + getIntent().getStringExtra("error_message"));
 		Log.i("ErrorActivity", "Error log path received: " + getIntent().getStringExtra("error_log_path"));
         setContentView(R.layout.activity_error);
 
 
-		// 提示訊息
+		// Prompt message
         TextView errorTitle = findViewById(R.id.errorTitle);
 		
 		//String errorMessage = getIntent().getStringExtra("error_title");
 		
-        //errorTitle.setText(getString(R.string.error_title)); // 從資源檔獲取多語言訊息
-		errorTitle.setText(getIntent().getStringExtra("error_title")); // 從資源檔獲取多語言訊息
+        //errorTitle.setText(getString(R.string.error_title)); // localized message from resources
+		errorTitle.setText(getIntent().getStringExtra("error_title")); // localized message from resources
 		
-		// 獲取傳遞的錯誤訊息
+		// Get the passed error message
 		TextView errorTextView = findViewById(R.id.errorTextView);
 		errorTextView.setMovementMethod(new android.text.method.ScrollingMovementMethod());
 
 		
-		String filePath = getIntent().getStringExtra("error_log_path"); // ← 從 Intent 取得檔案路徑
+		String filePath = getIntent().getStringExtra("error_log_path"); // file path from the Intent
 		if (filePath != null) {
 			StringBuilder logBuilder = new StringBuilder();
 			try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
@@ -77,9 +77,9 @@ public class ErrorActivity extends AppCompatActivity {
 			errorMessage = "Great news!!\n\rNo crash records found.\n\r73 DE BV6LC";
 		}
 
-		errorTextView.setText(errorMessage);  // 顯示錯誤內容
+		errorTextView.setText(errorMessage);  // show the error
 
-        // 按鈕：複製錯誤訊息
+        // Button: copy error message
         Button copyButton = findViewById(R.id.copyButton);
         copyButton.setOnClickListener(v -> {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -89,7 +89,7 @@ public class ErrorActivity extends AppCompatActivity {
         });
 
 
-		// 按鈕：重啟程式
+		// Button: restart the app
 		Button restartButton = findViewById(R.id.restartButton);
 		restartButton.setOnClickListener(v -> {
 			Intent intent = new Intent(this, MainActivity.class);
@@ -99,46 +99,46 @@ public class ErrorActivity extends AppCompatActivity {
 			finish();
 		});
 
-		// 按鈕：結束程式
+		// Button: exit the app
 		Button exitButton = findViewById(R.id.exitButton);
 		exitButton.setOnClickListener(v -> {
 			Toast.makeText(this, "Application is closing", Toast.LENGTH_SHORT).show();
-			finishAffinity(); // 關閉所有活動
-			System.exit(0);   // 終止應用程式
+			finishAffinity(); // close all activities
+			System.exit(0);   // terminate the app
 		});
 		
-		// 按鈕：Clear Log
+		// Button: Clear Log
 		Button ClearButton = findViewById(R.id.ClearButton);
 		ClearButton.setOnClickListener(v -> {
 			Toast.makeText(this, "Clear error message", Toast.LENGTH_SHORT).show();
 			GeneralVariables.clearLogFile();
 
-			// 顯示錯誤訊息
+			// Show the error message
 			errorTextView.setText("");
 			
 			
-			//finishAffinity(); // 關閉所有活動
-			//System.exit(0);   // 終止應用程式
+			//finishAffinity(); // close all activities
+			//System.exit(0);   // terminate the app
 		});
 		
 		
 		
-		if( "1".equals(getIntent().getStringExtra("debug")) ) // 傳入0為當機畫面
+		if( "1".equals(getIntent().getStringExtra("debug")) ) // 0 means the crash screen
 		{
-			restartButton.setVisibility(View.GONE); // 隱藏但保留位置
+			restartButton.setVisibility(View.GONE); // hide but keep its space
 			exitButton.setVisibility(View.GONE);
 		}
 
-        //// 提供回報按鈕
+        //// Report button
         //Button reportButton = findViewById(R.id.reportButton);
         //reportButton.setOnClickListener(v -> {
-        //    // 將錯誤訊息發送給開發者
+        //    // Send the error message to the developer
         //    sendErrorReport(errorMessage);
         //});
     }
 
 	/*
-    private void sendErrorReport(String errorMessage) { //取消用Email寄送
+    private void sendErrorReport(String errorMessage) { //email sending removed
         Intent emailIntent = new Intent(Intent.ACTION_SEND);
         emailIntent.setType("text/plain");
         emailIntent.putExtra(Intent.EXTRA_EMAIL, new String[]{"developer@example.com"});

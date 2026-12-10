@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 查QRZ的web View。
+ * Web view for QRZ lookups.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -43,7 +43,7 @@ public class QRZ_Fragment extends Fragment {
                              Bundle savedInstanceState) {
         binding=FragmentQrzBinding.inflate(inflater, container, false);
         binding.qrzWebView.getSettings().setJavaScriptEnabled(true);
-        //binding.qrzWebView.getSettings().setDomStorageEnabled(true);       // 这个要加上
+        //binding.qrzWebView.getSettings().setDomStorageEnabled(true);       // this is needed
         binding.qrzWebView.getSettings().setLayoutAlgorithm(WebSettings.LayoutAlgorithm.SINGLE_COLUMN);
         binding.qrzWebView.getSettings().setUseWideViewPort(true);
 

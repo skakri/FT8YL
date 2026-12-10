@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 串口校验位列表界面
+ * Serial parity list
  * @author BGY70Z
  * @date 2024-01-03
  */

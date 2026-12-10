@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * DeCodeMode 解碼模式界面
+ * Decode mode list
  * @author BV6LC
  * @date 2025-09-12
  */
@@ -19,7 +19,7 @@ import radio.yl3ask.ft8yl.R;
 public class DecodeModeSpinnerAdapter extends BaseAdapter {
     private final Context mContext;
     private final int[] deCodeModeOpt= {0,1,2};
-    private final String[] deCodeModeOptStr; // 快速解碼（少量）", "平衡模式（預設）", "深度解碼（最多）
+    private final String[] deCodeModeOptStr; // Fast decode (light), Balanced (default), Deep decode (most)
     public DecodeModeSpinnerAdapter(Context context) {
         mContext=context;
 		deCodeModeOptStr = context.getResources().getStringArray(R.array.decode_mode_str_array);

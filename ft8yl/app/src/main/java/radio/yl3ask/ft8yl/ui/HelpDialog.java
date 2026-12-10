@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 帮助信息的对话框。
+ * Help dialog.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -118,9 +118,9 @@ public class HelpDialog extends Dialog {
         });
 
         
-		// 改用 Handler 來週期性更新 scroll 圖示
+		// Use a Handler to update the scroll icons periodically
 		handler.postDelayed(scrollUpdater, 10);
-        // Dialog 消失時取消更新，斷開對 Activity 的引用
+        // Cancel updates when the dialog is dismissed, dropping the Activity reference
         setOnDismissListener(d -> handler.removeCallbacks(scrollUpdater));
 		
 		
@@ -154,7 +154,7 @@ public class HelpDialog extends Dialog {
     public void show() {
         super.show();
         WindowManager.LayoutParams params = getWindow().getAttributes();
-        //设置对话框的大小，以百分比0.6
+        //Dialog size: 60% of the screen
         int height=getWindow().getWindowManager().getDefaultDisplay().getHeight();
         int width=getWindow().getWindowManager().getDefaultDisplay().getWidth();
         params.height = (int) (height * 0.6);

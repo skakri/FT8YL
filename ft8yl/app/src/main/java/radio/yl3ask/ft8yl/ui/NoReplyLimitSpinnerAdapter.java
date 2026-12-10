@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 未回答时间列表。
+ * No-reply timeout list.
  * @author BGY70Z
  * @date 2023-03-20
  */

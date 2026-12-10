@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
 /**
- * 蓝牙设备选择对话框。
+ * Bluetooth device selection dialog.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -74,11 +74,11 @@ public class SelectBluetoothDialog extends Dialog {
             return;
         }
         for (BluetoothDevice device : bluetoothAdapter.getBondedDevices()) {
-            if (BluetoothConstants.checkIsSpp(device)){//spp设备放前面
+            if (BluetoothConstants.checkIsSpp(device)){//SPP devices first
                 devices.add(0,new BluetoothDeviceInfo(device,true,BluetoothConstants.checkIsHeadSet(device)));
                 continue;
             }
-            if (BluetoothConstants.checkIsHeadSet(device)){//headset设备放后面
+            if (BluetoothConstants.checkIsHeadSet(device)){//headset devices last
                 devices.add(new BluetoothDeviceInfo(device, false,BluetoothConstants.checkIsHeadSet(device)));
                 continue;
             }
@@ -100,7 +100,7 @@ public class SelectBluetoothDialog extends Dialog {
         downImage=(ImageView)findViewById(R.id.bluetoothScrollDownImageView);
         getBluetoothDevice();
 
-        //显示滚动箭头
+        //Show scroll arrows
         new Handler().postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -121,7 +121,7 @@ public class SelectBluetoothDialog extends Dialog {
     public void show() {
         super.show();
         WindowManager.LayoutParams params = getWindow().getAttributes();
-        //设置对话框的大小，以百分比0.6
+        //Dialog size: 60% of the screen
         int height = getWindow().getWindowManager().getDefaultDisplay().getHeight();
         int width = getWindow().getWindowManager().getDefaultDisplay().getWidth();
 //        params.height = (int) (height * 0.6);
@@ -136,7 +136,7 @@ public class SelectBluetoothDialog extends Dialog {
 
     }
     /**
-     * 设置界面的上下滚动的图标
+     * Set the up/down scroll icons
      */
     private void setScrollImageVisible() {
 
@@ -194,11 +194,11 @@ public class SelectBluetoothDialog extends Dialog {
                     ToastMessage.show(String.format(
                             GeneralVariables.getStringFromResource(R.string.select_bluetooth_device)
                             ,holder.device.device.getName()));
-					// 連線
+					// Connect
                     mainViewModel.connectBluetoothRig(GeneralVariables.getMainContext(), holder.device.device);
-					/*  回傳藍牙設備名稱 */
+					/*  Return the Bluetooth device name */
 					if (listener != null) {
-						listener.onBluetoothSelected(holder.device.device.getName());// 回傳設備名稱
+						listener.onBluetoothSelected(holder.device.device.getName());// return the device name
 					}
 
                     dismiss();

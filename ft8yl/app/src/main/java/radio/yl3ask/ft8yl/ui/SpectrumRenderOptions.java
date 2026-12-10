@@ -5,7 +5,7 @@ public class SpectrumRenderOptions {
     public boolean simpleMode = false;
     public boolean showWaterfall = true;
     public boolean showGrid = true;
-    public int fftSkip = 1; // 1=完整, 2=每2筆畫1次
+    public int fftSkip = 1; // 1=full, 2=draw every 2nd frame
 
 
 	
