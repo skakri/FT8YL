@@ -24,7 +24,7 @@ import java.util.Random;
 import java.util.ArrayDeque;
 import java.util.Queue;
 
-//熱門FREQ
+//popular FREQ
 //https://pskreporter.info/cgi-bin/psk-freq.pl
 
 // Spec 
@@ -54,43 +54,43 @@ For senderCallsign, frequency, sNR (1 byte), iMD (1 byte), mode, informationSour
 public class PSKReporter {
 	public static String TAG = "PSKReporterService";
 	
-	private static final String PSK_SERVER_HOSTNAME = "report.pskreporter.info"; // 設置主機名
-	private static final int PSK_SERVER_PORT = 4739; // 設置Port
-	private static final String CONFIG_FILE = "config.ini"; // 序號記錄檔
-	private static final int PSK_TIMER = 5; // Timer 5分鐘
+	private static final String PSK_SERVER_HOSTNAME = "report.pskreporter.info"; // host name
+	private static final int PSK_SERVER_PORT = 4739; // port
+	private static final String CONFIG_FILE = "config.ini"; // sequence number file
+	private static final int PSK_TIMER = 5; // timer, 5 minutes
 
 	
-	// 定義成員變數來存放初始化值
-    private String receiverCallsign; // 接收者呼號
-	private String receiverLocator;  // 接收者網格
-	private String receiverAntenna;  // 接收者天線
-	private String softWareName;  	 // 接收者軟體
+	// fields holding the initial values
+    private String receiverCallsign; // receiver callsign
+	private String receiverLocator;  // receiver grid
+	private String receiverAntenna;  // receiver antenna
+	private String softWareName;  	 // receiver software
 	
 	
 	
 	private int    senderMode;
-	private static boolean first_time=true; // 為了避免等候太久，第一次會主動pack並發送。
+	private static boolean first_time=true; // to avoid waiting too long, pack and send right away the first time.
 		
-	private Timer timer; // 定時器
+	private Timer timer; // timer
 	private static final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 	private boolean isTaskScheduled = false;
 	
-	private volatile boolean isSending = false; // 是否傳送中
-	private volatile boolean isRetrying = false; // 是否重傳中
+	private volatile boolean isSending = false; // sending in progress
+	private volatile boolean isRetrying = false; // retry in progress
 	
-	// 定義Record Format資訊成員變數來存放封包內容(IPFIX格式)
-	byte [] psk_header; // 版本表頭
-	byte [] psk_recordFormatReceiver; // 接收者格式
-	byte [] psk_recordFormatSender;   // 發送者格式
-	byte [] psk_recordtReceiver;      // 接收者資料
+	// fields holding the Record Format packet contents (IPFIX format)
+	byte [] psk_header; // version header
+	byte [] psk_recordFormatReceiver; // receiver format
+	byte [] psk_recordFormatSender;   // sender format
+	byte [] psk_recordtReceiver;      // receiver data
 	
 	//public  ByteBuffer packet_header = ByteBuffer.allocate(512);
-	public  ByteBuffer packet_collect = ByteBuffer.allocate(512); // 用來收集準備發送的發送者紀錄
+	public  ByteBuffer packet_collect = ByteBuffer.allocate(512); // collects sender records waiting to be sent
 	private final Object packet_lock = new Object();
-	public int header_length=0; // 紀錄表頭長度(不用每次計算)
-	public int pack_max_length=0; // 估算每一筆封包最大長度(計算是否會超過總封包長度)
+	public int header_length=0; // header length (so it isn't recomputed each time)
+	public int pack_max_length=0; // estimated max length of one record (to check against the total packet length)
 	
-	int sequenceNumber; // 本IP累計序號
+	int sequenceNumber; // cumulative sequence number for this IP
 	
 	Queue<byte[]> byteQueue = new ArrayDeque<>();
 	
@@ -123,7 +123,7 @@ public class PSKReporter {
 		//pskReport.addReport("BU2BB",5,(int)(21.074*1000000.0),System.currentTimeMillis() / 1000,"CW");
 		//pskReport.addReport("BV6LC",5,(int)(7.074*1000000.0),System.currentTimeMillis() / 1000,"CW");
 		
-		// 非阻塞地發送報告
+		// send reports without blocking
 		//pskReport.packReport();
 		//pskReport.sendReportAsync();
 
@@ -132,11 +132,11 @@ public class PSKReporter {
 	boolean run_loop=true;
 	while (run_loop) {
 			try {
-					// 暫停 3 秒 (5000 毫秒)
+					// pause 1 s (1000 ms)
 					Thread.sleep(1000);
 					
 					for(int i=1;i<=3;i++){
-						// 產生一組亂數進行判斷
+						// generate a random number to decide
 						//System.out.println("Rnd " + (random.nextInt(100) + 1) );
 						if (  random.nextInt(100) + 1 > 60){
 							freq1 = 0.01 + (0.20 - 0.01) * random.nextDouble();
@@ -150,14 +150,14 @@ public class PSKReporter {
 										int randomValue= random.nextInt(100) + 1;
 										if (randomValue > 60) {
 											//System.out.println("Pack A");
-											// PL05RA - 第一組發送
+											// PL05RA - first group
 											//pskReport.addReport("BU2BB",  (int) (7.026 * 1000000.0), System.currentTimeMillis() / 1000, "CW");
 										} else if (randomValue > 30) {
-											// 第二組發送
+											// second group
 											//System.out.println("Pack B");
 											//pskReport.addReport("BU2GF",  (int) (21.026 * 1000000.0), System.currentTimeMillis() / 1000, "CW");
 										} else {
-											// 第三組發送 PL05RA
+											// third group PL05RA
 											//System.out.println("Pack C");
 											//pskReport.addReport("BV5PF",  (int) (14.026 * 1000000.0), System.currentTimeMillis() / 1000, "CW");
 										}
@@ -167,7 +167,7 @@ public class PSKReporter {
 								}).start();
 								
 							} catch (Exception e) {
-								e.printStackTrace();  // 或者適當處理異常
+								e.printStackTrace();  // or handle the exception properly
 							}
 						}
 					}				
@@ -182,7 +182,7 @@ public class PSKReporter {
 
 	//	senderCallsign, receiverCallsign, snr, frequency, epochTime, mode);
 	
-	// 建構函數1 如果漏給SoftWare Name
+	// constructor 1, for when SoftWare Name is omitted
 	public PSKReporter(String receiverCallsign, String receiverLocator,int senderMode,String antenna)  {
 			this(receiverCallsign, receiverLocator, senderMode, "", "BV6LC Library");
 	}	
@@ -194,7 +194,7 @@ public class PSKReporter {
         updateReceiverData(callsign, locator, antenna);
     }
 
-	//建構函數2  初始化 receiverCallsign 、 receiverLocator、antenna、softWareName
+	//constructor 2, initializes receiverCallsign, receiverLocator, antenna, softWareName
 	// Sender Mode 0:senderCallsign, frequency, mode, informationSource (1 byte), flowStartSeconds use
 	// Sender Mode 3:senderCallsign, frequency, sNR (1 byte), iMD (1 byte), mode, informationSource (1 byte), senderLocator, flowStartSeconds use:
     public PSKReporter(String receiverCallsign, String receiverLocator,int senderMode,String antenna,String softWareName)  {
@@ -215,7 +215,7 @@ public class PSKReporter {
 		this.sequenceNumber = 1;
 		
 		
-		// 準備 Header ----------------------
+		// prepare the header ----------------------
 		packet.clear();
 		packet.put((byte) 0x00); // version
 		packet.put((byte) 0x0A); // default version
@@ -226,10 +226,10 @@ public class PSKReporter {
 		
 		this.psk_header = new byte[packet.position()];
 		packet.flip(); // into Read Mode
-		packet.get(this.psk_header);	// 存入Class變數中
+		packet.get(this.psk_header);	// store in the class field
 		//printHex(this.psk_header);
 	
-		// 準備 接收者格式描述符 ---------------
+		// prepare the receiver format descriptor ---------------
 		packet.clear();
 		
 		byte paras;
@@ -243,34 +243,34 @@ public class PSKReporter {
 		
 		packet.put(new byte[] {
 			(byte) 0x00, (byte) 0x03,
-			(byte) 0x00, (byte) 0xFF,  // 36 字節(00 24)。
-			(byte) 0x99, (byte) 0x92,  // 資料為接收者資訊。
+			(byte) 0x00, (byte) 0xFF,  // 36 bytes (00 24).
+			(byte) 0x99, (byte) 0x92,  // data is receiver info.
 			(byte) 0x00, (byte) paras, (byte) 0x00, (byte) 0x01,
-			(byte) 0x80, (byte) 0x02, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F,  //接收者呼號。
-			(byte) 0x80, (byte) 0x04, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F,  //接收者位置（Locator）
-			(byte) 0x80, (byte) 0x08, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F  //解碼軟體。
+			(byte) 0x80, (byte) 0x02, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F,  //receiver callsign.
+			(byte) 0x80, (byte) 0x04, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F,  //receiver locator
+			(byte) 0x80, (byte) 0x08, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F  //decoding software.
 		});
 		
 		if( this.receiverAntenna!=""){
 			packet.put(new byte[] {
-			(byte) 0x80, (byte) 0x09, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F  //解碼軟體。
+			(byte) 0x80, (byte) 0x09, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F  //decoding software.
 			});
 			
 		}
 		
-		packet = paddingFor4(packet); // 補到4位
+		packet = paddingFor4(packet); // pad to a multiple of 4
 		
         packetLength = packet.position(); // Update packet length
-        packet.putShort(2, (short) packetLength); // 補上接收者格式 Length
+        packet.putShort(2, (short) packetLength); // fill in the receiver format length
 		
 		
 		this.psk_recordFormatReceiver = new byte[packet.position()];
 		packet.flip(); // into Read Mode
-		packet.get(this.psk_recordFormatReceiver); // 存入Class變數中
+		packet.get(this.psk_recordFormatReceiver); // store in the class field
 		//printHex(this.psk_recordFormatReceiver);
 		
 		
-		// 準備 發送者格式描述符 ---------------
+		// prepare the sender format descriptor ---------------
 		packet.clear();
 		if( this.senderMode==0){
 			// CallSign 'BX2AKO/QRP BX2AKP/SOTA' MAX 11
@@ -282,10 +282,10 @@ public class PSKReporter {
 				(byte) 0x00, (byte) 0xFF,  //0x2C
 				(byte) 0x99, (byte) 0x93, 
 				(byte) 0x00, (byte) 0x05,
-				(byte) 0x80, (byte) 0x01, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //發送者呼號
-				(byte) 0x80, (byte) 0x05, (byte) 0x00, (byte) 0x04, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //發送頻率（單位：赫茲）。
-				(byte) 0x80, (byte) 0x0A, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //通訊模式。
-				(byte) 0x80, (byte) 0x0B, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //資料來源識別碼。
+				(byte) 0x80, (byte) 0x01, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //sender callsign
+				(byte) 0x80, (byte) 0x05, (byte) 0x00, (byte) 0x04, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //sender frequency (Hz).
+				(byte) 0x80, (byte) 0x0A, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //mode.
+				(byte) 0x80, (byte) 0x0B, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //information source.
 				(byte) 0x00, (byte) 0x96, (byte) 0x00, (byte) 0x04 // flowStartSeconds
 			});
 		} else if ( this.senderMode==3){
@@ -296,63 +296,63 @@ public class PSKReporter {
 				(byte) 0x00, (byte) 0xFF,  //0x2C
 				(byte) 0x99, (byte) 0x93, 
 				(byte) 0x00, (byte) 0x08, // 8 Items
-				(byte) 0x80, (byte) 0x01, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //發送者呼號
-				(byte) 0x80, (byte) 0x05, (byte) 0x00, (byte) 0x04, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //發送頻率（單位：赫茲）。
+				(byte) 0x80, (byte) 0x01, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //sender callsign
+				(byte) 0x80, (byte) 0x05, (byte) 0x00, (byte) 0x04, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //sender frequency (Hz).
 				(byte) 0x80, (byte) 0x06, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //sNR (1 byte)
 				(byte) 0x80, (byte) 0x07, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //iMD (1 byte)
-				(byte) 0x80, (byte) 0x0A, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //通訊模式。
-				(byte) 0x80, (byte) 0x0B, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //資料來源識別碼。
-				(byte) 0x80, (byte) 0x03, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //發送者位置
+				(byte) 0x80, (byte) 0x0A, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //mode.
+				(byte) 0x80, (byte) 0x0B, (byte) 0x00, (byte) 0x01, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //information source.
+				(byte) 0x80, (byte) 0x03, (byte) 0xFF, (byte) 0xFF, (byte) 0x00, (byte) 0x00, (byte) 0x76, (byte) 0x8F, //sender locator
 				(byte) 0x00, (byte) 0x96, (byte) 0x00, (byte) 0x04
 			});
 		} else {
 			
 		}
-		packet = paddingFor4(packet); // 補到4位
+		packet = paddingFor4(packet); // pad to a multiple of 4
         packetLength = packet.position(); // Update packet length
-        packet.putShort(2, (short) packetLength); // 補上接收者格式 Length
+        packet.putShort(2, (short) packetLength); // fill in the format length
 		
 		this.psk_recordFormatSender = new byte[packet.position()];
 		packet.flip(); // into Read Mode
-		packet.get(this.psk_recordFormatSender); // 存入Class變數中
+		packet.get(this.psk_recordFormatSender); // store in the class field
 		//printHex(this.psk_recordFormatSender);
 		
-		// 準備 接收者資料 ---------------
+		// prepare the receiver data ---------------
 		this.setReceiverData(receiverCallsign,receiverLocator,receiverAntenna);
 		/*
 		packet.clear();
 		packet.put((byte) 0x99);
         packet.put((byte) 0x92);
-        packet.putShort((short) 0xFF); //長度 32 字節。(00 20)
+        packet.putShort((short) 0xFF); //length 32 bytes (00 20)
 		byte[] receiverCallsignBytes = receiverCallsign.getBytes(StandardCharsets.UTF_8);
 			
-        packet.put((byte) receiverCallsignBytes.length); // 變動長度
-        packet.put(receiverCallsignBytes);  // 字串
+        packet.put((byte) receiverCallsignBytes.length); // variable length
+        packet.put(receiverCallsignBytes);  // string
 
         byte[] locatorBytes = receiverLocator.getBytes(StandardCharsets.UTF_8);
-        packet.put((byte) locatorBytes.length); // 變動長度
-        packet.put(locatorBytes); // 字串
+        packet.put((byte) locatorBytes.length); // variable length
+        packet.put(locatorBytes); // string
 
 
 		byte[] softwareBytes = this.softWareName.getBytes(StandardCharsets.UTF_8);
         //byte[] softwareBytes = "FT8TW v0.925".getBytes(StandardCharsets.UTF_8);
-        packet.put((byte) softwareBytes.length); // 變動長度
-        packet.put(softwareBytes); // 字串
+        packet.put((byte) softwareBytes.length); // variable length
+        packet.put(softwareBytes); // string
 		
-		if( this.receiverAntenna!=""){ // 放入天線資訊
+		if( this.receiverAntenna!=""){ // add antenna info
 			byte[] AntennaBytes = this.receiverAntenna.getBytes(StandardCharsets.UTF_8);
-			packet.put((byte) AntennaBytes.length); // 變動長度
-			packet.put(AntennaBytes); // 字串
+			packet.put((byte) AntennaBytes.length); // variable length
+			packet.put(AntennaBytes); // string
 		}
 		
 		
-		packet = paddingFor4(packet); // 補到4位
+		packet = paddingFor4(packet); // pad to a multiple of 4
         packetLength = packet.position(); // Update packet length
         packet.putShort(2, (short) packetLength);
 		
 		this.psk_recordtReceiver = new byte[packet.position()];
 		packet.flip(); // into Read Mode
-		packet.get(this.psk_recordtReceiver); // 存入Class變數中
+		packet.get(this.psk_recordtReceiver); // store in the class field
 		*/
     }
 	
@@ -360,44 +360,44 @@ public class PSKReporter {
 		ByteBuffer packet = ByteBuffer.allocate(512);
 		int packetLength;
 		
-		// 準備 接收者資料 ---------------
+		// prepare the receiver data ---------------
 		packet.clear();
 		packet.put((byte) 0x99);
 		packet.put((byte) 0x92);
-		packet.putShort((short) 0xFF); //長度 32 字節。(00 20)
+		packet.putShort((short) 0xFF); //length 32 bytes (00 20)
 		byte[] receiverCallsignBytes = receiverCallsign.getBytes(StandardCharsets.UTF_8);
 			
-		packet.put((byte) receiverCallsignBytes.length); // 變動長度
-		packet.put(receiverCallsignBytes);  // 字串
+		packet.put((byte) receiverCallsignBytes.length); // variable length
+		packet.put(receiverCallsignBytes);  // string
 
 		byte[] locatorBytes = receiverLocator.getBytes(StandardCharsets.UTF_8);
-		packet.put((byte) locatorBytes.length); // 變動長度
-		packet.put(locatorBytes); // 字串
+		packet.put((byte) locatorBytes.length); // variable length
+		packet.put(locatorBytes); // string
 
 
 		byte[] softwareBytes = this.softWareName.getBytes(StandardCharsets.UTF_8);
 		//byte[] softwareBytes = "FT8TW v0.925".getBytes(StandardCharsets.UTF_8);
-		packet.put((byte) softwareBytes.length); // 變動長度
-		packet.put(softwareBytes); // 字串
+		packet.put((byte) softwareBytes.length); // variable length
+		packet.put(softwareBytes); // string
 		
-		if( receiverAntenna!=""){ // 放入天線資訊
+		if( receiverAntenna!=""){ // add antenna info
 			byte[] AntennaBytes = receiverAntenna.getBytes(StandardCharsets.UTF_8);
-			packet.put((byte) AntennaBytes.length); // 變動長度
-			packet.put(AntennaBytes); // 字串
+			packet.put((byte) AntennaBytes.length); // variable length
+			packet.put(AntennaBytes); // string
 		}
 		
 		
-		packet = paddingFor4(packet); // 補到4位
+		packet = paddingFor4(packet); // pad to a multiple of 4
 		packetLength = packet.position(); // Update packet length
 		packet.putShort(2, (short) packetLength);
 		
 		this.psk_recordtReceiver = new byte[packet.position()];
 		packet.flip(); // into Read Mode
-		packet.get(this.psk_recordtReceiver); // 存入Class變數中
+		packet.get(this.psk_recordtReceiver); // store in the class field
 	
 		
 		
-		// 計算到現在為止的固定長度	
+		// compute the fixed length so far
 		this.header_length=this.psk_header.length +
 		this.psk_recordFormatReceiver.length +
 		this.psk_recordFormatSender.length+
@@ -423,11 +423,11 @@ public class PSKReporter {
 	public void sendReportAsync() {
 		new Thread(() -> {
 			try {
-				sendReport(); // 在新線程中執行 sendReport
+				sendReport(); // run sendReport on a new thread
 			} catch (Exception e) {
-				 e.printStackTrace(); // 打印完整堆疊追蹤
-				//synchronized (this) { // 確保線程安全
-				//	isSending = false; // 標誌正在發送完成
+				 e.printStackTrace(); // print the full stack trace
+				//synchronized (this) { // ensure thread safety
+				//	isSending = false; // mark sending as finished
 				//}
 				
 			}
@@ -447,12 +447,12 @@ public class PSKReporter {
 		if(isSending){
 			return;
 		}
-		isSending=true; // 標記為正在發送
+		isSending=true; // mark as sending
 		
-		// 模擬延遲
+		// simulate delay
 		boolean sim_delay=false;
 		if (sim_delay){
-			Thread.sleep(1000*60*1); // 暫停 2 Min	
+			Thread.sleep(1000*60*1); // pause 1 min
 			//System.out.println("   #######################################" + this.byteQueue.size() );
 		}
 		while ( (!this.byteQueue.isEmpty() )  ) {
@@ -468,13 +468,13 @@ public class PSKReporter {
 				DatagramPacket udpPacket = new DatagramPacket(data, data.length, address, this.PSK_SERVER_PORT);
 				socket.send(udpPacket);
 				
-				// 模擬網路中斷
+				// simulate a network outage
 				boolean sim_timeout=false;
-				if ((new Random().nextInt(10) < 5) && sim_timeout) { // 30% 比率模擬傳送失败
+				if ((new Random().nextInt(10) < 5) && sim_timeout) { // simulate send failure at a 50% rate
 					
 					
-					//synchronized (this) { // 確保線程安全
-					//	//isSending = false; // 標誌正在發送
+					//synchronized (this) { // ensure thread safety
+					//	//isSending = false; // mark as sending
 					//	send_error=true;//
 					throw new Exception("   Simulated network error BBBBB.!!!!!!!!!");
 				}
@@ -485,19 +485,19 @@ public class PSKReporter {
 				
 				
 
-				//synchronized (this) { // 確保線程安全
+				//synchronized (this) { // ensure thread safety
 				send_error=true;
-				//isSending = false; // 標誌正在發送
+				//isSending = false; // mark as sending
 				//isRetrying = true;
 				//break;
 				//}
-				//notifyAll(); // 通知所有等待的線程
+				//notifyAll(); // notify all waiting threads
 				//System.out.println("Skipping this send and will retry in the next scheduled task.");
 			}
 		
 			if (!send_error){
 				isRetrying=false;
-				byteQueue.poll(); // 發送完成才清除
+				byteQueue.poll(); // remove only after sending completes
 			}
 			//else{
 			else{
@@ -506,7 +506,7 @@ public class PSKReporter {
 			//	isRetrying=false;
 				
 				//synchronized (this) {
-			//	byteQueue.poll(); // 發送完成才清除
+			//	byteQueue.poll(); // remove only after sending completes
 				//}
 				//System.out.println("Sending DONE OOOOO--------------");
 			//}
@@ -518,12 +518,12 @@ public class PSKReporter {
         }
 		
 		if(send_error){
-			//如果我需要一個依照數字指數上升的公式，隨著傳送失敗的次數，增加重試等待的秒數，秒數從2秒開始，最大不要超過600秒。
+			//exponential backoff: retry delay grows with the number of failed sends, starting at 2 s, capped at 600 s.
 			int dealy=Math.min(600, (int) (2 * Math.pow(2, this.byteQueue.size() - 1)));
-			this.resetAndStartTimer(dealy); // 修改：重置啟動定時器5秒後
+			this.resetAndStartTimer(dealy); // changed: reset and start the timer with the backoff delay
 		}
 		else{	
-			this.resetAndStartTimer(0); // 修改：重置並啟動定時器
+			this.resetAndStartTimer(0); // changed: reset and start the timer
 		}
 		
 		isSending=false;
@@ -535,13 +535,13 @@ public class PSKReporter {
 	
 	public void resetAndStartTimer(int delay) {
 		if (timer != null) {
-			timer.cancel(); // 取消當前計時器
-			timer = new Timer(); // 創建新的計時器
+			timer.cancel(); // cancel the current timer
+			timer = new Timer(); // create a new timer
 		}
-		timer = new Timer(); // 確保 timer 被重新初始化
+		timer = new Timer(); // make sure timer is reinitialized
 
-		isTaskScheduled = false; // 重置計時狀態
-		scheduleNextTask(delay); // 排定下一個任務
+		isTaskScheduled = false; // reset the scheduling state
+		scheduleNextTask(delay); // schedule the next task
 	}
 
 	public void scheduleNextTask(int delay) {
@@ -549,27 +549,27 @@ public class PSKReporter {
 		int randomDelay;
 		long nextExecutionTime;
 		
-		// 設定為固定的延遲 2 分鐘加隨機值
+		// fixed delay plus a random value
 		if(delay!=0){
 			baseDelay=delay*1000;
 			randomDelay=0;
 		}
 		else{
-			baseDelay = this.PSK_TIMER * 60 * 1000; // 5 分鐘
-			randomDelay = ThreadLocalRandom.current().nextInt(0, 10000); // 隨機最多10秒
+			baseDelay = this.PSK_TIMER * 60 * 1000; // 5 minutes
+			randomDelay = ThreadLocalRandom.current().nextInt(0, 10000); // random, up to 10 s
 		}
 		nextExecutionTime = System.currentTimeMillis() + baseDelay + randomDelay;
 		
 		
 		if (isTaskScheduled) {
-			return; // 已有計時器排定，避免重複排程
+			return; // a timer is already scheduled, avoid scheduling twice
 		}
 		isTaskScheduled = true;
 
-		// 取得並列印當前時間
+		// get and print the current time
 		String currentTime = dateFormat.format(new Date());
 
-		// 預計的下次啟動時間
+		// expected next start time
 		String nextRunTime = dateFormat.format(new Date(nextExecutionTime));
 
 		timer.schedule(new TimerTask() {
@@ -579,8 +579,8 @@ public class PSKReporter {
 					//PSKReporter.this.sendReport();
 					PSKReporter.this.sendReportAsync();
 					
-					isTaskScheduled = false; // 執行完成後重置標誌
-					// 計算距離下次執行的固定間隔
+					isTaskScheduled = false; // reset the flag after running
+					// compute the fixed interval until the next run
 					scheduleNextTask(0);
 				} catch (Exception e) {
 				}
@@ -601,7 +601,7 @@ public class PSKReporter {
 		//}
 		//System.out.println("Packet_Coll size:" + this.packet_collect.position() +" /"+ this.packet_collect.capacity());
 		
-		// 如果是第一個封包，補上封包頭
+		// for the first packet, add the packet header
 		if ( (this.packet_collect.position())==0) {
 			this.packet_collect.put((byte) 0x99);
 			this.packet_collect.put((byte) 0x93);
@@ -671,7 +671,7 @@ public class PSKReporter {
 			
 			packReport();
 		
-			// 同步僅鎖住操作 Queue 的部分
+			// lock only the part that touches the queue
 			//synchronized (this.byteQueue) {
 			//sendReportAsync();
 			//}
@@ -693,7 +693,7 @@ public class PSKReporter {
 	public void packReport(){
 		synchronized (packet_lock) {
 			
-		ByteBuffer byteBuffer512 = ByteBuffer.allocate(512); // 組裝用
+		ByteBuffer byteBuffer512 = ByteBuffer.allocate(512); // for assembly
 		byte [] byteData512;
 		
 		byte [] byteDataCollect;
@@ -703,18 +703,18 @@ public class PSKReporter {
 		int data_length=0;
 		
 		
-		// 放入表頭資料
+		// add the header data
 		byteBuffer512.put(this.psk_header);
 		byteBuffer512.put(this.psk_recordFormatReceiver);
 		byteBuffer512.put(this.psk_recordFormatSender);
-		// 補入接收站台資訊
+		// add the receiving station info
 		byteBuffer512.put(this.psk_recordtReceiver);
 			
 
 			
 			
-		// 放入內容資料(接收到的發送資訊pack_collect)
-		this.packet_collect = paddingFor4(this.packet_collect); // 補到4位
+		// add the content (received sender info, pack_collect)
+		this.packet_collect = paddingFor4(this.packet_collect); // pad to a multiple of 4
 		data_length =this.packet_collect.position();
 		this.packet_collect.putShort(2, (short) data_length);
 		byteDataCollect = new byte[data_length];
@@ -728,15 +728,15 @@ public class PSKReporter {
 		
 		//System.out.println("-Data Length--- "+this.packet_data.position() );
 		data_length =byteBuffer512.position();
-		byteBuffer512.putShort(2, (short) data_length); // 更新總資料長度
-		byteBuffer512.putInt(4,(int) (System.currentTimeMillis() / 1000)); // 更新總資料封包時間
-		byteBuffer512.putInt(8,(int) (this.sequenceNumber) ); // 更新總資料封包序號
+		byteBuffer512.putShort(2, (short) data_length); // update the total data length
+		byteBuffer512.putInt(4,(int) (System.currentTimeMillis() / 1000)); // update the packet time
+		byteBuffer512.putInt(8,(int) (this.sequenceNumber) ); // update the packet sequence number
 		byteBuffer512.flip();
 		
 		byteData512 = new byte[data_length];
 		//byteCollect512= new byte[data_length];
 		
-		//this.packet_collect.mark(); // 標記當前狀態
+		//this.packet_collect.mark(); // mark the current state
 		byteBuffer512.get(byteData512);
 		
 		this.byteQueue.offer(byteData512);
@@ -786,23 +786,23 @@ public class PSKReporter {
         for (int i = 0; i < length; i++) {
             String hex = Integer.toHexString(data[i] & 0xFF);
             if (hex.length() == 1) {
-                hexString.append('0'); // 加上前置 0 以確保每個 byte 都是兩位
+                hexString.append('0'); // add a leading 0 so each byte is two digits
             }
             hexString.append(hex);
             hexString.append(" ");
         }
 
-        return hexString.toString().toUpperCase().trim(); // 輸出大寫字母並去掉最後的空格
+        return hexString.toString().toUpperCase().trim(); // uppercase and trim the trailing space
     }
 	
 	
 
 	private ByteBuffer paddingFor4(ByteBuffer buffer) {
-		// 計算當前 position()
+		// compute the current position()
         int currentPos = buffer.position();
-		// 計算需要填充的字節數
+		// compute the number of padding bytes needed
         int paddingBytes = (4 - (currentPos % 4)) % 4;
-		// 將 0x00 填充到 ByteBuffer 中，直到 position() 為 4 的倍數
+		// pad with 0x00 until position() is a multiple of 4
         for (int i = 0; i < paddingBytes; i++) {
             buffer.put((byte) 0x00);
         }
