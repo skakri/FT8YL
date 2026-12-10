@@ -19,12 +19,10 @@ import org.nanohttpd.protocols.http.NanoHTTPD;
 import org.nanohttpd.protocols.http.response.Response;
 import org.nanohttpd.protocols.http.response.Status;
 
-/* JADX INFO: loaded from: classes12.dex */
 public class SseServer extends NanoHTTPD {
     public static final int DEFAULT_PORT = 7051;
     private static final int MAX_SIZE = 900;
     private static final String TAG = "SseServer";
-    private static boolean sseRunning = false;
     private static final Deque<MonitorMessageRecord> monitorMessageQueue = new LinkedList();
 
     public static class MonitorMessageRecord {
@@ -82,7 +80,7 @@ public class SseServer extends NanoHTTPD {
         long currentTimestamp = System.currentTimeMillis();
         MonitorMessageRecord record = new MonitorMessageRecord(currentTimestamp, 0, tag, debugMode, message);
         monitorMessageQueue.add(record);
-        if (monitorMessageQueue.size() > 900 && !monitorMessageQueue.isEmpty()) {
+        if (monitorMessageQueue.size() > MAX_SIZE) {
             monitorMessageQueue.pollFirst();
         }
     }
@@ -91,7 +89,7 @@ public class SseServer extends NanoHTTPD {
         long currentTimestamp = System.currentTimeMillis();
         MonitorMessageRecord record = new MonitorMessageRecord(currentTimestamp, 1, "I", fieldName, fieldValue);
         monitorMessageQueue.add(record);
-        if (monitorMessageQueue.size() > 900) {
+        if (monitorMessageQueue.size() > MAX_SIZE) {
             monitorMessageQueue.pollFirst();
         }
     }
@@ -105,12 +103,11 @@ public class SseServer extends NanoHTTPD {
 
     public SseServer(int port) {
         super(port);
-        sseRunning = true;
-                Log.i(TAG, "SSE server starting on port " + port);
+        Log.i(TAG, "SSE server starting on port " + port);
         String version = NanoHTTPD.class.getPackage().getImplementationVersion();
         Log.d(TAG, "NanoHTTPD version: " + version);
         try {
-            start(DEFAULT_PORT, true);
+            start(NanoHTTPD.SOCKET_READ_TIMEOUT, true);
             addMonitorMessage(TAG, "I", "SSE Start...");
         } catch (IOException e) {
             Log.e(TAG, "SSE server failed to start: " + e.getMessage());

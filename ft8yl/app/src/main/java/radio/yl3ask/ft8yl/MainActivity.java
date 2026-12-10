@@ -604,9 +604,9 @@ public class MainActivity extends AppCompatActivity {
 		GeneralVariables.initLogFile(getApplicationContext()); //開啟記錄檔
 		
 		
-		// 啟動 SSE
+		// Start the SSE server
 		if (GeneralVariables.sseServer == null) {
-			GeneralVariables.sseServer = new SseServer(7051);
+			GeneralVariables.sseServer = new SseServer(SseServer.DEFAULT_PORT);
 		}
 		
 		
