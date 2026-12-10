@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.flex;
 
 /**
- * 用于区分Flex各命令的枚举
+ * Enum identifying the Flex commands
  * @author BGY70Z
  * @date 2023-03-20
  */

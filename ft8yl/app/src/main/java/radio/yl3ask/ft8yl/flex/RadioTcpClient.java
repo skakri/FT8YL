@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.flex;
 /**
- * 简单封装的Tcp类，用于Flex的命令操作
+ * Thin TCP wrapper for Flex command operations
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -100,9 +100,9 @@ public class RadioTcpClient {
                 }
                 InetAddress ipAddress = InetAddress.getByName(ip);
                 mSocket = new Socket(ipAddress, port);
-                //设置不延时发送
+                //Disable send delay (TCP_NODELAY)
                 //mSocket.setTcpNoDelay(true);
-                //设置输入输出缓冲流大小
+                //Set input/output buffer sizes
                 //mSocket.setSendBufferSize(8*1024);
                 //mSocket.setReceiveBufferSize(8*1024);
                 if (isConnect()) {
@@ -113,7 +113,7 @@ public class RadioTcpClient {
                     isStop = false;
                     connectSuccess();
                 }
-                /* 此处这样做没什么意义不大，真正的socket未连接还是靠心跳发送，等待服务端回应比较好，一段时间内未回应，则socket未连接成功 */
+                /* This is of little use: real disconnection is detected via heartbeats; better to wait for a server reply and treat no reply within a while as not connected */
                 else {
                     connectFail();
                     return;

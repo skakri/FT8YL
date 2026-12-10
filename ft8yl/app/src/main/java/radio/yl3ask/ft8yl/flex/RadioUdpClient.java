@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.flex;
 /**
- * 简单的udp封装，用于数据流的操作
+ * Simple UDP wrapper for data streams
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -55,8 +55,8 @@ public class RadioUdpClient {
 
     public synchronized void  setActivated(boolean activated) throws SocketException {
         this.activated = activated;
-        if (activated) {//通过activated判断是否结束接收线程，并清空sendSocket指针
-            sendSocket = new DatagramSocket(null);//绑定的端口号随机
+        if (activated) {//activated decides whether to end the receive thread and clear the sendSocket reference
+            sendSocket = new DatagramSocket(null);//Bound to a random port
             sendSocket.bind(new InetSocketAddress(port));
             receiveData();
         }else {

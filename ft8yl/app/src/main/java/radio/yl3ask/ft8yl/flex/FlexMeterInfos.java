@@ -3,7 +3,7 @@ package radio.yl3ask.ft8yl.flex;
 import java.util.HashMap;
 
 /**
- * Meter的ID与定义映射表，启动Flex后，Meter的ID值并不是固定不变的，所以要保存一个Hash表
+ * Map of meter ID to definition. Meter IDs are not fixed after Flex starts, so keep a hash table
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -20,9 +20,9 @@ public class FlexMeterInfos extends HashMap<Integer, FlexMeterInfos.FlexMeterInf
     }
 
     /**
-     * 根据电台回复的消息，获取每个METER的ID与meter定义的映射表
+     * Build the meter ID to definition map from the radio's reply
      *
-     * @param content 消息
+     * @param content message
      */
     public synchronized void setMeterInfos(String content) {
         String[] temp;
@@ -51,7 +51,7 @@ public class FlexMeterInfos extends HashMap<Integer, FlexMeterInfos.FlexMeterInf
                     }
                     if (val[0].toLowerCase().contains(".nam")) {
                         meterInfo.nam = val[1];
-                        //为了方便MeterList快速查询
+                        //For quick lookups from MeterList
                         if (val[1].toUpperCase().contains("LEVEL")) {
                             sMeterId = index;
                         } else if (val[1].toUpperCase().contains("PATEMP")) {
@@ -106,7 +106,7 @@ public class FlexMeterInfos extends HashMap<Integer, FlexMeterInfos.FlexMeterInf
     }
 
     /**
-     * 查Meter得id,没有返回-1
+     * Look up a meter ID, -1 if not found
      *
      * @return id
      */
