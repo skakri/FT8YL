@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Chuyển sang chế độ xem theo Lịch</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Chuyển sang chế độ nhập văn bản</string>
     <string name="mtrl_picker_toggle_to_year_selection">Chuyển sang chế độ xem theo năm</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Đã chuyển sang chế độ xem Lịch</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Đã chuyển sang chế độ xem năm</string>
     <string name="mtrl_timepicker_cancel">Huỷ</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Di chuyển lên</string>

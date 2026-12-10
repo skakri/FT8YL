@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Перейти до режиму перегляду календаря</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Перейти в режим введення тексту</string>
     <string name="mtrl_picker_toggle_to_year_selection">Перейти до режиму перегляду року</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Ви перейшли в режим перегляду календаря</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Ви перейшли в режим перегляду року</string>
     <string name="mtrl_timepicker_cancel">Скасувати</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Перейти вгору</string>

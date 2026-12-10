@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">تغییر به نمای «تقویم»</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">رفتن به حالت ورودی نوشتاری</string>
     <string name="mtrl_picker_toggle_to_year_selection">تغییر به نمای سال</string>
-    <string name="mtrl_picker_toggled_to_day_selection">به نمای «تقویم» تغییر کرد</string>
-    <string name="mtrl_picker_toggled_to_year_selection">به نمای سال تغییر کرد</string>
     <string name="mtrl_timepicker_cancel">لغو</string>
     <string name="mtrl_timepicker_confirm">تأیید</string>
     <string name="nav_app_bar_navigate_up_description">پیمایش به بالا</string>

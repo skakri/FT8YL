@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">‘ပြက္ခဒိန်’ မြင်ကွင်းသို့ ပြောင်းရန်</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">စာသား ထည့်သွင်းမှုမုဒ်သို့ ပြောင်းရန်</string>
     <string name="mtrl_picker_toggle_to_year_selection">‘နှစ်’ မြင်ကွင်းသို့ ပြောင်းရန်</string>
-    <string name="mtrl_picker_toggled_to_day_selection">ပြက္ခဒိန်မြင်ကွင်းသို့ ပြောင်းလိုက်သည်</string>
-    <string name="mtrl_picker_toggled_to_year_selection">နှစ်မြင်ကွင်းသို့ ပြောင်းလိုက်သည်</string>
     <string name="mtrl_timepicker_cancel">မလုပ်တော့</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">အပေါ်သို့ ရွှေ့ရန်</string>

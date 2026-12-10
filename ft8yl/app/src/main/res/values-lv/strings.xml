@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Pārslēgties uz Kalendāra skatu</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Pārslēgties uz teksta ievades režīmu</string>
     <string name="mtrl_picker_toggle_to_year_selection">Pārslēgties uz gada skatu</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Pārslēgts uz Kalendāra skatu</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Pārslēgts uz gada skatu</string>
     <string name="mtrl_timepicker_cancel">Atcelt</string>
     <string name="mtrl_timepicker_confirm">Labi</string>
     <string name="nav_app_bar_navigate_up_description">Pārvietoties augšup</string>

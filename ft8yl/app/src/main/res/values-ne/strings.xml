@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">\"पात्रो\" भ्यू प्रयोग गर्नुहोस्</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">पाठको इनपुट मोडमा बदल्नुहोस्</string>
     <string name="mtrl_picker_toggle_to_year_selection">\"साल\" भ्यू प्रयोग गर्नुहोस्</string>
-    <string name="mtrl_picker_toggled_to_day_selection">\"पात्रो\" भ्यू प्रयोग गरिएको छ</string>
-    <string name="mtrl_picker_toggled_to_year_selection">\"वर्ष\" भ्यू प्रयोग गरिएको छ</string>
     <string name="mtrl_timepicker_cancel">रद्द गर्नुहोस्</string>
     <string name="mtrl_timepicker_confirm">ठिक छ</string>
     <string name="nav_app_bar_navigate_up_description">माथि नेभिगेट गर्नुहोस्</string>

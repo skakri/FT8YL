@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Kalo te pamja e kalendarit</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Kalo te modaliteti i \"Hyrjes së tekstit\"</string>
     <string name="mtrl_picker_toggle_to_year_selection">Kalo te pamja e vitit</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Kaloi në pamjen e \"Kalendarit\"</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Kaloi në pamjen vjetore</string>
     <string name="mtrl_timepicker_cancel">Anulo</string>
     <string name="mtrl_timepicker_confirm">Në rregull</string>
     <string name="nav_app_bar_navigate_up_description">Ngjitu lart</string>

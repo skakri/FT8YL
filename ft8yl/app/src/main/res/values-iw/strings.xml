@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">מעבר לתצוגת יומן</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">החלפה לשיטת קלט של טקסט</string>
     <string name="mtrl_picker_toggle_to_year_selection">מעבר לתצוגה שנתית</string>
-    <string name="mtrl_picker_toggled_to_day_selection">עברת לתצוגת יומן</string>
-    <string name="mtrl_picker_toggled_to_year_selection">בוצע מעבר לתצוגה שנתית</string>
     <string name="mtrl_timepicker_cancel">ביטול</string>
     <string name="mtrl_timepicker_confirm">אישור</string>
     <string name="nav_app_bar_navigate_up_description">ניווט למעלה</string>

@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Күнтізбе көрінісіне ауысу</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Мәтін енгізу режиміне ауысу</string>
     <string name="mtrl_picker_toggle_to_year_selection">Жыл көрінісіне ауысу</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Calendar режиміне ауыстыңыз.</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Жыл таңдау режиміне ауыстыңыз.</string>
     <string name="mtrl_timepicker_cancel">Бас тарту</string>
     <string name="mtrl_timepicker_confirm">Жарайды</string>
     <string name="nav_app_bar_navigate_up_description">Жоғары қарай жылжу</string>

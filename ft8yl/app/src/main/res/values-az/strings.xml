@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Təqvim görünüşünə dəyişin</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Mətn daxiletmə rejiminə keçin</string>
     <string name="mtrl_picker_toggle_to_year_selection">İl görünüşünə dəyişin</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Təqvim görünüşünə keçildi</string>
-    <string name="mtrl_picker_toggled_to_year_selection">İl görünüşünə keçildi</string>
     <string name="mtrl_timepicker_cancel">Ləğv edin</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Yuxarı keçin</string>

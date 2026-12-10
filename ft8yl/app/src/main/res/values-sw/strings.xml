@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Badilisha utumie mwonekano wa Kalenda</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Tumia programu ya kuingiza data ya maandishi</string>
     <string name="mtrl_picker_toggle_to_year_selection">Badilisha utumie mwonekano wa mwaka</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Mwonekano umebadilishwa kuwa wa Kalenda</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Mwonekano umebadilishwa kuwa wa mwaka</string>
     <string name="mtrl_timepicker_cancel">Ghairi</string>
     <string name="mtrl_timepicker_confirm">Sawa</string>
     <string name="nav_app_bar_navigate_up_description">Sogeza juu</string>

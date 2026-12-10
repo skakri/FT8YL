@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Taqvim rejimiga oʻtish</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Matn kiritish rejimiga oʻtish</string>
     <string name="mtrl_picker_toggle_to_year_selection">Yillik rejimga oʻtish</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Taqvim rejimiga almashdi</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Yil rejimiga almashdi</string>
     <string name="mtrl_timepicker_cancel">Bekor qilish</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Tepaga</string>

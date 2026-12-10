@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Canvia a la visualització de calendari</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">"Canvia al mode d'introducció de text"</string>
     <string name="mtrl_picker_toggle_to_year_selection">"Canvia a la visualització d'any"</string>
-    <string name="mtrl_picker_toggled_to_day_selection">"S'ha canviat a la visualització de calendari"</string>
-    <string name="mtrl_picker_toggled_to_year_selection">"S'ha canviat a la visualització d'any"</string>
     <string name="mtrl_timepicker_cancel">Cancel·la</string>
     <string name="mtrl_timepicker_confirm">D’acord</string>
     <string name="nav_app_bar_navigate_up_description">Navega cap amunt</string>

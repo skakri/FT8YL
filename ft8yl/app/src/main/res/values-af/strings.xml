@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Skakel oor na kalenderaansig</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Skakel oor na teksinvoermodus</string>
     <string name="mtrl_picker_toggle_to_year_selection">Skakel oor na jaaraansig</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Oorgeskakel na kalenderaansig</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Oorgeskakel na jaaraansig</string>
     <string name="mtrl_timepicker_cancel">Kanselleer</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Gaan op</string>

@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Overschakelen naar agendaweergave</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Overschakelen naar tekstinvoermodus</string>
     <string name="mtrl_picker_toggle_to_year_selection">Overschakelen naar jaarweergave</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Overgeschakeld naar kalenderweergave</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Overgeschakeld naar jaarweergave</string>
     <string name="mtrl_timepicker_cancel">Annuleren</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Omhoog navigeren</string>

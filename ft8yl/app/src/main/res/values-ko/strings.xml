@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">캘린더 뷰로 전환</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">텍스트 입력 모드로 전환</string>
     <string name="mtrl_picker_toggle_to_year_selection">연도별 뷰로 전환</string>
-    <string name="mtrl_picker_toggled_to_day_selection">캘린더 보기로 전환됨</string>
-    <string name="mtrl_picker_toggled_to_year_selection">연도별 보기로 전환됨</string>
     <string name="mtrl_timepicker_cancel">취소</string>
     <string name="mtrl_timepicker_confirm">확인</string>
     <string name="nav_app_bar_navigate_up_description">위로 이동</string>

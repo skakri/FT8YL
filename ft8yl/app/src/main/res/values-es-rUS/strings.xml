@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Cambiar a la vista de Calendario</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Cambiar al modo de entrada de texto</string>
     <string name="mtrl_picker_toggle_to_year_selection">Cambiar a la vista anual</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Se cambió a la vista de Calendario</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Se cambió a la vista de año</string>
     <string name="mtrl_timepicker_cancel">Cancelar</string>
     <string name="mtrl_timepicker_confirm">Aceptar</string>
     <string name="nav_app_bar_navigate_up_description">Navegar hacia arriba</string>

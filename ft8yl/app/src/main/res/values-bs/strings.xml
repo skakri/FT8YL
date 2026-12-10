@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Prebacivanje na prikaz kalendara</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Prebacivanje na način unosa teksta</string>
     <string name="mtrl_picker_toggle_to_year_selection">Prebacivanje na prikaz godine</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Prebačeno je na prikaz kalendara</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Prebačeno je na prikaz godine</string>
     <string name="mtrl_timepicker_cancel">Otkaži</string>
     <string name="mtrl_timepicker_confirm">Uredu</string>
     <string name="nav_app_bar_navigate_up_description">Idi gore</string>

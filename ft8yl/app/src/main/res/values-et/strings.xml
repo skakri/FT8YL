@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Lülitumine kalendrivaatele</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Lülitu tekstisisestusrežiimile</string>
     <string name="mtrl_picker_toggle_to_year_selection">Lülitumine aasta valimise vaatele</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Lülituti kalendri kuvale</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Lülituti aasta kuvale</string>
     <string name="mtrl_timepicker_cancel">Tühista</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Navigeeri üles</string>

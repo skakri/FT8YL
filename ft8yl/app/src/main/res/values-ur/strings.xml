@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">کیلنڈر کے منظر پر سوئچ کریں</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">متنی ان پٹ وضع پر سوئچ کریں</string>
     <string name="mtrl_picker_toggle_to_year_selection">سال کے منظر پر سوئچ کریں</string>
-    <string name="mtrl_picker_toggled_to_day_selection">کیلنڈر کے لحاظ سے دیکھیں پر سوئچ ہو گیا</string>
-    <string name="mtrl_picker_toggled_to_year_selection">سال کے لحاظ سے دیکھیں پر سوئچ ہو گیا</string>
     <string name="mtrl_timepicker_cancel">منسوخ کریں</string>
     <string name="mtrl_timepicker_confirm">ٹھیک ہے</string>
     <string name="nav_app_bar_navigate_up_description">اوپر نیویگیٹ کریں</string>

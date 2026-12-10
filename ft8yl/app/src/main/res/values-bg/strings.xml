@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Превключване към изглед в календара</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Превключване към режим за въвеждане на текст</string>
     <string name="mtrl_picker_toggle_to_year_selection">Превключване към годишен изглед</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Превключихте към изглед в календара</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Превключихте към годишен изглед</string>
     <string name="mtrl_timepicker_cancel">Отказ</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Придвижване нагоре</string>

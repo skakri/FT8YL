@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Пераключыцца на рэжым прагляду \"Каляндар\"</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Пераключыцца ў рэжым уводу \"Тэкст\"</string>
     <string name="mtrl_picker_toggle_to_year_selection">Пераключыцца на рэжым прагляду гадоў</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Вы пераключыліся на прагляд календара</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Вы пераключыліся на агляд года</string>
     <string name="mtrl_timepicker_cancel">Скасаваць</string>
     <string name="mtrl_timepicker_confirm">ОК</string>
     <string name="nav_app_bar_navigate_up_description">Перайсці ўверх</string>

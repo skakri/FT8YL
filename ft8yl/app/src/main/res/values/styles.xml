@@ -3097,13 +3097,6 @@
         <item name="android:windowIsFloating">true</item>
         <item name="android:backgroundDimEnabled">true</item>
     </style>
-    <style name="InitDataDialog" parent="@android:style/Theme.Dialog">
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowFrame">@null</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowIsFloating">true</item>
-        <item name="android:backgroundDimEnabled">true</item>
-    </style>
     <style name="MaterialAlertDialog.Material3" parent="@style/MaterialAlertDialog.MaterialComponents">
         <item name="android:layout">@layout/m3_alert_dialog</item>
         <item name="backgroundTint">?colorSurfaceContainerHigh</item>
@@ -3203,24 +3196,6 @@
     <style name="MaterialAlertDialog.MaterialComponents.Title.Text.CenterStacked" parent="@style/Base.MaterialAlertDialog.MaterialComponents.Title.Text">
         <item name="android:layout_gravity">center</item>
         <item name="android:textAlignment">center</item>
-    </style>
-    <style name="MessageCard">
-        <item name="android:layout_margin">8.0dp</item>
-        <item name="cardBackgroundColor">#ffffff</item>
-        <item name="cardCornerRadius">12.0dp</item>
-        <item name="cardElevation">4.0dp</item>
-    </style>
-    <style name="MessageCard.Left" parent="@style/MessageCard">
-        <item name="android:layout_gravity">start</item>
-        <item name="cardBackgroundColor">#ffffff</item>
-        <item name="cardCornerRadius">12.0dp</item>
-        <item name="cardElevation">4.0dp</item>
-    </style>
-    <style name="MessageCard.Right" parent="@style/MessageCard">
-        <item name="android:layout_gravity">end</item>
-        <item name="cardBackgroundColor">#d0f5a9</item>
-        <item name="cardCornerRadius">12.0dp</item>
-        <item name="cardElevation">4.0dp</item>
     </style>
     <style name="Motion.Material3.Spring.Standard.Default.Effects" parent="">
         <item name="damping">@dimen/m3_sys_motion_standard_spring_default_effects_damping</item>
@@ -3379,7 +3354,6 @@
     <style name="ShapeAppearance.M3.Comp.Switch.Track.Shape" parent="@style/ShapeAppearance.M3.Sys.Shape.Corner.Full" />
     <style name="ShapeAppearance.M3.Comp.Toolbar.Docked.Container.Shape" parent="@style/ShapeAppearance.M3.Sys.Shape.Corner.None" />
     <style name="ShapeAppearance.M3.Comp.Toolbar.Floating.Container.Shape" parent="@style/ShapeAppearance.M3.Sys.Shape.Corner.Full" />
-    <style name="ShapeAppearance.M3.Comp.Toolbar.Vibrant.Vibrant.Container.Shape" parent="@style/ShapeAppearance.M3.Sys.Shape.Corner.Full" />
     <style name="ShapeAppearance.M3.Sys.Shape.Corner.ExtraExtraLarge" parent="">
         <item name="cornerFamily">?shapeCornerFamily</item>
         <item name="cornerSize">48.0dp</item>

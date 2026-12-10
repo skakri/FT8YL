@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Ցույց տալ Օրացույցը</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Անցնել տեքստի մուտքագրման ռեժիմին</string>
     <string name="mtrl_picker_toggle_to_year_selection">Օրացույցը ցույց տալիս ըստ տարիների</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Անցում կատարվեց Օրացույցի դիտակերպին</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Անցում կատարվեց տարվա դիտակերպին</string>
     <string name="mtrl_timepicker_cancel">Չեղարկել</string>
     <string name="mtrl_timepicker_confirm">Եղավ</string>
     <string name="nav_app_bar_navigate_up_description">Անցնել վերև</string>

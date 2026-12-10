@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Vaihda kalenterinäkymään</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Valitse syöttötavaksi teksti</string>
     <string name="mtrl_picker_toggle_to_year_selection">Vaihda vuosinäkymään</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Vaihdettiin kalenterinäkymään</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Vaihdettiin vuosinäkymään</string>
     <string name="mtrl_timepicker_cancel">Peru</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Siirry ylös</string>

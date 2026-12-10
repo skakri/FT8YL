@@ -166,13 +166,11 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="decode_mode_text">Modo de decodificación</string>
     <string name="decoding">Descodificación…</string>
     <string name="decoding_takes_milliseconds">Descifrado : %d ms</string>
-    <string name="deep_mode">Modo de decodificación múltiple</string>
     <string name="deep_mode_help">decode_help_en.txt</string>
     <string name="delete">Borrar</string>
     <string name="delete_confirmation">Delete Confirmation</string>
     <string name="disconnect_rig">Error en la conexion del equipo</string>
     <string name="dist">Distancia</string>
-    <string name="distance">%.0f km</string>
     <string name="distance_statistics">Distance statistics</string>
     <string name="does_not_support_recording">El dispositivo Bluetooth no admite la grabación</string>
     <string name="dt">Δt</string>
@@ -258,7 +256,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="html_in_recording_state">Estado de grabación</string>
     <string name="html_instruction_set">Conjunto de instrucciones</string>
     <string name="html_launch_supervision">Tx watchdog</string>
-    <string name="html_manage_communication_callsigns">administración QSO indicativos</string>
     <string name="html_manage_tracking_callsign">Administrar indicativos rastreados</string>
     <string name="html_mark_message">Marcar mensajes en el gráfico de cascada</string>
     <string name="html_marking_message">Marcar mensajes</string>
@@ -449,15 +446,12 @@ Please connect to a valid Wi-Fi"</string>
     <string name="mtrl_picker_toggle_to_day_selection">Cambiar a la vista de calendario</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Cambiar al modo de introducción Texto</string>
     <string name="mtrl_picker_toggle_to_year_selection">Cambiar a la vista de año</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Se ha cambiado a la vista de calendario</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Se ha cambiado a la vista de año</string>
     <string name="mtrl_timepicker_cancel">Cancelar</string>
     <string name="mtrl_timepicker_confirm">Aceptar</string>
     <string name="my_grid">Cuadrícula : %s</string>
     <string name="mycall">Indicativo</string>
     <string name="nav_app_bar_navigate_up_description">Desplazarse hacia arriba</string>
     <string name="nav_app_bar_open_drawer_description">Abrir panel de navegación</string>
-    <string name="nav_menu_title_call_list">Contenido</string>
     <string name="nav_menu_title_config">Ajustes</string>
     <string name="nav_menu_title_decode_list">Descodificar</string>
     <string name="nav_menu_title_history">QSO Logs</string>
@@ -501,8 +495,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="qrz_api_key">api_key</string>
     <string name="qrz_help">qrz.txt</string>
     <string name="qrz_upload">Upload</string>
-    <string name="qrz_uploaded">uploading</string>
-    <string name="qrz_uploading">uploading...</string>
     <string name="qsl_band">Banda : %s</string>
     <string name="qsl_cancel_confirmation">Cancelar confirmación (%s)</string>
     <string name="qsl_end_time">Hora de finalización: %s</string>
@@ -539,7 +531,6 @@ Please connect to a valid Wi-Fi"</string>
     <string name="serial_connect_no_access">Unable to connect to the serial port, please confirm if you have access to the USB device!</string>
     <string name="serial_data_bits">Bits de datos</string>
     <string name="serial_default">Default</string>
-    <string name="serial_no_driver">Unable to connect to serial port, no driver or serial port not present!</string>
     <string name="serial_parity">Parity bit</string>
     <string name="serial_parity_even">Even</string>
     <string name="serial_parity_mark">Mark</string>

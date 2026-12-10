@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">"ਕੈਲੰਡਰ ਦ੍ਰਿਸ਼ 'ਤੇ ਸਵਿੱਚ ਕਰੋ"</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">"ਲਿਖਤ ਇਨਪੁੱਟ ਮੋਡ 'ਤੇ ਜਾਓ"</string>
     <string name="mtrl_picker_toggle_to_year_selection">"ਸਾਲ ਦ੍ਰਿਸ਼ 'ਤੇ ਸਵਿੱਚ ਕਰੋ"</string>
-    <string name="mtrl_picker_toggled_to_day_selection">"ਕੈਲੰਡਰ ਦ੍ਰਿਸ਼ 'ਤੇ ਸਵਿੱਚ ਕੀਤਾ ਗਿਆ"</string>
-    <string name="mtrl_picker_toggled_to_year_selection">"ਸਾਲ ਦ੍ਰਿਸ਼ 'ਤੇ ਸਵਿੱਚ ਕੀਤਾ ਗਿਆ"</string>
     <string name="mtrl_timepicker_cancel">ਰੱਦ ਕਰੋ</string>
     <string name="mtrl_timepicker_confirm">ਠੀਕ ਹੈ</string>
     <string name="nav_app_bar_navigate_up_description">ਉੱਪਰ ਵੱਲ ਨੈਵੀਗੇਟ ਕਰੋ</string>

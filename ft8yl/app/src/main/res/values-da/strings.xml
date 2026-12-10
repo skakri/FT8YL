@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Skift til kalendervisning</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Skift til input-tilstand for tekst</string>
     <string name="mtrl_picker_toggle_to_year_selection">Skift til årsvisning</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Skiftede til kalendervisning</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Skiftede til årsvisning</string>
     <string name="mtrl_timepicker_cancel">Annuller</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Naviger op</string>

@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">"Passer à la vue d'agenda"</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Passer au mode de saisie Texte</string>
     <string name="mtrl_picker_toggle_to_year_selection">Passer à la vue des années</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Vue \"Agenda\" activée</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Vue \"Année\" activée</string>
     <string name="mtrl_timepicker_cancel">Annuler</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Remonter</string>

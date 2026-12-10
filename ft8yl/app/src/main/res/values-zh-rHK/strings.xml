@@ -158,13 +158,11 @@ DXCC前綴:%9$s"</string>
     <string name="decode_mode_text">解碼模式</string>
     <string name="decoding">解碼中…</string>
     <string name="decoding_takes_milliseconds">解碼耗時%d毫秒</string>
-    <string name="deep_mode">多次解碼</string>
     <string name="deep_mode_help">decode_help.txt</string>
     <string name="delete">刪除</string>
     <string name="delete_confirmation">刪除確認</string>
     <string name="disconnect_rig">與電台連接中斷</string>
     <string name="dist">距離</string>
-    <string name="distance">%.0f km</string>
     <string name="distance_statistics">距離統計</string>
     <string name="does_not_support_recording">藍牙設備不支持錄音</string>
     <string name="dt">Δt</string>
@@ -247,7 +245,6 @@ http://%1$s:%2$d"</string>
     <string name="html_in_recording_state">是否處於錄音狀態</string>
     <string name="html_instruction_set">指令集</string>
     <string name="html_launch_supervision">發射監管時間</string>
-    <string name="html_manage_communication_callsigns">管理通聯過的呼號</string>
     <string name="html_manage_tracking_callsign">管理關注的呼號</string>
     <string name="html_mark_message">是否在頻譜圖上標記訊息</string>
     <string name="html_marking_message">標記訊息</string>
@@ -437,15 +434,12 @@ http://%1$s:%2$d"</string>
     <string name="mtrl_picker_toggle_to_day_selection">切換去日曆檢視模式</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">切換至文字輸入模式</string>
     <string name="mtrl_picker_toggle_to_year_selection">切換去按年檢視模式</string>
-    <string name="mtrl_picker_toggled_to_day_selection">切換咗做日曆檢視模式</string>
-    <string name="mtrl_picker_toggled_to_year_selection">切換咗做按年檢視模式</string>
     <string name="mtrl_timepicker_cancel">取消</string>
     <string name="mtrl_timepicker_confirm">確定</string>
     <string name="my_grid">我的網格 : %s</string>
     <string name="mycall">我的呼號</string>
     <string name="nav_app_bar_navigate_up_description">向上導覽</string>
     <string name="nav_app_bar_open_drawer_description">開啟導覽列</string>
-    <string name="nav_menu_title_call_list">通聯內容</string>
     <string name="nav_menu_title_config">設置</string>
     <string name="nav_menu_title_decode_list">解碼</string>
     <string name="nav_menu_title_history">通聯記錄</string>
@@ -518,7 +512,6 @@ http://%1$s:%2$d"</string>
     <string name="serial_connect_no_access">無法連接串口，請確認是否有訪問USB設備的權限！</string>
     <string name="serial_data_bits">數據位</string>
     <string name="serial_default">默認設置</string>
-    <string name="serial_no_driver">無法連接串口，沒有驅動或串口不存在！</string>
     <string name="serial_parity">校驗位</string>
     <string name="serial_parity_even">偶數校驗</string>
     <string name="serial_parity_mark">總爲1</string>

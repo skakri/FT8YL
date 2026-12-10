@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Skipta yfir í dagatalsyfirlit</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Skipta yfir í innfærsluaðferð fyrir texta</string>
     <string name="mtrl_picker_toggle_to_year_selection">Skipta yfir í ársyfirlit</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Skipt yfir í dagatalsyfirlit</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Skipt yfir í ársyfirlit</string>
     <string name="mtrl_timepicker_cancel">Hætta við</string>
     <string name="mtrl_timepicker_confirm">Í lagi</string>
     <string name="nav_app_bar_navigate_up_description">Fara upp</string>

@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Perjungti į Kalendoriaus rodinį</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Perjungti į teksto įvesties režimą</string>
     <string name="mtrl_picker_toggle_to_year_selection">Perjungti į metų rodinį</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Perjungta į Kalendoriaus rodinį</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Perjungta į metų rodinį</string>
     <string name="mtrl_timepicker_cancel">Atšaukti</string>
     <string name="mtrl_timepicker_confirm">Gerai</string>
     <string name="nav_app_bar_navigate_up_description">Naršyti aukštyn</string>

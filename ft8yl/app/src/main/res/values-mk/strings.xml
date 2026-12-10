@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Префрли на приказ во „Календар“</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Префрли на режим за внесување текст</string>
     <string name="mtrl_picker_toggle_to_year_selection">Префрли на годишен приказ</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Префрлено на приказ на „Календар“</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Префрлено на приказ на година</string>
     <string name="mtrl_timepicker_cancel">Откажи</string>
     <string name="mtrl_timepicker_confirm">Во ред</string>
     <string name="nav_app_bar_navigate_up_description">Оди нагоре</string>

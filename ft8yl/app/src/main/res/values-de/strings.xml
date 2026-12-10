@@ -110,8 +110,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Zur Kalenderansicht wechseln</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">In den Texteingabemodus wechseln</string>
     <string name="mtrl_picker_toggle_to_year_selection">Zur Jahresansicht wechseln</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Kalenderansicht wird angezeigt</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Jahresansicht wird angezeigt</string>
     <string name="mtrl_timepicker_cancel">Abbrechen</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="my_location">Standort</string>

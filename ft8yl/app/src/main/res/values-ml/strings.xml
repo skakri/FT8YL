@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">കലണ്ടർ കാഴ്‌ചയിലേക്ക് മാറുക</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">ടെക്‌സ്‌റ്റ് ഇൻപുട്ട് മോഡിലേക്ക് മാറുക</string>
     <string name="mtrl_picker_toggle_to_year_selection">വർഷ കാഴ്‌ചയിലേക്ക് മാറുക</string>
-    <string name="mtrl_picker_toggled_to_day_selection">കലണ്ടർ കാഴ്‌ചയിലേക്ക് മാറി</string>
-    <string name="mtrl_picker_toggled_to_year_selection">വർഷത്തിന്റെ കാഴ്‌ചയിലേക്ക് മാറി</string>
     <string name="mtrl_timepicker_cancel">റദ്ദാക്കുക</string>
     <string name="mtrl_timepicker_confirm">ശരി</string>
     <string name="nav_app_bar_navigate_up_description">മുകളിലേക്ക് നാവിഗേറ്റ് ചെയ്യുക</string>

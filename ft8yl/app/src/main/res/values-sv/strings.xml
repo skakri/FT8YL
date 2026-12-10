@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Byt till kalendervy</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Byt till text som inmatningsläge</string>
     <string name="mtrl_picker_toggle_to_year_selection">Byt till årsvy</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Du har bytt till kalendervy</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Du har bytt till årsvy</string>
     <string name="mtrl_timepicker_cancel">Avbryt</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Navigera uppåt</string>

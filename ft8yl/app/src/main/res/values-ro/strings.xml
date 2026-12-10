@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Treceți la afișarea Calendar</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Comutați la modul de introducere a textului</string>
     <string name="mtrl_picker_toggle_to_year_selection">Treceți la afișarea pe ani</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Ați trecut la afișarea Calendar</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Ați trecut la afișarea pe ani</string>
     <string name="mtrl_timepicker_cancel">Anulați</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="nav_app_bar_navigate_up_description">Navigați în sus</string>

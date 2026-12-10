@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">క్యాలెండర్ వీక్షణకు మారండి</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">వచన ఇన్‌పుట్ మోడ్‌కు మారుస్తుంది</string>
     <string name="mtrl_picker_toggle_to_year_selection">సంవత్సరం వీక్షణకు మారండి</string>
-    <string name="mtrl_picker_toggled_to_day_selection">క్యాలెండర్ వీక్షణకు మారారు</string>
-    <string name="mtrl_picker_toggled_to_year_selection">సంవత్సరం వీక్షణకు మారారు</string>
     <string name="mtrl_timepicker_cancel">రద్దు చేయండి</string>
     <string name="mtrl_timepicker_confirm">సరే</string>
     <string name="nav_app_bar_navigate_up_description">పైకి నావిగేట్ చేయి</string>

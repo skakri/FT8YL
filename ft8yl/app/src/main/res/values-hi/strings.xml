@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">कैलेंडर व्यू पर स्विच करें</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">टेक्स्ट के इनपुट मोड पर स्विच करें</string>
     <string name="mtrl_picker_toggle_to_year_selection">साल के व्यू पर स्विच करें</string>
-    <string name="mtrl_picker_toggled_to_day_selection">कैलेंडर व्यू पर स्विच किया गया</string>
-    <string name="mtrl_picker_toggled_to_year_selection">साल के व्यू पर स्विच किया गया</string>
     <string name="mtrl_timepicker_cancel">रद्द करें</string>
     <string name="mtrl_timepicker_confirm">ठीक है</string>
     <string name="nav_app_bar_navigate_up_description">वापस जाएं</string>

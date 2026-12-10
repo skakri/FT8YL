@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Beralih ke tampilan Kalender</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Beralih ke mode masukan teks</string>
     <string name="mtrl_picker_toggle_to_year_selection">Beralih ke tampilan tahun</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Beralih ke tampilan Kalender</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Beralih ke tampilan tahun</string>
     <string name="mtrl_timepicker_cancel">Batal</string>
     <string name="mtrl_timepicker_confirm">Oke</string>
     <string name="nav_app_bar_navigate_up_description">Kembali ke atas</string>

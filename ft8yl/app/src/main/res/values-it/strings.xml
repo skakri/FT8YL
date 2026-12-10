@@ -109,8 +109,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">Passa alla visualizzazione Calendario</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">Passa alla modalità di immissione Testo</string>
     <string name="mtrl_picker_toggle_to_year_selection">Passa alla visualizzazione Anno</string>
-    <string name="mtrl_picker_toggled_to_day_selection">Passaggio alla visualizzazione Calendario effettuato</string>
-    <string name="mtrl_picker_toggled_to_year_selection">Passaggio alla visualizzazione Anno effettuato</string>
     <string name="mtrl_timepicker_cancel">Annulla</string>
     <string name="mtrl_timepicker_confirm">OK</string>
     <string name="my_location">La mia posizione</string>

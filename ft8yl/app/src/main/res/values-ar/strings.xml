@@ -107,8 +107,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">التبديل إلى عرض \"تقويم Google\"</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">التبديل إلى وضع \"إدخال النص\"</string>
     <string name="mtrl_picker_toggle_to_year_selection">التبديل إلى العرض حسب السنة</string>
-    <string name="mtrl_picker_toggled_to_day_selection">تم التبديل إلى عرض التقويم</string>
-    <string name="mtrl_picker_toggled_to_year_selection">تم التبديل إلى عرض اختيار السنة</string>
     <string name="mtrl_timepicker_cancel">إلغاء</string>
     <string name="mtrl_timepicker_confirm">حسنًا</string>
     <string name="nav_app_bar_navigate_up_description">التنقل إلى أعلى</string>

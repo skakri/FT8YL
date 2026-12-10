@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">ປ່ຽນເປັນມຸມມອງປະຕິທິນ</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">ປ່ຽນເປັນໂໝດປ້ອນຂໍ້ມູນຂໍ້ຄວາມ</string>
     <string name="mtrl_picker_toggle_to_year_selection">ປ່ຽນເປັນມຸມມອງແບບປີ</string>
-    <string name="mtrl_picker_toggled_to_day_selection">ສະຫຼັບເປັນມຸມມອງປະຕິທິນແລ້ວ</string>
-    <string name="mtrl_picker_toggled_to_year_selection">ສະຫຼັບເປັນມຸມມອງປີແລ້ວ</string>
     <string name="mtrl_timepicker_cancel">ຍົກເລີກ</string>
     <string name="mtrl_timepicker_confirm">ຕົກລົງ</string>
     <string name="nav_app_bar_navigate_up_description">ເລື່ອນຂຶ້ນເທິງ</string>

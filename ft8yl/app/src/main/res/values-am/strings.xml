@@ -106,8 +106,6 @@
     <string name="mtrl_picker_toggle_to_day_selection">ወደ ቀን መቁጠሪያ ዕይታ ቀይር</string>
     <string name="mtrl_picker_toggle_to_text_input_mode">ወደ ጽሁፍ ግቤት ሁነታ ቀይር</string>
     <string name="mtrl_picker_toggle_to_year_selection">ወደ ዓመት ዕይታ ቀይር</string>
-    <string name="mtrl_picker_toggled_to_day_selection">ወደ ቀን መቁጠሪያ ዕይታ ተቀይሯል</string>
-    <string name="mtrl_picker_toggled_to_year_selection">ወደ ዓመት ዕይታ ተቀይሯል</string>
     <string name="mtrl_timepicker_cancel">ይቅር</string>
     <string name="mtrl_timepicker_confirm">እሺ</string>
     <string name="nav_app_bar_navigate_up_description">ወደ ላይ ያስሱ</string>
