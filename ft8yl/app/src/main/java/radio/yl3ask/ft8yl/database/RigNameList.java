@@ -75,6 +75,21 @@ public class RigNameList {
     public String getRigNameInfo(int index){
         return rigList.get(index).getName();
     }
+    /**
+     * Finds the saved rig by name, so an edited rigaddress.txt does not shift the
+     * selection to another model. Falls back to the saved position.
+     */
+    public int getIndexByName(String name, int fallback) {
+        if (name == null || name.isEmpty()) return fallback;
+        if (fallback >= 0 && fallback < rigList.size() && getRigNameInfo(fallback).equals(name)) {
+            return fallback;
+        }
+        for (int i = 0; i < rigList.size(); i++) {
+            if (getRigNameInfo(i).equals(name)) return i;
+        }
+        return fallback;
+    }
+
     public int getIndexByAddress(int addr){
         int index=-1;
         for (int i = 1; i <rigList.size() ; i++) {
