@@ -53,6 +53,9 @@ const PTT_REFRESH: Duration = Duration::from_millis(200);
 const CATCH_UP_FRAMES: usize = 100;
 const CONTROL_TIMEOUT: Duration = Duration::from_millis(300);
 const PTT_ACK_TIMEOUT: Duration = Duration::from_millis(750);
+/// Releasing is not time-critical, and the router drops PTT on its own lease anyway; over mobile
+/// data and a VPN the reply can take longer than a key acknowledgement may.
+const PTT_RELEASE_ACK_TIMEOUT: Duration = Duration::from_millis(2_000);
 /// Longer than any FT8 or FT4 transmission. Past it the transmit thread is presumed hung,
 /// and refreshes stop so the router's lease unkeys the radio.
 const MAX_PTT_HOLD: Duration = Duration::from_secs(20);
@@ -87,10 +90,11 @@ fn reset_ptt_ack(client: &Client) -> Result<()> {
 }
 
 fn wait_ptt_ack(client: &Client, keyed: bool) -> Result<()> {
+    let timeout = if keyed { PTT_ACK_TIMEOUT } else { PTT_RELEASE_ACK_TIMEOUT };
     let ack = lock(&client.ptt_ack, "PTT acknowledgment")?;
     let (ack, _) = client
         .ptt_ack_ready
-        .wait_timeout_while(ack, PTT_ACK_TIMEOUT, |state| *state != Some(keyed))
+        .wait_timeout_while(ack, timeout, |state| *state != Some(keyed))
         .map_err(|_| anyhow::anyhow!("PTT acknowledgment unavailable"))?;
     if *ack != Some(keyed) {
         bail!("router did not acknowledge CAT PTT");
