@@ -95,7 +95,6 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
-import android.app.AlarmManager;
 
 import androidx.core.view.WindowCompat;
 import androidx.core.view.ViewCompat;
@@ -383,10 +382,6 @@ public class MainActivity extends AppCompatActivity {
         navController.navigate(id);
     }
 
-	private boolean isFloatViewReady() {
-		return floatView != null;
-	}
-	
 	private void initNavigationObservers() {
 		if (navController == null) return;
 		
@@ -536,13 +531,6 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 		
-		mainViewModel.getUsbDeviceRefreshEvent().observe(this, event -> {
-			if (event) {
-				ToastMessage.show("Event");
-				setSelectUsbDevice();
-				Log.d(TAG, "setSelectUsbDevice------B");	
-			}
-		});
 				
         //列USB设备列表
         mainViewModel.getUsbDevice();
@@ -1241,26 +1229,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * 删除指定文件夹中的所有文件
-     *
-     * @param filePath 指定的文件夹
-     */
-    public static void deleteFolderFile(String filePath) {
-        try {
-            File file = new File(filePath);//获取SD卡指定路径
-            File[] files = file.listFiles();//获取SD卡指定路径下的文件或者文件夹
-            for (int i = 0; i < files.length; i++) {
-                if (files[i].isFile()) {//如果是文件直接删除
-                    File tempFile = new File(files[i].getPath());
-                    tempFile.delete();
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
     private void animationImage() {
 
         ObjectAnimator navigationAnimator = ObjectAnimator.ofFloat(binding.navView, "translationY", 200);
@@ -1523,24 +1491,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
-	private void showErrorScreen(Throwable e) {
-        // 創建顯示錯誤的意圖
-        Intent intent = new Intent(this, ErrorActivity.class);
-        intent.putExtra("error_message", Log.getStackTraceString(e));
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(intent);
-
-        // 結束當前應用程式
-        android.os.Process.killProcess(android.os.Process.myPid());
-        System.exit(1);
-    }
-	
-	private void logError(Throwable e) {
-        // 寫入到本地檔案或發送到伺服器
-        Log.e("GlobalException", "Uncaught exception", e);
-    }
-
-	
 	private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
 		@Override
 		public void onReceive(Context context, Intent intent) {
@@ -1563,31 +1513,6 @@ public class MainActivity extends AppCompatActivity {
 			}
 		}
 	};
-
-	private void restartApp() {
-		Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
-		if (intent == null) return;
-
-		intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-
-		PendingIntent pendingIntent = PendingIntent.getActivity(
-				this,
-				0,
-				intent,
-				PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE
-		);
-
-		AlarmManager mgr = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-		mgr.set(
-				AlarmManager.RTC,
-				System.currentTimeMillis() + 200,   // 200ms 排程容錯更高
-				pendingIntent
-		);
-
-		// ⭐ 正確的結束方式（不會阻止 AlarmManager 排程）
-		finishAffinity();
-		android.os.Process.killProcess(android.os.Process.myPid());
-	}
 
 	private void bindFt8SignalObservers() {
 		if (ft8ObserversBound) return;

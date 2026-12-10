@@ -133,7 +133,6 @@ public class MainViewModel extends AndroidViewModel {
 	
 	public MutableLiveData<Boolean> showFloatView = new MutableLiveData<>(true);
 	
-	private boolean spectrumRunning = false;
 	
 	
 	
@@ -367,7 +366,6 @@ public class MainViewModel extends AndroidViewModel {
 
     //控制电台的方式
     public OperationBand operationBand = null;
-	private boolean BTisConnecting = false;  // 用於追踪當前BT連接狀態
 	private boolean BT2isConnecting = false;  // 用於追踪當前BT連接狀態
 	private boolean BTisDisConnecting = false;  // 用於追踪當前BT連接狀態
 
@@ -1134,19 +1132,6 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 删除单个文件
-     *
-     * @param fileName 要删除的文件的文件名
-     */
-    public static void deleteFile(String fileName) {
-        File file = new File(fileName);
-        // 如果文件路径所对应的文件存在，并且是一个文件，则直接删除
-        if (file.exists() && file.isFile()) {
-            file.delete();
-        }
-    }
-
-    /**
      * 向关注的呼号列表添加呼号
      *
      * @param callsign 呼号
@@ -1749,18 +1734,6 @@ public class MainViewModel extends AndroidViewModel {
         connector.connect();
     }
 
-	//BV6LC Close USB
-	public synchronized void releaseConnector() {
-		if (baseRig != null) {
-			if (baseRig.getConnector() != null) {
-                baseRig.onDisconnecting();
-				baseRig.getConnector().disconnect();
-                baseRig.attachExclusiveConnector(null);
-			}
-			//baseRig = null;
-		}
-	}
-	
 	public synchronized void disconnectRig() {
         networkAudioGeneration.incrementAndGet(); // drop late audio from the old connector
         stopListening();
@@ -2379,18 +2352,6 @@ public class MainViewModel extends AndroidViewModel {
 
 	}
 	
-	private MutableLiveData<Boolean> usbDeviceRefreshEvent = new MutableLiveData<>();
-	public LiveData<Boolean> getUsbDeviceRefreshEvent() {
-		Log.d(TAG, "====== getUsbDeviceRefreshEvent=============");
-		return usbDeviceRefreshEvent;
-	}
-	public void triggerUsbDeviceRefresh() {
-		usbDeviceRefreshEvent.postValue(true);
-	}
-	
-	
-	
-	
 	public void syncTimeWithGpsOrNetwork(Context context, Activity activity, Runnable onSuccess, Consumer<String> onError) {
 		// 檢查定位權限
 		if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -2600,25 +2561,6 @@ public class MainViewModel extends AndroidViewModel {
 		isReady.postValue(true); // ✅ 我真的好了
 	}
 		
-	
-	
-	public boolean isSpectrumRunning() {
-        return spectrumRunning;
-    }
-
-    public void markSpectrumStarted() {
-        Log.d("SpectrumOwner", "Spectrum marked as STARTED");
-        spectrumRunning = true;
-    }
-
-    public void markSpectrumStopped() {
-        Log.d("SpectrumOwner", "Spectrum marked as STOPPED");
-        spectrumRunning = false;
-    }
-	
-	
-	
-	
 	
 	
 }
