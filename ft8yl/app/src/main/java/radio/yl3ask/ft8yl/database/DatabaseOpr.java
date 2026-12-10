@@ -559,10 +559,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         new QueryConfig(db, KeyName, onAfterQueryConfig).execute();
     }
 
-    public void getCallSign(String callsign, String fieldName, String tableName, OnGetCallsign getCallsign) {
-        new QueryCallsign(db, tableName, fieldName, callsign, getCallsign).execute();
-    }
-
     /**
      * Writes a config value asynchronously.
      */
@@ -706,15 +702,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 删除通联呼号
-     *
-     * @param id id号
-     */
-    public void deleteQSLCallsign(int id) {
-        new DeleteQSLCallsignByID(db, id).execute();
-    }
-
-    /**
      * 删除日志
      *
      * @param id id号
@@ -731,10 +718,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
      */
     public void setQSLTableIsQSL(boolean isQSL, int id) {
         new SetQSLTableIsQSL(db, id, isQSL).execute();
-    }
-
-    public void setQSLCallsignIsQSL(boolean isQSL, int id) {
-        new SetQSLCallsignIsQSL(db, id, isQSL).execute();
     }
 
     /**
@@ -1167,43 +1150,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (afterQueryConfig != null) {
                     afterQueryConfig.doOnAfterQueryConfig(KeyName, "");
                 }
-            }
-            cursor.close();
-            return null;
-        }
-    }
-
-    static class QueryCallsign extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final String tableName;
-        private final String fieldName;
-        private final String callSign;
-        private OnGetCallsign onGetCallsign;
-
-        public QueryCallsign(SQLiteDatabase db, String tableName, String fieldName
-                , String callSign, OnGetCallsign onGetCallsign) {
-            this.db = db;
-            this.tableName = tableName;
-            this.fieldName = fieldName;
-            this.callSign = callSign;
-            this.onGetCallsign = onGetCallsign;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String sql = String.format("select count(%s) as a FROM %s where %s=\"%s\" limit 1"
-                    , fieldName, tableName, fieldName, callSign);
-            Cursor cursor = db.rawQuery(sql, null);
-            if (cursor.moveToFirst()) {
-                if (onGetCallsign != null) {
-                    onGetCallsign.doOnAfterGetCallSign(cursor.getInt(cursor.getColumnIndex("a")) > 0);
-                }
-            } else {
-                if (onGetCallsign != null) {
-                    onGetCallsign.doOnAfterGetCallSign(false);
-                }
-
             }
             cursor.close();
             return null;
@@ -1862,26 +1808,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
 
-    /**
-     * 通过ID删除通联呼号
-     */
-    static class DeleteQSLCallsignByID extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final int id;
-
-        public DeleteQSLCallsignByID(SQLiteDatabase db, int id) {
-            this.db = db;
-            this.id = id;
-        }
-
-
-        @Override
-        protected Void doInBackground(Void... voids) {
-            db.execSQL("delete from QslCallsigns where id=?", new Object[]{id});
-            return null;
-        }
-    }
-
 
     /**
      * 通过ID删除日志
@@ -1898,24 +1824,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         @Override
         protected Void doInBackground(Void... voids) {
             db.execSQL("delete from QSLTable where id=?", new Object[]{id});
-            return null;
-        }
-    }
-
-    static class SetQSLCallsignIsQSL extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final int id;
-        private final boolean isQSL;
-
-        public SetQSLCallsignIsQSL(SQLiteDatabase db, int id, boolean isQSL) {
-            this.db = db;
-            this.id = id;
-            this.isQSL = isQSL;
-        }
-
-        @Override
-        protected Void doInBackground(Void... voids) {
-            db.execSQL("UPDATE QslCallsigns SET isQSL=? where id=?", new Object[]{isQSL ? "1" : "0", id});
             return null;
         }
     }
