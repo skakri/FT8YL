@@ -48,18 +48,18 @@ public class FT8SignalListener {
     // These buffers are owned exclusively by the DSP worker.
     private ByteBuffer ft8Buffer;
     //private HamRecorder hamRecorder;
-    private final OnFt8Listen onFt8Listen;//当开始监听，解码结束后触发的事件
+    private final OnFt8Listen onFt8Listen;//event fired when listening starts and when decoding ends
     //private long band;
     
-	//public MutableLiveData<Long> decodeTimeSec = new MutableLiveData<>();//解码的时长
-    //public long timeSec=0;//解码的时长
-	private OnDecodeTimingListener timingListener; //解碼用
+	//public MutableLiveData<Long> decodeTimeSec = new MutableLiveData<>();//decode duration
+    //public long timeSec=0;//decode duration
+	private OnDecodeTimingListener timingListener; //for decoding
 
     private OnWaveDataListener onWaveDataListener;
 
     private DatabaseOpr db;
 
-    private final A91List a91List = new A91List();//a91列表
+    private final A91List a91List = new A91List();//a91 list
 
     //static {
         //System.loadLibrary("ft8cn");
@@ -277,10 +277,10 @@ public class FT8SignalListener {
     }
 
     /**
-     * 计算平均时间偏移值
+     * Compute the average time offset
      *
-     * @param messages 消息列表
-     * @return 偏移值
+     * @param messages message list
+     * @return offset
      */
     private float averageOffset(ArrayList<Ft8Message> messages) {
         if (messages.size() == 0) return 0f;
@@ -293,10 +293,10 @@ public class FT8SignalListener {
     }
 
     /**
-     * 把消息添加到列表中
+     * Add messages to the list
      *
-     * @param allMsg 消息列表
-     * @param newMsg 新的消息
+     * @param allMsg message list
+     * @param newMsg new message
      */
     private void addMsgToList(ArrayList<Ft8Message> allMsg, ArrayList<Ft8Message> newMsg) {
 		LogExt.d(TAG  , "addMsgToList");
@@ -320,10 +320,10 @@ public class FT8SignalListener {
     }
 
     /**
-     * 检查消息列表里同样的内容是否存在
+     * Check whether a message with the same content is already in the list
      *
-     * @param ft8Messages 消息列表
-     * @param ft8Message  消息
+     * @param ft8Messages message list
+     * @param ft8Message  message
      * @return boolean
      */
     private boolean checkMessageSame(ArrayList<Ft8Message> ft8Messages, Ft8Message ft8Message) {

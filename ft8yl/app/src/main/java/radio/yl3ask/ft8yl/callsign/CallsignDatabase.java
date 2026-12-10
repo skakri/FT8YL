@@ -1,9 +1,9 @@
 package radio.yl3ask.ft8yl.callsign;
 /**
- * 用于呼号归属地查询的数据库操作，数据库采用内存方式。来源是CTY.DAT
+ * Database for callsign location lookup, kept in memory. Source: CTY.DAT
  * @author BG7YOZ
  * 2023-03-20
- * 2025/7/2 BV6LC 修改記憶體洩漏 this.context
+ * 2025/7/2 BV6LC fix memory leak of this.context
  * this.mContext = appCtx;
  */
 
@@ -53,7 +53,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
 		this.context = context;
 		//this.mContext = appCtx;
 
-        //链接数据库，如果实体库不存在，就会调用onCreate方法，在onCreate方法中初始化数据库
+        //Open the database; if the database does not exist, onCreate is called to initialize it
         db = this.getWritableDatabase();
     }
 
@@ -62,16 +62,16 @@ public class CallsignDatabase extends SQLiteOpenHelper {
     }
 
     /**
-     * 当实体数据库不存在时，会调用该方法。可在这个地方创建数据，并添加文件
+     * Called when the database does not exist yet. Create tables and load the data here
      *
-     * @param sqLiteDatabase 需要连接的数据库
+     * @param sqLiteDatabase the database to connect to
      */
     @Override
     public void onCreate(SQLiteDatabase sqLiteDatabase) {
         Log.d(TAG, "Create database.");
-        db = sqLiteDatabase;//把数据库链接保存下来
-        createTables();//创建数据表
-        new InitDatabase(context, db).execute();//导入数据
+        db = sqLiteDatabase;//keep the database handle
+        createTables();//create tables
+        new InitDatabase(context, db).execute();//import data
     }
 
     @Override
@@ -106,7 +106,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
         }
     }
 
-    //查呼号的归属地
+    //Look up the callsign location
     public void getCallsignInformation(String callsign, OnAfterQueryCallsignLocation afterQueryCallsignLocation) {
         new QueryCallsignInformation(db, callsign, afterQueryCallsignLocation).execute();
     }
@@ -116,20 +116,20 @@ public class CallsignDatabase extends SQLiteOpenHelper {
     }
 
     /**
-     * 更新消息中的位置及经纬度信息
+     * Update location and lat/lon info in the messages
      *
-     * @param ft8Messages 消息列表
+     * @param ft8Messages message list
      */
     public static synchronized void getMessagesLocation(SQLiteDatabase db, ArrayList<Ft8Message> ft8Messages ) {
         if (ft8Messages==null) return;
-        ArrayList<Ft8Message> messages = new ArrayList<>(ft8Messages);//防止线程访问冲突
+        ArrayList<Ft8Message> messages = new ArrayList<>(ft8Messages);//avoid concurrent access conflicts
 
         for (Ft8Message msg : messages) {
 			LogExt.d(TAG, "====Country 2====From " + msg.callsignFrom+ " "+msg.i3 +" "+ msg.n3);
 			
             if (msg.i3==0 && msg.n3==0) {
 				LogExt.d(TAG, "Free text, skipping lookup: " + msg.callsignFrom+ " "+msg.i3 +" "+ msg.n3);
-				continue;//如果是自由文本，就不查了
+				continue;//skip free text
 			}
 			
             CallsignInfo fromCallsignInfo = getCallsignInfo(db,
@@ -144,7 +144,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
                     msg.fromLatLng = new LatLng(fromCallsignInfo.Latitude, fromCallsignInfo.Longitude * -1);
             }
 
-            if (msg.checkIsCQ() || msg.getCallsignTo().contains("...")) {//CQ就不查了
+            if (msg.checkIsCQ() || msg.getCallsignTo().contains("...")) {//skip CQ
                 continue;
             }
 
@@ -154,7 +154,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
             if (toCallsignInfo != null) {
                 msg.toDxcc = !GeneralVariables.getDxccByPrefix(toCallsignInfo.DXCC);
                 msg.toItu = !GeneralVariables.getItuZoneById(toCallsignInfo.ITUZone);
-                msg.toCq = !GeneralVariables.getCqZoneById(toCallsignInfo.CQZone); // CQZone是否存在
+                msg.toCq = !GeneralVariables.getCqZoneById(toCallsignInfo.CQZone); // whether the CQZone exists
 
                 msg.toWhere = toCallsignInfo.CountryNameEn;
 
@@ -162,7 +162,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
             }
         }
     }
-	// 取得呼號國家 BV6LC
+	// Get callsign country BV6LC
     @SuppressLint("Range")
     private static CallsignInfo getCallsignInfo(SQLiteDatabase db, String callsign) {
         CallsignInfo callsignInfo = null;
@@ -235,9 +235,9 @@ public class CallsignDatabase extends SQLiteOpenHelper {
             ContentValues values = new ContentValues();
             for (int i = 0; i < callsignInfos.size(); i++) {
                 try {
-                    //把国家和地区数据写进表中，id用于关联呼号
+                    //Write country/region data into the table; id links it to the callsigns
                     db.execSQL(insertCountriesSQL, new Object[]{
-                            i,//id号
+                            i,//id
                             callsignInfos.get(i).CountryNameEn,
                             callsignInfos.get(i).CountryNameCN,
                             callsignInfos.get(i).CQZone,
@@ -251,7 +251,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
 
                     for (String s : calls
                     ) {
-						//Log.d(TAG, "countryId：" +i+ " callsign:"+s);
+						//Log.d(TAG, "countryId:" +i+ " callsign:"+s);
                         values.put("countryId", i);
                         values.put("callsign", s);
                         db.insert("callsigns", null, values);

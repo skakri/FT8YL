@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.callsign;
 
 /**
- * 用于查询呼号归属地的回调接口，因为数据库操作采用异步方式
+ * Callback for callsign location lookup, since database operations are asynchronous
  *
  * @author BG7YOZ
  * @date 2023-03-20

@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.callsign;
 /**
- * 预处理呼号数据库的文件操作，呼号的来源是CTY.DAT
+ * File operations for preprocessing the callsign database; callsigns come from CTY.DAT
  * @author BG7YOZ
  * @date 2023-03-20
  */
@@ -20,9 +20,9 @@ public class CallsignFileOperation {
     public static String TAG="CallsignFileOperation";
 
     /**
-     * 从assets目录中的cty.dat中读出呼号分配国家和地区的列表。呼号字符串中包括多个字符串，以逗号分割，
-     * @param context 用于调用getAssets()方法。
-     * @return ArrayList<CallsignInfo> 返回CallsignInfo数组列表
+     * Read the callsign-to-country/region list from cty.dat in assets. The callsign field holds several comma-separated strings.
+     * @param context used to call getAssets().
+     * @return ArrayList<CallsignInfo> list of CallsignInfo
      */
     public static ArrayList<CallsignInfo> getCallSingInfoFromFile(Context context){
         ArrayList<CallsignInfo> callsignInfos=new ArrayList<>();
@@ -49,10 +49,10 @@ public class CallsignFileOperation {
     }
 
     /**
-     * 从InputStream中读出字符串
-     * @param inputStream 输入流
-     * @param deLimited 每行数据的分隔符。
-     * @return String 返回字符串,如果失败，返回null
+     * Read a string from an InputStream
+     * @param inputStream input stream
+     * @param deLimited line separator.
+     * @return String the string, or null on failure
      */
     public static String[] getLinesFromInputStream(InputStream inputStream, String deLimited) {
         try {
@@ -77,7 +77,7 @@ public class CallsignFileOperation {
             if (ls[i].contains("[")) {
                 //Log.d(TAG,ls[i]);
                 ls[i] = ls[i].substring(0, ls[i].indexOf("["));
-                //Log.d(TAG,ls[i]+"     【【【");
+                //Log.d(TAG,ls[i]+"     [[[");
             }
             callsigns.add(ls[i].trim());
         }

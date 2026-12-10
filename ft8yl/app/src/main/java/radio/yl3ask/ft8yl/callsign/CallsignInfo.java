@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.callsign;
 /**
- * 呼号信息类，用于归属地查询
+ * Callsign info, used for location lookup
  *
  * @author BG7YOZ
  * @date 2023-03-20
@@ -16,17 +16,17 @@ import radio.yl3ask.ft8yl.R;
 
 public class CallsignInfo {
     public static String TAG="CallsignInfo";
-    public String CallSign;//呼号
-    public String CountryNameEn;//国家
+    public String CallSign;//callsign
+    public String CountryNameEn;//country
     /** Kept only because the callsign database still has this column; no longer filled. */
     public String CountryNameCN;
-    public int CQZone;//CQ分区
-    public int ITUZone;//ITU分区
-    public String Continent;//大陆缩写
-    public float Latitude;//以度为单位的纬度，+ 表示北
-    public float Longitude;//以度为单位的经度，+ 表示西
-    public float GMT_offset;//与 GMT 的本地时间偏移
-    public String DXCC;//DXCC前缀
+    public int CQZone;//CQ zone
+    public int ITUZone;//ITU zone
+    public String Continent;//continent abbreviation
+    public float Latitude;//latitude in degrees, + is north
+    public float Longitude;//longitude in degrees, + is west
+    public float GMT_offset;//local time offset from GMT
+    public String DXCC;//DXCC prefix
 
     @SuppressLint("DefaultLocale")
     @NonNull
@@ -35,7 +35,7 @@ public class CallsignInfo {
         String country;
         country=CountryNameEn;
 
-        //return String.format("呼号:%s\n位置:%s\nCQ分区:%d\nITU分区:%d\n大陆:%s\n经纬度:%.2f,%.2f\n时区:%.0f\nDXCC前缀:%s"
+        //return String.format("Callsign:%s\nLocation:%s\nCQ zone:%d\nITU zone:%d\nContinent:%s\nLat/lon:%.2f,%.2f\nTime zone:%.0f\nDXCC prefix:%s"
         return String.format(GeneralVariables.getStringFromResource(R.string.callsign_info)
                 , CallSign, country, CQZone, ITUZone, Continent, Longitude, Latitude, GMT_offset, DXCC);
     }
