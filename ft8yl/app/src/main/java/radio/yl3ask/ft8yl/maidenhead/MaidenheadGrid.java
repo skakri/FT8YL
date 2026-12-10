@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.maidenhead;
 /**
- * 梅登海德网格的处理。包括经纬度换算、距离计算。
+ * Maidenhead grid handling: lat/lon conversion and distance calculation.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -23,20 +23,20 @@ import android.util.Log;
 
 public class MaidenheadGrid {
     private static final String TAG = "MaidenheadGrid";
-    private static final double EARTH_RADIUS = 6371393; // 平均半径,单位：m；不是赤道半径。赤道为6378左右
+    private static final double EARTH_RADIUS = 6371393; // mean radius in m, not the equatorial radius (about 6378 km)
 
     /**
-     * 计算梅登海德网格的经纬度，4字符或6字符。如果网格数据不正确，返回null。如果是四字符的，尾部加ll,取中间的位置。
+     * Compute lat/lon of a 4- or 6-character Maidenhead grid. Returns null if the grid is invalid. For 4 characters, append "ll" to take the center.
      *
-     * @param grid 梅登海德网格数据
-     * @return LatLng 返回经纬度，如果数据不正确，返回null
+     * @param grid Maidenhead grid
+     * @return LatLng lat/lon, or null if the data is invalid
      */
     public static LatLng gridToLatLng(String grid) {
         if (grid==null) return null;
         if (grid.length()==0) return null;
         // GPS precision High/Ultra gives 8/10-character grids; sub-squares beyond 6 don't matter here.
         if (grid.length() > 6 && grid.length() % 2 == 0) grid = grid.substring(0, 6);
-        //判断是不是符合梅登海德网格的规则
+        //check that it follows the Maidenhead grid rules
         if (grid.length() != 2&&grid.length() != 4 && grid.length() != 6) {
             return null;
         }
@@ -45,7 +45,7 @@ public class MaidenheadGrid {
         double x=0;
         double y=0;
         double z=0;
-        //纬度
+        //latitude
         double lat=0;
         if (grid.length()==2){
             x=grid.toUpperCase().getBytes()[1]-'A'+0.5f;
@@ -66,7 +66,7 @@ public class MaidenheadGrid {
         }
         lat=x+y+z-90;
 
-        //经度
+        //longitude
         x=0;
         y=0;
         z=0;
@@ -88,8 +88,8 @@ public class MaidenheadGrid {
             z=z*(2/18f);
         }
         lng=x+y+z-180;
-        if (lat>85) lat=85;//防止在地图上越界
-        if (lat<-85) lat=-85;//防止在地图上越界
+        if (lat>85) lat=85;//keep within map bounds
+        if (lat<-85) lat=-85;//keep within map bounds
 
 
         return new LatLng(lat,lng);
@@ -108,7 +108,7 @@ public class MaidenheadGrid {
         }
         LatLng[] latLngs = new LatLng[4];
 
-        //纬度1
+        //latitude 1
         double x;
         double y = 0;
         double z = 0;
@@ -130,7 +130,7 @@ public class MaidenheadGrid {
             lat1=85.0;
         }
 
-        //纬度2
+        //latitude 2
         x = 0;
         y = 0;
         z = 0;
@@ -159,7 +159,7 @@ public class MaidenheadGrid {
         }
 
 
-        //经度1
+        //longitude 1
         x=0;y=0;z=0;
         double lng1;
         x=grid.toUpperCase().getBytes()[0]-'A';
@@ -175,7 +175,7 @@ public class MaidenheadGrid {
         }
         lng1=x+y+z-180;
 
-        //经度2
+        //longitude 2
         x=0;y=0;z=0;
         double lng2;
         if (grid.length()==2){
@@ -207,81 +207,81 @@ public class MaidenheadGrid {
     }
 
     /**
-     * 此函数根据纬度计算 6 字符 Maidenhead网格。
-     * 经纬度采用 NMEA 格式。换句话说，西经和南纬度为负数。它们被指定为double类型
+     * Compute the 6-character Maidenhead grid from a location.
+     * Lat/lon in NMEA convention: west longitude and south latitude are negative. Given as double
      *
-     * @param location 经纬度
-     * @return String 梅登海德字符
+     * @param location lat/lon
+     * @return String Maidenhead grid
      */
     public static String getGridSquare(LatLng location) {
-        double tempNumber;//用于中间计算
-        int index;//确定要显示的字符
+        double tempNumber;//for intermediate calculations
+        int index;//selects the character to output
         double _long = location.longitude;
         double _lat = location.latitude;
         StringBuilder buff = new StringBuilder();
 
         /*
-         *	计算第一对两个字符
+         *	compute the first pair of characters
          */
-        _long += 180;                    // 从太平洋中部开始
-        tempNumber = _long / 20;            // 每个主要正方形都是 20 度宽
-        index = (int) tempNumber;            // 大写字母的索引
-        buff.append(String.valueOf((char) (index + 'A')));  // 设置第一个字符
-        _long = _long - (index * 20);            // 第 2 步的剩余部分
+        _long += 180;                    // start from the middle of the Pacific
+        tempNumber = _long / 20;            // each field is 20 degrees wide
+        index = (int) tempNumber;            // uppercase letter index
+        buff.append(String.valueOf((char) (index + 'A')));  // set the first character
+        _long = _long - (index * 20);            // remainder for step 2
 
-        _lat += 90;                    //从南极开始 180 度
-        tempNumber = _lat / 10;                // 每个大正方形高 10 度
-        index = (int) tempNumber;            // 大写字母的索引
-        buff.append(String.valueOf((char) (index + 'A')));//设置第二个字符
-        _lat = _lat - (index * 10);            // 第 2 步的剩余部分
+        _lat += 90;                    //start 180 degrees from the South Pole
+        tempNumber = _lat / 10;                // each field is 10 degrees high
+        index = (int) tempNumber;            // uppercase letter index
+        buff.append(String.valueOf((char) (index + 'A')));//set the second character
+        _lat = _lat - (index * 10);            // remainder for step 2
 
         /*
-         *	现在是第二对两数字：
+         *	now the second pair, two digits:
          */
-        tempNumber = _long / 2;                // 步骤 1 的余数除以 2
-        index = (int) tempNumber;            // 数字索引
-        buff.append(String.valueOf((char) (index + '0')));//设置第三个字符
-        _long = _long - (index * 2);            //第 3 步的剩余部分
+        tempNumber = _long / 2;                // step 1 remainder divided by 2
+        index = (int) tempNumber;            // digit index
+        buff.append(String.valueOf((char) (index + '0')));//set the third character
+        _long = _long - (index * 2);            //remainder for step 3
 
-        tempNumber = _lat;                // 步骤 1 的余数除以 1
-        index = (int) tempNumber;            // 数字索引
-        buff.append(String.valueOf((char) (index + '0')));//设置第四个字符
-        _lat = _lat - index;                //第 3 步的剩余部分
+        tempNumber = _lat;                // step 1 remainder divided by 1
+        index = (int) tempNumber;            // digit index
+        buff.append(String.valueOf((char) (index + '0')));//set the fourth character
+        _lat = _lat - index;                //remainder for step 3
 
         /*
-         *现在是第三对两个小写字符：
+         *now the third pair, two lowercase letters:
          */
-        tempNumber = _long / 0.083333;            //步骤 2 的余数除以 0.083333
-        index = (int) tempNumber;            // 小写字母的索引
-        buff.append(String.valueOf((char) (index + 'a')));//设置第五个字符
+        tempNumber = _long / 0.083333;            //step 2 remainder divided by 0.083333
+        index = (int) tempNumber;            // lowercase letter index
+        buff.append(String.valueOf((char) (index + 'a')));//set the fifth character
 
-        tempNumber = _lat / 0.0416665;            // 步骤 2 的余数除以 0.0416665
-        index = (int) tempNumber;            // 小写字母的索引
-        buff.append(String.valueOf((char) (index + 'a')));//设置第五个字符
+        tempNumber = _lat / 0.0416665;            // step 2 remainder divided by 0.0416665
+        index = (int) tempNumber;            // lowercase letter index
+        buff.append(String.valueOf((char) (index + 'a')));//set the sixth character
 		
 		/*
-		 * 现在是第四對兩個數字：
+		 * now the fourth pair, two digits:
 		 */
-		tempNumber = (_long % 0.083333) / 0.0083333; // 經度更細分，除以0.0083333度（每格寬0.5分）
-		index = (int) tempNumber; // 数字索引
-		buff.append(String.valueOf((char) (index + '0'))); // 加入第七個（數字）
+		tempNumber = (_long % 0.083333) / 0.0083333; // finer longitude, divide by 0.0083333 deg (0.5 min per square)
+		index = (int) tempNumber; // digit index
+		buff.append(String.valueOf((char) (index + '0'))); // add the seventh (digit)
 
-		tempNumber = (_lat % 0.0416665) / 0.00416665; // 緯度更細分，除以0.00416665度（每格高0.25分）
-		index = (int) tempNumber; // 数字索引
-		buff.append(String.valueOf((char) (index + '0'))); // // 加入第八個（數字）
+		tempNumber = (_lat % 0.0416665) / 0.00416665; // finer latitude, divide by 0.00416665 deg (0.25 min per square)
+		index = (int) tempNumber; // digit index
+		buff.append(String.valueOf((char) (index + '0'))); // // add the eighth (digit)
 		
 		/*
-		 * 现在是第五對數字兩個小寫字母：  
+		 * now the fifth pair, two lowercase letters:
 		 */
-		// 經度誤差 92.6米（赤道地區）
-		// 緯度誤差 46.3米（固定值，不受緯度影響）
-		tempNumber = (_long % 0.0083333) / 0.00083333; // 經度更進一步細分，每步0.00083333度（每格寬5秒）
-		index = (int) tempNumber; // 小寫字母的索引
-		buff.append(String.valueOf((char) (index + 'a'))); // 加入第九個字母（小寫字母）
+		// longitude error 92.6 m (at the equator)
+		// latitude error 46.3 m (fixed, independent of latitude)
+		tempNumber = (_long % 0.0083333) / 0.00083333; // even finer longitude, 0.00083333 deg per step (5 s per square)
+		index = (int) tempNumber; // lowercase letter index
+		buff.append(String.valueOf((char) (index + 'a'))); // add the ninth letter (lowercase)
 
-		tempNumber = (_lat % 0.00416665) / 0.000416665; // 緯度更進一步細分，每步0.000416665度（每格高2.5秒）
-		index = (int) tempNumber; // 小寫字母的索引
-		buff.append(String.valueOf((char) (index + 'a'))); // 加入第十個字母（字母）
+		tempNumber = (_lat % 0.00416665) / 0.000416665; // even finer latitude, 0.000416665 deg per step (2.5 s per square)
+		index = (int) tempNumber; // lowercase letter index
+		buff.append(String.valueOf((char) (index + 'a'))); // add the tenth letter
 		
 		
 		
@@ -290,31 +290,31 @@ public class MaidenheadGrid {
     }
 
     /**
-     * 计算经纬度之间的距离
+     * Compute the distance between two lat/lon points
      *
-     * @param latLng1 经纬度
-     * @param latLng2 经纬度
-     * @return 距离，公里。
+     * @param latLng1 lat/lon
+     * @param latLng2 lat/lon
+     * @return distance in km.
      */
     public static double getDist(LatLng latLng1, LatLng latLng2) {
-        double radiansAX = Math.toRadians(latLng1.longitude); // A经弧度
-        double radiansAY = Math.toRadians(latLng1.latitude); // A纬弧度
-        double radiansBX = Math.toRadians(latLng2.longitude); // B经弧度
-        double radiansBY = Math.toRadians(latLng2.latitude); // B纬弧度
+        double radiansAX = Math.toRadians(latLng1.longitude); // A longitude in radians
+        double radiansAY = Math.toRadians(latLng1.latitude); // A latitude in radians
+        double radiansBX = Math.toRadians(latLng2.longitude); // B longitude in radians
+        double radiansBY = Math.toRadians(latLng2.latitude); // B latitude in radians
 
-        // 公式中“cosβ1cosβ2cos（α1-α2）+sinβ1sinβ2”的部分，得到∠AOB的cos值
+        // the "cosB1cosB2cos(A1-A2)+sinB1sinB2" part of the formula gives cos of angle AOB
         double cos = Math.cos(radiansAY) * Math.cos(radiansBY) * Math.cos(radiansAX - radiansBX)
                 + Math.sin(radiansAY) * Math.sin(radiansBY);
-        double acos = Math.acos(cos); // 反余弦值
-        return EARTH_RADIUS * acos / 1000; // 最终结果km
+        double acos = Math.acos(cos); // arc cosine
+        return EARTH_RADIUS * acos / 1000; // result in km
     }
 
     /**
-     * 计算梅登海德网格之间的距离
+     * Compute the distance between Maidenhead grids
      *
-     * @param mGrid1 梅登海德网格
-     * @param mGrid2 梅登海德网格2
-     * @return double 两个网格之间的距离
+     * @param mGrid1 Maidenhead grid
+     * @param mGrid2 Maidenhead grid 2
+     * @return double distance between the two grids
      */
     public static double getDist(String mGrid1, String mGrid2) {
         LatLng latLng1 = gridToLatLng(mGrid1);
@@ -327,11 +327,11 @@ public class MaidenheadGrid {
     }
 
     /**
-     * 计算两个网格之间的距离
+     * Compute the distance between two grids
      *
-     * @param mGrid1 网格
-     * @param mGrid2 网格
-     * @return 距离
+     * @param mGrid1 grid
+     * @param mGrid2 grid
+     * @return distance
      */
     @SuppressLint("DefaultLocale")
     public static String getDistStr(String mGrid1, String mGrid2) {
@@ -348,11 +348,11 @@ public class MaidenheadGrid {
     }
 
     /**
-     * 计算两个网格之间的距离，以英文显示公里数
+     * Compute the distance between two grids, shown in km in English
      *
-     * @param mGrid1 网格
-     * @param mGrid2 网格
-     * @return 距离
+     * @param mGrid1 grid
+     * @param mGrid2 grid
+     * @return distance
      */
 	 
     @SuppressLint("DefaultLocale")
@@ -362,19 +362,19 @@ public class MaidenheadGrid {
 	
 
     /**
-     * 获取本设备的经纬度
+     * Get this device's lat/lon
      *
      * @param context context
-     * @return 经纬度
+     * @return lat/lon
      */
     public static LatLng getLocalLocation(Context context) {
-        // 获取位置服务
+        // get the location service
         String serviceName = Context.LOCATION_SERVICE;
-        // 调用getSystemService()方法来获取LocationManager对象
+        // call getSystemService() to get the LocationManager
         LocationManager locationManager = (LocationManager) context.getSystemService(serviceName);
-        // 指定LocationManager的定位方法
+        // choose the LocationManager provider
         //String provider = LocationManager.GPS_PROVIDER;
-        // 调用getLastKnownLocation()方法获取当前的位置信息
+        // call getLastKnownLocation() to get the current location
 
         List<String> providers = locationManager.getProviders(true);
         Location location = null;
@@ -398,10 +398,10 @@ public class MaidenheadGrid {
 
 
     /**
-     * 获取本机的梅登海德网格数据。需要定位的权限。
+     * Get this device's Maidenhead grid. Requires location permission.
      *
      * @param context context
-     * @return String 返回6字符的梅登海德网格。
+     * @return String 6-character Maidenhead grid.
      */
     public static String getMyMaidenheadGrid(Context context) {
         LatLng latLng = getLocalLocation(context);
@@ -409,7 +409,7 @@ public class MaidenheadGrid {
         if (latLng != null) {
             return getGridSquare(latLng);
         } else {
-            //ToastMessage.show("无法定位，请确认是否有定位的权限。");
+            //ToastMessage.show("Unable to get location, check location permission.");
             return "";
         }
     }
@@ -432,10 +432,10 @@ public class MaidenheadGrid {
     }
 
     /**
-     * 检查是不是梅登海德网格。如果不是返回false。
+     * Check whether this is a Maidenhead grid. Returns false if not.
      *
-     * @param s 梅登海德网格
-     * @return boolean 是否是梅登海德网格。
+     * @param s Maidenhead grid
+     * @return boolean whether it is a Maidenhead grid.
      */
     public static boolean checkMaidenhead(String s) {
         if (s.length() != 4 && s.length() != 6) {
