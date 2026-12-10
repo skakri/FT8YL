@@ -1,16 +1,16 @@
 package radio.yl3ask.ft8yl;
 /**
- * FT8CN程序的主Activity。本APP采用Fragment框架实现，每个Fragment实现不同的功能。
+ * Main Activity. The app is built on Fragments, each implementing one feature.
  * ----2022.5.6-----
- * 主要完成以下功能：
- * 1.生成MainViewModel实例。MainViewModel是用于整个生存周期，用于录音、解析等功能。
- * 2.录音、存储的权限申请。
- * 3.实现Fragment的导航管理。
- * 4.USB串口连接后的提示
+ * Responsibilities:
+ * 1. Create the MainViewModel, which lives for the whole lifecycle (recording, decoding, etc.).
+ * 2. Request recording and storage permissions.
+ * 3. Fragment navigation.
+ * 4. Prompt after a USB serial device connects
  * @author BG7YOZ
  * @date 2022.5.6
  * -----2025.6.2
- * 1.增加USB裝置插入後更新清單
+ * 1. Refresh the list when a USB device is plugged in
  */
 
 
@@ -103,8 +103,8 @@ import androidx.core.graphics.Insets;
 
 import android.view.Window;
 
-import android.util.TypedValue;       // 新增：dp->px 轉換
-import android.view.ViewGroup;        // 新增：MarginLayoutParams
+import android.util.TypedValue;       // dp->px conversion
+import android.view.ViewGroup;        // MarginLayoutParams
 
 import android.widget.FrameLayout;
 import android.view.Gravity;
@@ -151,15 +151,15 @@ public class MainActivity extends AppCompatActivity {
     private MainActivityBinding binding;
     private FloatView floatView;
 	
-	private ShareLogsProgressDialog dialog = null;//生成共享log的对话框
+	private ShareLogsProgressDialog dialog = null;//dialog shown while generating a shared log
 	// A recreated activity (rotation) still holds the launch intent; it must not import it again.
 	private boolean recreated;
 	
 	
-	private boolean isExitDialogShown = false; //防重入
-	private boolean shouldHideFloatView = false; // 是否需要隱藏浮動視窗
+	private boolean isExitDialogShown = false; //reentrancy guard
+	private boolean shouldHideFloatView = false; // whether to hide the float window
 
-	// 取得授權
+	// permissions
 	private PermissionManager permissionManager;
 
 	private boolean audioPermissionGranted = false;
@@ -167,35 +167,35 @@ public class MainActivity extends AppCompatActivity {
 	private boolean ft8ObserversBound = false;
 	
 	
-	// 忽略第一次回呼
+	// ignore the first callback
 
-	// 使用者點選FT8TW的開始點
+	// entry point when the user launches the app
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 		LogExt.i(TAG, "onCreate start");
 		
 		
-		 // ✅ 只有「不碰 View、不碰 Fragment」的東西可以放 super 之前
+		 // only code that doesn't touch Views or Fragments may go before super
 		initThemeAndAppearance();
 		
-		//initUiBootPhase();     // ⭐ 新的「第一區塊」 ，這裡之前絕對不能碰 ViewModel / Recorder / Timer ，到這裡為止，App 只是長得好看
+		//initUiBootPhase();     // new "first block": never touch ViewModel / Recorder / Timer before this; up to here the app only sets its look
 		
-		// ✅ 先保存系統原本的 handler
+		// save the system's original handler first
         defaultHandler = Thread.getDefaultUncaughtExceptionHandler();
 
 		super.onCreate(savedInstanceState);
 		recreated = savedInstanceState != null;
 		
-		   // ✅ 下面開始才可以碰 View / Fragment / NavController
+		   // View / Fragment / NavController may be touched from here on
 		initViewBinding();
 		initWindowInsets();
 		initNavigation();
 		initNavigationObservers();
 
-		/* 恢復前一次的旋轉角度 */
-		// 強制切換成橫式
+		/* Restore the previous rotation */
+		// force landscape
 
-		// 動態決定需要哪些權限
+		// decide at runtime which permissions are needed
 		permissionManager = new PermissionManager(this);
 
         permissionManager.checkAndRequestPermissions(new PermissionManager.PermissionCallback() {
@@ -212,13 +212,13 @@ public class MainActivity extends AppCompatActivity {
 					mainProgramStarted = true;
 					LogExt.d("BOOT", "onPermissionGranted()");
 					
-					// ⭐ 通知 ViewModel「錄音權限已就緒」
+					// tell the ViewModel the recording permission is ready
 					//}
 
 					audioPermissionGranted = true;
 					
 					
-					startMainProgram();   // ⭐ 直接進
+					startMainProgram();   // go straight in
 				}
 			}
 		);
@@ -228,48 +228,48 @@ public class MainActivity extends AppCompatActivity {
 	/**
 	 
 		Phase 1.1 – Theme & Appearance Setup
-		決定 App 外觀（深色 / 淺色 / 跟隨系統）
-		必須在 setContentView() 之前
+		Choose the app appearance (dark / light / follow system)
+		Must run before setContentView()
 	 *
-	 * ⚠️ 此方法只負責「外觀決策」
-	 * ⚠️ 必須在 setContentView() 之前呼叫
-	 * ⚠️ 不可觸碰 View / ViewModel / Recorder / Timer
+	 * Only decides the appearance.
+	 * Must be called before setContentView().
+	 * Must not touch View / ViewModel / Recorder / Timer.
 	 */
 	private void initThemeAndAppearance() {
-		// ✅ 載入 darkMode 設定（例如從 SharedPreferences 或 SQLite）
+		// load the darkMode setting (e.g. from SharedPreferences or SQLite)
 		SharedPreferences prefs = getSharedPreferences("ft8tw_config", MODE_PRIVATE);
-		// 0 = 跟隨系統, 1 = 強制淺色, 2 = 強制深色
+		// 0 = follow system, 1 = force light, 2 = force dark
 		
 		int darkMode = prefs.getInt("darkMode", 0);
-		// 同步到全域狀態（僅限外觀）
+		// sync to global state (appearance only)
 		GeneralVariables.darkModeSetting = darkMode;
 		
-		// ⚠️ 這個 LiveData 只代表「外觀狀態」，此時還沒有 UI observer
+		// this LiveData only holds appearance state; no UI observer exists yet
 		
 		// 
 		switch (GeneralVariables.darkModeSetting) {
-			case 1: // 強制淺色
+			case 1: // force light
 				AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
 				break;
-			case 2: // 強制深色
+			case 2: // force dark
 				AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
 				break;
-			default: // 跟隨系統
+			default: // follow system
 				AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
 				break;
 		}
 	}
 	
 	// ─────────────────────────────────────
-	// Phase 1.2 – View Inflation & Binding 畫面載入與 View 綁定（Layout / ViewBinding）
-	// 載入 layout、建立 ViewBinding
-	// 設定 saveEnabled，避免 Fragment state 膨脹
+	// Phase 1.2 – View Inflation & Binding (Layout / ViewBinding)
+	// inflate the layout, create the ViewBinding
+	// set saveEnabled to keep Fragment state from bloating
 	// ─────────────────────────────────────
 	private void initViewBinding() {
 		binding = MainActivityBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
 		
-		//2026/1/5 關閉系統自動儲存 Fragment / Nav 狀態 避免記憶體超用
+		//2026/1/5 disable automatic Fragment / Nav state saving to avoid excess memory use
 		binding.fragmentContainerView.setSaveEnabled(false);
 		binding.navView.setSaveEnabled(false);
 		binding.getRoot().setSaveEnabled(false);
@@ -279,15 +279,15 @@ public class MainActivity extends AppCompatActivity {
 	}
 	
 	// ─────────────────────────────────────
-	// Phase 1.3 – Window Insets & Safe Area 系統視窗安全區處理（Insets / Cutout / Edge-to-Edge）
-	// 處理 status bar / navigation bar / cutout
-	// 建立 edge-to-edge UI 基礎
+	// Phase 1.3 – Window Insets & Safe Area (Insets / Cutout / Edge-to-Edge)
+	// handle status bar / navigation bar / cutout
+	// edge-to-edge UI groundwork
 	// ─────────────────────────────────────
 	private void initWindowInsets() {
 		Window window = getWindow();
 		WindowCompat.setDecorFitsSystemWindows(window, false);
 		
-		// 2. 設定 layoutInDisplayCutoutMode = ALWAYS，確保內容可延伸到缺口（notch）
+		// 2. set layoutInDisplayCutoutMode (ALWAYS would extend content into the notch)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			WindowManager.LayoutParams lp = window.getAttributes();
 			lp.layoutInDisplayCutoutMode =
@@ -296,9 +296,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		
 		
-		// 1. container 只留顶部 inset
+		// 1. container keeps only the top inset
 		ViewCompat.setOnApplyWindowInsetsListener(binding.container, (v, insets) -> {
-			// SDK35+ 要把 displayCutout 也算进来，否则顶 inset 少了刘海高度
+			// SDK35+ must include displayCutout, otherwise the top inset misses the notch height
 			int mask = WindowInsetsCompat.Type.statusBars();
 			if (Build.VERSION.SDK_INT >= 35) {
 				mask |= WindowInsetsCompat.Type.displayCutout();
@@ -309,7 +309,7 @@ public class MainActivity extends AppCompatActivity {
 		});	
 		
 		
-		// 确保状态栏可见
+		// keep the status bar visible
 		WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(window, binding.getRoot());
 		ic.show(WindowInsetsCompat.Type.statusBars());
 		ic.setSystemBarsBehavior(
@@ -317,7 +317,7 @@ public class MainActivity extends AppCompatActivity {
 		);
 		
 		
-		//禁止休眠/保持螢幕常亮
+		//prevent sleep / keep screen on
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 , WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		
@@ -327,16 +327,16 @@ public class MainActivity extends AppCompatActivity {
 	/**
 	 * Phase 1.4 – Navigation Skeleton Setup
 	 *
-	 * 只負責建立 NavController 與 BottomNavigationView 的關聯
-	 * 不包含任何畫面行為邏輯
+	 * Only links the NavController with the BottomNavigationView;
+	 * no screen behavior logic
 	 */
 	
 	private void initNavigation() {
-		//用于Fragment的导航。
+		//Fragment navigation
         NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
         
 		
-		//assert navHostFragment != null;//断言不为空
+		//assert navHostFragment != null;//assert not null
 		if (navHostFragment == null) {
 			throw new IllegalStateException(
 				"NavHostFragment not found. " +
@@ -385,10 +385,10 @@ public class MainActivity extends AppCompatActivity {
 	private void initNavigationObservers() {
 		if (navController == null) return;
 		
-		// 添加導航目的地變化監聽
+		// listen for navigation destination changes
 		navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
 			
-			if (floatView == null) return; // 更直接
+			if (floatView == null) return; // simpler
 			
 			int destinationId = destination.getId();
 			
@@ -400,10 +400,10 @@ public class MainActivity extends AppCompatActivity {
 			
 			floatView.setVisibility(shouldHideFloatView  ? View.GONE : View.VISIBLE);
 			
-			// ⭐ 第一次啟動時不要隱藏 FloatView（讓動畫之後的顯示生效）
+			// don't hide the FloatView on first launch (so the post-animation show takes effect)
 			//}
 
-			// ⭐ 動畫結束後下一個 page 才開始正常 hide/show
+			// normal hide/show starts from the next page after the animation
 			
 		});		
 		
@@ -415,22 +415,22 @@ public class MainActivity extends AppCompatActivity {
 		LogExt.d("BOOT", ">>> startMainProgram() ENTER <<<");
 		
 		LogExt.d("BOOT", "2) initRuntimeEnvironment");
-		initRuntimeEnvironment(); 	// 初始化 App 作為「一個 Process」的執行環境
+		initRuntimeEnvironment(); 	// process-wide runtime environment
 		
 		LogExt.d("BOOT", "3) initSystemServices");
-		initSystemServices(); 		// 初始化與 Android System Service 相關的元件。
+		initSystemServices(); 		// Android system service components
 		
 		LogExt.d("BOOT", "4) initViewModelAndCore");
-		initViewModelAndCore();   	// 建立並初始化 App 的核心邏輯層 ← mainViewModel 在這裡建立
+		initViewModelAndCore();   	// core logic layer; mainViewModel is created here
 		
 		LogExt.d("BOOT", "5) initUiObservers");
-		initUiObservers(); //將「資料狀態」繫結到「畫面反應」
+		initUiObservers(); //bind data state to the UI
 		
 		LogExt.d("BOOT", "6) initDataLoading");
-		initDataLoading();     // 原 InitData()
+		initDataLoading();     // formerly InitData()
 		
 		LogExt.d("BOOT", "7) initUiBehaviors");
-		initUiBehaviors();     // FloatView / Animation / Insets (殘留)
+		initUiBehaviors();     // FloatView / Animation / Insets (leftovers)
 		
 		LogExt.d("BOOT", "8) initTimeSync");
 		initTimeSync();        // GPS / NTP
@@ -449,7 +449,7 @@ public class MainActivity extends AppCompatActivity {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 802);
         }
 					
-		// 3. BottomNavigationView 单独再监听一次，把底部 inset 应用到它身上
+		// 3. BottomNavigationView gets its own listener to apply the bottom inset
 		ViewCompat.setOnApplyWindowInsetsListener(binding.navView, (v, insets) -> {
 			Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
 			v.setPadding(0, 0, 0, nav.bottom);
@@ -457,19 +457,19 @@ public class MainActivity extends AppCompatActivity {
 		});
 
         if (mainViewModel.isBTConnected()) {
-            //mainViewModel.setBlueToothOn(); // BV6LC 這邊會造成翻轉螢幕時重新藍牙連線造成錯誤
+            //mainViewModel.setBlueToothOn(); // BV6LC: this reconnects Bluetooth on screen rotation and causes errors
         }
 
 		initWelcomeUi();
         
 		initFloatingUi();
 
-        //观察是不是flex radio
+        //observe whether this is a Flex radio
         mainViewModel.mutableIsFlexRadio.observe(this, new Observer<Boolean>() {
             @Override
             public void onChanged(Boolean aBoolean) {
                 if (aBoolean) {
-                    //添加flex配置按钮
+                    //add the Flex config button
                     floatView.addButton(R.id.flex_radio, "flex_radio", R.drawable.lucide_radio_receiver
                             , new View.OnClickListener() {
                                 @Override
@@ -477,18 +477,18 @@ public class MainActivity extends AppCompatActivity {
                                     openRadioInfo(R.id.flexRadioInfoFragment);
                                 }
                             });
-                } else {//删除flex配置按钮
+                } else {//remove the Flex config button
                     floatView.deleteButtonByName("flex_radio");
                 }
             }
         });
 
-        //观察是不是xiegu radio
+        //observe whether this is a Xiegu radio
         mainViewModel.mutableIsXieguRadio.observe(this, new Observer<Boolean>() {
             @Override
             public void onChanged(Boolean aBoolean) {
                 if (aBoolean) {
-                    //添加xiegu配置按钮
+                    //add the Xiegu config button
                     floatView.addButton(R.id.xiegu_radio, "xiegu_radio", R.drawable.lucide_radio_receiver
                             , new View.OnClickListener() {
                                 @Override
@@ -496,13 +496,13 @@ public class MainActivity extends AppCompatActivity {
                                     openRadioInfo(R.id.xieguInfoFragment);
                                 }
                             });
-                } else {//删除xiegu配置按钮
+                } else {//remove the Xiegu config button
                     floatView.deleteButtonByName("xiegu_radio");
                 }
             }
         });
 
-        //关闭串口设备列表按钮
+        //close button of the serial device list
         binding.closeSelectSerialPortImageView.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -510,15 +510,15 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        //观察串口设备列表的变化
+        //observe serial device list changes
         mainViewModel.mutableSerialPorts.observe(this, new Observer<ArrayList<CableSerialPort.SerialPort>>() {
             @Override
             public void onChanged(ArrayList<CableSerialPort.SerialPort> serialPorts) {
-				// 只有CAT &USB_CABLE時才讓使用者選擇
+				// only let the user choose in CAT + USB_CABLE mode
 				if ( GeneralVariables.controlMode == ControlMode.CAT && 
 						GeneralVariables.connectMode == ConnectMode.USB_CABLE) {
 					Log.d(TAG, "setSelectUsbDevice------A !!!! "+GeneralVariables.btListen);	
-					// 當 USB 裝置清單變更時重設 Dialog flag
+					// reset the dialog flag when the USB device list changes
 					if(!GeneralVariables.btListen)
 						{
 						setSelectUsbDevice();						
@@ -532,19 +532,19 @@ public class MainActivity extends AppCompatActivity {
         });
 		
 				
-        //列USB设备列表
+        //list USB devices
         mainViewModel.getUsbDevice();
 
-		//判断导入共享log文件的工作线程还在，如果在，就显示对话框
+		//if the shared-log import thread is still running, show the dialog
         if (Boolean.TRUE.equals(mainViewModel.mutableImportShareRunning.getValue())) {
             showShareDialog();
         }else {
-            //读取共享的文件
+            //read the shared file
 			//}
             if (!recreated) doReceiveShareFile(getIntent());
         }
 
-		if(!GeneralVariables.timeSynced){ // 避免螢幕翻轉時一直同步
+		if(!GeneralVariables.timeSynced){ // don't resync on every screen rotation
 			new Handler(Looper.getMainLooper()).postDelayed(() -> {
 				mainViewModel.syncTimeWithGpsOrNetwork(
 					this,      // context
@@ -552,7 +552,7 @@ public class MainActivity extends AppCompatActivity {
 					() -> LogExt.i("MainActivity", "✅ Time sync done"),
 					err -> LogExt.e("MainActivity", "❌ Time sync failed: " + err)
 				);
-			}, 3000); // 延遲 2 秒執行
+			}, 3000); // delay before running
 			GeneralVariables.timeSynced=true;
 		}
 
@@ -574,14 +574,14 @@ public class MainActivity extends AppCompatActivity {
 
 				boolean isInConfigFragment = current instanceof ConfigFragment;
 
-				// 等待畫面重新 layout 後重新定位浮窗
+				// reposition the float window after relayout
 				if (floatView != null) {
 					floatView.postDelayed(() -> {
 						floatView.initLocation(floatView.getFloatBoard());
-						// ✅ 如果不是在 ConfigFragment，才顯示浮窗  !floatView.isShown()
+						// show the float window only outside ConfigFragment  !floatView.isShown()
 						
 						
-					}, 300); // 延遲一點，確保畫面重建完畢
+					}, 300); // short delay so the screen is fully rebuilt
 
 				}
 			}
@@ -591,17 +591,17 @@ public class MainActivity extends AppCompatActivity {
 	
 	
 	//// initRuntimeEnvironment Remark:
-	// 初始化 App 作為「一個 Process」的執行環境。
-	// 僅處理全域、一次性、與 UI / ViewModel 無關的設定，
-	// 包含：Log / Crash Handler / SSE Server / 系統旗標（KEEP_SCREEN_ON）。
-	// ✔ 可以 Log / Crash handler SSE server 系統 flag（KEEP_SCREEN_ON） 全域 Context / Locale / Region
-	// ❌ 不操作 View、不建立 ViewModel、不註冊 Observer。
-	//// 只要碰 Window / Insets / DecorView，一律不屬於 RuntimeEnvironment
+	// Initialize the process-wide runtime environment.
+	// Only global, one-time settings unrelated to UI / ViewModel,
+	// i.e. Log / Crash Handler / SSE Server / system flags (KEEP_SCREEN_ON).
+	// OK: Log, crash handler, SSE server, system flags (KEEP_SCREEN_ON), global Context / Locale / Region
+	// Not OK: touching Views, creating the ViewModel, registering observers.
+	//// anything touching Window / Insets / DecorView does not belong here
 	
 	private void initRuntimeEnvironment(){
 		
-		// 初始化 Log
-		GeneralVariables.initLogFile(getApplicationContext()); //開啟記錄檔
+		// init logging
+		GeneralVariables.initLogFile(getApplicationContext()); //open the log file
 		
 		
 		// Start the SSE server
@@ -610,23 +610,23 @@ public class MainActivity extends AppCompatActivity {
 		}
 		
 		
-		// 設置全局Debug處理器 / 設定全域 Crash Handler
+		// global crash handler
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
-			// 嘗試找問題
+			// capture the problem
 
 			try {
-				// 最小成本組字串
+				// build the string as cheaply as possible
 				StringWriter sw = new StringWriter();
 				throwable.printStackTrace(new PrintWriter(sw));
 				String stack = sw.toString();
 
-				// 只做 append（不要 read）
+				// append only (no read)
 				GeneralVariables.writeErrorLog(
 					AppContext.getContext(),
 					"\n" + System.currentTimeMillis() + "\n" + stack
 				);
 
-				// 只啟動一次 ErrorActivity
+				// start ErrorActivity only once
 				Intent intent = new Intent(
 					AppContext.getContext(),
 					ErrorActivity.class
@@ -642,25 +642,25 @@ public class MainActivity extends AppCompatActivity {
 				AppContext.getContext().startActivity(intent);
 
 			} catch (Throwable ignored) {
-				// 絕對不要再丟例外
+				// never throw from here
 			}
 
-			// 4️⃣ 立刻結束（不要 postDelayed）
+			// exit immediately (no postDelayed)
 			android.os.Process.killProcess(android.os.Process.myPid());
 			System.exit(10);
 			
-			// 準備關閉無線電
-			//	// 關閉 PTT 發射
+			// prepare to shut down the radio
+			//	// release PTT
 			//}
 
 			try {
-				// 讀取完整 log file（包含歷史紀錄）
+				// read the full log file (including history)
 				String fullLog = GeneralVariables.readErrorLog(AppContext.getContext());
 				
 				File f = new File(AppContext.getContext().getFilesDir(), "ft8tw_log.txt");
 				String filePath = f.getAbsolutePath();
 
-				// 寫入 log 到檔案
+				// write the log to a file
 				FileOutputStream fos = null;
 				try {
 					fos = new FileOutputStream(filePath);
@@ -672,54 +672,54 @@ public class MainActivity extends AppCompatActivity {
 						try {
 							fos.close();
 						} catch (IOException e) {
-							// 忽略關閉失敗
+							// ignore close failure
 						}
 					}
 				}
 
-				// 傳檔案路徑給 ErrorActivity
+				// pass the file path to ErrorActivity
 				Intent intent = new Intent(AppContext.getContext(), ErrorActivity.class);
-				intent.putExtra("error_log_path", filePath);  // ✅ 只傳路徑
+				intent.putExtra("error_log_path", filePath);  // path only
 				intent.putExtra("error_title", AppContext.getContext().getString(R.string.error_title));
-				//intent.putExtra("error_message", fullLog /* 或者 throwable.toString() */);
+				//intent.putExtra("error_message", fullLog /* or throwable.toString() */);
 				intent.putExtra("debug", "0");
 				intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 				AppContext.getContext().startActivity(intent);
 			} catch (Throwable t) {
-				// 如果啟動 ErrorActivity 又失敗，則直接結束程式
+				// if starting ErrorActivity fails too, just exit
 			}
 
-            // 結束當前應用以避免卡死
+            // exit the app to avoid hanging
 			
-			// 啟動 ErrorActivity 之後，不要立刻殺 process
+			// don't kill the process right after starting ErrorActivity
 			Handler handler = new Handler(Looper.getMainLooper());
 			handler.postDelayed(() -> {
-				// 確保 ErrorActivity 已顯示完成
+				// make sure ErrorActivity is shown
 				android.os.Process.killProcess(android.os.Process.myPid());
 				System.exit(1);
-			}, 300); // ⭐ 300ms 是實務上很安全的值
+			}, 300); // 300 ms is safe in practice
 
-			//finishAffinity();   // 結束所有 Activity
+			//finishAffinity();   // finish all Activities
 			
         });
 
-		//全屏
+		//fullscreen
         //getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
 
-		// 模擬異常(當機)
+		// simulate a crash
 		
 		
-		//全域 Context / 地區設定
+		//global Context / locale
 		GeneralVariables.getInstance().setMainContext(getApplicationContext());
 
 	}
 	
 	    
-	// initSystemServices() Remark: 初始化與 Android System Service 相關的元件。
-	// 初始化與 Android System Service 相關的元件。
-	// 包含：USB / Bluetooth / BroadcastReceiver / Permission 後資源。
-	// 僅負責「取得與註冊」，不啟動業務流程、不更新 UI。
-	// ❌ 不 observe LiveData、不操作 Fragment。
+	// initSystemServices() Remark: Android system service components.
+	// Initialize Android system service components:
+	// USB / Bluetooth / BroadcastReceiver / post-permission resources.
+	// Only obtains and registers; starts no workflows and doesn't update the UI.
+	// Does not observe LiveData or touch Fragments.
 	private void initSystemServices(){
 		
 		
@@ -736,23 +736,23 @@ public class MainActivity extends AppCompatActivity {
 		GeneralVariables.setConnetMode(GeneralVariables.connectMode);
 		if( GeneralVariables.controlMode == ControlMode.CAT && 
 			GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) {
-			registerBluetoothReceiver();//注册蓝牙动作改变的广播 (BV6LC 2025/1/5 修改
+			registerBluetoothReceiver();//register the Bluetooth action broadcast (BV6LC 2025/1/5 change
 		}
 		
 		
-		//观察Connect Mode改變
+		//observe Connect Mode changes
         GeneralVariables.mutableconnectMode.observe(this, new Observer<Integer>() {
             @Override
             public void onChanged(Integer s) {
 				
-                if (GeneralVariables.controlMode == ControlMode.CAT && s==ConnectMode.BLUE_TOOTH) { // 如果設定為藍芽模式才監控
+                if (GeneralVariables.controlMode == ControlMode.CAT && s==ConnectMode.BLUE_TOOTH) { // monitor only in Bluetooth mode
                     registerBluetoothReceiver();
                 } else {
                     unregisterBluetoothReceiver();
                 }
 				
-				// 動態偵測 USB 裝置邏輯 BV6LC
-				//	Log.d(TAG, "切換為 CAT+USB_CABLE，重置USB選擇對話框狀態");
+				// dynamic USB device detection BV6LC
+				//	Log.d(TAG, "Switched to CAT+USB_CABLE, resetting USB selection dialog state");
 				//}
 				
 				
@@ -765,20 +765,20 @@ public class MainActivity extends AppCompatActivity {
 	}
 	
 	
-	// initViewModelAndCore Remark:建立並初始化 App 的核心邏輯層 ← mainViewModel 在這裡建立
-	// 建立並初始化 App 的核心邏輯層。
-	// 包含：MainViewModel、Timer、Recorder、FT8/FT4 核心物件。
-	// 此階段後，App 的「資料與狀態」才正式開始存在。
-	// ❌ 不直接操作 View、不設定 UI 行為。
+	// initViewModelAndCore Remark: core logic layer; mainViewModel is created here
+	// Create and initialize the app's core logic layer:
+	// MainViewModel, Timer, Recorder, FT8/FT4 core objects.
+	// App data and state exist only after this phase.
+	// Does not touch Views or set UI behavior.
 	
 	private void initViewModelAndCore(){
 		
 		mainViewModel = new ViewModelProvider(this).get(MainViewModel.class);
         mainViewModel.listening.observe(this, active -> updatePhoneStopAction());
-		MainViewModel.setMainInstance(mainViewModel); // 供 GridTrackerMainActivity 跨 Activity 共用
+		MainViewModel.setMainInstance(mainViewModel); // shared across Activities with GridTrackerMainActivity
 		
 		
-		observeCoreInitialized();   // ✅ 正確位置（ViewModel 已存在）
+		observeCoreInitialized();   // correct place (ViewModel exists)
 		
 		
 		if (audioPermissionGranted) {
@@ -790,10 +790,10 @@ public class MainActivity extends AppCompatActivity {
 	
 	
 	// initUiObservers(); Remark:
-	// 將「資料狀態」繫結到「畫面反應」。
-	// 僅註冊 LiveData / Observable → UI 的 observer 與 click listener。
-	// 負責畫面顯示、文字、顏色、可見性等同步。
-	// ❌ 不初始化核心物件、不做系統資源存取。
+	// Bind data state to the UI.
+	// Only registers LiveData / Observable -> UI observers and click listeners.
+	// Keeps display, text, colors and visibility in sync.
+	// Does not init core objects or access system resources.
 	private void initUiObservers(){
 		
 		mainViewModel.mutableIsRecording.observe(this, new Observer<Boolean>() {
@@ -808,7 +808,7 @@ public class MainActivity extends AppCompatActivity {
         });
 		
 		
-		// 觀察FT4參數變化
+		// observe FT4 setting changes
 		GeneralVariables.mutableIsFT4.observe(this, isFT4 -> {
 		   int max = isFT4 ? 7500 : 15000;  // FT4 = 7.5s, FT8 = 15s
 		   binding.utcProgressBar.setMax(max);
@@ -818,7 +818,7 @@ public class MainActivity extends AppCompatActivity {
         });
 		
 		
-		//观察时钟的变化，显示进度条
+		//observe the clock, show the progress bar
         mainViewModel.timerSec.observe(this, new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
@@ -845,11 +845,11 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void initUiInsetsForContent(){
-		// 2. fragmentContainerView 只留导航栏 inset（左右＋底部）
+		// 2. fragmentContainerView keeps only the nav bar insets (left, right, bottom)
 	    ViewCompat.setOnApplyWindowInsetsListener(binding.fragmentContainerView, (v, insets) -> {
 		   Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
-		   // nav.left/nav.right – 横屏时右侧（或部分机型左侧）的导航栏
-		   // nav.bottom – 竖屏底部导航栏
+		   // nav.left/nav.right - nav bar on the right in landscape (left on some devices)
+		   // nav.bottom - bottom nav bar in portrait
 		   v.setPadding(nav.left, 0, nav.right, 0);
 		   return insets;
 	    });
@@ -864,27 +864,27 @@ public class MainActivity extends AppCompatActivity {
 	
 	private void initFloatingUi(){
 		
-		if (floatView != null) return; // ⭐ 防止重建
+		if (floatView != null) return; // prevent recreation
 		
 		floatView = new FloatView(this, 32);
 		floatView.setVisibility(View.GONE);
 		
-		// 2. 新增到 container（ConstraintLayout）
+		// 2. add to the container (ConstraintLayout)
 		binding.container.addView(floatView);
 		
 		floatView.setFloatBoard(FloatView.FLOAT_BOARD.RIGHT);
 		
 		
-		// 等畫面 layout 完成後再初始化位置
+		// initialize the position after layout completes
 		ViewTreeObserver.OnGlobalLayoutListener layoutListener = new ViewTreeObserver.OnGlobalLayoutListener() {
 			@Override
 			public void onGlobalLayout() {
-				floatView.getViewTreeObserver().removeOnGlobalLayoutListener(this); // ✅ this 正確指向 listener 自己
+				floatView.getViewTreeObserver().removeOnGlobalLayoutListener(this); // this refers to the listener itself
 				floatView.initLocation();
 			}
 		};
 		
-		//动态添加按钮，建议使用静态的ID，静态ID在VALUES/FLOAT_BUTTON_IDS.XML中设置
+		//add buttons dynamically; prefer static IDs, defined in values/float_button_ids.xml
         floatView.addButton(R.id.float_nav, "float_nav", R.drawable.lucide_maximize
                 , new View.OnClickListener() {
                     @Override
@@ -905,7 +905,7 @@ public class MainActivity extends AppCompatActivity {
                 });
 				
 				
-        floatView.addButton(R.id.float_freq, "float_freq", R.drawable.lucide_sliders_horizontal // 調整頻率
+        floatView.addButton(R.id.float_freq, "float_freq", R.drawable.lucide_sliders_horizontal // adjust frequency
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
@@ -920,7 +920,7 @@ public class MainActivity extends AppCompatActivity {
                         new SetVolumeDialog(binding.container.getContext(), mainViewModel).show();
                     }
                 });
-        //打开网格追踪
+        //open the grid tracker
         floatView.addButton(R.id.grid_tracker, "grid_tracker", R.drawable.lucide_globe
                 , new View.OnClickListener() {
                     @Override
@@ -931,7 +931,7 @@ public class MainActivity extends AppCompatActivity {
                 });
 
 		floatView.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-		// 初始化按鈕（只一次）
+		// init buttons (once)
 		floatView.setButtonBackgroundResourceId(R.drawable.float_button_style);
         
 		floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
@@ -939,7 +939,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	/**
-     * 接收共享文件
+     * Receive a shared file
      * @param intent intent
      */
     private void doReceiveShareFile(Intent intent) {
@@ -947,7 +947,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (uri != null ) { 
             ImportSharedLogs importSharedLogs = null;
-            //先显示导入log的对话框
+            //show the log import dialog first
             showShareDialog();
             try {
 
@@ -996,8 +996,8 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 	
-	private void initUiBehaviors(){  // FloatView / Animation / Insets (殘留)
-		binding.initDataLayout.setVisibility(View.VISIBLE);//显示LOG页面
+	private void initUiBehaviors(){  // FloatView / Animation / Insets (leftovers)
+		binding.initDataLayout.setVisibility(View.VISIBLE);//show the log page
 		
 		if (!animatorRunned) {
             animationImage();
@@ -1009,21 +1009,21 @@ public class MainActivity extends AppCompatActivity {
 		
 	}
 	
-	private void initDataLoading(){  // 原 InitData()
+	private void initDataLoading(){  // formerly InitData()
 	
-	    if (mainViewModel.configIsLoaded) return;//如果数据已经读取一遍了，就不用再读取了。
+	    if (mainViewModel.configIsLoaded) return;//already loaded, don't load again
 
-        //读取波段数据
+        //load band data
         if (mainViewModel.operationBand == null) {
             mainViewModel.operationBand = OperationBand.getInstance(getBaseContext(),GeneralVariables.isFT4);
         }
 
         mainViewModel.databaseOpr.getQslDxccToMap();
 
-		// 測試設定為ft4
+		// test: set to FT4
 		
 
-        //获取所有的配置参数
+        //load all config parameters
         mainViewModel.databaseOpr.getAllConfigParameter(new OnAfterQueryConfig() {
             @Override
             public void doOnBeforeQueryConfig(String KeyName) {
@@ -1037,16 +1037,16 @@ public class MainActivity extends AppCompatActivity {
 				mainViewModel.notifyConfigLoaded();
 				
 				
-                //此处梅登海德已经通过数据库得到了，但是如果GPS能获取到，还是用GPS的
+                //the Maidenhead grid already came from the database, but prefer GPS if available
                 String grid = MaidenheadGrid.getMyMaidenheadGrid(getApplicationContext());
-				// 依照設定精準度
+				// use the configured precision
 				grid=grid.substring(0, Math.min( (GeneralVariables.gpsPrecision*2+4),
 																				grid.length() )
 														);
 				
-                if (!grid.equals("")) {//说明获取到了GPS数据
+                if (!grid.equals("")) {//got GPS data
                     GeneralVariables.setMyMaidenheadGrid(grid);
-                    //写到数据库中
+                    //write to the database
                     mainViewModel.databaseOpr.writeConfig("grid", grid, null);
                 }
 
@@ -1057,29 +1057,29 @@ public class MainActivity extends AppCompatActivity {
 				}
 				
 				
-                //如果呼号、网格为空，就进入设置界面
+                //callsign or grid empty: go to settings
                 if (GeneralVariables.getMyMaidenheadGrid().equals("")
                         || GeneralVariables.myCallsign.equals("")) {
                     runOnUiThread(new Runnable() {
                         @Override
-                        public void run() {//导航到设置页面
+                        public void run() {//navigate to settings
                             openTab(R.id.menu_nav_config);
                         }
                     });
                 }
 				
-				// 依照最新的 GeneralVariables.isFT4 重新載入頻道清單
-				OperationBand.clearInstance();  // 清掉舊單例
+				// reload the band list for the current GeneralVariables.isFT4
+				OperationBand.clearInstance();  // clear the old singleton
 				mainViewModel.operationBand = OperationBand.getInstance(getBaseContext(), GeneralVariables.isFT4);
 
             }
         });
 
-        //把历史中通联成功的呼号与网格的对应关系
+        //callsign-to-grid mappings from past QSOs
         new DatabaseOpr.GetCallsignMapGrid(mainViewModel.databaseOpr.getDb()).execute();
 
         mainViewModel.getFollowCallsignsFromDataBase();
-        //打开呼号位置信息的数据库，目前是以内存数据库方式。
+        //open the callsign location database (currently in-memory)
         if (GeneralVariables.callsignDatabase == null) {
             GeneralVariables.callsignDatabase = CallsignDatabase.getInstance(getBaseContext(), null, 1);
         }
@@ -1094,7 +1094,7 @@ public class MainActivity extends AppCompatActivity {
 	
 	
     /**
-     * 显示生成log的对话框
+     * Show the log generation dialog
      */
     private void showShareDialog() {
         dialog = new ShareLogsProgressDialog(
@@ -1109,35 +1109,35 @@ public class MainActivity extends AppCompatActivity {
     }
 
 	/*
-	// 動態定義權限清單
+	// build the permission list at runtime
 	private void definePermissions() {
 			List<String> permissionList = new ArrayList<>();
 
-			permissionList.add(Manifest.permission.RECORD_AUDIO);			 // 錄音權限
-			permissionList.add(Manifest.permission.ACCESS_FINE_LOCATION);	// GPS精確定位
-			permissionList.add(Manifest.permission.ACCESS_COARSE_LOCATION);	// 粗略定位
-			permissionList.add(Manifest.permission.MODIFY_AUDIO_SETTINGS); 	// 修改音訊設定 // 這些不需要 runtime grant
-			permissionList.add(Manifest.permission.WAKE_LOCK); 				// 防止休眠 // 這些不需要 runtime grant
+			permissionList.add(Manifest.permission.RECORD_AUDIO);			 // record audio
+			permissionList.add(Manifest.permission.ACCESS_FINE_LOCATION);	// precise GPS location
+			permissionList.add(Manifest.permission.ACCESS_COARSE_LOCATION);	// coarse location
+			permissionList.add(Manifest.permission.MODIFY_AUDIO_SETTINGS); 	// modify audio settings (no runtime grant needed)
+			permissionList.add(Manifest.permission.WAKE_LOCK); 				// prevent sleep (no runtime grant needed)
 
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {  			// Android 12+
-				permissionList.add(Manifest.permission.BLUETOOTH_CONNECT);	// 藍牙連線權限
-				permissionList.add(Manifest.permission.BLUETOOTH_SCAN);		// 藍牙掃描權限
+				permissionList.add(Manifest.permission.BLUETOOTH_CONNECT);	// Bluetooth connect
+				permissionList.add(Manifest.permission.BLUETOOTH_SCAN);		// Bluetooth scan
 			}
 
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { 	// Android 13+
-				permissionList.add(Manifest.permission.NEARBY_WIFI_DEVICES);// Wifi附近裝置權限
+				permissionList.add(Manifest.permission.NEARBY_WIFI_DEVICES);// nearby Wi-Fi devices
 			}
 
 			permissions = permissionList.toArray(new String[0]);
 		}
 	*/
     /**
-     * 检查权限
+     * Check permissions
      */
 
     /**
-     * 响应授权
-     * 这里不管用户是否拒绝，都进入首页，不再重复申请权限
+     * Handle the permission result.
+     * Go to the home page whether or not the user denied; don't ask again
      */
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
@@ -1151,7 +1151,7 @@ public class MainActivity extends AppCompatActivity {
 
 
     /**
-     * 显示串口设备列表
+     * Show the serial device list
      */
     public void setSelectUsbDevice() {
 		Log.d(TAG, "######################  setSelectUsbDevice() called");
@@ -1162,8 +1162,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 		else
 			Log.d(TAG, "#####################Showing options");
-		// 如果已經顯示過，就直接跳出，不再顯示選擇視窗
-        //    Log.d("FT8TW", "已經顯示過USB選擇畫面，這次不再顯示");
+		// already shown: return without showing the picker again
+        //    Log.d("FT8TW", "USB picker already shown, not showing again");
         //}
 
         ArrayList<CableSerialPort.SerialPort> ports = mainViewModel.mutableSerialPorts.getValue();
@@ -1173,7 +1173,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 
         binding.selectSerialPortLinearLayout.removeAllViews();
-        for (int i = 0; i < ports.size(); i++) {//动态添加串口设备列表
+        for (int i = 0; i < ports.size(); i++) {//build the serial device list
             View layout = LayoutInflater.from(getApplicationContext())
                     .inflate(R.layout.select_serial_port_list_view_item, null);
             layout.setId(i);
@@ -1194,12 +1194,12 @@ public class MainActivity extends AppCompatActivity {
 					}
 
 					Log.d("DEBUG", "Context is " + getApplicationContext());
-                    //连接电台并做电台的频率设置等操作
+                    //connect the radio and set its frequency, etc.
 						if (usbManager.hasPermission(device)) {
 							mainViewModel.connectCableRig(mainViewModel.getContext(), selectedPort);
 							binding.selectSerialPortLayout.setVisibility(View.GONE);
 						} 
-					// 如果啟動 ErrorActivity 又失敗，則直接結束程式
+					// if starting ErrorActivity fails too, just exit
 					//}
 					
 					
@@ -1214,11 +1214,11 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        //选择串口设备弹框
+        //serial device picker dialog
 		if (ports.size() >= 1 && GeneralVariables.connectMode == ConnectMode.USB_CABLE) {	
             binding.selectSerialPortLayout.setVisibility(View.VISIBLE);
-			//GeneralVariables.hasShownUsbSelectDialog = true;  // 顯示過之後設為true
-        } else {//说明没有可以识别的驱动，不显示设备弹框
+			//GeneralVariables.hasShownUsbSelectDialog = true;  // set true once shown
+        } else {//no recognized driver: don't show the picker
             binding.selectSerialPortLayout.setVisibility(View.GONE);
         }
     }
@@ -1245,7 +1245,7 @@ public class MainActivity extends AppCompatActivity {
             public void onAnimationEnd(Animator animator) {
                 binding.initDataLayout.setVisibility(View.GONE);
                 binding.utcProgressBar.setVisibility(View.VISIBLE);
-                //InitFloatView();//显示浮窗
+                //InitFloatView();//show the float window
             }
 
             @Override
@@ -1263,13 +1263,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
-    //此方法只有在android:launchMode="singleTask"模式下起作用
+    //only called with android:launchMode="singleTask"
     @Override
     protected void onNewIntent(Intent intent) {
         if ("android.hardware.usb.action.USB_DEVICE_ATTACHED".equals(intent.getAction())) {
             mainViewModel.getUsbDevice();
         }else {
-            setIntent(intent);//因为处于单例模式，所以要更新一下intent
+            setIntent(intent);//single-task mode, so update the intent
             doReceiveShareFile(getIntent());
         }
         super.onNewIntent(intent);
@@ -1280,12 +1280,12 @@ public class MainActivity extends AppCompatActivity {
     public void onBackPressed() {
 		
 		if (isExitDialogShown) {
-			// 已經顯示過對話框，就忽略多餘的觸發
+			// dialog already shown: ignore extra triggers
 			return;
 		}
 		
 		
-		// ⭐ 只要在主畫面層級，一律詢問是否離開
+		// at the top level, always ask before exiting
 		if (isAtRootDestination()) {
 			isExitDialogShown = true;
 			
@@ -1293,7 +1293,7 @@ public class MainActivity extends AppCompatActivity {
 				.setMessage(getString(R.string.exit_confirmation))
 				.setPositiveButton(getString(R.string.exit), (d, w) -> {
 
-					// ✅ 全部加防護
+					// guard everything
 					if (mainViewModel != null
 							&& mainViewModel.ft8TransmitSignal != null
 							&& mainViewModel.ft8TransmitSignal.isActivated()) {
@@ -1313,7 +1313,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		
-		//回到第一個頁籤
+		//back to the first tab
 		int startId = navController.getGraph().getStartDestinationId();
         openTab(startId);
         return;
@@ -1323,7 +1323,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void closeThisApp() {
-        // ✅ 防止 mainViewModel 或其子物件尚未初始化
+        // mainViewModel or its children may not be initialized yet
         if (mainViewModel != null) {
             if (mainViewModel.ft8TransmitSignal != null) {
                 mainViewModel.ft8TransmitSignal.setActivated(false);
@@ -1343,7 +1343,7 @@ public class MainActivity extends AppCompatActivity {
 
 
     /**
-     * 註冊藍芽動作廣播
+     * Register the Bluetooth action broadcast
      */
     private void registerBluetoothReceiver() {
         if (mReceive == null) {
@@ -1374,7 +1374,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * 注销蓝牙动作广播
+     * Unregister the Bluetooth action broadcast
      */
     private void unregisterBluetoothReceiver() {
         if (mReceive != null) {
@@ -1412,7 +1412,7 @@ public class MainActivity extends AppCompatActivity {
 	protected void onPause() {
 		if (binding != null) ToastMessage.detach(binding.getRoot());
 		super.onPause();
-		// 取得目前方向並儲存
+		// save the current orientation
 		int orientation = getResources().getConfiguration().orientation;
 		getSharedPreferences("app_prefs", MODE_PRIVATE)
 				.edit()
@@ -1432,7 +1432,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		
 		
-		// 讀取上次儲存的方向
+		// read the last saved orientation
 	}
 
     @Override
@@ -1447,7 +1447,7 @@ public class MainActivity extends AppCompatActivity {
 		if (mainViewModel != null) {
 
 			
-			//保证屏幕方向切换后，不会因为对话框导致闪退
+			//avoid a crash from the dialog after rotation
 			if (Boolean.TRUE.equals(mainViewModel.mutableImportShareRunning.getValue())) {
 				if (dialog != null) {
 					dialog.dismiss();
@@ -1461,14 +1461,14 @@ public class MainActivity extends AppCompatActivity {
 		
         super.onDestroy();
 		
-		OperationBand.clearInstance();  // 清掉 OperationBand static reference
+		OperationBand.clearInstance();  // clear the OperationBand static reference
 		
 		
-		// 清除反射 (Samsung Multi-Window knows issue)
+		// clear via reflection (known Samsung Multi-Window issue)
 		
 		try {
 		View decor = getWindow().getDecorView();
-		// 拿到 DecorView 裡的 MultiSplitHandler
+		// get the MultiSplitHandler inside DecorView
 		Field handlerField = Class.forName("com.android.internal.policy.DecorView")
 								  .getDeclaredField("mMultiSplitHandler");
 		handlerField.setAccessible(true);
@@ -1512,21 +1512,21 @@ public class MainActivity extends AppCompatActivity {
 		if (ft8ObserversBound) return;
 		ft8ObserversBound = true;
 
-		// FT8 解碼訊息列表
+		// FT8 decoded message list
 		mainViewModel.mutableFt8MessageList.observe(this, messages -> {
-			// TODO: 更新 RecyclerView / ListView
-			// 例如：
+			// TODO: update RecyclerView / ListView
+			// e.g.:
 		});
 
-		// 是否正在解碼
+		// decoding in progress
 		mainViewModel.mutableIsDecoding.observe(this, isDecoding -> {
-			// TODO: 更新 UI 解碼狀態
-			// ex: 顯示 / 隱藏 decoding icon
+			// TODO: update UI decoding state
+			// e.g. show / hide decoding icon
 		});
 
-		// UTC 秒數（跑馬燈 / 時鐘）
+		// UTC seconds (ticker / clock)
 		mainViewModel.timerSec.observe(this, utc -> {
-			// TODO: 更新 UTC 時間顯示
+			// TODO: update UTC time display
 		});
 	}
 
