@@ -891,14 +891,11 @@ public class GeneralVariables {
             return "";
         }
     }
-	public static String getCountryByCallsign(String callsign, DatabaseOpr db) { // BV6LC
+    public static String getCountryByCallsign(String callsign) { // BV6LC
         String s = callsign.replace("<", "").replace(">", "");
-		// 創建 CallsignDatabase 的實例
-		
-		CallsignInfo callsignInfo =GeneralVariables.callsignDatabase.getCallInfo(callsign);
-		Log.d(TAG, "====Country ====" + callsignInfo.CountryNameCN);
-		return callsignInfo.CountryNameCN;
-
+        CallsignInfo callsignInfo = callsignDatabase.getCallInfo(s);
+        if (callsignInfo == null || callsignInfo.CountryNameEn == null) return "";
+        return callsignInfo.CountryNameEn;
     }
 
     /**

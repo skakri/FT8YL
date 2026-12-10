@@ -757,7 +757,7 @@ public class LogHttpServer extends NanoHTTPD {
             for (int i = 0; i < cursor.getColumnCount(); i++) {
 				HtmlContext.tableCell(result
                         , String.format("<div style='text-align:left;'>%s</div>",cursor.getString(i)) //[MODIFIED] BV6LC
-						, String.format("%s",GeneralVariables.getCountryByCallsign(cursor.getString(i),mainViewModel.databaseOpr))
+						, String.format("%s",GeneralVariables.getCountryByCallsign(cursor.getString(i)))
                         , String.format("<a href=\"/delfollow/%s\">%s</a>"
                                 , java.net.URLEncoder.encode(cursor.getString(i).replace("/", "_"), java.nio.charset.StandardCharsets.UTF_8)
                                 , GeneralVariables.getStringFromResource(R.string.html_delete))
