@@ -2086,6 +2086,10 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 				if (name.equalsIgnoreCase("enableQRZ")) {
 					GeneralVariables.enableQRZ = result.equals("1");
 				}
+				if (name.equalsIgnoreCase("wavelogUploadOpt")) {
+					int option = parseQsoFilterOpt(result); // tolerant int parse; periods are 0-3
+					GeneralVariables.wavelogUploadOpt = option > 3 ? 0 : option;
+				}
 				if (name.equalsIgnoreCase("qrzUploadOpt")) {
 					GeneralVariables.qrzUploadOpt = Integer.parseInt(result);
 				}

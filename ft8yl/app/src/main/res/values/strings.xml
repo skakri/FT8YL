@@ -207,6 +207,8 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="wavelog_station_id">Station ID</string>
     <string name="upload_pending">Waiting to upload: %s</string>
     <string name="upload_pending_now">Upload now</string>
+    <string name="upload_queued">%d QSOs queued for upload</string>
+    <string name="upload_log_unreadable">Could not read the QSO log</string>
     <string name="clear_hidden_stations">Clear hidden stations (%d)</string>
     <string name="cqOrderOpt">CQ method</string>
     <string name="cqzone">cq zone</string>

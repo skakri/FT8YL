@@ -79,7 +79,8 @@ public class GeneralVariables {
     public static boolean saveSWL_QSO=false;//保存解码消息消息中的QSO开关
 	public static boolean enableWavelog=false; // upload each logged QSO to Wavelog
 	public static boolean enableQRZ=false;//是否启用qrz自动同步
-	public static int qrzUploadOpt=0; // 上傳Qrz選項
+	public static int qrzUploadOpt=0; // QRZ bulk upload period
+	public static int wavelogUploadOpt=0; // Wavelog bulk upload period
 	
 	public static boolean enablePskSpot=true;//是否上傳到PSK Reporter (預設上傳到PskRporter BV6LC)
 	public static boolean enablePskSpotChange=false;//是否更動過上傳到PSK Reporter設定

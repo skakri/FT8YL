@@ -201,11 +201,17 @@ public class ThirdPartyService {
         }
     }
 
-    public boolean UploadToQRZwithOpt() {
+    /**
+     * Queues the logged QSOs of a period (0 today, 1 this month, 2 this year, 3 all) for one
+     * logbook. QSOs it already confirmed are skipped, and anything the logbook already has comes
+     * back as a duplicate and counts as done, so this is safe to repeat. Returns how many were
+     * newly queued, or -1 if the log could not be read.
+     */
+    public int queueLoggedQsos(String service, int period) {
         Cursor cursor;
         // qso_date is stored in UTC, so "today" must be the UTC date too.
         String todayDate = radio.yl3ask.ft8yl.timer.UtcTimer.getYYYYMMDD(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime());
-        switch (GeneralVariables.qrzUploadOpt) {
+        switch (period) {
             case 1:
                 cursor = this.mainViewModel.databaseOpr.getDb().rawQuery("select * from QSLTable \nWHERE (SUBSTR(qso_date,1,6)=?) order by qso_date desc", new String[]{todayDate.substring(0, 6)});
                 break;
@@ -219,7 +225,7 @@ public class ThirdPartyService {
                 cursor = this.mainViewModel.databaseOpr.getDb().rawQuery("select * from QSLTable \nWHERE (SUBSTR(qso_date,1,8)=?)", new String[]{todayDate});
                 break;
         }
-        if (cursor == null) return false;
+        if (cursor == null) return -1;
         int queued = 0;
         try {
         if (cursor.moveToFirst()) {
@@ -246,22 +252,19 @@ public class ThirdPartyService {
                 int receivedReport = Integer.parseInt(rst_rcvd);
                 String mode = cursor.getString(cursor.getColumnIndexOrThrow("mode"));
                 cursor.getLong(cursor.getColumnIndexOrThrow("band"));
-                String FrequencyStr = cursor.getString(cursor.getColumnIndexOrThrow("freq"));
                 Double Frequency = Double.valueOf(cursor.getDouble(cursor.getColumnIndexOrThrow("freq")));
                 QSLRecord qslRecord = new QSLRecord(startTime, endTime, myCallsign, myMaidenGrid, toCallsign, toMaidenGrid, sendReport, receivedReport, mode, (long) (Frequency.doubleValue() * 1000000.0d), 1972);
-                // Through the upload queue: retried until QRZ confirms, and never queued twice.
-                if (UploadQueue.enqueue(qslRecord, "qrz")) queued++;
+                if (UploadQueue.enqueue(qslRecord, service)) queued++;
               } catch (RuntimeException rowError) {
-                LogExt.e(TAG, "QRZ upload skipped a QSO row: " + rowError.getMessage());
+                LogExt.e(TAG, service + " upload skipped a QSO row: " + rowError.getMessage());
               }
             } while (cursor.moveToNext());
         }
         } finally {
             cursor.close();
         }
-        ToastMessage.show("QRZ: " + queued + " QSOs queued for upload");
         UploadQueue.kickNow();
-        return true;
+        return queued;
     }
 
     public static String sendPostRequest(String url, String json) throws IOException {

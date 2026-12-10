@@ -28,6 +28,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
+import android.widget.Button;
+import android.widget.Spinner;
 import android.widget.CompoundButton;
 
 
@@ -99,7 +101,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private SerialParityBitsSpinnerAdapter parityBitsSpinnerAdapter;
     private SerialStopBitsSpinnerAdapter stopBitsSpinnerAdapter;
 	private GpsSpinnerAdapter gpsSpinnerAdapter;
-	private UploadQrzSpinnerAdapter uploadQrzSpinnerAdapter;
 	private CqOrderSpinnerAdapter cqOrderSpinnerAdapter;
 	private CqFilterSpinnerAdapter cqFilterSpinnerAdapter;
 	private DecodeModeSpinnerAdapter decodeModeSpinnerAdapter;
@@ -511,7 +512,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         setGpsSpinner();
 		
 		// 設定上傳Qrz選項
-		setUploadQrzSpinner();
 		
 		// 設定CQ順序選項
 		setCqOrderSpinner();
@@ -1304,38 +1304,39 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });
     }
 
-	/* 設定上傳QRZ選項
-	*/
-	private void setUploadQrzSpinner(){
-		uploadQrzSpinnerAdapter = new UploadQrzSpinnerAdapter(requireContext());
-		binding.UploadQrzOptSpinner.setAdapter(uploadQrzSpinnerAdapter);
-		
-		
-		
-		// 设置 OnItemSelectedListener 来保存选中的值
-		binding.UploadQrzOptSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+	/**
+	 * A logbook's bulk upload: a period spinner (today, this month, this year, all) and a button
+	 * that queues those logged QSOs. The upload queue skips QSOs already confirmed and treats
+	 * ones the logbook already has as done, so it is safe to press again.
+	 */
+	private void bindBulkUpload(Button button, Spinner period, String service, String configKey,
+			java.util.function.IntSupplier saved, java.util.function.IntConsumer save) {
+		period.setAdapter(new UploadQrzSpinnerAdapter(requireContext()));
+		period.setSelection(saved.getAsInt());
+		period.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// 根据选择的项保存设置
-				String selectedOpt = parent.getItemAtPosition(position).toString();
-				
-				// 根据 position 或值来保存具体设置
-				if (position == GeneralVariables.qrzUploadOpt) return;
-				writeConfig("qrzUploadOpt", selectedOpt);
-				GeneralVariables.qrzUploadOpt = position;
+				if (position == saved.getAsInt()) return;
+				save.accept(position);
+				writeConfig(configKey, String.valueOf(position));
 			}
 
 			@Override
-			public void onNothingSelected(AdapterView<?> parent) {
-				// 默認選項，Today
-				writeConfig("qrzUploadOpt", "0");
-				GeneralVariables.qrzUploadOpt = 0;
-			}
+			public void onNothingSelected(AdapterView<?> parent) { }
 		});
-
-		// 根據之前的設定值來設置選項
-		int savedOpt = GeneralVariables.qrzUploadOpt; // 假設這個變數存了設定值
-		binding.UploadQrzOptSpinner.setSelection(savedOpt);
+		button.setOnClickListener(v -> {
+			button.setEnabled(false);
+			int option = saved.getAsInt();
+			new Thread(() -> {
+				int queued = new ThirdPartyService(mainViewModel).queueLoggedQsos(service, option);
+				new Handler(Looper.getMainLooper()).post(() -> {
+					if (binding == null || !isAdded()) return;
+					button.setEnabled(true);
+					ToastMessage.show(queued < 0 ? getString(R.string.upload_log_unreadable)
+							: getString(R.string.upload_queued, queued));
+				});
+			}, "bulk-upload").start();
+		});
 	}
     /**
      * 设置GPS精度
@@ -2193,43 +2194,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 }).start();}
         });		
 
-		// 在 ConfigFragment 中，假設您已經有 mainViewModel 實例
-		ThirdPartyService thirdPartyService = new ThirdPartyService(mainViewModel);
-		
-		binding.UploadQrzButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                binding.UploadQrzButton.setEnabled(false);
-				binding.UploadQrzButton.setText(getResources().getString(R.string.qrz_uploading)); //"上傳中"
-                new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-
-                        boolean result = thirdPartyService.UploadToQRZwithOpt();
-
-                        new Handler(Looper.getMainLooper()).post(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (binding == null || !isAdded()) return; // Settings may be closed by now
-                                if (result) {
-                                    binding.UploadQrzButton.setText(getResources().getString(R.string.qrz_uploaded)); //上傳結束
-                                } else {
-                                    binding.UploadQrzButton.setText(getResources().getString(R.string.fail));
-                                }
-                                // 清空文本
-                                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        if (binding == null || !isAdded()) return; // Settings may be closed by now
-                                        binding.UploadQrzButton.setEnabled(true);
-                                        binding.UploadQrzButton.setText(getResources().getString(R.string.qrz_upload)); //上傳本日QSO(X)
-                                    }
-                                }, 3000);
-                            }
-                        });
-                    }
-                }).start();}
-        });	
+		bindBulkUpload(binding.UploadQrzButton, binding.UploadQrzOptSpinner, "qrz", "qrzUploadOpt",
+				() -> GeneralVariables.qrzUploadOpt, option -> GeneralVariables.qrzUploadOpt = option);
+		bindBulkUpload(binding.uploadWavelogButton, binding.uploadWavelogOptSpinner, "wavelog", "wavelogUploadOpt",
+				() -> GeneralVariables.wavelogUploadOpt, option -> GeneralVariables.wavelogUploadOpt = option);
 		
 		
         //清除缓存
@@ -2373,7 +2341,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
         binding.UploadQrzOptSpinner.setOnItemSelectedListener(null);
         binding.UploadQrzOptSpinner.setAdapter(null);
-        uploadQrzSpinnerAdapter = null;
 
         binding.cqOrderOptSpinner.setOnItemSelectedListener(null);
         binding.cqOrderOptSpinner.setAdapter(null);
