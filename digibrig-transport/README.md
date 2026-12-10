@@ -33,5 +33,5 @@ PTT under the router's watchdog lease (`digibrig-android/src/lib.rs`). Before
 keying, the client hands the router Hamlib's unkey command and waits for the
 lease to be acknowledged. It then refreshes the lease every 200 ms. If the app
 crashes or the network drops, the router sends the unkey command itself once
-the 750 ms lease deadline passes. See the CAT PTT watchdog section of the
+the 2 s lease deadline passes. See the CAT PTT watchdog section of the
 `digibrig-bridge` README in the Digibrig repository.

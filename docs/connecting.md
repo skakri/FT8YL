@@ -20,8 +20,8 @@ encrypted session, so the phone needs no cable at all.
    both on connection, then stores the pairing encrypted in the Android Keystore.
 
 Transmit uses CAT PTT under the router's watchdog lease. If the phone, the app or the
-network fails while transmitting, the router releases PTT within a second. Receive
-audio is 48 kHz from the router's sound card; the phone's microphone is not used.
+network fails while transmitting, the router releases PTT within about two seconds.
+Receive audio is 48 kHz from the router's sound card; the phone's microphone is not used.
 
 ## USB serial (CAT)
 
