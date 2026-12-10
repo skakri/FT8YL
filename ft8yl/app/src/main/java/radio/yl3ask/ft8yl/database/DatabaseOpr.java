@@ -564,10 +564,10 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 写配置信息，异步操作
+     * Writes a config value asynchronously.
      */
     public void writeConfig(String KeyName, String Value, OnAfterWriteConfig onAfterWriteConfig) {
-        Log.d(TAG, "writeConfig: Value:" + Value);
+        Log.d(TAG, "writeConfig: " + KeyName);
         new WriteConfig(db, KeyName, Value, onAfterWriteConfig).execute();
     }
 
