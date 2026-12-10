@@ -644,8 +644,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
                     if (position == RecyclerView.NO_POSITION || ft8MessageArrayList == null
                             || position >= ft8MessageArrayList.size()
                             || holder.ft8Message != message || ft8MessageArrayList.get(position) != message) return;
-                    message.fromWhere = GeneralVariables.isChina
-                            ? callsignInfo.CountryNameCN : callsignInfo.CountryNameEn;
+                    message.fromWhere = callsignInfo.CountryNameEn;
                     message.hasCheckedFromLocation = true;
                     notifyItemChanged(position);
                 }));
@@ -656,8 +655,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
                     if (position == RecyclerView.NO_POSITION || ft8MessageArrayList == null
                             || position >= ft8MessageArrayList.size()
                             || holder.ft8Message != message || ft8MessageArrayList.get(position) != message) return;
-                    message.toWhere = GeneralVariables.isChina
-                            ? callsignInfo.CountryNameCN : callsignInfo.CountryNameEn;
+                    message.toWhere = callsignInfo.CountryNameEn;
                     notifyItemChanged(position);
                 }));
     }

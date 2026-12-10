@@ -146,7 +146,6 @@ public class GeneralVariables {
         mainContext = context;
     }
 
-    public static boolean isChina = true;//语言是不是中国
     //public static double maxDist = 0;//最远距离
 
     //各已经通联的分区列表

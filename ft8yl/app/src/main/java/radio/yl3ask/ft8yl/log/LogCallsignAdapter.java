@@ -140,13 +140,9 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
                             @SuppressLint("DefaultLocale")
                             @Override
                             public void run() {
-                                if (GeneralVariables.isChina) {
-                                    holder.callsignQSOWhereTextView.setText(callsignInfo.CountryNameCN);
-                                    holder.record.where = callsignInfo.CountryNameCN;
-                                }else {
-                                    holder.callsignQSOWhereTextView.setText(callsignInfo.CountryNameEn);
-                                    holder.record.where = callsignInfo.CountryNameEn;
-                                }
+                                holder.callsignQSOWhereTextView.setText(callsignInfo.CountryNameEn);
+                                holder.record.where = callsignInfo.CountryNameEn;
+
                                 holder.record.dxccStr=String.format("DXCC : %s, ITU : %d, CQZONE : %d"
                                         ,callsignInfo.DXCC,callsignInfo.ITUZone,callsignInfo.CQZone);
                                 holder.callsignDxccZoneTextView.setText(holder.record.dxccStr);

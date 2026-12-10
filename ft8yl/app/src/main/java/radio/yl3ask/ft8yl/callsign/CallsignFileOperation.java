@@ -18,7 +18,6 @@ import java.util.Set;
 
 public class CallsignFileOperation {
     public static String TAG="CallsignFileOperation";
-    public static String[][] countries;
 
     /**
      * 从assets目录中的cty.dat中读出呼号分配国家和地区的列表。呼号字符串中包括多个字符串，以逗号分割，
@@ -28,8 +27,6 @@ public class CallsignFileOperation {
     public static ArrayList<CallsignInfo> getCallSingInfoFromFile(Context context){
         ArrayList<CallsignInfo> callsignInfos=new ArrayList<>();
 
-        //读出国家和地区的中英文对应翻译表。保存到countries二维数组中。
-        countries=getCountryNameToCN(context);
 
         AssetManager assetManager = context.getAssets();
         try {
@@ -40,8 +37,6 @@ public class CallsignFileOperation {
                     continue;
                 }
                 CallsignInfo callsignInfo=new CallsignInfo(st[i]);
-                //查找对用的中文名字
-                callsignInfo.CountryNameCN=searchForCountryName(callsignInfo.CountryNameEn);
                 callsignInfos.add(callsignInfo);
             }
 
@@ -52,54 +47,6 @@ public class CallsignFileOperation {
         }
         return callsignInfos;
     }
-
-    /**
-     * 查找对应的国家和地区的中文名字，对应关系在countries二维数组中，一维的0列是英文，1列是中文。
-     * @param country 国际和地区的英文名
-     * @return String 返回对应的中文，没有就返回null。
-     */
-    public static String searchForCountryName(String country){
-        for (int i = 0; i < countries[0].length; i++) {
-            if (countries[0][i].equals(country)){
-                return countries[1][i];
-            }
-        }
-        return null;
-    }
-
-    /**
-     * 从assets目录中的country_en2cn.dat文件中读出国家和地区的英文与中文对应翻译，以冒号分割。
-     * @param context 用于调用getAssets。
-     * @return 返回一个对应关系的二维数组，一维的0列是英文，1列是中文。
-     */
-    public static String[][] getCountryNameToCN(Context context){
-        AssetManager assetManager = context.getAssets();
-        try {
-            InputStream inputStream;
-			if (GeneralVariables.isChina) {	// 因為一開始判斷isChina的判斷式好像寫反了，所以造成繁體中文的國家/地區檔案也是顯示簡體，這邊就將錯就錯了
-                inputStream = assetManager.open("country_en2hk.dat");//繁体中文
-            }else {
-                inputStream = assetManager.open("country_en2cn.dat");//简体中文
-            }
-
-            String[] st=getLinesFromInputStream(inputStream,"\n");
-            String[][] countries=new String[2][st.length];
-            for (int i = 0; i <st.length ; i++) {
-                if (!st[i].contains(":")){
-                    continue;
-                }
-                String[] cc=st[i].split(":");
-                countries[0][i]=cc[0];
-                countries[1][i]=cc[1];
-            }
-            inputStream.close();
-            return countries;
-        } catch (IOException e) {
-            e.printStackTrace();
-            return null;
-        }
-    }
-
 
     /**
      * 从InputStream中读出字符串

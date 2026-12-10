@@ -469,29 +469,17 @@ public class CountDbOpr {
             dxccCount=cursor.getInt(cursor.getColumnIndex("c"));
             cursor.close();
 
-            if (GeneralVariables.isChina) {
-                querySQL = "SELECT dg.dxcc,count(*) as c ,dl.name as dxccName FROM   dxcc_grid dg\n" +
-                        "inner join  QSLTable q \n" +
-                        "on  dg.grid =UPPER(SUBSTR(q.gridsquare,1,4))  LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
-                        "GROUP BY dg.dxcc ,dl.name  ORDER BY count(*) DESC";
-//                querySQL="SELECT dg.dxcc,count(*) as c ,dl.name as dxccName FROM   dxcc_prefix dg\n" +
-//                        "inner join  QSLTable q\n" +
-//                        //"on  (q.call like (dg.prefix||'%'))\n" +
-//                        "on  ((SUBSTR( q.call,1,LENGTH( dg.prefix))  = (dg.prefix))) \n"+
-//                        "LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
-//                        "GROUP BY dg.dxcc ,dl.name  ORDER BY count(*) DESC";
-            }else {
-//                querySQL="SELECT dg.dxcc,count(*) as c ,dl.aname as dxccName FROM   dxcc_prefix dg\n" +
-//                        "inner join  QSLTable q\n" +
-//                        "on  (q.call like (dg.prefix||'%'))\n" +
-//                        "LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
-//                        "GROUP BY dg.dxcc ,dl.name  ORDER BY count(*) DESC";
-                querySQL = "SELECT dg.dxcc,count(*) as c ,dl.aname as dxccName FROM   dxcc_grid dg\n" +
-                        "inner join  QSLTable q \n" +
-                        "on  dg.grid =UPPER(SUBSTR(q.gridsquare,1,4))  LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
-                        "GROUP BY dg.dxcc ,dl.aname ORDER BY count(*) DESC";
+            //                querySQL="SELECT dg.dxcc,count(*) as c ,dl.aname as dxccName FROM   dxcc_prefix dg\n" +
+            //                        "inner join  QSLTable q\n" +
+            //                        "on  (q.call like (dg.prefix||'%'))\n" +
+            //                        "LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
+            //                        "GROUP BY dg.dxcc ,dl.name  ORDER BY count(*) DESC";
+                            querySQL = "SELECT dg.dxcc,count(*) as c ,dl.aname as dxccName FROM   dxcc_grid dg\n" +
+                                    "inner join  QSLTable q \n" +
+                                    "on  dg.grid =UPPER(SUBSTR(q.gridsquare,1,4))  LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
+                                    "GROUP BY dg.dxcc ,dl.aname ORDER BY count(*) DESC";
 
-            }
+
             int successCount=0;
             try (Cursor c = db.rawQuery(querySQL, null)) {
                 while (c.moveToNext()) {

@@ -139,11 +139,8 @@ public class CallsignDatabase extends SQLiteOpenHelper {
                     msg.fromItu = !GeneralVariables.getItuZoneById(fromCallsignInfo.ITUZone);
                     msg.fromCq = !GeneralVariables.getCqZoneById(fromCallsignInfo.CQZone);
 					LogExt.d(TAG, "====Country 2====From " + msg.callsignFrom+ " Dx:"+msg.fromDxcc+ " ITU:"+msg.fromItu + " fromCq:"+ msg.fromCq + " CQZone:"+fromCallsignInfo.CQZone +" "+GeneralVariables.getCqZoneById(fromCallsignInfo.CQZone));
-                    if (GeneralVariables.isChina) {
-                        msg.fromWhere = fromCallsignInfo.CountryNameCN;
-                    } else {
-                        msg.fromWhere = fromCallsignInfo.CountryNameEn;
-                    }
+                    msg.fromWhere = fromCallsignInfo.CountryNameEn;
+
                     msg.fromLatLng = new LatLng(fromCallsignInfo.Latitude, fromCallsignInfo.Longitude * -1);
             }
 
@@ -159,11 +156,8 @@ public class CallsignDatabase extends SQLiteOpenHelper {
                 msg.toItu = !GeneralVariables.getItuZoneById(toCallsignInfo.ITUZone);
                 msg.toCq = !GeneralVariables.getCqZoneById(toCallsignInfo.CQZone); // CQZone是否存在
 
-                if (GeneralVariables.isChina) {
-                    msg.toWhere = toCallsignInfo.CountryNameCN;
-                } else {
-                    msg.toWhere = toCallsignInfo.CountryNameEn;
-                }
+                msg.toWhere = toCallsignInfo.CountryNameEn;
+
                 msg.toLatLng = new LatLng(toCallsignInfo.Latitude, toCallsignInfo.Longitude*-1);
             }
         }

@@ -162,13 +162,9 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
                         holder.logQSLWhereTextView.post(new Runnable() {
                             @Override
                             public void run() {
-                                if (GeneralVariables.isChina) {
-                                    holder.logQSLWhereTextView.setText(callsignInfo.CountryNameCN);
-                                    holder.record.where = callsignInfo.CountryNameCN;
-                                } else {
-                                    holder.logQSLWhereTextView.setText(callsignInfo.CountryNameEn);
-                                    holder.record.where = callsignInfo.CountryNameEn;
-                                }
+                                holder.logQSLWhereTextView.setText(callsignInfo.CountryNameEn);
+                                holder.record.where = callsignInfo.CountryNameEn;
+
                             }
                         });
 

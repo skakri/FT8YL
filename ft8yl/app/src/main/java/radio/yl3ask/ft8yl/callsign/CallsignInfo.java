@@ -18,7 +18,8 @@ public class CallsignInfo {
     public static String TAG="CallsignInfo";
     public String CallSign;//呼号
     public String CountryNameEn;//国家
-    public String CountryNameCN;//国家中文名
+    /** Kept only because the callsign database still has this column; no longer filled. */
+    public String CountryNameCN;
     public int CQZone;//CQ分区
     public int ITUZone;//ITU分区
     public String Continent;//大陆缩写
@@ -32,11 +33,8 @@ public class CallsignInfo {
     @Override
     public String toString() {
         String country;
-        if (GeneralVariables.isChina) {
-            country=CountryNameCN;
-        }else {
-            country=CountryNameEn;
-        }
+        country=CountryNameEn;
+
         //return String.format("呼号:%s\n位置:%s\nCQ分区:%d\nITU分区:%d\n大陆:%s\n经纬度:%.2f,%.2f\n时区:%.0f\nDXCC前缀:%s"
         return String.format(GeneralVariables.getStringFromResource(R.string.callsign_info)
                 , CallSign, country, CQZone, ITUZone, Continent, Longitude, Latitude, GMT_offset, DXCC);
