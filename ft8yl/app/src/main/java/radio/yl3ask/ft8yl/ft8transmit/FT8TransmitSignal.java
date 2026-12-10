@@ -898,47 +898,6 @@ public class FT8TransmitSignal {
 
 
     /**
-     * 当目标是复合呼号（非标准信号），JTDX回复可能会缩短
-     *
-     * @param fromCall 对方的呼号
-     * @param toCall   我的目标呼号
-     * @return 是不是
-     */
-    private boolean checkCallsignIsCallTo(String fromCall, String toCall) {
-        if (toCall.contains("/")) {//当对方的呼号在斜线时，JTDX会把/后面的字符去掉
-            return toCall.contains(fromCall);
-        } else {
-            return fromCall.equals(toCall);
-        }
-    }
-
-    /**
-     * 检查消息中from中有目标呼号的数量。当有目标呼号呼叫我的消息，返回0，如果目标呼号呼叫别人，返回值应当大于1
-     *
-     * @param messages 消息列表
-     * @return 0：有目标呼叫我的，1：没有任何目标呼号发出的消息，>1：有目标呼号呼叫别人的消息
-     */
-    private int checkTargetCallMe(ArrayList<Ft8Message> messages) {
-        int fromCount = 1;
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            Ft8Message ft8Message = messages.get(i);
-            if (ft8Message.getSequence() == sequential) continue;//同一个时序下的消息不做解析
-            if (toCallsign == null) {
-                continue;
-            }
-            //if (ft8Message.getCallsignTo().equals(GeneralVariables.myCallsign)
-            if (GeneralVariables.checkIsMyCallsign(ft8Message.getCallsignTo())
-                    && checkCallsignIsCallTo(ft8Message.getCallsignFrom(), toCallsign.callsign)) {
-                return 0;
-            }
-            if (checkCallsignIsCallTo(ft8Message.getCallsignFrom(), toCallsign.callsign)) {
-                fromCount++;//计数器，from是目标呼号的情况
-            }
-        }
-        return fromCount;
-    }
-
-    /**
      * 检测本消息列表中对方回复消息的序号，如果没有,返回-1
      *
      * @param messages 消息列表
@@ -1019,71 +978,6 @@ public class FT8TransmitSignal {
         } catch (Exception e) {
             return -100;
         }
-    }
-
-    /**
-     * 检查是不是属于排除的消息：
-     * 1.与发射的时序相同
-     * 2.不在相同的波段
-     * 3.呼号是排除的字头
-     *
-     * @param msg 消息
-     * @return 是/否
-     */
-    private boolean isExcludeMessage(Ft8Message msg) {
-        return msg.getSequence() == sequential || msg.band != GeneralVariables.band
-                || GeneralVariables.checkIsExcludeCallsign(msg.callsignFrom);
-    }
-
-    public void updateQSlRecordList(int order, TransmitCallsign toCall) {
-		if (isCQ(toCall.callsign)) {	
-			Log.d(TAG,"  ----toCall.callsign.equals(CQ)");
-			return;
-		}
-		Log.d(TAG,"  ----updateQSlRecordList:"+order);
-        QSLRecord record = GeneralVariables.qslRecordList.getRecordByCallsign(toCall.callsign);
-        if (record == null) {
-            toMaidenheadGrid = GeneralVariables.getGridByCallsign(toCallsign.callsign, databaseOpr);
-            record = GeneralVariables.qslRecordList.addQSLRecord(new QSLRecord(
-                    messageStartTime,
-                    messageEndTime,
-                    GeneralVariables.myCallsign,
-                    GeneralVariables.getMyMaidenhead4Grid(),
-                    toCallsign.callsign,
-                    toMaidenheadGrid,
-                    sentTargetReport != -100 ? sentTargetReport : sendReport,
-                    receiveTargetReport != -100 ? receiveTargetReport : receivedReport,//如果给对方的信号报告是不是-100，就用发给对方的信号报告记录
-                    "FT8",
-                    GeneralVariables.band,
-                    //Math.round(GeneralVariables.getBaseFrequency()
-					Math.round(currentTxFrequency)
-					));
-        }
-        //根据消息序列更新内容
-        switch (order) {
-            case 1://更新网格，和对方消息的SNR
-                record.setToMaidenGrid(toMaidenheadGrid);
-                record.setSendReport(sentTargetReport != -100 ? sentTargetReport : sendReport);
-                GeneralVariables.qslRecordList.deleteIfSaved(record);
-                break;
-            case 2://更新对方返回的信号报告，和对方的信号报告
-            case 3:
-                record.setSendReport(sentTargetReport != -100 ? sentTargetReport : sendReport);
-                record.setReceivedReport(receiveTargetReport != -100 ? receiveTargetReport : receivedReport);
-                GeneralVariables.qslRecordList.deleteIfSaved(record);
-                break;
-
-            //当RR73或73的状态下，就保存日志。
-            case 4:
-            case 5:
-				Log.d(TAG,"  === receiveTargetReport:"+receiveTargetReport+" sentTargetReport:"+sentTargetReport);
-						// 未曾收到訊號報告，請回到訊號報告
-						//doComplete();//保存到数据库
-						//}
-				//receiveTargetReport
-                break;
-        }
-
     }
 
 	void callFromCQME(String msg)
@@ -1440,38 +1334,6 @@ public class FT8TransmitSignal {
 	// Parser 結束 -----------------------------------------------------------------------------------------------------------
 	// Parser 結束 -----------------------------------------------------------------------------------------------------------
 		
-
-    /**
-     * 检查关注列表中，有没有正在CQ的消息，且不是我现在的目标呼号
-     *
-     * @param messages 关注的消息列表
-     * @return 目标呼号，没有返回NULL
-     */
-    public boolean getNewTargetCallsign(ArrayList<Ft8Message> messages) {
-        if (toCallsign == null) return false;
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            Ft8Message ft8Message = messages.get(i);
-            if (ft8Message.band != GeneralVariables.band) {//如果消息不在相同的波段内，不理会
-                continue;
-            }
-            //不是CQ,不理会
-            if (!ft8Message.checkIsCQ()) {
-                continue;
-            }
-            //不是当前的目标呼号，且之前没有通联成功过
-            if ((!ft8Message.getCallsignFrom().equals(toCallsign.callsign)
-                    && (!GeneralVariables.checkQSLCallsign(ft8Message.getCallsignFrom())))) //之前没有联通成功过
-            {
-                functionOrder = 1; 
-
-                toCallsign.callsign = ft8Message.getCallsignFrom();
-                return true;
-            }
-
-
-        }
-        return false;
-    }
 
     public boolean isSynFrequency() {
         return GeneralVariables.synFrequency;
@@ -1974,11 +1836,6 @@ public class FT8TransmitSignal {
 		prestageDigibrig();
 		LogExt.d(TAG, "🎯 updateTxFrequency → " + currentTxFrequency + " Hz");
 		
-	}
-	public void setCurrentTxFrequency(float freq) {
-		this.currentTxFrequency = freq;
-		prestageDigibrig();
-		LogExt.d(TAG, "🎯 UI 指定 Tx 頻率 = " + freq + " Hz");
 	}
 	private static boolean isCQ(String callsign) {
 		return callsign == null || callsign.isEmpty() || "CQ".equalsIgnoreCase(callsign);
