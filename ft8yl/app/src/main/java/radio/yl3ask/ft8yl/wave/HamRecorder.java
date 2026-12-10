@@ -1,17 +1,12 @@
 package radio.yl3ask.ft8yl.wave;
 
 import android.annotation.SuppressLint;
-import android.media.AudioFormat;
 import android.util.Log;
 
 
 
-import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -32,10 +27,7 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 public class HamRecorder {
     private static final String TAG = "HamRecorder";
     //private int bufferSize = 0;//最小缓冲区大小
-    private static final int sampleRateInHz = 12000;//采样率
-    private static final int channelConfig = AudioFormat.CHANNEL_IN_MONO; //单声道
-    //private static final int audioFormat = AudioFormat.ENCODING_PCM_16BIT; //量化位数
-    private static final int audioFormat = AudioFormat.ENCODING_PCM_FLOAT; //量化位数
+    private static final int sampleRateInHz = 12000;// sample rate
 
     //private AudioRecord audioRecord = null;//AudioRecord对象
     private volatile boolean isRunning = false;//是否处于录音的状态。
@@ -264,38 +256,6 @@ public class HamRecorder {
 
         }
 
-    }
-
-    /**
-     * 类方法，把数据保存到文件中去，是临时文件名。
-     * @param data 数据
-     * @return 返回生成的临时文件名。
-     */
-    public static String saveDataToFile(byte[] data) {
-        String audioFileName = null;
-        File recordingFile;
-        try {
-            //生成临时文件名
-            recordingFile = File.createTempFile("Audio", ".wav", null);
-            audioFileName = recordingFile.getPath();
-
-            //数据流文件
-            DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(audioFileName)));
-            //写Wav文件头
-            new WriteWavHeader(data.length, sampleRateInHz, channelConfig, audioFormat).writeHeader(dos);
-            for (int i = 0; i < data.length; i++) {
-                dos.write(data[i]);
-            }
-            Log.d(TAG, String.format("生成文件结束(%d字节，%.2f秒)，文件：%s", data.length + 44
-                    , ((float) data.length / 2 / sampleRateInHz), audioFileName));
-            dos.close();//关闭文件流
-
-
-        } catch (IOException e) {
-            Log.e(TAG, String.format("生成临时文件出错！%s", e.getMessage()));
-        }
-
-        return audioFileName;
     }
 
     /**
