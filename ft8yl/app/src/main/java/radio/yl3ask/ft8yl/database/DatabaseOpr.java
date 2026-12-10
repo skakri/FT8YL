@@ -2087,11 +2087,10 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 					GeneralVariables.enableQRZ = result.equals("1");
 				}
 				if (name.equalsIgnoreCase("wavelogUploadOpt")) {
-					int option = parseQsoFilterOpt(result); // tolerant int parse; periods are 0-3
-					GeneralVariables.wavelogUploadOpt = option > 3 ? 0 : option;
+					GeneralVariables.wavelogUploadOpt = parseOpt(result, 3);
 				}
 				if (name.equalsIgnoreCase("qrzUploadOpt")) {
-					GeneralVariables.qrzUploadOpt = Integer.parseInt(result);
+					GeneralVariables.qrzUploadOpt = parseOpt(result, 3);
 				}
 				
 				//Psk
@@ -2112,12 +2111,12 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
 
 				if (name.equalsIgnoreCase("qsoFilterOpt")) { // load QSO filter option
-                    GeneralVariables.qsoFilterOpt = parseQsoFilterOpt(result);
+                    GeneralVariables.qsoFilterOpt = parseOpt(result, 6);
                 }
 
 				
 				if (name.equalsIgnoreCase("cqOrderOpt")) { // load CQ priority option
-                    GeneralVariables.autoFollowCQOrder = parseCqOrderOpt(result);
+                    GeneralVariables.autoFollowCQOrder = parseOpt(result, 6);
                 }
 				
 				// SwrAlert
@@ -2172,31 +2171,13 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
 
-    /** Older builds saved the auto-follow priority's label instead of its number. */
-    static int parseCqOrderOpt(String saved) {
-        if (saved == null) return 0;
-        String value = saved.trim();
-        if (value.matches("\\d+")) return Math.min(Integer.parseInt(value), 6);
-        String[][] labels = {
-                {"Strong & Nearby", "Grid Distance: Far", "Grid Distance: Near", "More(ITU/CQ/DX)Zone",
-                        "ITU Zone Priority", "CQ Zone Priority", "Dx Zone Priority"},
-                {"距離短、強度強優先", "遠距優先", "近距優先", "區域最多優先(ITU/CQ/DX)", "ITU 區域優先",
-                        "CQ 區域優先", "Dx 區域優先"}};
-        for (String[] set : labels)
-            for (int i = 0; i < set.length; i++) if (set[i].equals(value)) return i;
-        return 0;
-    }
-
-    /** Older builds saved the option's label ("1 Hour", "今天") instead of its number. */
-    static int parseQsoFilterOpt(String saved) {
-        if (saved == null) return 0;
-        String value = saved.trim();
-        if (value.matches("\\d+")) return Math.min(Integer.parseInt(value), 6);
-        String[][] labels = {
-                {"ALL QSO", "1 Hour", "4 Hour", "8 Hour", "Today", "30 Day", "365 Day"},
-                {"所有", "1 小時內", "4 小時內", "8 小時內", "今天", "30 天內", "365 天內"}};
-        for (String[] set : labels)
-            for (int i = 0; i < set.length; i++) if (set[i].equals(value)) return i;
-        return 0;
+    /** A saved option index, clamped to 0..max; anything unreadable is 0. */
+    static int parseOpt(String saved, int max) {
+        try {
+            int value = Integer.parseInt(saved.trim());
+            return value < 0 || value > max ? 0 : value;
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 }
