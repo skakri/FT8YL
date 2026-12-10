@@ -87,11 +87,11 @@ public class TransmitAudioTest {
         TransmitAudio.send(new float[480 * 30], 1, 0, skipped, skipClock);
         if (skipped.frames.size() != 15) throw new AssertionError("long stall sent " + skipped.frames.size() + " frames");
         // A frozen phone still aborts and unkeys.
-        TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 1_200_000_000L;
+        TestSink late = new TestSink(); TestClock lateClock = new TestClock(); lateClock.extra = 2_000_000_000L;
         try { TransmitAudio.send(samples, 1, 0, late, lateClock); throw new AssertionError("late audio accepted"); }
         catch (IOException expected) {
             if (!late.events.toString().equals("[key, off]")) throw new AssertionError(late.events);
-            if (!expected.getMessage().contains("1200 ms at frame 0")) throw new AssertionError(expected);
+            if (!expected.getMessage().contains("2000 ms at frame 0")) throw new AssertionError(expected);
         }
         TestClock measuredClock = new TestClock();
         List<String> measuredEvents = new ArrayList<>();

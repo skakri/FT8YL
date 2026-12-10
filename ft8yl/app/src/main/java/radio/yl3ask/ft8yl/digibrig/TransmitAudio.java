@@ -9,8 +9,9 @@ public final class TransmitAudio {
     static final long FRAME_NANOS = 10_000_000L;
     // Leave time for the router's network jitter and audio playback buffers.
     static final long DRAIN_NANOS = 250_000_000L;
-    // A stall this long means the phone froze.
-    private static final long MAX_LATENESS_NANOS = 1_000_000_000L;
+    // A stall this long means the phone froze. Kept under the router's 2 s PTT lease: a shorter
+    // freeze only loses the audio it skipped, which FT8 decoding can often absorb.
+    private static final long MAX_LATENESS_NANOS = 1_800_000_000L;
     // Android throttles a backgrounded app now and then. A stall the router's buffer can absorb is
     // caught up by sending the late frames at once, keeping the waveform continuous. The router
     // holds only 30-40 ms, so a longer stall drains it and a catch-up would only shift the rest
