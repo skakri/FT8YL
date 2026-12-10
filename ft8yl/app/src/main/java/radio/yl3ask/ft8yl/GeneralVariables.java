@@ -1,8 +1,8 @@
 package radio.yl3ask.ft8yl;
 /**
- * 常用变量。关于mainContext有内存泄漏的风险，以后解决。
+ * Shared globals. mainContext is a potential memory leak, to be fixed later.
  * mainContext
- * 2025/7/1 增加程式執行時間紀錄
+ * 2025/7/1 added uptime logging
  */
 
 import android.annotation.SuppressLint;
@@ -76,41 +76,41 @@ public class GeneralVariables {
     public static String BUILD_DATE = BuildConfig.apkBuildTime; // build time
     public static int MESSAGE_COUNT = 3000; // maximum number of cached messages
     public static boolean saveSWLMessage=false; // save decoded messages
-    public static boolean saveSWL_QSO=false;//保存解码消息消息中的QSO开关
+    public static boolean saveSWL_QSO=false;//save QSOs found in decoded messages
 	public static boolean enableWavelog=false; // upload each logged QSO to Wavelog
-	public static boolean enableQRZ=false;//是否启用qrz自动同步
+	public static boolean enableQRZ=false;//enable QRZ auto sync
 	public static int qrzUploadOpt=0; // QRZ bulk upload period
 	public static int wavelogUploadOpt=0; // Wavelog bulk upload period
 	
-	public static boolean enablePskSpot=true;//是否上傳到PSK Reporter (預設上傳到PskRporter BV6LC)
-	public static boolean enablePskSpotChange=false;//是否更動過上傳到PSK Reporter設定
-	public static String antenna="";// 天線型號 PSK Reporter
+	public static boolean enablePskSpot=true;//upload to PSK Reporter (on by default, BV6LC)
+	public static boolean enablePskSpotChange=false;//PSK Reporter upload setting changed
+	public static String antenna="";// antenna model for PSK Reporter
 	public static int gpsPrecision=1; //0:low 1:medinu 2:high 3:Ultra High
 	
-	public static boolean enableswrAlcAlert=true;//是否提示SWR/ALC
+	public static boolean enableswrAlcAlert=true;//SWR/ALC alerts
 	
-	public static boolean forceOnce=false; // 依照使用者指示，不理會接收到的資訊，強制發送
+	public static boolean forceOnce=false; // user override: ignore received info and force transmit
 	
-	public static String sotamat="";// SOTAMAT資訊
-	public static String rigName ="";// RigName資訊
+	public static String sotamat="";// SOTAmat info
+	public static String rigName ="";// rig name
 	
 	
-    //public static boolean deepDecodeMode=false;//是否开启深度解码
-	public static int deepDecodeMode=1;//是否开启深度解码
+    //public static boolean deepDecodeMode=false;//deep decode enabled
+	public static int deepDecodeMode=1;//decode depth (0 fast, 1 balanced, 2 deep)
 
-    public static boolean audioOutput32Bit =true;//音频输出类型true=float,false=int16
-    public static int audioSampleRate=12000;//发射音频的采样率
+    public static boolean audioOutput32Bit =true;//audio output type: true=float, false=int16
+    public static int audioSampleRate=12000;//TX audio sample rate
 	
-	public static boolean isFT4 = false; //進入FT4模式
+	public static boolean isFT4 = false; //FT4 mode
 	
-	public static int darkModeSetting = 2;  // 0=依系統設定，1=淺色模式，2=深色模式
-	//觀察DarkMode
+	public static int darkModeSetting = 2;  // 0=follow system, 1=light, 2=dark
+	//observe dark mode
 	public static final MutableLiveData<Integer> mutableDarkModeSetting = new MutableLiveData<>();
 	
 	
 	public static HamRecorder hamRecorder; 
 	
-	public static MutableLiveData<Boolean> mutableIsFT4 = new MutableLiveData<>(false); // 監控isFT4
+	public static MutableLiveData<Boolean> mutableIsFT4 = new MutableLiveData<>(false); // observe isFT4
 	
 	public static void setIsFT4(boolean value) {
 	   isFT4 = value;
@@ -127,17 +127,17 @@ public class GeneralVariables {
 	
 
     public static MutableLiveData<Float> mutableVolumePercent = new MutableLiveData<>();
-    public static float volumePercent = 0.8f;//播放音频的音量,是百分比 //預設為0.5f 改成0.8f
+    public static float volumePercent = 0.8f;//playback volume as a fraction //default changed from 0.5f to 0.8f
 	
-	public static MutableLiveData<Float> mutableSwr = new MutableLiveData<>(); // SWR值
+	public static MutableLiveData<Float> mutableSwr = new MutableLiveData<>(); // SWR value
 	
-	public static Float Swr=0f;   // 發射時SWR
-	//public static Float Power=0f; // 發射時Power
+	public static Float Swr=0f;   // SWR while transmitting
+	//public static Float Power=0f; // power while transmitting
 	public static final MutableLiveData<Float> mutablePower = new MutableLiveData<>(0f);
 	
 
-    public static int flexMaxRfPower=10;//flex电台的最大发射功率
-    public static int flexMaxTunePower=10;//flex电台的最大调谐功率
+    public static int flexMaxRfPower=10;//Flex max RF power
+    public static int flexMaxTunePower=10;//Flex max tune power
 
     private Context mainContext;
     public static CallsignDatabase callsignDatabase = null;
@@ -146,9 +146,9 @@ public class GeneralVariables {
         mainContext = context;
     }
 
-    //public static double maxDist = 0;//最远距离
+    //public static double maxDist = 0;//max distance
 
-    //各已经通联的分区列表
+    //worked zone lists
     public static final Map<String, String> dxccMap = new HashMap<>();
     public static final Map<Integer, Integer> cqMap = new HashMap<>();
     public static final Map<Integer, Integer> ituMap = new HashMap<>();
@@ -157,33 +157,33 @@ public class GeneralVariables {
 	
 	
 	private static final String LOG_FILE_NAME = "ft8tw_log.txt";
-	private static long programStartTimeMillis = 0; // 記錄啟動時間
-	private static String startTimeStr;             // 紀錄啟動字串
-	public  static boolean timeSynced=false;             // 已經執行過時間同步了
+	private static long programStartTimeMillis = 0; // start time
+	private static String startTimeStr;             // start time string
+	public  static boolean timeSynced=false;             // time sync already done
 	
 	private static final SimpleDateFormat  fullTimeFormatter_yymmddhhmmss = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
 	static {
-		fullTimeFormatter_yymmddhhmmss.setTimeZone(TimeZone.getDefault()); // 用手機目前的時區
+		fullTimeFormatter_yymmddhhmmss.setTimeZone(TimeZone.getDefault()); // phone's current timezone
 	}
 	
-	private static BufferedWriter logWriter = null; // 寫入用File Handel
+	private static BufferedWriter logWriter = null; // file handle for writing
 	
-	private static final long MIN_LOG_INTERVAL_MS = 3000; // 最短記錄間隔：3秒
+	private static final long MIN_LOG_INTERVAL_MS = 3000; // minimum log interval: 3 s
 	private static final Map<String, Long> throttledLogMap = new HashMap<>();
 	
-	public static SseServer sseServer;// SSE Server實體
+	public static SseServer sseServer;// SSE server instance
 	public static FT8TransmitSignal ft8TransmitSignal = null;
 	
-	public static int qsoCnt=0; //曾經通聯記錄
+	public static int qsoCnt=0; //worked-before count
 	
 	public static int qsoFilterOpt=0;
-	//public static int qsoFilterMode=0; //曾經通聯記錄篩選，0:永久 1:Value最近Value天 2:最近Value小時
-	//public static int qsoFilterValue=0; //曾經通聯記錄
+	//public static int qsoFilterMode=0; //worked-before filter, 0: forever 1: last Value days 2: last Value hours
+	//public static int qsoFilterValue=0; //worked-before filter value
 	
 	
 	/*
-	// Monitor 用的訊息
-	// 訊息記錄類別
+	// messages for the monitor
+	// message record class
     public static class MonitorMessageRecord {
         private long timestamp;
         private String message;
@@ -207,12 +207,12 @@ public class GeneralVariables {
         }
     }
 	
-	// 訊息清單
+	// message list
     private static List<MonitorMessageRecord> monitorMessageQueue = new ArrayList<>();
 	
 	/**
-     * 新增訊息到清單中（使用目前時間戳記）
-     * @param message 要新增的訊息
+     * Add a message to the list (with the current timestamp)
+     * @param message message to add
      */
 	/* 
     public static void addMonitorMessage(String message) {
@@ -222,8 +222,8 @@ public class GeneralVariables {
     }
 	*/
 	/**
-     * 取出最早的一筆記錄（FIFO）
-     * @return 最早的 MessageRecord，如果清單為空則返回 null
+     * Take the oldest record (FIFO)
+     * @return the oldest MessageRecord, or null if empty
      */
 	 
 	/* 
@@ -231,24 +231,24 @@ public class GeneralVariables {
         if (monitorMessageQueue.isEmpty()) {
             return null;
         }
-        // 移除並返回第一筆記錄（最早新增的）
+        // remove and return the first (oldest) record
         return monitorMessageQueue.remove(0);
     }
 	*/
 	
 	private static final SimpleDateFormat timeFormatter = new SimpleDateFormat("HH:mm:ss", Locale.US);
 	static {
-		timeFormatter.setTimeZone(TimeZone.getDefault()); // 用手機目前的時區
+		timeFormatter.setTimeZone(TimeZone.getDefault()); // phone's current timezone
 	}
 	
 	
 	
-	//public static boolean hasShownUsbSelectDialog = false; //是否選擇過USB裝置了
+	//public static boolean hasShownUsbSelectDialog = false; //USB device already chosen
 
     /**
-     * 添加排除的字头
+     * Add excluded prefixes
      *
-     * @param callsigns 呼号
+     * @param callsigns callsigns
      */
     public static synchronized void addExcludedCallsigns(String callsigns) {
         excludedCallsigns.clear();
@@ -263,10 +263,10 @@ public class GeneralVariables {
     }
 
     /**
-     * 查找是否含有排除的字头
+     * Whether the callsign has an excluded prefix
      *
-     * @param callsign 呼号
-     * @return 是否
+     * @param callsign callsign
+     * @return true if excluded
      */
     public static synchronized boolean checkIsExcludeCallsign(String callsign) {
 		LogExt.d(TAG , "check Is Exclude Call sign:"+ callsign);
@@ -282,9 +282,9 @@ public class GeneralVariables {
     }
 
     /**
-     * 获取排除呼号前缀的列表
+     * Excluded callsign prefixes
      *
-     * @return 列表
+     * @return the list
      */
     public static synchronized String getExcludeCallsigns() {
         StringBuilder calls = new StringBuilder();
@@ -303,10 +303,10 @@ public class GeneralVariables {
     }
 
 
-    //通联记录列表，包括成功与不成功的
+    //QSO records, successful and not
     public static QslRecordList qslRecordList = new QslRecordList();
 
-    //此处有内存泄露警告，但Application Context不应该会内存泄露，所以注释掉
+    //leak warning suppressed: the Application Context shouldn't leak
     @SuppressLint("StaticFieldLeak")
     private static GeneralVariables generalVariables = null;
 
@@ -322,31 +322,31 @@ public class GeneralVariables {
     }
 
 
-    public static int QUERY_FREQ_TIMEOUT = 2000;//轮询频率变化的时间间隔。2秒
-    public static int START_QUERY_FREQ_DELAY = 2000;//开始轮询频率的时间延迟
+    public static int QUERY_FREQ_TIMEOUT = 2000;//frequency polling interval, 2 s
+    public static int START_QUERY_FREQ_DELAY = 2000;//delay before frequency polling starts
 
-    public static final int DEFAULT_LAUNCH_SUPERVISION = 15 * 60 * 1000;//发射监管默认值,15分钟 因為選項裡面只有15分鐘沒有10分鐘，
+    public static final int DEFAULT_LAUNCH_SUPERVISION = 15 * 60 * 1000;//default TX supervision, 15 min (the options have 15 min but no 10 min)
     private static String myMaidenheadGrid = "";
     public static MutableLiveData<String> mutableMyMaidenheadGrid = new MutableLiveData<>();
 
-    public static int connectMode = ConnectMode.USB_CABLE;//连接方式USB==0,BLUE_TOOTH==1
+    public static int connectMode = ConnectMode.USB_CABLE;//connection: USB==0, BLUE_TOOTH==1
 	public static MutableLiveData<Integer> mutableconnectMode = new MutableLiveData<>();
 
 	
 
 	
-	public static String btName = "";		// 藍芽裝置MAC BV6LC
-	public static boolean btListen = false;	// 藍芽監聽中  BV6LC
+	public static String btName = "";		// Bluetooth device MAC BV6LC
+	public static boolean btListen = false;	// Bluetooth listening  BV6LC
 
-    //public static String bluetoothDeviceAddress=null;//可以用于连接的蓝牙设备地址
+    //public static String bluetoothDeviceAddress=null;//Bluetooth device address to connect to
 
 
-    //用于记录呼号于网格的对应关系 todo---应当把此处列表也放到后台追踪信息里
+    //callsign-to-grid map. TODO: move this into the background tracking info too
     //public static ArrayList<CallsignMaidenheadGrid> callsignMaidenheadGrids=new ArrayList<>();
     public static final Map<String, String> callsignAndGrids = new ConcurrentHashMap<>();
     //private static final Map<String,String> callsignAndGrids=new HashMap<>();
 
-    public static String myCallsign = "";//我的呼号
+    public static String myCallsign = "";//my callsign
     public static String toModifier = ""; // CQ modifier
     private static float baseFrequency = 1000; // audio frequency
 	
@@ -362,57 +362,57 @@ public class GeneralVariables {
 	public static String wavelogApiKey = ""; // Wavelog API key (stored encrypted)
 	public static String wavelogStationId = ""; // Wavelog station profile ID
 	
-	public static String qrzApiKey = ""; //qrz的key
+	public static String qrzApiKey = ""; //QRZ API key
 	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
 
-    public static boolean synFrequency = false;//同频发射
-    public static int transmitDelay = 500;//发射延迟时间，这个时间也是给上一个周期的解码时间
-    public static int pttDelay = 100;//PTT的响应时间，在给电台PTT指令后，一般电台会有一个响应时间，此处默认是100毫秒
-    public static int civAddress = 0xa4;//civ地址
-    public static int baudRate = 19200;//波特率
+    public static boolean synFrequency = false;//transmit on the same frequency
+    public static int transmitDelay = 500;//TX delay; also the decode time left for the previous slot
+    public static int pttDelay = 100;//PTT response time: rigs take a moment to respond to PTT; default 100 ms
+    public static int civAddress = 0xa4;//CI-V address
+    public static int baudRate = 19200;//baud rate
     public static final java.util.concurrent.atomic.AtomicLong receiveContext = new java.util.concurrent.atomic.AtomicLong();
     public static volatile boolean phoneMode;
     public static volatile int receiveSideband = 1;
-    public static volatile long band = 14074000;//载波频段
-    public static int serialDataBits=8;//默认是8
-    public static int serialParity = 0;//UsbSerialPort.PARITY_NONE默认是0，即：无
-    public static int serialStopBits=1;//停止位的对应关系：1=1,2=3,3=1.5
-    public static int instructionSet = 0;//指令集，0:icom，1:yaesu 2 代，2:yaesu 3代。
-    public static int bandListIndex = -1;//电台波段的索引值
-    public static MutableLiveData<Integer> mutableBandChange = new MutableLiveData<>();//波段索引值变化
+    public static volatile long band = 14074000;//carrier frequency
+    public static int serialDataBits=8;//default 8
+    public static int serialParity = 0;//UsbSerialPort.PARITY_NONE, default 0 (none)
+    public static int serialStopBits=1;//stop bits mapping: 1=1, 2=3, 3=1.5
+    public static int instructionSet = 0;//instruction set: 0 ICOM, 1 Yaesu gen 2, 2 Yaesu gen 3
+    public static int bandListIndex = -1;//band index
+    public static MutableLiveData<Integer> mutableBandChange = new MutableLiveData<>();//band index changes
     public static int controlMode = ControlMode.VOX;
     public static int modelNo = 0;
-    public static int launchSupervision = DEFAULT_LAUNCH_SUPERVISION;//发射监管
+    public static int launchSupervision = DEFAULT_LAUNCH_SUPERVISION;//TX supervision
     private static volatile long launchSupervisionStart = android.os.SystemClock.elapsedRealtime();// Last user interaction, including time spent asleep.
-    public static int noReplyLimit = 0;//呼叫无回应次数0==忽略
+    public static int noReplyLimit = 0;//max unanswered calls, 0 = ignore
 
-    public static int noReplyCount = 0;//没有回应的次数
+    public static int noReplyCount = 0;//unanswered call count
 
-    //下面4个参数是ICOM网络方式连接的参数
+    //the 4 fields below are for ICOM network connections
     public static String icomIp = "255.255.255.255";
     public static int icomUdpPort = 50001;
     public static String icomUserName = "ic705";
     public static String icomPassword = "";
 
 
-    public static boolean autoFollowCQ = false;//自动关注CQ 自動CQ autoCallFollow
-    //public static boolean autoAddFollow = true;//自动呼叫关注的呼号 (CQ順序)
+    public static boolean autoFollowCQ = false;//auto-follow CQ (autoCallFollow)
+    //public static boolean autoAddFollow = true;//auto-call followed callsigns (CQ order)
 	
-	public static int autoFollowCQOrder = 0;//自動CQ的順序
+	public static int autoFollowCQOrder = 0;//auto CQ order
 	
-    public static ArrayList<String> QSL_Callsign_list = new ArrayList<>();//QSL成功的呼号
-    public static ArrayList<String> QSL_Callsign_list_other_band = new ArrayList<>();//在其它波段QSL成功的呼号
+    public static ArrayList<String> QSL_Callsign_list = new ArrayList<>();//callsigns with a successful QSL
+    public static ArrayList<String> QSL_Callsign_list_other_band = new ArrayList<>();//callsigns QSLed on other bands
 
-    // FailCallSign 清單
+    // FailCallSign list
     public static List<String> failCallSignList = new ArrayList<>();
-	// 候選呼叫清單
+	// call candidate list
     //public static List<String> candidateCallSignList = new ArrayList<>();
-	public static List<Map<String, Object>> candidateCallSignList_CQME = new ArrayList<>(); // 候選清單
+	public static List<Map<String, Object>> candidateCallSignList_CQME = new ArrayList<>(); // candidate list
 
 
-    public static final ArrayList<String> followCallsign = new ArrayList<>();//关注的呼号
+    public static final ArrayList<String> followCallsign = new ArrayList<>();//followed callsigns
 
-    public static ArrayList<Ft8Message> transmitMessages = new ArrayList<>();//放在呼叫界面，关注的列表
+    public static ArrayList<Ft8Message> transmitMessages = new ArrayList<>();//followed list shown on the call screen
 	
 	
 
@@ -456,7 +456,7 @@ public class GeneralVariables {
 	
 	
 	public static void setConnetMode(Integer mode){
-		mutableconnectMode.postValue(connectMode); // 初始化時設定值
+		mutableconnectMode.postValue(connectMode); // set the initial value
 		GeneralVariables.connectMode=mode;
 	}
 
@@ -492,35 +492,35 @@ public class GeneralVariables {
     }
 
     /**
-     * 查有没有通联成功的呼号
+     * Whether the callsign has been worked
      *
-     * @param callsign 呼号
-     * @return 是否存在
+     * @param callsign callsign
+     * @return true if found
      */
     public static synchronized boolean checkQSLCallsign(String callsign) {
         return QSL_Callsign_list.contains(callsign);
     }
 
     /**
-     * 查别的波段有没有通联成功的呼号
+     * Whether the callsign has been worked on another band
      *
-     * @param callsign 呼号
-     * @return 是否存在
+     * @param callsign callsign
+     * @return true if found
      */
     public static boolean checkQSLCallsign_OtherBand(String callsign) {
         return QSL_Callsign_list_other_band.contains(callsign);
     }
 
     /**
-     * 检查呼号中是不是含有我的呼号
-     * @param callsign 呼号
+     * Whether the callsign matches mine
+     * @param callsign callsign
      * @return boolean
      */
     static public boolean checkIsMyCallsign(String callsign){
         if ( GeneralVariables.myCallsign == null || GeneralVariables.myCallsign.length() == 0 || callsign==null || callsign.trim().length() == 0) return false;
         //String temp = getShortCallsign(GeneralVariables.myCallsign);
         //return callsign.contains(temp);
-		//2025/11/28 不是回應我的也誤判
+		//2025/11/28 fixed messages not addressed to me matching too
 		String myCall = GeneralVariables.myCallsign.trim().toUpperCase();
 		String msgCall = callsign.trim().toUpperCase();
     
@@ -532,8 +532,8 @@ public class GeneralVariables {
     }
 
     /**
-     * 对于复合呼号，获取去掉前缀或后缀的呼号
-     * @return 呼号
+     * For compound callsigns, strip the prefix or suffix
+     * @return callsign
      */
     static public String getShortCallsign(String callsign){
         if (callsign.contains("/")){
@@ -553,19 +553,19 @@ public class GeneralVariables {
     }
 
     /**
-     * 查该呼号是不是在关注的呼号列表中
+     * Whether the callsign is in the followed list
      *
-     * @param callsign 呼号
-     * @return 是否存在
+     * @param callsign callsign
+     * @return true if found
      */
     public static boolean callsignInFollow(String callsign) {
         synchronized (followCallsign) { return followCallsign.contains(callsign); }
     }
 
     /**
-     * 向通联成功的呼号列表添加
+     * Add to the worked callsign list
      *
-     * @param callsign 呼号
+     * @param callsign callsign
      */
     public static synchronized void addQSLCallsign(String callsign) {
         if (!checkQSLCallsign(callsign)) {
@@ -599,16 +599,16 @@ public class GeneralVariables {
     }
 
     /**
-     * 自动程序运行起始时间
+     * Reset the automation start time
      */
     public static void resetLaunchSupervision() {
         launchSupervisionStart = android.os.SystemClock.elapsedRealtime();
     }
 
     /**
-     * 或取自动程序的运行时长
+     * How long the automation has been running
      *
-     * @return 毫秒
+     * @return ms
      */
     public static int launchSupervisionCount() {
         return (int) Math.min(Integer.MAX_VALUE, Math.max(0L,
@@ -616,15 +616,15 @@ public class GeneralVariables {
     }
 
     public static boolean isLaunchSupervisionTimeout() {
-        if (launchSupervision == 0) return false;//0是不监管
+        if (launchSupervision == 0) return false;//0 = no supervision
         return launchSupervisionCount() > launchSupervision;
     }
 
     /**
-     * 从extraInfo中查消息顺序
+     * Message sequence number from extraInfo
      *
-     * @param extraInfo 消息中的扩展内容
-     * @return 返回消息序号
+     * @param extraInfo the message's extra info
+     * @return sequence number
      */
     public static int checkFunOrderByExtraInfo(String extraInfo) {
         if (checkFun5(extraInfo)) return 5; //73 
@@ -636,10 +636,10 @@ public class GeneralVariables {
     }
 
     /**
-     * 检查消息的序号，如果解析不出来，就-1
+     * Message sequence number, or -1 if it can't be parsed
      *
-     * @param message 消息
-     * @return 消息序号
+     * @param message message
+     * @return sequence number
      */
     public static int checkFunOrder(Ft8Message message) {
         if (message.checkIsCQ()) {
@@ -652,89 +652,89 @@ public class GeneralVariables {
     }
 
 
-    //是不是网格报告
+    //is a grid report
     public static boolean checkFun1(String extraInfo) {
-        //网格报告必须是4位,或没有网格
+        //grid must be 4 chars, or absent
         return (extraInfo.trim().matches("[A-Z][A-Z][0-9][0-9]") && !extraInfo.equals("RR73"))
                 || (extraInfo.trim().length() == 0);
 
     }
 
-    //是不是信号报告,如-10
+    //is a signal report, e.g. -10
 	public static boolean checkFun2(String extraInfo) {
 		if (extraInfo == null || extraInfo.trim().length() < 2) {
 			//Log.d(TAG, "Check 2 <2!!!---");
-			return false; // 長度不足 2 位
+			return false; // shorter than 2 chars
 		}
 
 		try {
-			int value = Integer.parseInt(extraInfo.trim()); // 將字串轉為整數
+			int value = Integer.parseInt(extraInfo.trim()); // parse as integer
 			//Log.d(TAG, "Check 2 value---:" + value);
 
-			// 檢查範圍是否符合條件
+			// check the range
 			return (value >= -99 && value <= -1) || (value >= 0 && value <= 72);
 		} catch (NumberFormatException e) {
 			//Log.d(TAG, "Check 2 parse failed---" + e.getMessage());
-			return false; // 非法數字格式
+			return false; // invalid number
 		}
 	}
 
 
-    //是不是带R的信号报告,如R-10
+    //is an R signal report, e.g. R-10
 	public static boolean checkFun3(String extraInfo) {
-		// 檢查輸入是否為 null 或長度不足
+		// null or too short
 		if (extraInfo == null || extraInfo.trim().length() < 2) {
 			return false;
 		}
 
-		// 去除空格並準備檢查
+		// trim
 		String trimmed = extraInfo.trim();
 
-		// 確保第一位或第二位是 'R'
+		// first or second char must be 'R'
 		if (!(trimmed.charAt(0) == 'R' || (trimmed.length() > 1 && trimmed.charAt(1) == 'R'))) {
 			return false;
 		}
 
-		// 提取數值部分
+		// numeric part
 		String numberPart = trimmed.replaceFirst("R", "").trim();
 
 		try {
-			// 解析數字
+			// parse the number
 			int number = Integer.parseInt(numberPart);
 
-			// 無負號的範圍 0 到 72
+			// no sign: range 0 to 72
 			if (number >= 0 && number <= 72) {
 				return true;
 			}
 
-			// 負數範圍 -1 到 -99
+			// negative: range -1 to -99
 			if (number >= -99 && number <= -1) {
 				return true;
 			}
 
 		} catch (NumberFormatException e) {
-			// 非法數字格式
+			// invalid number
 			return false;
 		}
 
-		// 其他情況返回 false
+		// otherwise false
 		return false;
 	}
-    //是不是RRR或RR73值
+    //is RRR or RR73
     public static boolean checkFun4(String extraInfo) {
         return extraInfo.trim().equals("RR73") || extraInfo.trim().equals("RRR");
     }
 
-    //是不是73值
+    //is 73
     public static boolean checkFun5(String extraInfo) {
         return extraInfo.trim().equals("73");
     }
 
 
     /**
-     * 判断是不是信号报告，如果是，把值赋给 report
-     * @param extraInfo 消息扩展
-     * @return 信号报告值,没找到是-100
+     * Parse a signal report into report
+     * @param extraInfo extra info
+     * @return report value, or -100 if none
      */
     public static int checkFun2_3(String extraInfo){
         if (extraInfo.equals("73")) return -100;
@@ -749,18 +749,18 @@ public class GeneralVariables {
     }
 
     /**
-     * 判断是不是网格报告，如果是，把值赋给 report
-     * @param extraInfo 消息扩展
-     * @return 信号报告
+     * Parse a grid report into report
+     * @param extraInfo extra info
+     * @return signal report
      */
     public static boolean checkFun1_6(String extraInfo){
         return  extraInfo.trim().matches("[A-Z][A-Z][0-9][0-9]")
                 && !extraInfo.trim().equals("RR73");
     }
     /**
-     * 检查是否是通联结束：RRR、RR73、73
-     * @param extraInfo 消息后缀
-     * @return 是否
+     * Whether the QSO ends here: RRR, RR73, 73
+     * @param extraInfo extra info
+     * @return true if so
      */
     public static boolean checkFun4_5(String extraInfo){
         return extraInfo.trim().equals("RR73")
@@ -769,10 +769,10 @@ public class GeneralVariables {
     }
 
     /**
-     * 从String.xml中提取字符串
+     * Get a string from strings.xml
      *
      * @param id id
-     * @return 字符串
+     * @return the string
      */
     public static String getStringFromResource(int id) {
         if (getMainContext() != null) {
@@ -784,70 +784,70 @@ public class GeneralVariables {
 
 
     /**
-     * 把已经通联的DXCC分区添加到集合中
+     * Add a worked DXCC entity to the set
      *
-     * @param dxccPrefix DXCC前缀
+     * @param dxccPrefix DXCC prefix
      */
     public static void addDxcc(String dxccPrefix) {
         dxccMap.put(dxccPrefix, dxccPrefix);
     }
 
     /**
-     * 查看是不是已经通联的DXCC分区
+     * Whether the DXCC entity has been worked
      *
-     * @param dxccPrefix DXCC前缀
-     * @return 是否
+     * @param dxccPrefix DXCC prefix
+     * @return true if worked
      */
     public static boolean getDxccByPrefix(String dxccPrefix) {
         return dxccMap.containsKey(dxccPrefix);
     }
 
     /**
-     * 把CQ分区加到列表里
+     * Add a CQ zone to the list
      *
-     * @param cqZone cq分区编号
+     * @param cqZone CQ zone number
      */
     public static void addCqZone(int cqZone) {
         cqMap.put(cqZone, cqZone);
     }
 
     /**
-     * 查是否存在已经通联的CQ分区
+     * Whether the CQ zone has been worked
      *
-     * @param cq cq分区编号
-     * @return 是否存在
+     * @param cq CQ zone number
+     * @return true if worked
      */
     public static boolean getCqZoneById(int cq) {
         return cqMap.containsKey(cq);
     }
 
     /**
-     * 把itu分区添加到已通联的ITU列表中
+     * Add an ITU zone to the worked list
      *
-     * @param itu itu编号
+     * @param itu ITU zone number
      */
     public static void addItuZone(int itu) {
         ituMap.put(itu, itu);
     }
 
     /**
-     * 查Itu分区在不在已通联的列表中
+     * Whether the ITU zone has been worked
      *
-     * @param itu itu编号
-     * @return 是否存在
+     * @param itu ITU zone number
+     * @return true if worked
      */
     public static boolean getItuZoneById(int itu) {
         return ituMap.containsKey(itu);
     }
 
-    //用于触发新的网格
+    //fires on new grids
     public static MutableLiveData<String> mutableNewGrid = new MutableLiveData<>();
 
     /**
-     * 把呼号与网格的对应关系添加到呼号--网格对应表，
+     * Add a callsign-to-grid mapping to the callsign-grid table
      *
-     * @param callsign 呼号
-     * @param grid     网格
+     * @param callsign callsign
+     * @param grid     grid
      */
     public static void addCallsignAndGrid(String callsign, String grid) {
         if (grid.length() >= 4) {
@@ -857,26 +857,26 @@ public class GeneralVariables {
     }
 
     /**
-     * 呼号--网格对应表。以呼号查网格
-     * 如果内存中没有，应当到数据库中查一下。
+     * Callsign-grid table: look up the grid by callsign.
+     * If not in memory, check the database.
      *
-     * @param callsign 呼号
-     * @return 是否有对应的网格
+     * @param callsign callsign
+     * @return true if a grid exists
      */
     public static boolean getCallsignHasGrid(String callsign) {
         return callsignAndGrids.containsKey(callsign);
     }
 
     /**
-     * 呼号--网格对应表。以呼号查网格，条件是呼号和网格都对应的上。
-     * 此函数的目的是，为了更新对应表的数据库
+     * Callsign-grid table: true only if both callsign and grid match.
+     * Used to decide whether to update the table in the database
      *
-     * @param callsign 呼号
-     * @param grid     网格
-     * @return 是否有对应的网格
+     * @param callsign callsign
+     * @param grid     grid
+     * @return true if the mapping matches
      */
     public static boolean getCallsignHasGrid(String callsign, String grid) {
-        if (!callsignAndGrids.containsKey(callsign)) return false;//说明根本没有这个呼号
+        if (!callsignAndGrids.containsKey(callsign)) return false;//callsign not present at all
         String s = callsignAndGrids.get(callsign);
         if (s == null) return false;
         return s.equals(grid);
@@ -899,7 +899,7 @@ public class GeneralVariables {
     }
 
     /**
-     * 遍历呼号--网格对应表，生成HTML
+     * Render the callsign-grid table as HTML
      *
      * @return HTML
      */
@@ -923,10 +923,10 @@ public class GeneralVariables {
     }
 
     /**
-     * 判断是否为整数
+     * Whether the string is an integer
      *
-     * @param str 传入的字符串
-     * @return 是整数返回true, 否则返回false
+     * @param str input string
+     * @return true if integer, otherwise false
      */
 
     public static boolean isInteger(String str) {
@@ -937,7 +937,7 @@ public class GeneralVariables {
     }
 
     /**
-     * 输出音频的数据类型，网络模式不可用
+     * Output audio sample type (not available in network mode)
      */
     public  enum AudioOutputBitMode{
         Float32,
@@ -945,23 +945,23 @@ public class GeneralVariables {
     }
 	
 	/**
-     * 创建一个临时文件。
+     * Create a temp file.
      *
      * @param context Context
-     * @param prefix  前缀
-     * @param suffix  扩展名
-     * @return File结构的文件
+     * @param prefix  prefix
+     * @param suffix  extension
+     * @return the File
      */
     public static File getTempFile(Context context, String prefix, String suffix) {
         File tempDir = context.getExternalCacheDir();
         if (tempDir == null) {
-            // 处理错误情况，无法获取临时目录
+            // can't get the temp directory
             Log.e(TAG, "Failed to create temp file: no temp directory");
             return null;
         }
 
         try {
-            //tempFile.deleteOnExit(); // 文件会在虚拟机退出时删除
+            //tempFile.deleteOnExit(); // deleted when the VM exits
             return File.createTempFile(prefix, suffix, tempDir);
         } catch (IOException e) {
             Log.e(TAG, "Failed to create temp file: " + e.getMessage());
@@ -970,10 +970,10 @@ public class GeneralVariables {
     }
 
     /**
-     * 把文本数据写入到文件
+     * Write text to a file
      *
      * @param file File
-     * @param data 文本数据
+     * @param data text
      */
     public static void writeToFile(File file, String data) {
         FileOutputStream fileOutputStream = null;
@@ -996,29 +996,29 @@ public class GeneralVariables {
 
 
     /**
-     * 保存数据包缓存文件
+     * Save a packet cache file
      *
-     * @param context 上下文
-     * @param prefix  前缀
-     * @param suffix  扩展名
-     * @param data    数据
-     * @return 文件对象
+     * @param context context
+     * @param prefix  prefix
+     * @param suffix  extension
+     * @param data    data
+     * @return the File
      */
     public static File writeToTempFile(Context context, String prefix, String suffix, String data) {
         File file = getTempFile(context, prefix, suffix);
         writeToFile(file, data);
         if (file != null) {
-            file.deleteOnExit(); // 文件会在虚拟机退出时删除
+            file.deleteOnExit(); // deleted when the VM exits
         }
         return file;
     }
 
 
     /**
-     * 删除文件夹
+     * Delete a directory
      *
-     * @param dir 文件夹
-     * @return 是否成功删除
+     * @param dir directory
+     * @return true if deleted
      */
     public static boolean deleteDir(File dir) {
         if (dir == null) return false;
@@ -1047,35 +1047,35 @@ public class GeneralVariables {
 	
 	
 	
-	// 候選清單------------------------------------------------------------------------------------
+	// Candidate list------------------------------------------------------------------------------------
 	
-	// 取得一筆候選呼叫清單
+	// take one call candidate
 	public static Map<String, Object> getCandidateInfo_CQME(Boolean Newest) {
 		
 		if (GeneralVariables.candidateCallSignList_CQME.isEmpty()) {
-			return null; // 如果清單為空，返回 null
+			return null; // null if the list is empty
 		}
 		
 		
 		Map<String, Object> candidateInfo;
 		
 		if (Newest) {
-				// 抓取清單中的最後一筆
+				// take the last entry
 				candidateInfo = GeneralVariables.candidateCallSignList_CQME.remove(GeneralVariables.candidateCallSignList_CQME.size() - 1);
 			} else {
-				// 找到清單中 "order" 值最高的項目
+				// find the entry with the highest "order"
 				int maxOrderIndex = 0;
 				int maxOrder = (int) GeneralVariables.candidateCallSignList_CQME.get(0).get("order");
 
 				for (int i = 1; i < GeneralVariables.candidateCallSignList_CQME.size(); i++) {
 					int currentOrder = (int) GeneralVariables.candidateCallSignList_CQME.get(i).get("order");
-					if (currentOrder >= maxOrder) { // 本來是大於，但是大於等於可以抓到最後一筆呼叫順序更高的
+					if (currentOrder >= maxOrder) { // >= rather than > so the latest of equally high orders wins
 						maxOrder = currentOrder;
 						maxOrderIndex = i;
 					}
 				}
 
-				// 移除並取得 "order" 值最高的項目
+				// remove and take the highest-"order" entry
 				candidateInfo = GeneralVariables.candidateCallSignList_CQME.remove(maxOrderIndex);
 			}
 
@@ -1088,7 +1088,7 @@ public class GeneralVariables {
 		result.put("maidengrid", candidateInfo.get("maidengrid"));
 		result.put("msgtext", candidateInfo.get("msgtext"));
 		
-		// 順便清掉相同的候選人
+		// also remove duplicates of this candidate
 		delOneCandidateInfo_CQME((String) candidateInfo.get("callSign"));
 		
         return result;
@@ -1135,12 +1135,12 @@ public class GeneralVariables {
 		}
 	}
 
-	// 刪除候選呼叫清單中一筆資料
+	// remove one entry from the candidate list
 	public static void delOneCandidateInfo_CQME(String callSign) {
 		Iterator<Map<String, Object>> iterator = GeneralVariables.candidateCallSignList_CQME.iterator();
 
 		while (iterator.hasNext()) {
-			Map<String, Object> topCandidate = iterator.next(); // 獲取當前元素
+			Map<String, Object> topCandidate = iterator.next(); // current element
 
 			String candedateCallSign = (String) topCandidate.get("callSign");
 
@@ -1151,7 +1151,7 @@ public class GeneralVariables {
     }
 	
 	
-	// 新增到候選呼叫清單中
+	// add to the candidate list
 	public static void addOneCandidateInfo(String fromCallsign,
 											int Order,
 											float freq,
@@ -1170,15 +1170,15 @@ public class GeneralVariables {
 		}
 			
 		
-		// 清除兩百個以上的Queue
+		// cap the queue at 200
 		while (GeneralVariables.candidateCallSignList_CQME.size() >= 200) {
-            GeneralVariables.candidateCallSignList_CQME.remove(0); // 移除最舊的元素
+            GeneralVariables.candidateCallSignList_CQME.remove(0); // drop the oldest
             LogExt.d(TAG, "Removed oldest candidate due to queue size exceeding MaxQueue");
         }
 		
 		
 		
-		if( Order <4 && fromCallsign!="..."){ // 小於等於3才能進候選清單，4,5算已經完成了。
+		if( Order <4 && fromCallsign!="..."){ // only order <= 3 qualifies; 4 and 5 count as done
 			/*
 			Map<String, Object> candidate = new HashMap<>();
 			candidate.put("callSign", fromCallsign);
@@ -1190,14 +1190,14 @@ public class GeneralVariables {
 			Log.d(TAG,"==Add Candedate Call Sign =========:"+fromCallsign +" Order:"+ Order ); 	
 			*/
 			
-			// 檢查清單中是否已存在相同的 CallSign
+			// check whether the callsign is already listed
 			for (Map<String, Object> candidate : GeneralVariables.candidateCallSignList_CQME) {
 				String existingCallSign = (String) candidate.get("callSign");
 
 				if (existingCallSign.equals(fromCallsign)) {
 					int existingOrder = (int) candidate.get("order");
 
-					// 如果清單中已有相同 CallSign，且 Order 更高，則更新
+					// already listed with a higher order: update
 					if (Order > existingOrder) {
 						candidate.put("order", Order);
 						candidate.put("freq", freq);
@@ -1208,12 +1208,12 @@ public class GeneralVariables {
 						
 						LogExt.d(TAG, "==Updated Candedate Call Sign =========:" + fromCallsign + " Order:" + Order);
 					}
-					updated = true; // 標記已處理
+					updated = true; // mark handled
 					break;
 				}
 			}
 
-			// 如果清單中沒有相同的 CallSign，則新增
+			// not listed yet: add
 			if (!updated) {
 				Map<String, Object> candidate = new HashMap<>();
 				candidate.put("callSign", fromCallsign);
@@ -1238,14 +1238,14 @@ public class GeneralVariables {
 	
 	
 	
-	// 初始化錯誤紀錄檔案Handle
+	// init the error log file handle
 	public static void initLogFile(Context context) {
 		try {
 			File logFile = new File(context.getFilesDir(), LOG_FILE_NAME);
 			logWriter = new BufferedWriter(new FileWriter(logFile, true));
 			
 			
-			// 記錄啟動時間
+			// record start time
 			programStartTimeMillis = System.currentTimeMillis();
 			startTimeStr = fullTimeFormatter_yymmddhhmmss.format(new Date(programStartTimeMillis));
 		
@@ -1257,7 +1257,7 @@ public class GeneralVariables {
 	public static String DurationStr(){
 		long crashTimeMillis = System.currentTimeMillis();
 		String crashTimeStr = fullTimeFormatter_yymmddhhmmss.format(new Date(crashTimeMillis));
-		// 計算運行時間（毫秒轉小時:分鐘）
+		// uptime (ms to h:m)
 		long durationMillis = crashTimeMillis - programStartTimeMillis;
 		long hours = durationMillis / (1000 * 60 * 60);
 		long minutes = (durationMillis / (1000 * 60)) % 60;
@@ -1267,13 +1267,13 @@ public class GeneralVariables {
 		return durationStr;
 	}
 
-	// 寫入錯誤紀錄
+	// write the error log
     public static void writeErrorLog(Context context, String logContent) {
 		
 		
 		//String crashTimeStr = fullTimeFormatter_yymmddhhmmss.format(new Date(crashTimeMillis));
 		/*
-		// 計算運行時間（毫秒轉小時:分鐘）
+		// uptime (ms to h:m)
 		long durationMillis = crashTimeMillis - programStartTimeMillis;
 		long hours = durationMillis / (1000 * 60 * 60);
 		long minutes = (durationMillis / (1000 * 60)) % 60;
@@ -1286,7 +1286,7 @@ public class GeneralVariables {
 		String crashTimeStr = fullTimeFormatter_yymmddhhmmss.format(new Date(crashTimeMillis));
         try (FileOutputStream fos = context.openFileOutput(LOG_FILE_NAME, Context.MODE_PRIVATE);
              OutputStreamWriter writer = new OutputStreamWriter(fos)) {
-			writer.write("===== App Version: " + BuildConfig.VERSION_NAME + "\n");  // 加入版本資訊
+			writer.write("===== App Version: " + BuildConfig.VERSION_NAME + "\n");  // include the version
 			writer.write("===== App Started at " + startTimeStr + " =====\n");
 			writer.write("===== App Crashed at " + crashTimeStr + " =====\n");
 			writer.write("Uptime: " + durationStr + "\n");
@@ -1297,16 +1297,16 @@ public class GeneralVariables {
     }
 	
 	/**
-     * 讀取 ft8tw_log.txt 的內容
+     * Read ft8tw_log.txt
      *
-     * @param context 應用程式 Context
-     * @return 錯誤日誌內容
+     * @param context application Context
+     * @return error log contents
      */
     public static String readErrorLog(Context context) {
         File logFile = new File(context.getFilesDir(), LOG_FILE_NAME);
 
         if (!logFile.exists()) {
-            return null; // 沒有日誌
+            return null; // no log
         }
 
         StringBuilder stringBuilder = new StringBuilder();
@@ -1315,7 +1315,7 @@ public class GeneralVariables {
              BufferedReader reader = new BufferedReader(isr)) {
 
             String line;
-			int maxLines = 500; // 或控制最大長度
+			int maxLines = 500; // or cap the length
 			int lineCount = 0;
 			
             while ((line = reader.readLine()) != null) {
@@ -1333,13 +1333,13 @@ public class GeneralVariables {
         return stringBuilder.toString();
     }
 	
-	// 寫入Log
+	// Write log
 	
 	/** Synchronized: called from many threads, and the throttle map and SimpleDateFormat are not thread-safe. */
 	public static synchronized void log(String tag, String message) {
 
 		
-        // 標準 Log 輸出
+        // standard Log output
         Log.d(tag, message);
 		
 		if (logWriter == null) {
@@ -1369,11 +1369,11 @@ public class GeneralVariables {
 		}
     }
 	
-	// 清空 Log 檔案內容
+	// Clear the log file
     public static void clearLogFile() {
         File logFile = new File(getMainContext().getFilesDir(), LOG_FILE_NAME);
-        try (FileWriter writer = new FileWriter(logFile, false)) { // false 表示覆寫模式
-            // 覆寫檔案，等於清空內容
+        try (FileWriter writer = new FileWriter(logFile, false)) { // false = overwrite
+            // overwriting empties the file
             writer.write("");
             Log.d("CustomLog", "Log file cleared successfully.");
         } catch (IOException e) {
