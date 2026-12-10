@@ -376,7 +376,7 @@ typedef struct {
     int rc; // only rc == 0 is returned to Java
 } decode_result_t;
 
-enum { MAX_RESULTS = 256, DECODED_SLOTS = 256, RC_HIDDEN = 6 };
+enum { MAX_CANDIDATES = 300, MAX_RESULTS = 256, DECODED_SLOTS = 256, RC_HIDDEN = 6 };
 
 static pthread_mutex_t decode_lock = PTHREAD_MUTEX_INITIALIZER;
 static jclass result_class;
@@ -518,13 +518,14 @@ JNIEXPORT jobjectArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_decodeFro
     }
     int crowded_min_score = ft4 ? 4 : 10;
 
-    ftx_candidate_t* candidates = malloc(kMax_candidates * sizeof(ftx_candidate_t));
-    decode_result_t* results = malloc(MAX_RESULTS * sizeof(decode_result_t));
+    // Static rather than heap or stack: decode_lock serializes every caller.
+    static ftx_candidate_t candidates[MAX_CANDIDATES];
+    static decode_result_t results[MAX_RESULTS];
     int num_results = 0;
     for (int pass = 0; pass < passes; pass++) {
         float start_offset = offsets[pass];
-        int n = ftx_find_candidates(&mon.wf, kMax_candidates, candidates, min_score);
-        if (mode == 0 && n > 80) n = ftx_find_candidates(&mon.wf, kMax_candidates, candidates, crowded_min_score);
+        int n = ftx_find_candidates(&mon.wf, MAX_CANDIDATES, candidates, min_score);
+        if (mode == 0 && n > 80) n = ftx_find_candidates(&mon.wf, MAX_CANDIDATES, candidates, crowded_min_score);
 
         ftx_message_t decoded[DECODED_SLOTS];
         ftx_message_t* slots[DECODED_SLOTS] = { NULL };
@@ -594,8 +595,6 @@ JNIEXPORT jobjectArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_decodeFro
         decode_calls = 0;
     }
     if (array == NULL) LOGE("JNI failed to allocate message array!");
-    free(candidates);
-    free(results);
     pthread_mutex_unlock(&decode_lock); // the original kept the lock on this failure
     return array;
 }
