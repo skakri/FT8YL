@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.html;
 /**
- * Http服务的具体内容。数据库访问不需要异步方式。
+ * HTTP server pages. Database access does not need to be async.
  *
  * @author BGY70Z
  * @date 2023-03-20
@@ -64,7 +64,7 @@ public class LogHttpServer extends NanoHTTPD {
     public static int DEFAULT_PORT = 7050;
     private static final String TAG = "LOG HTTP";
 
-    private ImportTaskList importTaskList = new ImportTaskList();//导如日志的任务列表
+    private ImportTaskList importTaskList = new ImportTaskList();//log import task list
 
     public LogHttpServer(MainViewModel viewModel, int port) {
         super(port);
@@ -266,7 +266,7 @@ public class LogHttpServer extends NanoHTTPD {
     @Override
     public Response serve(IHTTPSession session) {
 		
-		// 先處理 CORS pre-flight
+		// Handle CORS pre-flight first
 		if (session.getMethod() == Method.OPTIONS) {
 			Response preflight = Response.newFixedLengthResponse(Status.OK, NanoHTTPD.MIME_PLAINTEXT, "");
 			preflight.addHeader("Access-Control-Allow-Origin",  "*");
@@ -291,39 +291,39 @@ public class LogHttpServer extends NanoHTTPD {
                     "Open this from the log server's own pages.");
         }
 
-		// SSE 推播路由
+		// SSE push route
        //}
 
-        if (uri.equalsIgnoreCase("CONFIG")) {//查配置信息
+        if (uri.equalsIgnoreCase("CONFIG")) {//config
             msg = HTML_STRING(getConfig());
-        } else if (uri.equalsIgnoreCase("showQSLCallsigns")) {//显示通联过的呼号，包括最后的时间
+        } else if (uri.equalsIgnoreCase("showQSLCallsigns")) {//worked callsigns, with last QSO time
             msg = HTML_STRING(showQslCallsigns(session));
-        } else if (uri.equalsIgnoreCase("DEBUG")) {//查通联过的呼号
+        } else if (uri.equalsIgnoreCase("DEBUG")) {//debug info
             msg = HTML_STRING(showDebug());
-        } else if (uri.equalsIgnoreCase("DEBUG_MONITOR")) {//查通联过的呼号
+        } else if (uri.equalsIgnoreCase("DEBUG_MONITOR")) {//debug monitor
             msg = HTML_STRING(monitor(session));
-        } else if (uri.equalsIgnoreCase("SHOWHASH")) {//查通呼号的哈希表
+        } else if (uri.equalsIgnoreCase("SHOWHASH")) {//callsign hash table
             msg = HTML_STRING(showCallsignHash());
-        } else if (uri.equalsIgnoreCase("NEWMESSAGE")) {//查本周期通联消息表
+        } else if (uri.equalsIgnoreCase("NEWMESSAGE")) {//messages in the current cycle
             msg = HTML_STRING(getNewMessages());
-        } else if (uri.equalsIgnoreCase("MESSAGE")) {//查保存的SWL通联消息表
+        } else if (uri.equalsIgnoreCase("MESSAGE")) {//saved SWL messages
             return getMessages(session);
-        } else if (uri.equalsIgnoreCase("QSOSWLMSG")) {//查SWL QSO通联消息表
+        } else if (uri.equalsIgnoreCase("QSOSWLMSG")) {//SWL QSO messages
             return getSWLQsoMessages(session);
-        } else if (uri.equalsIgnoreCase("QSOLogs")) {//查QSO日志
+        } else if (uri.equalsIgnoreCase("QSOLogs")) {//QSO log
             return getQsoLogs(session);
-        } else if (uri.equalsIgnoreCase("CALLSIGNGRID")) {//查呼号与网格的对应关系
+        } else if (uri.equalsIgnoreCase("CALLSIGNGRID")) {//callsign-to-grid map
             msg = HTML_STRING(showCallGridList());
         } else if (uri.equalsIgnoreCase("GETCALLSIGNQTH")) {
             msg = HTML_STRING(getCallsignQTH(session));
-        } else if (uri.equalsIgnoreCase("ALLTABLE")) {//查所有的表
+        } else if (uri.equalsIgnoreCase("ALLTABLE")) {//all tables
             msg = HTML_STRING(getAllTableName());
-        } else if (uri.equalsIgnoreCase("FOLLOWCALLSIGNS")) {//查关注的呼号
+        } else if (uri.equalsIgnoreCase("FOLLOWCALLSIGNS")) {//followed callsigns
             msg = HTML_STRING(getFollowCallsigns());
-		} else if (uri.equalsIgnoreCase("ADDFOLLOW")) {// 手動新增關注的呼号 // [MODIFIED] BV6LC
+		} else if (uri.equalsIgnoreCase("ADDFOLLOW")) {// manually add a followed callsign // [MODIFIED] BV6LC
             addFollowCallSign(session);	      // [MODIFIED] BV6LC
 			msg = HTML_STRING(getFollowCallsigns());
-        } else if (uri.equalsIgnoreCase("DELFOLLOW")) {//删除关注的呼号
+        } else if (uri.equalsIgnoreCase("DELFOLLOW")) {//delete a followed callsign
             if (uriList.length >= 3) {
                 deleteFollowCallSign(uriList[2].replace("_", "/"));
             }
@@ -333,15 +333,15 @@ public class LogHttpServer extends NanoHTTPD {
                 deleteQSLByMonth(uriList[2].replace("_", "/"));
             }
             msg = HTML_STRING(showQSLTable());
-        } else if (uri.equalsIgnoreCase("QSLCALLSIGNS")) {//查通联过的呼号
+        } else if (uri.equalsIgnoreCase("QSLCALLSIGNS")) {//worked callsigns
             msg = HTML_STRING(getQSLCallsigns());
         } else if (uri.equalsIgnoreCase("QSLTABLE")) {
             msg = HTML_STRING(showQSLTable());
         } else if (uri.equalsIgnoreCase("IMPORTLOG")) {
             msg = HTML_STRING(showImportLog());
-        } else if (uri.equalsIgnoreCase("GETIMPORTTASK")) {//这个是用户实时获取导入状态的URI
+        } else if (uri.equalsIgnoreCase("GETIMPORTTASK")) {//polled by the user for live import status
             msg = HTML_STRING(makeGetImportTaskHTML(session));
-        } else if (uri.equalsIgnoreCase("CANCELTASK")) {//这个是用户取消导入的URI
+        } else if (uri.equalsIgnoreCase("CANCELTASK")) {//user cancels the import
             msg = HTML_STRING(doCancelImport(session));
         } else if (uri.equalsIgnoreCase("IMPORTLOGDATA")) {
             msg = HTML_STRING(doImportLogFile(session));
@@ -349,7 +349,7 @@ public class LogHttpServer extends NanoHTTPD {
             msg = HTML_STRING(showAllQSL());
         } else if (uri.equalsIgnoreCase("SHOWQSL")) {
             msg = uriList.length >= 3 ? HTML_STRING(showQSLByMonth(uriList[2])) : HtmlContext.DEFAULT_HTML();
-        } else if (uri.equalsIgnoreCase("DELQSLCALLSIGN")) {//删除通联过的呼号
+        } else if (uri.equalsIgnoreCase("DELQSLCALLSIGN")) {//delete a worked callsign
             if (uriList.length >= 3) {
                 deleteQSLCallSign(uriList[2].replace("_", "/"));
             }
@@ -360,7 +360,7 @@ public class LogHttpServer extends NanoHTTPD {
 		
         try {
             Response response;
-            if (uri.equalsIgnoreCase("DOWNALLQSL")) {//下载日志
+            if (uri.equalsIgnoreCase("DOWNALLQSL")) {//download the log
                 msg = downAllQSl();
 				response = Response.newFixedLengthResponse(Status.OK, "text/plain", msg);
 				
@@ -410,7 +410,7 @@ public class LogHttpServer extends NanoHTTPD {
 
     @SuppressLint("DefaultLocale")
     private String doImportLogFile(IHTTPSession session) {
-        //判断是不是POST日志文件
+        //Is this a POSTed log file?
         if (session.getMethod().equals(Method.POST)
                 || session.getMethod().equals(Method.PUT)) {
             Map<String, String> files = new HashMap<>();
@@ -418,10 +418,10 @@ public class LogHttpServer extends NanoHTTPD {
                 session.parseBody(files);
 
                 Log.e(TAG, "doImportLogFile: information:" + files.toString());
-                String param = files.get("file1");//这个是post或put文件的key
+                String param = files.get("file1");//key of the POST/PUT file
                 int sessionId = param.hashCode();
 
-                // 將 NanoHTTPD 暫存檔 rename 到穩定位置，防止 HTTP 回應後被刪除導致 ENOENT
+                // Move the NanoHTTPD temp file somewhere stable; otherwise it is deleted after the response, causing ENOENT
                 File tempFile = new File(param);
                 File stableFile = new File(tempFile.getParent(),
                         "import_" + sessionId + "_" + System.currentTimeMillis() + ".adi");
@@ -429,7 +429,7 @@ public class LogHttpServer extends NanoHTTPD {
                 if (tempFile.renameTo(stableFile)) {
                     importPath = stableFile.getAbsolutePath();
                 } else {
-                    importPath = param; // rename 失敗時使用原路徑
+                    importPath = param; // fall back to the original path if rename fails
                 }
 
                 ImportTaskList.ImportTask task = importTaskList.addTask(sessionId);
@@ -446,7 +446,7 @@ public class LogHttpServer extends NanoHTTPD {
                     }
                 }).start();
 
-                //重定向,跳转到实时导入信息界面
+                //Redirect to the live import status page
                 return String.format("<head>\n<meta http-equiv=\"Refresh\" content=\"0; URL=getImportTask?session=%d\" /></head><body></body>"
                         , sessionId);
 
@@ -473,10 +473,10 @@ public class LogHttpServer extends NanoHTTPD {
                 return taskHtml;
             }
 
-            // 用 fetch() 輪詢取代 window.location.reload()：
-            // - 只替換 #progressDiv 內容，不整頁 reload
-            // - visibilitychange：使用者切回分頁時立即刷新，不等 timer
-            // - 回應中有 <script id="autoRefresh"> 代表仍在執行，否則停止輪詢
+            // Poll with fetch() instead of window.location.reload():
+            // - replace only the #progressDiv content, no full-page reload
+            // - visibilitychange: refresh as soon as the user returns to the tab, without waiting for the timer
+            // - a <script id="autoRefresh"> in the response means still running; otherwise stop polling
             String pollScript =
                 "<script id=\"autoRefresh\">\n" +
                 "(function(){\n" +
@@ -524,11 +524,11 @@ public class LogHttpServer extends NanoHTTPD {
         task.importedCount = 0;
 
         try {
-            // 快速預掃取得總記錄數，讓進度百分比正確顯示
+            // Quick pre-scan for the total record count so the progress percentage is correct
             task.count = logFileImport.countRecords();
 
             logFileImport.processRecords((record, index) -> {
-                if (task.status == ImportTaskList.ImportState.CANCELED) return; // 取消匯入時跳過
+                if (task.status == ImportTaskList.ImportState.CANCELED) return; // skip when the import is canceled
 
                 QSLRecord qslRecord = new QSLRecord(record);
                 task.processCount++;
@@ -559,7 +559,7 @@ public class LogHttpServer extends NanoHTTPD {
             return;
         }
 
-        // 此處是顯示錯誤的資料
+        // Show the malformed records here
         StringBuilder temp = new StringBuilder();
         if (logFileImport.getErrorCount() > 0) {
             temp.append("<table>");
@@ -576,14 +576,14 @@ public class LogHttpServer extends NanoHTTPD {
         if (task.status != ImportTaskList.ImportState.CANCELED) {
             task.setStatus(ImportTaskList.ImportState.FINISHED);
         }
-        mainViewModel.databaseOpr.getQslDxccToMap(); // 更新已通聯的分區
+        mainViewModel.databaseOpr.getQslDxccToMap(); // refresh worked zones
     }
 
 
     /**
-     * 获取配置信息
+     * Get config info
      *
-     * @return config表内容
+     * @return config table content
      */
     private String getConfig() {
         Cursor cursor = mainViewModel.databaseOpr.getDb()
@@ -594,13 +594,13 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 获取通联过的呼号，包括：呼号、最后时间、频段，波长、网格
+     * Get worked callsigns: callsign, last time, band, wavelength, grid
      *
-     * @return config表内容
+     * @return config table content
      */
     private String showQslCallsigns(IHTTPSession session) {
         String callsign = "";
-        //读取查询的参数
+        //Read query parameters
         Map<String, String> pars = session.getParms();
         if (pars.get("callsign") != null) {
             callsign = Objects.requireNonNull(pars.get("callsign"));
@@ -643,7 +643,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 获取全部的表名
+     * Get all table names
      *
      * @return html
      */
@@ -657,7 +657,7 @@ public class LogHttpServer extends NanoHTTPD {
     private String getCallsignQTH(IHTTPSession session) {
         String callsign = "";
         String grid = "";
-        //读取查询的参数
+        //Read query parameters
         Map<String, String> pars = session.getParms();
 
         if (pars.get("callsign") != null) {
@@ -682,7 +682,7 @@ public class LogHttpServer extends NanoHTTPD {
                 , GeneralVariables.getStringFromResource(R.string.html_qsl_grid)
                 , grid
                 , GeneralVariables.getStringFromResource(R.string.html_message_query)));
-        //写字段名
+        //Write column names
         HtmlContext.tableRowBegin(result).append("\n");
         HtmlContext.tableCellHeader(result
                 , GeneralVariables.getStringFromResource(R.string.html_callsign)
@@ -717,14 +717,14 @@ public class LogHttpServer extends NanoHTTPD {
 
 
     /**
-     * 获取关注的呼号 及手動輸入關注呼號 (// [MODIFIED]) BVy6LC
+     * Get followed callsigns, plus manual entry of followed callsigns (// [MODIFIED]) BVy6LC
      *
      * @return HTML
      */
     private String getFollowCallsigns() {
-        Cursor cursor = html(mainViewModel.databaseOpr.getDb().rawQuery("select * from followCallsigns order by callsign", null)); // BV6LC 依照呼號排序
+        Cursor cursor = html(mainViewModel.databaseOpr.getDb().rawQuery("select * from followCallsigns order by callsign", null)); // BV6LC sort by callsign
 		cursor.moveToPosition(-1);
-		StringBuilder result = new StringBuilder(); // 新增一個段落，包含文字方塊和按鈕，按鈕會呼叫 /addfollow /BV6LC
+		StringBuilder result = new StringBuilder(); // add a section with a text box and a button that calls /addfollow /BV6LC
 
 		result.append("<p>\n<form action=/addfollow/");
 		result.append(String.format("  <label for=\"callsign\">%s:</label>\n",
@@ -742,7 +742,7 @@ public class LogHttpServer extends NanoHTTPD {
 		result.append("</p></form>\n");
         HtmlContext.tableBegin(result, true, 4, false).append("\n"); //BV6LC
 
-        //写字段名
+        //Write column names
         HtmlContext.tableRowBegin(result).append("\n");
         for (int i = 0; i < cursor.getColumnCount(); i++) {
             HtmlContext.tableCellHeader(result
@@ -772,9 +772,9 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 删除关注的呼号
+     * Delete a followed callsign
      *
-     * @param callsign 关注的呼号
+     * @param callsign followed callsign
      */
     private void deleteFollowCallSign(String callsign) {
         mainViewModel.databaseOpr.getDb().execSQL("delete from followCallsigns where callsign=?", new String[]{callsign});
@@ -782,19 +782,19 @@ public class LogHttpServer extends NanoHTTPD {
         synchronized (GeneralVariables.followCallsign) { GeneralVariables.followCallsign.remove(callsign); }
     }
 	/* BV6LC
-     * 手動新增關注的呼号
+     * Manually add a followed callsign
      *
-     * @param callsign 关注的呼号
+     * @param callsign followed callsign
     */
     private String addFollowCallSign(IHTTPSession session) 
 	{
 		try {
 			String callsign = "";
-			Map<String, String> queryParams = session.getParms();  // 定義 queryParams
-			//檢查表單中是否包含 "callsign" 的欄位
+			Map<String, String> queryParams = session.getParms();  // define queryParams
+			//Check whether the form has a "callsign" field
             if (queryParams.containsKey("callsign"))
 				{
-					callsign = queryParams.get("callsign").toUpperCase(); ;// 取得input中name="callsign"的值
+					callsign = queryParams.get("callsign").toUpperCase(); ;// value of input name="callsign"
 					if (!callsign.isEmpty()) 
 						{
 						 // INSERT OR IGNORE off this thread, and the in-memory list the decoder checks.
@@ -817,7 +817,7 @@ public class LogHttpServer extends NanoHTTPD {
 
 
     /**
-     * 查询通联过的呼号
+     * Query worked callsigns
      *
      * @return HTML
      */
@@ -830,7 +830,7 @@ public class LogHttpServer extends NanoHTTPD {
         StringBuilder result = new StringBuilder();
         HtmlContext.tableBegin(result, false, 0, true).append("\n");
 
-        //写字段名
+        //Write column names
         HtmlContext.tableRowBegin(result).append("\n");
         HtmlContext.tableCellHeader(result
                 , GeneralVariables.getStringFromResource(R.string.html_qsl_start_time)
@@ -879,7 +879,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 显示呼号与网格的对应关系
+     * Show the callsign-to-grid map
      *
      * @return html
      */
@@ -907,7 +907,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 显示调试信息
+     * Show debug info
      *
      * @return html
      */
@@ -918,7 +918,7 @@ public class LogHttpServer extends NanoHTTPD {
                 "function myrefresh(){\n" +
                 "window.location.reload();\n" +
                 "}\n" +
-                "setTimeout('myrefresh()',5000);\n " +////指定5秒刷新一次，5000处可自定义设置，1000为1秒\n" +
+                "setTimeout('myrefresh()',5000);\n " +////refresh every 5 s (value in ms)\n" +
                 "</script>");
 
         HtmlContext.tableBegin(result, true, 5, false).append("\n");
@@ -939,11 +939,11 @@ public class LogHttpServer extends NanoHTTPD {
                 , GeneralVariables.getStringFromResource(R.string.html_my_grid)
                 , GeneralVariables.getMyMaidenheadGrid());
 
-        HtmlContext.tableKeyRow(result, true//消息最大缓存条数
+        HtmlContext.tableKeyRow(result, true//max cached messages
                 , GeneralVariables.getStringFromResource(R.string.html_max_message_cache)
                 , String.format("%d", GeneralVariables.MESSAGE_COUNT));
 
-        HtmlContext.tableKeyRow(result, false//音量大小
+        HtmlContext.tableKeyRow(result, false//volume
                 , GeneralVariables.getStringFromResource(R.string.signal_strength)
                 , String.format("%.0f%%\n", GeneralVariables.volumePercent * 100f));
 
@@ -1008,17 +1008,17 @@ public class LogHttpServer extends NanoHTTPD {
                         , GeneralVariables.launchSupervision));
 
 		long ms = GeneralVariables.launchSupervisionCount();
-		// 先转成秒
+		// Convert to seconds first
 		long totalSeconds = ms / 1000;
-		// 天
+		// days
 		long days = totalSeconds / (24 * 3600);	
-		// 小时
+		// hours
 		long hours = (totalSeconds % (24 * 3600)) / 3600;
-		// 分钟
+		// minutes
 		long minutes = (totalSeconds % 3600) / 60;
-		// 秒
+		// seconds
 		long seconds = totalSeconds % 60;
-		// 格式化成 “X天HH時MM分SS秒”
+		// Format as "Xd HHh MMm SSs"
 		String formattedRunTime = String.format(
 				Locale.getDefault(),
 				"%dd %02dh %02dm %02ds",
@@ -1201,7 +1201,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
 /**
-     * 顯示即時訊系
+     * Show live messages
      *
      * @return html
      */
@@ -1219,7 +1219,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 显示呼号的HASH
+     * Show the callsign hash table
      *
      * @return html
      */
@@ -1233,7 +1233,7 @@ public class LogHttpServer extends NanoHTTPD {
                 "</script>");
         HtmlContext.tableBegin(result, true, 3, false).append("\n");
         HtmlContext.tableRowBegin(result);
-        //表头
+        //Header
         HtmlContext.tableCellHeader(result, GeneralVariables.getStringFromResource(R.string.html_callsign)
                 , GeneralVariables.getStringFromResource(R.string.html_hash_value));
 
@@ -1288,7 +1288,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 查SWL消息表
+     * Query the SWL message table
      *
      * @return html
      */
@@ -1297,7 +1297,7 @@ public class LogHttpServer extends NanoHTTPD {
         StringBuilder result = new StringBuilder();
         LogQuery q = new LogQuery(session);
 
-        //导出到文件中
+        //Export to file
         if (q.exportFile.equalsIgnoreCase("CSV")
                 || q.exportFile.equalsIgnoreCase("TXT")) {
             return exportSWLMessage(q);
@@ -1372,9 +1372,9 @@ public class LogHttpServer extends NanoHTTPD {
 
 
     /**
-     * 查询SWL日志
+     * Query the SWL log
      *
-     * @param session 会话
+     * @param session session
      * @return html
      */
     @SuppressLint({"DefaultLocale", "Range"})
@@ -1382,7 +1382,7 @@ public class LogHttpServer extends NanoHTTPD {
         StringBuilder result = new StringBuilder();
         LogQuery q = new LogQuery(session);
 
-        //导出到文件中
+        //Export to file
         if (q.exportFile.equalsIgnoreCase("ADI")) {
             return exportAdif("swl_qso", "SWLQSOTable", q, dateFilter("qso_date_off", q.startDate, q.endDate), true);
         }
@@ -1446,7 +1446,7 @@ public class LogHttpServer extends NanoHTTPD {
             String comment = cursor.getString(cursor.getColumnIndex("comment"));
 
 
-            //生成数据表的一行
+            //Build one table row
             HtmlContext.tableCell(result, String.format("%d", order + 1 + q.pageSize * (q.page - 1)));
             HtmlContext.tableCell(result, callsignLink("QSOSWLMSG", q.pageSize, call));
             HtmlContext.tableCell(result, gridsquare == null ? "" : gridsquare);
@@ -1475,9 +1475,9 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 查询QSO日志
+     * Query the QSO log
      *
-     * @param session 会话
+     * @param session session
      * @return html
      */
     @SuppressLint({"DefaultLocale", "Range"})
@@ -1498,8 +1498,8 @@ public class LogHttpServer extends NanoHTTPD {
             sotaSummit = Objects.requireNonNull(q.pars.get("sotaSummit")).toUpperCase();
         }
 
-        // JS 函式: 彈出山峰編號輸入框，讀取目前查詢條件，組成匯出 URL
-        // 使用 button type=button，不受 onchange=form.submit() 影響
+        // JS function: prompt for the summit reference, read the current query filters, build the export URL
+        // Uses button type=button so it is not affected by onchange=form.submit()
         result.append("<script>\n" +
                 "function _qsoLogsBase() {\n" +
                 "  var f = document.querySelector('form');\n" +
@@ -1533,7 +1533,7 @@ public class LogHttpServer extends NanoHTTPD {
         }
 
 
-        //导出到文件中
+        //Export to file
         if (q.exportFile.equalsIgnoreCase("ADI")) {
             return exportAdif("qso_log", "QSLTable", q, dateSql.toString(), false);
         }
@@ -1543,17 +1543,17 @@ public class LogHttpServer extends NanoHTTPD {
 
         Cursor cursor = pageRows(q, "QSLTable", "(([call] LIKE ?)OR(station_callsign LIKE ?))", dateSql.toString(), "qso_date desc,time_on desc");
 
-        //查询、每页消息数设定
+        //Query and page size settings
         result.append("</td>");
         HtmlContext.tableRowEnd(result);
         HtmlContext.tableRowBegin(result).append("<td>\n");
 
         result.append(String.format("%s , %s" +
-                        "<input type=number name=pageSize style=\"width:80px\" value=%d>" +//页码及页大小
+                        "<input type=number name=pageSize style=\"width:80px\" value=%d>" +//page number and page size
                         "&nbsp;&nbsp;<input type=submit value=\"%s\"><br>\n" +
-                        "<br>\n%s&nbsp;<input type=text name=callsign value=\"%s\">" +//呼号
-                        "\n%s&nbsp;<input type=date name=\"start_date\" value=\"%s\" onchange=\"javascript:form.submit();\">" +//起始时间
-                        "\n%s&nbsp;<input type=date name=end_date value=\"%s\" onchange=\"javascript:form.submit();\">\n" +//结束时间
+                        "<br>\n%s&nbsp;<input type=text name=callsign value=\"%s\">" +//callsign
+                        "\n%s&nbsp;<input type=date name=\"start_date\" value=\"%s\" onchange=\"javascript:form.submit();\">" +//start date
+                        "\n%s&nbsp;<input type=date name=end_date value=\"%s\" onchange=\"javascript:form.submit();\">\n" +//end date
                         " </td></tr></table>\n" +
                         " <table bgcolor=#a1a1a1 border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n" +
                         "<tr><td class=\"default\">\n" +
@@ -1634,7 +1634,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableBegin(result, false, true).append("\n");
 
-        //表头
+        //Header
         HtmlContext.tableRowBegin(result).append("\n");
         HtmlContext.tableCellHeader(result, "No.", "QSL"
                         , GeneralVariables.getStringFromResource(R.string.html_qso_source)
@@ -1655,7 +1655,7 @@ public class LogHttpServer extends NanoHTTPD {
                 .append("\n");
         HtmlContext.tableRowEnd(result).append("\n");
 
-        //表内容
+        //Table body
         int order = 0;
         while (cursor.moveToNext()) {
             HtmlContext.tableRowBegin(result, true, order % 2 != 0).append("\n");
@@ -1685,7 +1685,7 @@ public class LogHttpServer extends NanoHTTPD {
                     String.format("<font color=red>%s</font>"
                             , GeneralVariables.getStringFromResource(R.string.html_qso_external))
                     : String.format("<font color=green>%s</font>"
-                    , GeneralVariables.getStringFromResource(R.string.html_qso_raw)));//是否是导入的
+                    , GeneralVariables.getStringFromResource(R.string.html_qso_raw)));//whether imported
             HtmlContext.tableCell(result, callsignLink("QSOLogs", q.pageSize, call));
             HtmlContext.tableCell(result, gridsquare == null ? "" : gridsquare, mode, rst_sent, rst_rcvd
                     , qso_date, time_on, qso_date_off, time_off, band, freq);
@@ -1704,7 +1704,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 获取全部通联日志
+     * Get all QSO logs
      *
      * @return HTML
      */
@@ -1715,9 +1715,9 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 按月获取日志
+     * Get logs by month
      *
-     * @param month 月份yyyymm
+     * @param month month, yyyymm
      * @return HTML
      */
     private String showQSLByMonth(String month) {
@@ -1728,7 +1728,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 查最新解码的消息
+     * Query the latest decoded messages
      *
      * @return html
      */
@@ -1763,7 +1763,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 显示导入FT8CN日志文件的HTML
+     * HTML for importing FT8CN log files
      *
      * @return HTML
      */
@@ -1796,7 +1796,7 @@ public class LogHttpServer extends NanoHTTPD {
     private String showQSLTable() {
 
         StringBuilder result = new StringBuilder();
-        // SOTA 匯出: 彈出輸入框後導向下載 URL
+        // SOTA export: prompt, then go to the download URL
         result.append("<script>\n" +
                 "function exportSota(period) {\n" +
                 "  var s = prompt('SOTA Summit (e.g. BV/NT-032):', '');\n" +
@@ -1908,7 +1908,7 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 下载全部日志
+     * Download all logs
      *
      * @return String
      */
@@ -1918,8 +1918,8 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 將頻段名稱轉換為 SOTA CSV 所需的頻率字串
-     * 例如 "20m" -> "14MHz"
+     * Convert a band name to the frequency string SOTA CSV needs
+     * e.g. "20m" -> "14MHz"
      */
     private String bandToSotaFreq(String band) {
         if (band == null) return "";
@@ -1944,8 +1944,8 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 從匯出日誌清單頁按月/全部匯出 SOTA V2 CSV
-     * month 為 null 時匯出全部，否則依 YYYYMM 或 YYYYMMDD 過濾
+     * Export SOTA V2 CSV by month or in full from the export log list page
+     * If month is null export everything, else filter by YYYYMM or YYYYMMDD
      */
     @SuppressLint("Range")
     private Response exportSotaCsvByMonth(String summit, String month) {
@@ -1998,8 +1998,8 @@ public class LogHttpServer extends NanoHTTPD {
     }
 
     /**
-     * 匯出 SOTA V2 CSV 格式
-     * 格式: V2,MyCall,Summit,DD/MM/YYYY,HH:MM,Freq,ModeCat,TheirCall,TheirSummit,Mode
+     * Export in SOTA V2 CSV format
+     * Format: V2,MyCall,Summit,DD/MM/YYYY,HH:MM,Freq,ModeCat,TheirCall,TheirSummit,Mode
      */
     @SuppressLint("Range")
     private Response exportSotaCsv(String summit, String callsign, String start_date, String end_date, String extWhere) {
@@ -2027,12 +2027,12 @@ public class LogHttpServer extends NanoHTTPD {
             String band             = cursor.getString(cursor.getColumnIndex("band"));
             String mode             = cursor.getString(cursor.getColumnIndex("mode"));
 
-            // 日期格式轉換: YYYYMMDD -> DD/MM/YYYY
+            // Date conversion: YYYYMMDD -> DD/MM/YYYY
             String sotaDate = "";
             if (qsoDate != null && qsoDate.length() >= 8) {
                 sotaDate = qsoDate.substring(6, 8) + "/" + qsoDate.substring(4, 6) + "/" + qsoDate.substring(0, 4);
             }
-            // 時間格式轉換: HHMMSS -> HH:MM
+            // Time conversion: HHMMSS -> HH:MM
             String sotaTime = "";
             if (timeOn != null && timeOn.length() >= 4) {
                 sotaTime = timeOn.substring(0, 2) + ":" + timeOn.substring(2, 4);
@@ -2042,7 +2042,7 @@ public class LogHttpServer extends NanoHTTPD {
             String myCall = (stationCallsign != null && !stationCallsign.isEmpty())
                     ? stationCallsign : GeneralVariables.myCallsign;
 
-            // V2,MyCall,Summit,Date,Time,Freq,ModeCat,TheirCall,TheirSummit(S2S空白),Mode
+            // V2,MyCall,Summit,Date,Time,Freq,ModeCat,TheirCall,TheirSummit(blank unless S2S),Mode
             result.append(String.format("V2,%s,%s,%s,%s,%s,DATA,%s,,%s\n",
                     myCall, summit, sotaDate, sotaTime, sotaFreq, call, mode));
         }

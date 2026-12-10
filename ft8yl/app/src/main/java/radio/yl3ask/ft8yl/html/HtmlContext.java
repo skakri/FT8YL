@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.html;
 /**
- * Http服务内容的出框架。
+ * Page frame for the HTTP server.
  * @author BGY70Z
  * @date 2023-03-20
  */
@@ -105,7 +105,7 @@ public class HtmlContext {
                 "<tr><td class=\"default\" colspan=\"15\"><a href=/getCallsignQTH>" +
                 GeneralVariables.getStringFromResource(R.string.html_callsign_qth)+"</a></td></tr>" +
 
-                "<tr><td class=\"default\" colspan=\"15\"><a href=/QSOLogs>" + //查询日志 
+                "<tr><td class=\"default\" colspan=\"15\"><a href=/QSOLogs>" + //query log
                 GeneralVariables.getStringFromResource(R.string.html_query_logs)+"</a></td></tr>" +
 
                 "<tr><td class=\"default\" colspan=\"15\"><a href=/QSLTable>"
@@ -119,9 +119,9 @@ public class HtmlContext {
     }
 
     /**
-     * 生成表格的内容
+     * Build a table cell
      * @param sb html
-     * @param s 内容
+     * @param s content
      * @return html
      */
     public static StringBuilder tableCell(StringBuilder sb, String... s){
@@ -133,9 +133,9 @@ public class HtmlContext {
     }
 
     /**
-     * 生成表格标题
+     * Build a table header cell
      * @param sb html
-     * @param s 标题
+     * @param s title
      * @return html
      */
     public static StringBuilder tableCellHeader(StringBuilder sb, String... s){
@@ -200,7 +200,7 @@ public class HtmlContext {
         StringBuilder result = new StringBuilder();
         HtmlContext.tableBegin(result,hasBorder,cellpadding,fullWidth).append("\n");
 
-        //写字段名
+        //Write column names
         HtmlContext.tableRowBegin(result);
         for (int i = 0; i < cursor.getColumnCount(); i++) {
             HtmlContext.tableCellHeader(result,cursor.getColumnName(i));
