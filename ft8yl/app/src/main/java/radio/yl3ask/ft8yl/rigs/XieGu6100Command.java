@@ -161,7 +161,7 @@ public class XieGu6100Command {
      * @return 返回电台指令对象，如果不符合指令的格式，返回null。
      */
     public static XieGu6100Command getCommand(int ctrAddr, int rigAddr, byte[] buffer) {
-        Log.d(TAG, "getCommand: "+BaseRig.byteToStr(buffer) );
+        if (radio.yl3ask.ft8yl.BuildConfig.DEBUG) Log.d(TAG, "getCommand: " + BaseRig.byteToStr(buffer));
         if (buffer.length <= 5) {//指令的长度不可能小于等5
             return null;
         }

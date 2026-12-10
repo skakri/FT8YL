@@ -165,9 +165,7 @@ public abstract class BaseRig {
         this.connector.setOnConnectReceiveData(new OnConnectReceiveData() {
             @Override
             public void onData(byte[] data) {
-				BaseRig.SendtoSSE("⬅️ RX [" + bytesToHex(data) + "]");
-				
-				
+                if (radio.yl3ask.ft8yl.BuildConfig.DEBUG) SendtoSSE("⬅️ RX [" + bytesToHex(data) + "]");
                 onReceiveData(data);
             }
         });

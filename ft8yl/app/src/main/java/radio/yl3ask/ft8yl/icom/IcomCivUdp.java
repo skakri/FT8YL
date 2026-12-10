@@ -41,7 +41,7 @@ public class IcomCivUdp extends IcomUdpBase{
             }
         } else {
             if (IComPacketTypes.ControlPacket.getType(data) != IComPacketTypes.CMD_PING) {
-                Log.d(TAG, "onDataReceived: CIV :" + IComPacketTypes.byteToStr(data));
+                if (radio.yl3ask.ft8yl.BuildConfig.DEBUG) Log.d(TAG, "onDataReceived: CIV :" + IComPacketTypes.byteToStr(data));
                 checkCivData(data);
             }
             if (IComPacketTypes.ControlPacket.getType(data) == IComPacketTypes.CMD_RETRANSMIT) {
