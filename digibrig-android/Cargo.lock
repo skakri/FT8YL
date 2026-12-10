@@ -326,7 +326,6 @@ dependencies = [
  "libc",
  "quinn",
  "rcgen",
- "serde_json",
  "tokio",
 ]
 
