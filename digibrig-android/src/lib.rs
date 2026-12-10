@@ -20,9 +20,9 @@ use jni::{
     Env, EnvUnowned,
     errors::{self, ThrowRuntimeExAndDefault},
     jni_str,
-    objects::{JByteArray, JClass, JObjectArray, JString},
+    objects::{JByteArray, JClass, JString},
     strings::JNIString,
-    sys::{JNI_FALSE, JNI_TRUE, jboolean, jbyteArray, jfloatArray, jint, jlong, jobjectArray},
+    sys::{JNI_FALSE, JNI_TRUE, jboolean, jbyteArray, jfloatArray, jint, jlong},
 };
 use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::runtime::Runtime;
@@ -552,25 +552,6 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendAudio
     })
 }
 
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_readAudio(
-    env: EnvUnowned<'_>,
-    _: JClass<'_>,
-    id: jlong,
-) -> jbyteArray {
-    jni_call(env, |env| -> Result<jbyteArray> {
-        let client = client(id)?;
-        loop {
-            if let Some((seq, pcm)) = client.runtime.block_on(client.audio_receive.receive())? {
-                let mut frame = Vec::with_capacity(4 + protocol::PCM_BYTES);
-                frame.extend_from_slice(&seq.to_be_bytes());
-                frame.extend_from_slice(&pcm);
-                return Ok(env.byte_array_from_slice(&frame)?.into_raw());
-            }
-        }
-    })
-}
-
 /// Read and enqueue a datagram. Call on one dedicated reader thread.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAudio(
@@ -628,32 +609,6 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
         }
         let array = env.new_float_array(output.len())?;
         array.set_region(env, 0, &output)?;
-        Ok(array.into_raw())
-    })
-}
-
-/// Discovery returns candidate endpoints only; authentication happens at connect.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_discover(
-    env: EnvUnowned<'_>,
-    _: JClass<'_>,
-    timeout_ms: jint,
-) -> jobjectArray {
-    jni_call(env, |env| -> Result<jobjectArray> {
-        if !(1..=10_000).contains(&timeout_ms) {
-            bail!("invalid discovery timeout");
-        }
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()?;
-        let addresses = runtime.block_on(protocol::discovery::discover(
-            std::time::Duration::from_millis(timeout_ms as u64),
-        ))?;
-        let array = JObjectArray::<JString>::new(env, addresses.len(), JString::null())?;
-        for (index, address) in addresses.into_iter().enumerate() {
-            let text = env.new_string(address.to_string())?;
-            array.set_element(env, index, text)?;
-        }
         Ok(array.into_raw())
     })
 }

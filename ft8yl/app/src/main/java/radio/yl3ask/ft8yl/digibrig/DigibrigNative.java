@@ -10,9 +10,6 @@ public final class DigibrigNative {
 
     private DigibrigNative() {}
 
-    /** Discover candidate IP:port endpoints. Results are not authenticated. */
-    public static native String[] discover(int timeoutMillis) throws IOException;
-
     /** Address is a numeric IP and port; certificate contains DER-encoded X.509. */
     public static native long connect(String address, byte[] certificate, String token)
             throws IOException;
@@ -32,6 +29,4 @@ public final class DigibrigNative {
     public static native float[] renderAudio(long handle) throws IOException;
     /** One 10 ms frame of 48 kHz mono signed 16-bit little-endian samples. */
     public static native void sendAudio(long handle, byte[] pcm) throws IOException;
-    /** Four-byte big-endian sequence number followed by a 960-byte PCM frame. */
-    public static native byte[] readAudio(long handle) throws IOException;
 }
