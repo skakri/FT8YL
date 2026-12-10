@@ -100,6 +100,8 @@ public final class DigibrigConnector extends BaseRigConnector {
     @Override public void connect() {
         if (!started.compareAndSet(false, true)) return;
         active.set(true);
+        // Receive audio threads run at audio priority too, so throttling starves them less.
+        playout.execute(() -> android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO));
         playout.scheduleAtFixedRate(() -> {
             long session = handle;
             if (session != 0) renderAudio(session);
@@ -166,6 +168,7 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     private void readAudio(ReceiveStream stream) {
         long session = stream.session;
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
         try {
             boolean first = true;
             while (active.get() && handle == session) {

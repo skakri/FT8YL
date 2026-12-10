@@ -152,7 +152,9 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
             control_receive: Mutex::new(parts.control_receive),
             audio_send: Mutex::new(parts.audio_send),
             audio_receive: parts.audio_receive,
-            playout: Mutex::new(protocol::playout::Playout::new(true)),
+            // 3 s of room: when Android freezes the app for a second or so, the receive audio that
+            // queued up is played out late instead of overflowing, resyncing and being lost.
+            playout: Mutex::new(protocol::playout::Playout::with_capacity(true, 300)),
             decimator: Mutex::new(receive_audio::Decimator::default()),
             ptt_ack: Mutex::new(None),
             ptt_ack_ready: Condvar::new(),

@@ -9,7 +9,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 anyhow = "1"
-digirig_bridge = { git = "https://github.com/skakri/digibrig.git", rev = "293d8d58a3c42d045a25a7c7346855c1a2d73037", default-features = false, features = ["clock-recovery-experiment"] }
+digirig_bridge = { git = "https://github.com/skakri/digibrig.git", rev = "5493ee9762d70e0345dabb10dccfeb478e90008a", default-features = false, features = ["clock-recovery-experiment"] }
 ft8yl-digibrig-transport = { path = "../digibrig-transport" }
 jni = "0.22.4"
 libc = "0.2"

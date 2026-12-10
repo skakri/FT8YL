@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-digirig_bridge = { git = "https://github.com/skakri/digibrig.git", rev = "293d8d58a3c42d045a25a7c7346855c1a2d73037", default-features = false }
+digirig_bridge = { git = "https://github.com/skakri/digibrig.git", rev = "5493ee9762d70e0345dabb10dccfeb478e90008a", default-features = false }
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
 tokio = { version = "1", features = ["time", "io-util"] }
 
