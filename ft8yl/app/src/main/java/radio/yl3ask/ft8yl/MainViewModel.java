@@ -822,8 +822,9 @@ public class MainViewModel extends AndroidViewModel {
 
 
 
-        ft8SignalListener.setOnWaveDataListener((duration, checkpointMs, onCheckpoint, onDone) -> {
-            if (hasReceiveInput()) hamRecorder.getVoiceData(duration, true, checkpointMs, onCheckpoint, onDone);
+        ft8SignalListener.setOnWaveDataListener((duration, startMonoMs, checkpointMs, onCheckpoint, onDone) -> {
+            if (hasReceiveInput())
+                hamRecorder.getVoiceData(duration, true, checkpointMs, onCheckpoint, onDone, startMonoMs);
         });
 
         ft8SignalListener.startListen(); 

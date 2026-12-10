@@ -36,6 +36,7 @@ public class HamRecorder {
     private OnVoiceMonitorChanged onVoiceMonitorChanged=null;
 
     private volatile boolean isMicRecord=true;
+    private final AudioHistory history = new AudioHistory(sampleRateInHz, 6);
     private MicRecorder micRecorder=new MicRecorder();
 	
 	
@@ -62,12 +63,7 @@ public class HamRecorder {
      */
     public synchronized void doOnWaveDataReceived(int bufferLen,float[] buffer){
         if (!isRunning) return;
-
-		
-		
-		
-		
-		
+        history.append(buffer, bufferLen, System.nanoTime() / 1_000_000L);
         // A monitor may remove itself when its buffer fills.
         for (VoiceDataMonitor monitor : voiceDataMonitorList) {
             if (monitor != null) monitor.onHamRecord.OnReceiveData(buffer, bufferLen);
@@ -163,10 +159,31 @@ public class HamRecorder {
     /** Capture once, optionally emitting a zero-padded snapshot at a checkpoint. */
     public synchronized VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove,
             int checkpointMs, OnGetVoiceDataDone onCheckpoint, OnGetVoiceDataDone onDone) {
+        return getVoiceData(duration, afterDoneRemove, checkpointMs, onCheckpoint, onDone, -1);
+    }
+
+    /**
+     * Like the above, but the capture begins with the audio received at {@code startMonoMs}
+     * ({@code System.nanoTime()} in ms; -1 for now): a capture started late reads the audio it
+     * missed from the recent history, one started early skips audio until then.
+     */
+    public synchronized VoiceDataMonitor getVoiceData(int duration, boolean afterDoneRemove,
+            int checkpointMs, OnGetVoiceDataDone onCheckpoint, OnGetVoiceDataDone onDone,
+            long startMonoMs) {
         if (isRunning) {
             VoiceDataMonitor dataMonitor = new VoiceDataMonitor(duration, this,
                     afterDoneRemove, checkpointMs, onCheckpoint, onDone);
             dataMonitor.voiceDataMonitor = dataMonitor;//lets the listener remove itself.
+            if (startMonoMs >= 0) {
+                long start = history.indexAt(startMonoMs);
+                if (start > history.total()) {
+                    dataMonitor.skip = start - history.total();
+                } else {
+                    float[] missed = history.since(start);
+                    if (missed.length > 0) dataMonitor.onHamRecord.OnReceiveData(missed, missed.length);
+                    if (dataMonitor.done) return dataMonitor;
+                }
+            }
             voiceDataMonitorList.add(dataMonitor);
             doDataMonitorChanged();
             return dataMonitor;
@@ -186,6 +203,8 @@ public class HamRecorder {
         private final String TAG = "GetVoiceData";
         private final float[] voiceData;//recorded data; size depends on duration, sample rate and sample width.
         private int dataCount;//counter: amount of data collected so far
+        long skip; // samples to drop before the capture starts
+        boolean done;
 
         //onHamRecord fires when the recorder has data; it fills voiceData, and when the buffer is full OnGetVoiceDataDone fires.
         public OnHamRecord onHamRecord;
@@ -219,6 +238,13 @@ public class HamRecorder {
             onHamRecord = new OnHamRecord() {
                 @Override
                 public void OnReceiveData(float[] data, int size) {
+                    if (skip > 0) {
+                        int dropped = (int) Math.min(skip, size);
+                        skip -= dropped;
+                        if (dropped == size) return;
+                        data = java.util.Arrays.copyOfRange(data, dropped, size);
+                        size -= dropped;
+                    }
                     int previousCount = dataCount;
                     int remainingSize = size+dataCount-voiceData.length;//if > 0, this is the leftover amount,
 
@@ -241,6 +267,7 @@ public class HamRecorder {
 						
                         onGetVoiceDataDone.onGetDone(voiceData);
                         if (afterDoneRemove) {//one-shot: remove this listener from the recorder's list.
+                            done = true;
                             hamRecorder.deleteVoiceDataMonitor(voiceDataMonitor);
                         } else {
                             dataCount = 0;//looping: reset the counter.

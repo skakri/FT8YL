@@ -66,8 +66,9 @@ public class FT8SignalListener {
     //}
 
     public interface OnWaveDataListener {
-        void captureSlot(int duration, int checkpointMs, OnGetVoiceDataDone onCheckpoint,
-                         OnGetVoiceDataDone onDone);
+        /** {@code startMonoMs}: when the capture begins, as {@code System.nanoTime()} in ms. */
+        void captureSlot(int duration, long startMonoMs, int checkpointMs,
+                         OnGetVoiceDataDone onCheckpoint, OnGetVoiceDataDone onDone);
     }
 
     public FT8SignalListener(DatabaseOpr db, OnFt8Listen onFt8Listen) {
@@ -105,7 +106,7 @@ public class FT8SignalListener {
         return listening;
     }
 
-    private void captureSlot(long utc, long ticket, long slot, boolean scheduledFt4) {
+    private void captureSlot(long utc, long captureUtc, long ticket, long slot, boolean scheduledFt4) {
         if (timerGeneration.get() != ticket || !slotCaptureGate.claim(ticket, utc, slot)) return;
         LogExt.d(TAG, "Receive capture " + UtcTimer.getTimeStr(utc));
         GeneralVariables.ft8TransmitSignal.mutableSequential.postValue(
@@ -113,6 +114,8 @@ public class FT8SignalListener {
 
         // Reserve time after capture for decode and preparation for the next slot.
         int duration = (int) slot - (scheduledFt4 ? 1600 : 1200);
+        // Capture from the scheduled moment even if this callback ran late; see AudioHistory.
+        long startMonoMs = System.nanoTime() / 1_000_000L + (captureUtc - UtcTimer.getSystemTime());
         final long recordedBand = GeneralVariables.band;
         if (onWaveDataListener == null) return;
 
@@ -122,19 +125,19 @@ public class FT8SignalListener {
                 && GeneralVariables.isFT4 == scheduledFt4
                 && GeneralVariables.band == recordedBand;
         if (scheduledFt4 || onFt8Listen == null || GeneralVariables.ft8TransmitSignal.isTransmitting()) {
-            onWaveDataListener.captureSlot(duration, 0, null, data -> {
+            onWaveDataListener.captureSlot(duration, startMonoMs, 0, null, data -> {
                 if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data);
             });
             return;
         }
 
         AtomicBoolean finalCaptureReady = new AtomicBoolean();
-        long earlyDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(duration - 500);
+        long earlyDeadline = TimeUnit.MILLISECONDS.toNanos(startMonoMs + duration - 500);
         BooleanSupplier canPreview = () -> slotIsCurrent.getAsBoolean()
                 && !finalCaptureReady.get()
                 && System.nanoTime() < earlyDeadline
                 && !GeneralVariables.ft8TransmitSignal.isTransmitting();
-        onWaveDataListener.captureSlot(duration, FT8_EARLY_CAPTURE_MS,
+        onWaveDataListener.captureSlot(duration, startMonoMs, FT8_EARLY_CAPTURE_MS,
                 snapshot -> decodeEarlyFt8(utc, recordedBand, snapshot, canPreview),
                 data -> {
                     finalCaptureReady.set(true);
@@ -354,11 +357,13 @@ public class FT8SignalListener {
         long slotLength = ft4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND
                 : FT8Common.FT8_SLOT_TIME_MILLISECOND;
         int captureOffset = ft4 ? 0 : 500;
+        // On a (re)start, join the current slot only if its capture has barely begun: the history
+        // before this moment may be from another band or mode.
         long maxLateness = ft4 ? 100 : 200;
         long now = UtcTimer.getSystemTime();
         long slotUtc = now - Math.floorMod(now, slotLength);
         if (now - (slotUtc + captureOffset) > maxLateness) slotUtc += slotLength;
-        scheduleCapture(ticket, ft4, slotLength, captureOffset, maxLateness, slotUtc);
+        scheduleCapture(ticket, ft4, slotLength, captureOffset, slotUtc);
     }
 
     private void cancelNextCapture() {
@@ -369,7 +374,7 @@ public class FT8SignalListener {
     }
 
     private synchronized void scheduleCapture(long ticket, boolean ft4, long slotLength,
-            int captureOffset, long maxLateness, long slotUtc) {
+            int captureOffset, long slotUtc) {
         if (ticket != timerGeneration.get() || !listening || ft4 != GeneralVariables.isFT4) return;
         long captureUtc = slotUtc + captureOffset;
         nextCapture = () -> {
@@ -377,18 +382,21 @@ public class FT8SignalListener {
             long now = UtcTimer.getSystemTime();
             if (now < captureUtc) {
                 // Correct for a clock adjustment after the callback was posted.
-                scheduleCapture(ticket, ft4, slotLength, captureOffset, maxLateness, slotUtc);
+                scheduleCapture(ticket, ft4, slotLength, captureOffset, slotUtc);
                 return;
             }
 
             long latestSlotUtc = now - Math.floorMod(now - captureOffset, slotLength) - captureOffset;
             long targetSlotUtc = Math.max(slotUtc, latestSlotUtc);
-            if (now - (targetSlotUtc + captureOffset) <= maxLateness) {
-                captureSlot(targetSlotUtc, ticket, slotLength, ft4);
+            // One UI pauses a backgrounded app for 1-3 s; the recorder's history still holds the
+            // slot's start, so a late callback captures the slot instead of skipping it.
+            long lateLimit = ft4 ? 1_500 : 3_000;
+            if (now - (targetSlotUtc + captureOffset) <= lateLimit) {
+                captureSlot(targetSlotUtc, targetSlotUtc + captureOffset, ticket, slotLength, ft4);
             } else {
                 LogExt.d(TAG, "Receive capture too late for " + UtcTimer.getTimeStr(targetSlotUtc));
             }
-            scheduleCapture(ticket, ft4, slotLength, captureOffset, maxLateness, targetSlotUtc + slotLength);
+            scheduleCapture(ticket, ft4, slotLength, captureOffset, targetSlotUtc + slotLength);
         };
         mainHandler.postDelayed(nextCapture, Math.max(0, captureUtc - UtcTimer.getSystemTime()));
     }

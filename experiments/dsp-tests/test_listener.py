@@ -33,8 +33,9 @@ public class ListenerTest {
  public static void main(String[] args)throws Exception {
   Observer o=new Observer(); FT8SignalListener listener=new FT8SignalListener(null,o); AtomicReference<radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone> preview = new AtomicReference<>(), complete = new AtomicReference<>();
   AtomicInteger captures = new AtomicInteger();
-  listener.setOnWaveDataListener((duration,checkpoint,early,done)->{
-    captures.incrementAndGet();
+  AtomicLong starts = new AtomicLong();
+  listener.setOnWaveDataListener((duration,start,checkpoint,early,done)->{
+    captures.incrementAndGet(); starts.set(start - System.nanoTime() / 1_000_000L);
     if(duration!=13800||checkpoint!=11300)throw new AssertionError("incorrect FT8 capture windows");
     preview.set(early); complete.set(done);
   });
@@ -55,6 +56,12 @@ public class ListenerTest {
   radio.yl3ask.ft8yl.timer.UtcTimer.now = 60575;
   afterPause.run();
   if (captures.get()!=3) throw new AssertionError("did not catch up to the current slot");
+  // Paused 1.5 s past the capture point: still captured, starting 1.5 s back in the history.
+  Runnable frozen = android.os.Handler.delayed;
+  radio.yl3ask.ft8yl.timer.UtcTimer.now = 77000;
+  frozen.run();
+  if (captures.get()!=4) throw new AssertionError("a frozen callback skipped the slot");
+  if (Math.abs(starts.get() + 1500) > 20) throw new AssertionError("late capture start " + starts.get());
   o.done=new CountDownLatch(1);
   block(); listener.decodeFt8(1,new float[]{1}); waitFor(Ft8DecodedMessage.entered); listener.decodeFt8(2,new float[]{2}); listener.decodeFt8(3,new float[]{3}); unblock(); waitFor(o.done); if(!\"ft8yl-dsp\".equals(Ft8DecodedMessage.thread))throw new AssertionError(\"wrong FT8 thread\");
   for(int n=0;n<100&&Ft8DecodedMessage.first!=3;n++)Thread.sleep(10); if(Ft8DecodedMessage.first!=3)throw new AssertionError(\"latest FT8 job lost\");

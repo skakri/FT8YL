@@ -34,6 +34,12 @@ public class RecorderTest {
   if(completed[0]!=3)throw new AssertionError("checkpoint was not emitted before completion");
   recorder.doOnWaveDataReceived(18,java.util.Arrays.copyOfRange(slot,18,36));
   if(completed[0]!=4||recorder.getVoiceMonitorCount()!=0)throw new AssertionError("checkpoint repeated");
+  // A capture that starts late reads what it missed from the history (here: from the oldest sample).
+  recorder.getVoiceData(1, true, 0, null, data -> {
+    if(data.length!=12||data[0]!=0||data[11]!=11)throw new AssertionError("late capture backfill");
+    completed[0]++;
+  }, 0);
+  if(completed[0]!=5||recorder.getVoiceMonitorCount()!=0)throw new AssertionError("backfilled capture lingered");
  }
 }""",
 }
@@ -51,6 +57,7 @@ with tempfile.TemporaryDirectory(prefix="ft8yl-recorder-") as temp:
         "OnVoiceMonitorChanged.java",
         "OnGetVoiceDataDone.java",
         "OnHamRecord.java",
+        "AudioHistory.java",
     ):
         files.append(str(src / name))
     subprocess.run(
