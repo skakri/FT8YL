@@ -205,6 +205,8 @@ public class MainViewModel extends AndroidViewModel {
 		LogExt.d(TAG, "initBasics()");
 
 		databaseOpr = DatabaseOpr.getInstance(getContext(), "data.db");
+		// Resume online-log uploads left from earlier runs (Wavelog, QRZ).
+		radio.yl3ask.ft8yl.log.UploadQueue.start(getContext(), databaseOpr.getDb());
 		mutableIsDecoding.postValue(false);
 		mutableIsFlexRadio.setValue(false);
 		mutableIsXieguRadio.setValue(false);
@@ -972,18 +974,8 @@ public class MainViewModel extends AndroidViewModel {
             @Override
             public void doAfterTransmit(QSLRecord qslRecord) {
                 databaseOpr.addQSL_Callsign(qslRecord);//两个操作，把呼号和QSL记录下来
-				// 记录到第三方服务，耗时可能较长
-				new Thread(new Runnable() {
-					@Override
-					public void run() {
-						if (GeneralVariables.enableWavelog){
-							ThirdPartyService.uploadToWavelog(qslRecord);
-						}
-						if (GeneralVariables.enableQRZ){
-							ThirdPartyService.UploadToQRZ(qslRecord);
-						}
-					}
-				}).start();
+				// Online logbooks: queued durably and retried until each confirms (or reports a duplicate).
+				radio.yl3ask.ft8yl.log.UploadQueue.enqueue(qslRecord);
                 if (qslRecord.getToCallsign() != null) {//把通联成功的分区加入到分区列表
                     GeneralVariables.callsignDatabase.getCallsignInformation(qslRecord.getToCallsign()
                             , new OnAfterQueryCallsignLocation() {

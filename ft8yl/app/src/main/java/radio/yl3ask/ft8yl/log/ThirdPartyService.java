@@ -44,7 +44,7 @@ public class ThirdPartyService {
         this.mainViewModel = mainViewModel;
     }
 
-    private static String QSLRecordToADIF(QSLRecord qslRecord, ServiceType serv) {
+    static String QSLRecordToADIF(QSLRecord qslRecord, ServiceType serv) {
         StringBuilder logStr = new StringBuilder();
         logStr.append(String.format("<call:%d>%s", Integer.valueOf(qslRecord.getToCallsign().length()), qslRecord.getToCallsign()));
         if (qslRecord.getMyCallsign() != null) {
@@ -104,26 +104,6 @@ public class ThirdPartyService {
         return base + "/index.php/api/";
     }
 
-    /** Uploads one QSO to Wavelog as ADIF; failures are shown, since they would be lost otherwise. */
-    public static void uploadToWavelog(QSLRecord qslRecord) {
-        String adif = QSLRecordToADIF(qslRecord, ServiceType.Wavelog);
-        try {
-            String stationId = GeneralVariables.getWavelogStationId().trim();
-            JSONStringer json = new JSONStringer().object()
-                    .key("key").value(GeneralVariables.getWavelogApiKey())
-                    .key("station_profile_id").value(stationId.matches("\\d+") ? (Object) Long.parseLong(stationId) : stationId)
-                    .key("type").value("adif")
-                    .key("string").value(adif)
-                    .endObject();
-            String reply = sendPostRequest(wavelogApi(GeneralVariables.getWavelogUrl()) + "qso", json.toString());
-            Log.d(TAG, "Wavelog upload: " + reply);
-            if (reply.contains("\"failed\"")) ToastMessage.show("Wavelog upload failed: " + reply);
-        } catch (Exception error) {
-            LogExt.e(TAG, "Wavelog upload failed: " + error.getMessage());
-            ToastMessage.show("Wavelog upload failed: " + error.getMessage());
-        }
-    }
-
     /** Null if the API key is valid with write access, otherwise what is wrong. */
     public static String checkWavelogConnection() {
         String url = GeneralVariables.getWavelogUrl();
@@ -166,8 +146,16 @@ public class ThirdPartyService {
                 formParams.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    /** One HTTP exchange with timeouts, so an upload cannot hang forever; non-2xx throws. */
-    private static String request(String method, String url, String contentType, byte[] body) throws IOException {
+    /** Status code and body of one HTTP exchange (the error body for non-2xx). */
+    static final class HttpResult {
+        final int code;
+        final String body;
+        HttpResult(int code, String body) { this.code = code; this.body = body; }
+        boolean ok() { return code / 100 == 2; }
+    }
+
+    /** One HTTP exchange with timeouts, so an upload cannot hang forever. Throws only on I/O failure. */
+    static HttpResult exchange(String method, String url, String contentType, byte[] body) throws IOException {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         try {
             conn.setConnectTimeout(10_000);
@@ -179,70 +167,26 @@ public class ThirdPartyService {
                 conn.setDoOutput(true);
                 try (OutputStream os = conn.getOutputStream()) { os.write(body); }
             }
-            int responseCode = conn.getResponseCode();
-            if (responseCode / 100 != 2) throw new IOException("HTTP request failed with response code: " + responseCode);
+            int code = conn.getResponseCode();
+            java.io.InputStream stream = code / 100 == 2 ? conn.getInputStream() : conn.getErrorStream();
             StringBuilder response = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(),
-                    java.nio.charset.StandardCharsets.UTF_8))) {
-                for (String line; (line = reader.readLine()) != null; ) response.append(line);
+            if (stream != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream,
+                        java.nio.charset.StandardCharsets.UTF_8))) {
+                    for (String line; (line = reader.readLine()) != null; ) response.append(line);
+                }
             }
-            return response.toString();
+            return new HttpResult(code, response.toString());
         } finally {
             conn.disconnect();
         }
     }
 
-    public static void UploadToQRZ(QSLRecord qslRecord) {
-        String result_desc = "Upload to QRZ failed";
-        Exception k;
-        String logStr = QSLRecordToADIF(qslRecord, ServiceType.QRZ);
-        Log.d(TAG, logStr);
-        String apikey = GeneralVariables.getQrzApiKey();
-        String url = "https://logbook.qrz.com/api";
-        Log.d(TAG, "URL=" + url);
-        try {
-            String result = "KEY=" + java.net.URLEncoder.encode(apikey, "UTF-8") + "&ACTION=INSERT&ADIF=" + java.net.URLEncoder.encode(logStr, "UTF-8");
-            try {
-                try {
-                    Log.d(TAG, "Uploading contact to QRZ");
-                    LogExt.d(TAG, TAG + "➡️ " + result.replaceAll("(?<=KEY=)[^&]*", "{HiddenForProtectYourkey}").replace("<", "&lt;").replace(">", "&gt;"));
-                    String result2 = sendPostRequest1(url, result);
-                    LogExt.d(TAG, TAG + " ⬅️" + result2.replaceAll("(?<=KEY=)[^&]*", "{HiddenForProtectYourkey}").replace("<", "&lt;").replace(">", "&gt;"));
-                    HashMap<String, String> status = new HashMap<>();
-                    String[] strArrSplit = result2.split("&");
-                    int length = strArrSplit.length;
-                    int i = 0;
-                    while (i < length) {
-                        String s = strArrSplit[i];
-                        String[] split = s.split("=");
-                        if (split.length > 1) {
-                            status.put(split[0], split[1]);
-                            Log.d(TAG, split[0] + "=" + split[1] + "\n");
-                        }
-                        i++;
-                        strArrSplit = strArrSplit;
-                    }
-                    if (status.get("RESULT").equals("OK")) {
-                        result_desc = String.format("Updated to QRZ successfully. result: %s", result2);
-                    } else {
-                        String result_desc2 = String.format("Updated to QRZ fail!!. result: %s", result2);
-                        result_desc = result_desc2;
-                    }
-                    String result_desc3 = TAG;
-                    Log.d(result_desc3, "Resu:" + result_desc);
-                } catch (Exception e) {
-                    k = e;
-                    Log.d(TAG, "Exception!!");
-                    Log.d(TAG, k.toString());
-                    result_desc = String.format("Updated to QRZ fail!!. result: %s", k.toString());
-                }
-            } catch (Exception e2) {
-                k = e2;
-            }
-        } catch (Exception e3) {
-            k = e3;
-        }
-        ToastMessage.show(result_desc);
+    /** Like exchange(), but a non-2xx reply throws. */
+    private static String request(String method, String url, String contentType, byte[] body) throws IOException {
+        HttpResult result = exchange(method, url, contentType, body);
+        if (!result.ok()) throw new IOException("HTTP request failed with response code: " + result.code);
+        return result.body;
     }
 
     public static long convertToUnixTimestamp(String dateTimeString) {
@@ -276,6 +220,7 @@ public class ThirdPartyService {
                 break;
         }
         if (cursor == null) return false;
+        int queued = 0;
         try {
         if (cursor.moveToFirst()) {
             do {
@@ -304,8 +249,8 @@ public class ThirdPartyService {
                 String FrequencyStr = cursor.getString(cursor.getColumnIndexOrThrow("freq"));
                 Double Frequency = Double.valueOf(cursor.getDouble(cursor.getColumnIndexOrThrow("freq")));
                 QSLRecord qslRecord = new QSLRecord(startTime, endTime, myCallsign, myMaidenGrid, toCallsign, toMaidenGrid, sendReport, receivedReport, mode, (long) (Frequency.doubleValue() * 1000000.0d), 1972);
-                ToastMessage.show("*Upload " + myCallsign + " " + toCallsign + " " + FrequencyStr);
-                UploadToQRZ(qslRecord);
+                // Through the upload queue: retried until QRZ confirms, and never queued twice.
+                if (UploadQueue.enqueue(qslRecord, "qrz")) queued++;
               } catch (RuntimeException rowError) {
                 LogExt.e(TAG, "QRZ upload skipped a QSO row: " + rowError.getMessage());
               }
@@ -314,6 +259,8 @@ public class ThirdPartyService {
         } finally {
             cursor.close();
         }
+        ToastMessage.show("QRZ: " + queued + " QSOs queued for upload");
+        UploadQueue.kickNow();
         return true;
     }
 

@@ -773,6 +773,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             GeneralVariables.enableWavelog = checked;
             mainViewModel.databaseOpr.writeConfig("enableWavelog", checked ? "1" : "0", null);
         });
+        radio.yl3ask.ft8yl.log.UploadQueue.mutablePending.observe(getViewLifecycleOwner(), pending -> {
+            if (binding != null) binding.uploadPendingText.setText(getString(R.string.upload_pending, pending));
+        });
+        binding.uploadNowButton.setOnClickListener(v -> radio.yl3ask.ft8yl.log.UploadQueue.retryNow());
         binding.testWavelogButton.setOnClickListener(v -> {
             binding.testWavelogButton.setEnabled(false);
             binding.testWavelogButton.setText(R.string.testing);
@@ -783,6 +787,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                     binding.testWavelogButton.setEnabled(true);
                     binding.testWavelogButton.setText(problem == null ? R.string.pass : R.string.fail);
                     if (problem != null) ToastMessage.show("Wavelog: " + problem);
+                    else radio.yl3ask.ft8yl.log.UploadQueue.retryNow(); // send what was held back
                 });
             }, "wavelog-test").start();
         });
