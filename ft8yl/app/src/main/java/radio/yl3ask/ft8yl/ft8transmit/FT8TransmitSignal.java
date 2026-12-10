@@ -891,7 +891,7 @@ public class FT8TransmitSignal {
 
         messageEndTime = UtcTimer.getSystemTime();
 		
-        if (onDoTransmitted != null) {//用于保存通联记录
+        if (onTransmitSuccess != null) { // saves the QSO
             onTransmitSuccess.doAfterTransmit(new QSLRecord(
                     messageStartTime,
                     messageEndTime,
@@ -1367,30 +1367,9 @@ public class FT8TransmitSignal {
 		}
 		
 		
-		// 沒有收到任何訊息，以下可以忽略了
-		if ( messages.size() == 0) 
-		{
-
-			// 若上一輪剛發送 73 或 RR73，則直接切換回 CQ 模式
-			   if (functionOrder == 4 || functionOrder == 5) {
-					   LogExt.d(TAG, "發送 73/RR73 後解碼空白 → 直接進入 CQ 模式");
-					   resetToCQ();
-
-					   // 立即啟動下一輪 CQ
-					   setTransmit(
-							   new TransmitCallsign(
-									   0, 0, "CQ", GeneralVariables.getBaseFrequency(),
-									   sequential, -33
-							   ),
-							   functionOrder,
-							   ""
-					   );
-					   return;
-			   }
-			
-				LogExt.d(TAG, "XXXX ====== msgList.size() == 0 ==== 沒收到訊息，也不算沒回應，可能是電台有問題" );
-				return; // 沒收到訊息，也不算沒回應，可能是電台有問題
-		}
+		// An empty decode is not a missed reply (the radio or band may be quiet). The old
+		// "back to CQ after 73" branch here never ran: an empty list counts as our own slot above.
+		if (messages.isEmpty()) return;
 		
 		if( GeneralVariables.forceOnce )
 		{    //要求Force Once
