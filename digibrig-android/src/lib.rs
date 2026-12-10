@@ -49,6 +49,8 @@ struct ControlState {
 }
 
 const PTT_REFRESH: Duration = Duration::from_millis(200);
+/// At most this many frames (1 s) are handed to the decoder per 10 ms tick when catching up.
+const CATCH_UP_FRAMES: usize = 100;
 const CONTROL_TIMEOUT: Duration = Duration::from_millis(300);
 const PTT_ACK_TIMEOUT: Duration = Duration::from_millis(750);
 /// Longer than any FT8 or FT4 transmission. Past it the transmit thread is presumed hung,
@@ -602,18 +604,28 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
 ) -> jfloatArray {
     jni_call(env, |env| -> Result<jfloatArray> {
         let client = client(id)?;
-        let mut samples = [0_i16; protocol::FRAME_SAMPLES];
-        client
+        let mut playout = client
             .playout
             .lock()
-            .map_err(|_| anyhow::anyhow!("playout unavailable"))?
-            .render(&mut samples);
-        let mut output = Vec::with_capacity(protocol::FRAME_SAMPLES / 4);
-        client
+            .map_err(|_| anyhow::anyhow!("playout unavailable"))?;
+        let mut decimator = client
             .decimator
             .lock()
-            .map_err(|_| anyhow::anyhow!("audio filter unavailable"))?
-            .process(&samples, &mut output);
+            .map_err(|_| anyhow::anyhow!("audio filter unavailable"))?;
+        let mut samples = [0_i16; protocol::FRAME_SAMPLES];
+        let mut output = Vec::with_capacity(protocol::FRAME_SAMPLES / 4);
+        // One frame per 10 ms tick, plus any backlog beyond the target: after Android froze the
+        // app, the queued audio reaches the decoder at once instead of lagging (and shifting DT)
+        // until the 0.1% clock correction slowly drains it.
+        let mut frames = 0;
+        loop {
+            playout.render(&mut samples);
+            decimator.process(&samples, &mut output);
+            frames += 1;
+            if frames >= CATCH_UP_FRAMES || playout.buffered_frames() <= playout.target_frames() + 2 {
+                break;
+            }
+        }
         let array = env.new_float_array(output.len())?;
         array.set_region(env, 0, &output)?;
         Ok(array.into_raw())
