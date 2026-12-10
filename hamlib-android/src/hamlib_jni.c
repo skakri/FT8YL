@@ -251,6 +251,7 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setReceiveLev
     value_t value;
     if (gain) {
         const struct rig_state *state = rig_data_pointer(rig, RIG_PTRX_STATE);
+        if (!state) { fail(env, "set receiver level", -RIG_EINTERNAL); return; }
         const gran_t *gran = &state->level_gran[rig_setting2idx(RIG_LEVEL_RF)];
         double min = gran->min.f;
         double max = gran->max.f > min ? gran->max.f : 1.0;
@@ -337,6 +338,7 @@ JNIEXPORT jobjectArray JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_listM
         JNIEnv *env, jclass cls) {
     (void)cls;
     jclass list_class = (*env)->FindClass(env, "java/util/ArrayList");
+    if (!list_class) return NULL;
     jmethodID constructor = (*env)->GetMethodID(env, list_class, "<init>", "()V");
     jmethodID add = (*env)->GetMethodID(env, list_class, "add", "(Ljava/lang/Object;)Z");
     jmethodID size = (*env)->GetMethodID(env, list_class, "size", "()I");
@@ -350,6 +352,7 @@ JNIEXPORT jobjectArray JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_listM
     if ((*env)->ExceptionCheck(env)) return NULL;
     jint count = (*env)->CallIntMethod(env, list, size);
     jclass string_class = (*env)->FindClass(env, "java/lang/String");
+    if (!string_class) return NULL;
     jobjectArray result = (*env)->NewObjectArray(env, count, string_class, NULL);
     if (!result) return NULL;
     for (jint i = 0; i < count; i++) {
