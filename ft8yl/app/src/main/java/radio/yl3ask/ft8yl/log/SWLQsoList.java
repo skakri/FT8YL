@@ -5,6 +5,7 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 /**
  * 用于计算和处理SWL消息中的QSO记录。
@@ -21,16 +22,16 @@ import java.util.ArrayList;
  * <p>
  * 一个基本的QSO，必须有自己的结束点（第三部分），双方的信号报告（在第二部分判断），网格报告可有可无（第一部分）
  * 以RR73、RRR、73为检查点，符合以上第一、二部分
- * swlQsoList是个双key的HashMap,用于防止重复记录QSO。
- * C1与C2顺序不同，代表不同的呼叫方。体现在station_callsign和call字段上
+ * qsoList holds the from/to pairs already logged, so each QSO is recorded once.
+ * C1/C2 order matters: it maps to the station_callsign and call fields.
  *
  * @author BG7YOZ
  * @date 2023-03-07
  */
 public class SWLQsoList {
     private static final String TAG = "SWLQsoList";
-    //通联成功的列表，防止重复，两个KEY顺序分别是：station_callsign和call，Boolean=true,已经QSO
-    private final HashTable qsoList =new HashTable();
+    // Logged QSOs keyed on "station_callsign call", to avoid duplicates.
+    private final HashSet<String> qsoList = new HashSet<>();
 
     public SWLQsoList() {
     }
@@ -49,7 +50,7 @@ public class SWLQsoList {
             if (msg.inMyCall()) continue;//对包含我自己的消息不处理
 
             if (GeneralVariables.checkFun4_5(msg.extraInfo)//结束标识RRR、RR73、73
-                    && !qsoList.contains(msg.callsignFrom, msg.callsignTo)) {//没有QSO记录
+                    && !qsoList.contains(msg.callsignFrom + " " + msg.callsignTo)) {// not logged yet
 
                 QSLRecord qslRecord = new QSLRecord(msg);
 
@@ -58,7 +59,7 @@ public class SWLQsoList {
                     checkPart1(allMessages, qslRecord);//找双方的网格报告，顺便更新time_on的时间
 
                     if (onFoundSwlQso != null) {//触发回调，用于记录到数据库
-                        qsoList.put(msg.callsignFrom, msg.callsignTo, true);//把QSO记录保存下来
+                        qsoList.add(msg.callsignFrom + " " + msg.callsignTo);// remember the logged QSO
                         onFoundSwlQso.doFound(qslRecord);//触发找到QSO的动作
                     }
                 }
