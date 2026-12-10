@@ -1,8 +1,8 @@
 package radio.yl3ask.ft8yl.database;
 /**
- * 用于数据库操作的类。绝大多数的操作都是采用异步方式（于HTTP有关的除外）。
- * 数据库已经经历的多个版本，所以有onUpgrade方法。
- * 配置信息也保存在数据库中
+ * Database operations. Almost all operations are asynchronous (except HTTP-related ones).
+ * The database has gone through several versions, hence onUpgrade.
+ * Config is also stored in the database
  *
  * @author BGY70Z
  * @date 2023-03-20
@@ -65,67 +65,67 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         super(context, name, factory, version);
         this.context = context;
 
-        //链接数据库，如果实体库不存在，就会调用onCreate方法，在onCreate方法中初始化数据库
+        //Open the database; if the database does not exist, onCreate is called to initialize it
         db = this.getWritableDatabase();
     }
 
     /**
-     * 当实体数据库不存在时，会调用该方法。可在这个地方创建数据，并添加文件
+     * Called when the database does not exist yet. Create tables and load the data here
      *
-     * @param sqLiteDatabase 需要连接的数据库
+     * @param sqLiteDatabase the database to connect to
      */
     @Override
     public void onCreate(SQLiteDatabase sqLiteDatabase) {
         Log.d(TAG, "Create database.");
-        db = sqLiteDatabase;//把数据库链接保存下来
-        createTables(sqLiteDatabase);//创建数据表
-        //创建通联日志表
+        db = sqLiteDatabase;//keep the database handle
+        createTables(sqLiteDatabase);//create tables
+        //create the QSO log table
         createQSLTable(sqLiteDatabase);
 
-        //创建DXCC表
+        //create the DXCC tables
         createDxccTables(sqLiteDatabase);
 
-        //创建ITU表
+        //create the ITU table
         createItuTables(sqLiteDatabase);
 
-        //创建CQZONE表
+        //create the CQZONE table
         createCqZoneTables(sqLiteDatabase);
 
-        //创建呼号与网格对应关系表
+        //create the callsign-to-grid table
         createCallsignQTHTables(sqLiteDatabase);
 
-        //创建SWL相关的表
+        //create the SWL tables
         createSWLTables(sqLiteDatabase);
 
-        //创建索引
+        //create indexes
         createIndex(sqLiteDatabase);
 
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase sqLiteDatabase, int i, int i1) {
-        //创建通联日志表 版本2
+        //create the QSO log table, version 2
         createQSLTable(sqLiteDatabase);
 
-        //创建DXCC表
+        //create the DXCC tables
         createDxccTables(sqLiteDatabase);
 
-        //创建ITU表
+        //create the ITU table
         createItuTables(sqLiteDatabase);
 
-        //创建CQZONE表
+        //create the CQZONE table
         createCqZoneTables(sqLiteDatabase);
 
-        //创建呼号与网格对应关系表
+        //create the callsign-to-grid table
         createCallsignQTHTables(sqLiteDatabase);
 
-        //创建SWL相关的表
+        //create the SWL tables
         createSWLTables(sqLiteDatabase);
 
-        //创建索引
+        //create indexes
         createIndex(sqLiteDatabase);
 
-        //删除DXCC呼号列表中的等号
+        //remove '=' from the DXCC callsign list
         //deleteDxccPrefixEqual(sqLiteDatabase);
     }
 
@@ -136,11 +136,11 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
     private void createTables(SQLiteDatabase sqLiteDatabase) {
         try {
-            //创建配置信息表
+            //create the config table
             sqLiteDatabase.execSQL("CREATE TABLE config (KeyName TEXT,Value TEXT,\n" +
                     "id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT)");
 
-            //创建关注的呼号表,UNIQUE是指内容不重复，insert OR IGNORE  into
+            //create the followed-callsigns table; UNIQUE means no duplicates, insert OR IGNORE into
             sqLiteDatabase.execSQL("CREATE TABLE followCallsigns (callsign  TEXT UNIQUE)");
 
         } catch (Exception e) {
@@ -149,12 +149,12 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 给表添加列
+     * Add a column to a table
      *
-     * @param db        数据库
-     * @param tableName 表名
-     * @param fieldName 列名
-     * @param sql       列的语句
+     * @param db        database
+     * @param tableName table name
+     * @param fieldName column name
+     * @param sql       column definition
      */
     private void alterTable(SQLiteDatabase db, String tableName, String fieldName, String sql) {
         Cursor cursor = db.rawQuery("select * from sqlite_master where name=? and sql like ?"
@@ -166,11 +166,11 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 检查表是不是存在
+     * Check whether a table exists
      *
-     * @param db        数据库
-     * @param tableName 表名
-     * @return 是否存在
+     * @param db        database
+     * @param tableName table name
+     * @return whether it exists
      */
     private boolean checkTableExists(SQLiteDatabase db, String tableName) {
         Cursor cursor = db.rawQuery("select * from sqlite_master where type = 'table' and name = ?"
@@ -183,7 +183,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 检查索引是不是存在
+     * Check whether an index exists
      * @param db
      * @param indexName
      * @return
@@ -202,7 +202,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 创建通联日志表
+     * Create the QSO log table
      */
     private void createQSLTable(SQLiteDatabase sqLiteDatabase) {
         if (checkTableExists(sqLiteDatabase, "QSLTable")) {
@@ -217,8 +217,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         } else {
             sqLiteDatabase.execSQL("CREATE TABLE QSLTable (\n" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT,\n" +
-                    "isQSL INTEGER DEFAULT 0,\n" +//是否确认QSL
-                    "isLotW_import INTEGER DEFAULT 0,\n" +//是否是lotw导入
+                    "isQSL INTEGER DEFAULT 0,\n" +//QSL confirmed
+                    "isLotW_import INTEGER DEFAULT 0,\n" +//imported from LoTW
                     "isLotW_QSL INTEGER DEFAULT 0,\n" +
 
 
@@ -282,7 +282,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 创建与DXCC有关的数据表：dxccList,dxcc_prefix,dxcc_grid
+     * Create the DXCC tables: dxccList, dxcc_prefix, dxcc_grid
      */
     private void createDxccTables(SQLiteDatabase sqLiteDatabase) {
         if (!checkTableExists(sqLiteDatabase, "dxccList")) {
@@ -314,7 +314,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     ");");
 
 
-            //把DXCC对应表数据导入到数据库中
+            //import the DXCC mapping data into the database
             new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -329,9 +329,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 把ITU分区的对应表导入数据库
+     * Import the ITU zone mapping into the database
      *
-     * @param sqLiteDatabase 数据库
+     * @param sqLiteDatabase database
      */
     private void createItuTables(SQLiteDatabase sqLiteDatabase) {
         if (!checkTableExists(sqLiteDatabase, "ituList")) {
@@ -358,7 +358,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 创建呼号与网格对应关系表
+     * Create the callsign-to-grid table
      *
      * @param sqLiteDatabase db
      */
@@ -418,8 +418,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 创建索引，以提高导入速度
-     * @param sqLiteDatabase 数据库
+     * Create indexes to speed up imports
+     * @param sqLiteDatabase database
      */
     private void createIndex(SQLiteDatabase sqLiteDatabase) {
         if (!checkIndexExists(sqLiteDatabase, "QslCallsigns_callsign_IDX")) {
@@ -543,10 +543,10 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 把呼号和网格对应关系写入表中
+     * Write a callsign-to-grid mapping into the table
      *
-     * @param callsign 呼号
-     * @param grid     网格
+     * @param callsign callsign
+     * @param grid     grid
      */
     public void addCallsignQTH(String callsign, String grid) {
         if (grid.trim().length() < 4) return;
@@ -554,7 +554,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         Log.d(TAG, String.format("addCallsignQTH: callsign:%s,grid:%s", callsign, grid));
     }
 
-    //查询配置信息。
+    //query config.
     public void getConfigByKey(String KeyName, OnAfterQueryConfig onAfterQueryConfig) {
         new QueryConfig(db, KeyName, onAfterQueryConfig).execute();
     }
@@ -572,25 +572,25 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 读取关注的呼号列表
+     * Read the list of followed callsigns
      *
-     * @param onAffterQueryFollowCallsigns 回调函数
+     * @param onAffterQueryFollowCallsigns callback
      */
     public void getFollowCallsigns(OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns) {
         new GetFollowCallSigns(db, onAffterQueryFollowCallsigns).execute();
     }
 
     /**
-     * 查询SWL MESSAGE各BAND的数量
-     * @param onAfterQueryFollowCallsigns 回调
+     * Count SWL messages per band
+     * @param onAfterQueryFollowCallsigns callback
      */
     public void getMessageLogTotal(OnAfterQueryFollowCallsigns onAfterQueryFollowCallsigns) {
         new GetMessageLogTotal(db, onAfterQueryFollowCallsigns).execute();
     }
 
     /**
-     * 查询SWL QSO的在各个月的数量
-     * @param onAfterQueryFollowCallsigns 回调
+     * Count SWL QSOs per month
+     * @param onAfterQueryFollowCallsigns callback
      */
     public void getSWLQsoLogTotal(OnAfterQueryFollowCallsigns onAfterQueryFollowCallsigns) {
         new GetSWLQsoTotal(db, onAfterQueryFollowCallsigns).execute();
@@ -598,16 +598,16 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 向数据库中添加关注的呼号
+     * Add a followed callsign to the database
      *
-     * @param callsign 呼号
+     * @param callsign callsign
      */
     public void addFollowCallsign(String callsign) {
         new AddFollowCallSign(db, callsign).execute();
     }
 
     /**
-     * 清空关注的呼号
+     * Clear followed callsigns
      */
     public void clearFollowCallsigns() {
         new Thread(new Runnable() {
@@ -619,7 +619,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 删除通联的日志
+     * Delete QSO logs
      */
     public void clearLogCacheData() {
         new Thread(new Runnable() {
@@ -631,7 +631,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 删除SWL QSO日志
+     * Delete SWL QSO logs
      */
     public void clearSWLQsoData() {
         new Thread(new Runnable() {
@@ -642,29 +642,29 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }).start();
     }
     /**
-     * 把通联成功的日志和呼号写到数据库中
+     * Write a completed QSO log and its callsign to the database
      *
-     * @param qslRecord 通联记录
+     * @param qslRecord QSO record
      */
     public void addQSL_Callsign(QSLRecord qslRecord) {
         new AddQSL_Info(this, qslRecord).execute();
     }
 
     /**
-     * 把SWL的QSO保存到数据库，SWL的QSO标准：至少要有双方的信号报告。不包含自己的呼号。
-     * @param qslRecord 通联日志记录
+     * Save an SWL QSO to the database. SWL QSO criteria: both sides' signal reports present, own callsign not involved.
+     * @param qslRecord QSO log record
      */
     public void addSWL_QSO(QSLRecord qslRecord) {
         new Add_SWL_QSO_Info(this, qslRecord).execute();
     }
 
-    //获取所有配置参数
+    //get all config parameters
     public void getAllConfigParameter(OnAfterQueryConfig onAfterQueryConfig) {
         new GetAllConfigParameter(db, this.context, onAfterQueryConfig).execute();
     }
 
     /**
-     * 查询全部成功通联的呼号，能通联的频率为条件
+     * Query all successfully worked callsigns, filtered by the worked frequency
      */
     public void getAllQSLCallsigns() {
         new LoadAllQSLCallsigns(db).execute();
@@ -672,68 +672,68 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 按呼号查找QSL的呼号记录
+     * Look up QSL callsign records by callsign
      *
-     * @param callsign           呼号
-     * @param onQueryQSLCallsign 回调
+     * @param callsign           callsign
+     * @param onQueryQSLCallsign callback
      */
     public void getQSLCallsignsByCallsign(boolean showAll,int offset,String callsign, int filter, OnQueryQSLCallsign onQueryQSLCallsign) {
         new GetQLSCallsignByCallsign(showAll,offset,db, callsign, filter, onQueryQSLCallsign).execute();
     }
 
     /**
-     * 查询已经QSO的网格，这个主要用在GridTracker上
-     * 可以知道哪些网格是QSO，哪些是QSL
+     * Query grids already worked (QSO); mainly used by GridTracker
+     * Tells which grids are QSO and which are QSL
      *
-     * @param onGetQsoGrids 当查询结束之后的事件。
+     * @param onGetQsoGrids event fired when the query finishes.
      */
     public void getQsoGridQuery(OnGetQsoGrids onGetQsoGrids) {
         new GetQsoGrids(db, onGetQsoGrids).execute();
     }
 
     /**
-     * 按呼号查询QSL记录
+     * Query QSL records by callsign
      *
-     * @param callsign                 呼号
-     * @param onQueryQSLRecordCallsign 回调
+     * @param callsign                 callsign
+     * @param onQueryQSLRecordCallsign callback
      */
     public void getQSLRecordByCallsign(boolean showAll,int offset,String callsign, int filter, OnQueryQSLRecordCallsign onQueryQSLRecordCallsign) {
         new GetQSLByCallsign(showAll,offset,db, callsign, filter, onQueryQSLRecordCallsign).execute();
     }
 
     /**
-     * 删除日志
+     * Delete a log entry
      *
-     * @param id id号
+     * @param id id
      */
     public void deleteQSLByID(int id) {
         new DeleteQSLByID(db, id).execute();
     }
 
     /**
-     * 修改日志的手工确认
+     * Change the manual confirmation of a log entry
      *
-     * @param isQSL 是否确认
-     * @param id    ID号
+     * @param isQSL whether confirmed
+     * @param id    ID
      */
     public void setQSLTableIsQSL(boolean isQSL, int id) {
         new SetQSLTableIsQSL(db, id, isQSL).execute();
     }
 
     /**
-     * 到数据库中查呼号和网格的对应关系，查出后，会把数据写入到GeneralVariables的callsignAndGrids中
+     * Look up the callsign-to-grid mapping in the database; results go into GeneralVariables.callsignAndGrids
      *
-     * @param callsign 呼号
+     * @param callsign callsign
      */
     public void getCallsignQTH(String callsign) {
         new GetCallsignQTH(db).execute(callsign);
     }
 
 	    /**
-     * 生成ADIF文本内容
-     * @param cursor 游标
-     * @param isSWL 是否是swl模式
-     * @return ADIF文本内容
+     * Generate ADIF text
+     * @param cursor cursor
+     * @param isSWL whether in SWL mode
+     * @return ADIF text
      */
     @SuppressLint({"Range", "DefaultLocale"})
     public String downQSLTable(Cursor cursor, boolean isSWL) {
@@ -843,7 +843,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             String comment = cursor.getString(cursor.getColumnIndex("comment"));
 
             //<comment:15>Distance: 99 km <eor>
-            //在写库的时候，一定要加" km"
+            //when writing to the database, " km" must be appended
             logStr.append(String.format("<comment:%d>%s <eor>\n"
                     , comment.length()
                     , comment));
@@ -856,7 +856,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 把已经通联的DXCC分区列出来
+     * List the DXCC entities already worked
      */
     @SuppressLint("Range")
     public void getQslDxccToMap() {
@@ -867,7 +867,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 Cursor cursor;
                 Log.d(TAG, "run: importing zones...");
 
-                //导入已经通联的dxcc
+                //load worked DXCC entities
                 querySQL = "SELECT DISTINCT dl.pp FROM   dxcc_grid dg\n" +
                         "inner join  QSLTable q\n" +
                         "on  dg.grid =UPPER(SUBSTR(q.gridsquare,1,4))  LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc";
@@ -877,7 +877,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
                 cursor.close();
 
-                //导入已经通联的CQ分区
+                //load worked CQ zones
                 querySQL = "SELECT DISTINCT  cl.cqzone  as cq FROM   cqzoneList cl\n" +
                         "inner join  QSLTable q\n" +
                         "on  cl.grid =UPPER(SUBSTR(q.gridsquare,1,4)) ";
@@ -887,7 +887,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
                 cursor.close();
 
-                //导入已经通联的itu分区
+                //load worked ITU zones
                 querySQL = "SELECT DISTINCT il.itu   FROM   ituList il\n" +
                         "inner join  QSLTable q\n" +
                         "on  il.grid =UPPER(SUBSTR(q.gridsquare,1,4))";
@@ -905,16 +905,16 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 检查通联的呼号是不是存在，如果存在，返回TRUE，并且更新isLotW_QSL，
+     * Check whether the worked callsign exists; if so, return TRUE and update isLotW_QSL,
      *
-     * @param record 记录
-     * @return 是否存在
+     * @param record record
+     * @return whether it exists
      */
     @SuppressLint("Range")
     public boolean checkQSLCallsign(QSLRecord record) {
         QSLRecord newRecord = record;
         newRecord.id = -1;
-        //检查是不是已经存在呼号了
+        //check whether the callsign already exists
         String querySQL = "select * from QslCallsigns WHERE (callsign=?)" +
                 "and (startTime=?) and(finishTime=?)" +
                 "and(mode=?)";
@@ -931,7 +931,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             newRecord.id = cursor.getLong(cursor.getColumnIndex("ID"));
         }
         cursor.close();
-//        if (newRecord.id != -1) {//说明已经存在记录了
+//        if (newRecord.id != -1) {//record already exists
 //            querySQL = "UPDATE   QslCallsigns set isLotW_QSL=? WHERE ID=?";
 //            db.execSQL(querySQL, new Object[]{newRecord.isLotW_QSL ? "1" : "0", newRecord.id});
 //        }
@@ -942,7 +942,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     public boolean checkIsQSL(QSLRecord record) {
         QSLRecord newRecord = record;
         newRecord.id = -1;
-        //检查是不是已经存在日志记录了
+        //check whether the log record already exists
         String querySQL = "select * from QSLTable WHERE (call=?)" +
                 "and (qso_date=?) and(time_on=?)" +
                 "and(mode=?)";
@@ -960,7 +960,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }
         cursor.close();
 
-//        if (newRecord.id != -1) {//说明已经存在记录了
+//        if (newRecord.id != -1) {//record already exists
 //            querySQL = "UPDATE   QSLTable set isLotW_QSL=? WHERE ID=?";
 //            db.execSQL(querySQL, new Object[]{newRecord.isLotW_QSL ? "1" : "0", newRecord.id});
 //        }
@@ -971,21 +971,21 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     public boolean doInsertQSLData(QSLRecord record,AfterInsertQSLData afterInsertQSLData) {
         if (record.getToCallsign() == null) {
             if (afterInsertQSLData!=null){
-                afterInsertQSLData.doAfterInsert(true,true);//说明是无效的QSL
+                afterInsertQSLData.doAfterInsert(true,true);//invalid QSL
             }
             return false;
         }
 
         String querySQL;
-        if (!checkQSLCallsign(record)) {//如果不存在记录，就添加
+        if (!checkQSLCallsign(record)) {//add if no record exists
             querySQL = "INSERT INTO  QslCallsigns (callsign" +
                     ",isQSL,isLotW_import,isLotW_QSL" +
                     ",startTime,finishTime,mode,grid,band,band_i)" +
                     "values(?,?,?,?,?,?,?,?,?,?)";
             db.execSQL(querySQL, new Object[]{record.getToCallsign()
-                    , record.isQSL ? 1 : 0//是否手工确认
-                    , record.isLotW_import ? 1 : 0//是否lotw导入
-                    , record.isLotW_QSL ? 1 : 0//是否lotw确认
+                    , record.isQSL ? 1 : 0//manually confirmed
+                    , record.isLotW_import ? 1 : 0//imported from LoTW
+                    , record.isLotW_QSL ? 1 : 0//confirmed via LoTW
                     , record.getStartTime()
                     , record.getEndTime()
                     , record.getMode()
@@ -1022,7 +1022,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }
 
 
-        if (!checkIsQSL(record)) {//如果不存在日志数据就添加
+        if (!checkIsQSL(record)) {//add if no log record exists
             querySQL = "INSERT INTO QSLTable(call, isQSL,isLotW_import,isLotW_QSL,gridsquare, mode, rst_sent, rst_rcvd, qso_date, " +
                     "time_on, qso_date_off, time_off, band, freq, station_callsign, my_gridsquare," +
                     "comment, tx_rf_hz)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
@@ -1040,13 +1040,13 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
                     , record.getQso_date_off()
                     , record.getTime_off()
-                    , record.getBandLength()//波长//RigOperationConstant.getMeterFromFreq(qslRecord.getBandFreq())
+                    , record.getBandLength()//band (wavelength)//RigOperationConstant.getMeterFromFreq(qslRecord.getBandFreq())
                     , BaseRigOperation.getFrequencyFloat(record.getBandFreq())
                     , record.getMyCallsign()
                     , record.getMyMaidenGrid()
                     , record.getComment(), record.getTransmitRfHz()});
             if (afterInsertQSLData!=null){
-                afterInsertQSLData.doAfterInsert(false,true);//说明是新的QSL
+                afterInsertQSLData.doAfterInsert(false,true);//new QSL
             }
 
         } else {
@@ -1108,7 +1108,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             }
 
             if (afterInsertQSLData!=null){
-                afterInsertQSLData.doAfterInsert(false,false);//说明已经存在，需要更新的QSL
+                afterInsertQSLData.doAfterInsert(false,false);//existing QSL, needs updating
             }
         }
         return true;
@@ -1116,7 +1116,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 查询配置信息的类
+     * Class for querying config
      */
     static class QueryConfig extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1157,7 +1157,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 写配置信息的类
+     * Class for writing config
      */
     static class WriteConfig extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1187,7 +1187,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 把消息写到数据库
+     * Write messages to the database
      */
     static class WriteMessages extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1203,7 +1203,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             String sql = "INSERT INTO SWLMessages(I3,N3,Protocol,UTC,SNR,TIME_SEC,FREQ,CALL_FROM" +
                     ",CALL_TO,EXTRAL,REPORT,BAND)\n" +
                     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)";
-            for (Ft8Message message : messages) {//只对与我有关的消息做保存
+            for (Ft8Message message : messages) {//only save messages involving me
                 db.execSQL(sql, new Object[]{message.i3, message.n3, "FT8"
                         ,UtcTimer.getDatetimeYYYYMMDD_HHMMSS(message.utcTime)
                         , message.snr, message.time_sec, Math.round(message.freq_hz)
@@ -1216,7 +1216,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 把关注的呼号写到数据库
+     * Write followed callsigns to the database
      */
     static class AddFollowCallSign extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1237,8 +1237,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 向呼号网格对应表中写数据，AsyncTask中的String，是多参数，以数组形式给doInBackground
-     * 所以，写入数据第一个元素是呼号，第二个是网格
+     * Write to the callsign-to-grid table. The AsyncTask String is varargs, passed to doInBackground as an array,
+     * so the first element is the callsign and the second is the grid
      */
     static class AddCallsignQTH extends AsyncTask<String, Void, Void> {
         private final SQLiteDatabase db;
@@ -1269,7 +1269,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         @Override
         protected Void doInBackground(Void... voids) {
             String querySQL;
-            //删除之前重复的记录
+            //delete previous duplicate records
             querySQL = "DELETE FROM  SWLQSOTable where ([call]=?) and (station_callsign=?) and (qso_date=?) and(time_on=?) and (freq=?)";
             databaseOpr.db.execSQL(querySQL, new String[]{
                              qslRecord.getToCallsign()
@@ -1278,7 +1278,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                             , qslRecord.getTime_on()
                             , BaseRigOperation.getFrequencyFloat(qslRecord.getBandFreq())
                     });
-            //添加记录
+            //add the record
             querySQL = "INSERT INTO SWLQSOTable([call], gridsquare, mode, rst_sent, rst_rcvd, qso_date, " +
                     "time_on, qso_date_off, time_off, band, freq, station_callsign, my_gridsquare,operator,comment)\n" +
                     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
@@ -1293,11 +1293,11 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
                     , qslRecord.getQso_date_off()
                     , qslRecord.getTime_off()
-                    , qslRecord.getBandLength()//波长//RigOperationConstant.getMeterFromFreq(qslRecord.getBandFreq())
+                    , qslRecord.getBandLength()//band (wavelength)//RigOperationConstant.getMeterFromFreq(qslRecord.getBandFreq())
                     , BaseRigOperation.getFrequencyFloat(qslRecord.getBandFreq())
                     , qslRecord.getMyCallsign()
                     , qslRecord.getMyMaidenGrid()
-                    , GeneralVariables.myCallsign//我的呼号，不是双方的呼号
+                    , GeneralVariables.myCallsign//my callsign, not both sides' callsigns
                     , qslRecord.getComment()});
 
 
@@ -1307,7 +1307,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 把QSL成功的呼号写到库中
+     * Write successful QSL callsigns to the database
      */
     static class AddQSL_Info extends AsyncTask<Void, Void, Void> {
         //private final SQLiteDatabase db;
@@ -1323,14 +1323,14 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         @SuppressLint("Range")
         @Override
         protected Void doInBackground(Void... voids) {
-            databaseOpr.doInsertQSLData(qslRecord,null);//添加日志和通联成功的呼号
+            databaseOpr.doInsertQSLData(qslRecord,null);//add the log and the worked callsign
             return null;
         }
     }
 
 
     /**
-     * 向呼号与网格对应关系表中查网格，参数是呼号
+     * Look up the grid in the callsign-to-grid table; parameter is the callsign
      */
     static class GetCallsignQTH extends AsyncTask<String, Void, Void> {
         private final SQLiteDatabase db;
@@ -1375,8 +1375,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             callsigns.add("---------------------------------------");
             int sum = 0;
             while (cursor.moveToNext()) {
-                long s = cursor.getLong(cursor.getColumnIndex("BAND")); //获取频段
-                int total = cursor.getInt(cursor.getColumnIndex("c")); //获取数量
+                long s = cursor.getLong(cursor.getColumnIndex("BAND")); //get the band
+                int total = cursor.getInt(cursor.getColumnIndex("c")); //get the count
                 callsigns.add(String.format("%.3fMHz \t %d", s / 1000000f, total));
                 sum = sum + total;
             }
@@ -1411,8 +1411,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             callsigns.add("---------------------------------------");
             int sum = 0;
             while (cursor.moveToNext()) {
-                String date = cursor.getString(cursor.getColumnIndex("t")); //获取频段
-                int total = cursor.getInt(cursor.getColumnIndex("c")); //获取数量
+                String date = cursor.getString(cursor.getColumnIndex("t")); //get the date
+                int total = cursor.getInt(cursor.getColumnIndex("c")); //get the count
                 callsigns.add(String.format("%s \t %d ", date, total));
                 sum = sum + total;
             }
@@ -1428,7 +1428,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 从数据库中获取关注的呼号类
+     * Class for getting followed callsigns from the database
      */
     static class GetFollowCallSigns extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1446,7 +1446,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             ArrayList<String> callsigns = new ArrayList<>();
             while (cursor.moveToNext()) {
                 @SuppressLint("Range")
-                String s = cursor.getString(cursor.getColumnIndex("callsign")); //获取第一列的值,第一列的索引从0开始
+                String s = cursor.getString(cursor.getColumnIndex("callsign")); //get the first column (index starts at 0)
                 if (s != null) {
                     callsigns.add(s);
                 }
@@ -1583,8 +1583,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 record.setTime_off(String.format("%s-%s"
                         , cursor.getString(cursor.getColumnIndex("qso_date_off"))
                         , cursor.getString(cursor.getColumnIndex("time_off"))));
-                record.setBand(cursor.getString(cursor.getColumnIndex("band")));//波长
-                record.setFreq(cursor.getString(cursor.getColumnIndex("freq")));//频率
+                record.setBand(cursor.getString(cursor.getColumnIndex("band")));//band (wavelength)
+                record.setFreq(cursor.getString(cursor.getColumnIndex("freq")));//frequency
                 record.setStation_callsign(cursor.getString(cursor.getColumnIndex("station_callsign")));
                 record.setMy_gridsquare(cursor.getString(cursor.getColumnIndex("my_gridsquare")));
                 record.setComment(cursor.getString(cursor.getColumnIndex("comment")));
@@ -1599,7 +1599,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 通过呼号查询联通成功的呼号
+     * Query successfully worked callsigns by callsign
      */
     static class GetQLSCallsignByCallsign extends AsyncTask<Void, Void, Void> {
         SQLiteDatabase db;
@@ -1672,14 +1672,14 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 获取通联过的呼号
+     * Get the worked callsigns
      */
     @SuppressLint("DefaultLocale")
     static class GetAllQSLCallsign {
         public static void get(SQLiteDatabase db) {
 
             //String querySQL = "select distinct [call] from QSLTable where freq=?";
-            //改为以波长BAND取通联过的呼号
+            //get worked callsigns by band (wavelength) instead
 			
 			String querySQL;
 			int qsoFilterMode=0;
@@ -1718,15 +1718,15 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 			
 			
 			switch (qsoFilterMode) {
-				case 0: // 永久(曾經通聯過)
+				case 0: // forever (ever worked)
 					querySQL = "select distinct [call] from QSLTable where band=? and mode=? and station_callsign=?";
 					break;
-				case 1: // Mode=1 N天
+				case 1: // Mode=1 N days
 					querySQL = 	"select distinct [call] from QSLTable where band=? and mode=? and station_callsign=?" +
 								"and qso_date >= strftime('%Y%m%d', 'now', 'utc', '-" + qsoFilterValue + " day') " +
 								"and qso_date_off >= strftime('%Y%m%d', 'now', 'utc', '-" + qsoFilterValue + " day') ";
 					break;
-				case 2: //HOUR=N小時之內
+				case 2: //HOUR=within N hours
 					querySQL = 	"select distinct [call] from QSLTable where band=? and mode=? and station_callsign=?" +
 								"and ( "+
 								"datetime(substr(qso_date, 1, 4) || '-' || substr(qso_date, 5, 2) || '-' || substr(qso_date, 7, 2) || ' ' || substr(time_on, 1, 2) || ':' || substr(time_on, 3, 2) || ':' || substr(time_on, 5, 2)) >= datetime('now', 'utc' , '-" + qsoFilterValue + " hour') "+
@@ -1758,7 +1758,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
             }
             cursor.close();
-            GeneralVariables.QSL_Callsign_list = callsigns; //載入QSL紀錄
+            GeneralVariables.QSL_Callsign_list = callsigns; //load QSL records
 
             querySQL = "select distinct [call] from QSLTable where band<>?";
             cursor = db.rawQuery(querySQL, new String[]{
@@ -1781,7 +1781,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 通过ID删除日志
+     * Delete a log entry by ID
      */
     static class DeleteQSLByID extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1800,7 +1800,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     }
 
     /**
-     * 设置日志手工确认
+     * Set manual confirmation of a log entry
      */
     static class SetQSLTableIsQSL extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1822,7 +1822,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
     /**
-     * 查询全部通联成功的呼号，以通联时的频段为条件
+     * Query all successfully worked callsigns, filtered by the band used for the QSO
      */
     static class LoadAllQSLCallsigns extends AsyncTask<Void, Void, Void> {
         private final SQLiteDatabase db;
@@ -1833,7 +1833,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
         @Override
         protected Void doInBackground(Void... voids) {
-            GetAllQSLCallsign.get(db);//获取通联过的呼号
+            GetAllQSLCallsign.get(db);//get worked callsigns
             return null;
         }
     }
@@ -1923,7 +1923,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     GeneralVariables.synFrequency = !(result.equals("") || result.equals("0"));
                 }
                 if (name.equalsIgnoreCase("transDelay")) {
-                    if (result.matches("^\\d{1,4}$")) {//正则表达式，1-4位长度的数字
+                    if (result.matches("^\\d{1,4}$")) {//regex: a number of 1-4 digits
                         GeneralVariables.transmitDelay = Integer.parseInt(result);
                     } else {
                         GeneralVariables.transmitDelay = FT8Common.FT8_TRANSMIT_DELAY;
@@ -1958,110 +1958,110 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("ctrMode")) {
                     GeneralVariables.controlMode = result.equals("") ? ControlMode.VOX : Integer.parseInt(result);
                 }
-				// 取得預設連線模式
+				// get the default connection mode
 				if (name.equalsIgnoreCase("connectMode")) {
 					GeneralVariables.connectMode = result.equals("") ? ConnectMode.USB_CABLE : Integer.parseInt(result);
                 }
-				// 取得藍芽裝置名稱
+				// get the Bluetooth device name
 				if (name.equalsIgnoreCase("btName")) {
 					GeneralVariables.btName = result;
 				}
-                if (name.equalsIgnoreCase("model")) {//电台型号
+                if (name.equalsIgnoreCase("model")) {//rig model
                     GeneralVariables.modelNo = result.equals("") ? 0 : Integer.parseInt(result);
                 }
 				
-				if (name.equalsIgnoreCase("rigName")) {//电台型号名稱
+				if (name.equalsIgnoreCase("rigName")) {//rig model name
                     GeneralVariables.rigName = result;
                 }
 				
-                if (name.equalsIgnoreCase("instruction")) {//指令集
+                if (name.equalsIgnoreCase("instruction")) {//instruction set
                     GeneralVariables.instructionSet = result.equals("") ? 0 : Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("launchSupervision")) {//发射监管
+                if (name.equalsIgnoreCase("launchSupervision")) {//transmit supervision
                     GeneralVariables.launchSupervision = result.equals("") ?
                             GeneralVariables.DEFAULT_LAUNCH_SUPERVISION : Integer.parseInt(result);
                 }
                 if (name.equalsIgnoreCase("noReplyLimit")) {//
                     GeneralVariables.noReplyLimit = result.equals("") ? 0 : Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("callingAutoFollowCQ")) {// 自動回應CQ
+                if (name.equalsIgnoreCase("callingAutoFollowCQ")) {// auto-reply to CQ
                     GeneralVariables.autoFollowCQ = result.equals("1");
                 }
                 
 				/*
-				if (name.equalsIgnoreCase("autoAddFollow")) {//自動儲存FOLLOW
+				if (name.equalsIgnoreCase("autoAddFollow")) {//auto-save FOLLOW
                     GeneralVariables.autoAddFollow = (result.equals("") || result.equals("1"));
                 }*/
 				
-                if (name.equalsIgnoreCase("pttDelay")) {//ptt延时设置
+                if (name.equalsIgnoreCase("pttDelay")) {//PTT delay setting
                     GeneralVariables.pttDelay = result.equals("") ? 100 : Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("icomIp")) {//IcomIp地址
+                if (name.equalsIgnoreCase("icomIp")) {//Icom IP address
                     GeneralVariables.icomIp = result.equals("") ? "255.255.255.255" : result;
                 }
-                if (name.equalsIgnoreCase("icomPort")) {//Icom端口
+                if (name.equalsIgnoreCase("icomPort")) {//Icom port
                     GeneralVariables.icomUdpPort = result.equals("") ? 50001 : Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("icomUserName")) {//Icom用户名
+                if (name.equalsIgnoreCase("icomUserName")) {//Icom user name
                     GeneralVariables.icomUserName = result.equals("") ? "ic705" : result;
                 }
-                if (name.equalsIgnoreCase("icomPassword")) {//Icom密码
+                if (name.equalsIgnoreCase("icomPassword")) {//Icom password
                     GeneralVariables.icomPassword = result;
                 }
-                if (name.equalsIgnoreCase("volumeValue")) {//输出音量大小
+                if (name.equalsIgnoreCase("volumeValue")) {//output volume
                    // GeneralVariables.volumePercent = result.equals("") ? 1.0f : Float.parseFloat(result) / 100f;
 					
 					try {
 						GeneralVariables.volumePercent = (result.equals("")) ? 0.8f : Float.parseFloat(result) / 100f;
 					} catch (Exception e) {
-					GeneralVariables.volumePercent = 0.8f; // 防呆，預設80%
+					GeneralVariables.volumePercent = 0.8f; // safeguard, default 80%
 					}
 									
 					
 					
                 }
-                if (name.equalsIgnoreCase("excludedCallsigns")) {//排除的呼号
+                if (name.equalsIgnoreCase("excludedCallsigns")) {//excluded callsigns
                     GeneralVariables.addExcludedCallsigns(result);
                 }
-                if (name.equalsIgnoreCase("flexMaxRfPower")) {//指令集
+                if (name.equalsIgnoreCase("flexMaxRfPower")) {//Flex max RF power
                     GeneralVariables.flexMaxRfPower = result.equals("") ? 10 : Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("flexMaxTunePower")) {//指令集
+                if (name.equalsIgnoreCase("flexMaxTunePower")) {//Flex max tune power
                     GeneralVariables.flexMaxTunePower = result.equals("") ? 10 : Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("saveSWL")) {//保存解码信息
+                if (name.equalsIgnoreCase("saveSWL")) {//save decoded messages
                     GeneralVariables.saveSWLMessage = result.equals("1");
                 }
-                if (name.equalsIgnoreCase("saveSWLQSO")) {//保存解码信息
+                if (name.equalsIgnoreCase("saveSWLQSO")) {//save SWL QSOs
                     GeneralVariables.saveSWL_QSO = result.equals("1");
                 }
-                if (name.equalsIgnoreCase("audioBits")) {//输出音频是否32位浮点
+                if (name.equalsIgnoreCase("audioBits")) {//whether output audio is 32-bit float
                     GeneralVariables.audioOutput32Bit = result.equals("1");
                 }
-                if (name.equalsIgnoreCase("audioRate")) {//输出音频是否32位浮点
+                if (name.equalsIgnoreCase("audioRate")) {//output audio sample rate
                     GeneralVariables.audioSampleRate =Integer.parseInt( result);
                 }
-                //if (name.equalsIgnoreCase("deepMode")) {//是不是深度解码模式
+                //if (name.equalsIgnoreCase("deepMode")) {//whether deep decode mode is on
                 //    GeneralVariables.deepDecodeMode =result.equals("1");
                 //}
-				if (name.equalsIgnoreCase("deepMode")) {//是不是深度解码模式
+				if (name.equalsIgnoreCase("deepMode")) {//whether deep decode mode is on
                     GeneralVariables.deepDecodeMode =Integer.parseInt(result);
                 }
 				
-				if (name.equalsIgnoreCase("ft4ft8Mode")) {//是不是深度解码模式
+				if (name.equalsIgnoreCase("ft4ft8Mode")) {//FT4 or FT8 mode
                     GeneralVariables.isFT4 = Integer.parseInt(result)==0 ? true : false;
 					Log.d(TAG, "ft4ft8:"+GeneralVariables.isFT4);
 					GeneralVariables.setIsFT4(GeneralVariables.isFT4);
                 }
 				
 				
-                if (name.equalsIgnoreCase("dataBits")) {//串口数据位
+                if (name.equalsIgnoreCase("dataBits")) {//serial data bits
                     GeneralVariables.serialDataBits =Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("stopBits")) {//串口停止位
+                if (name.equalsIgnoreCase("stopBits")) {//serial stop bits
                     GeneralVariables.serialStopBits =Integer.parseInt(result);
                 }
-                if (name.equalsIgnoreCase("parityBits")) {//串口校验位
+                if (name.equalsIgnoreCase("parityBits")) {//serial parity
                     GeneralVariables.serialParity =Integer.parseInt(result);
                 }
 				// Wavelog
@@ -2098,7 +2098,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 				if (name.equalsIgnoreCase("spotPSK")) {
 					GeneralVariables.enablePskSpot = result.equals("1");
 				}
-				// 天線
+				// antenna
 				if (name.equalsIgnoreCase("antenna")) {
 					GeneralVariables.antenna = result;
 				}
@@ -2107,16 +2107,16 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 					GeneralVariables.sotamat = result;
 				}
 				
-				if (name.equalsIgnoreCase("qsoCnt")) { // 讀入QSO次數
+				if (name.equalsIgnoreCase("qsoCnt")) { // load QSO count
                     GeneralVariables.qsoCnt = result.equals("") ? 0 : Integer.parseInt(result);
                 }
 
-				if (name.equalsIgnoreCase("qsoFilterOpt")) { // 讀入QSO過濾器參數
+				if (name.equalsIgnoreCase("qsoFilterOpt")) { // load QSO filter option
                     GeneralVariables.qsoFilterOpt = parseQsoFilterOpt(result);
                 }
 
 				
-				if (name.equalsIgnoreCase("cqOrderOpt")) { // 讀入CQ優先方案參數
+				if (name.equalsIgnoreCase("cqOrderOpt")) { // load CQ priority option
                     GeneralVariables.autoFollowCQOrder = parseCqOrderOpt(result);
                 }
 				
@@ -2125,7 +2125,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 					GeneralVariables.enableswrAlcAlert = result.equals("1");
 				}
 				
-				if (name.equalsIgnoreCase("gpsPrecision")) {//GPS精度
+				if (name.equalsIgnoreCase("gpsPrecision")) {//GPS precision
                     GeneralVariables.gpsPrecision =Integer.parseInt(result);
                 }
 				
@@ -2139,7 +2139,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 						GeneralVariables.qrzApiKey = decryptedPassword;
 					} catch (Exception e) {
 						e.printStackTrace();
-						GeneralVariables.qrzApiKey = ""; // 如果解密失敗，可以設為空或採取其他錯誤處理
+						GeneralVariables.qrzApiKey = ""; // if decryption fails, clear it or handle the error otherwise
 					}
 				}
 
@@ -2160,7 +2160,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 GeneralVariables.webPin = pin;
             }
 
-            GetAllQSLCallsign.get(db);//获取通联过的呼号 讀入所有通聯過呼號QSL
+            GetAllQSLCallsign.get(db);//load all worked (QSL) callsigns
 
             if (onAfterQueryConfig != null) {
                 onAfterQueryConfig.doOnAfterQueryConfig(null, null);

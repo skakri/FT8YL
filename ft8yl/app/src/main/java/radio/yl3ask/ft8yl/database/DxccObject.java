@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.database;
 /**
- * 与DXCC有关的3个表，dxccList、dxcc_grid、dxcc_prefix，用于保存各DXCC分区所在的国家、经纬度、网格等信息
+ * The 3 DXCC tables, dxccList, dxcc_grid and dxcc_prefix, hold the country, lat/lon, grids, etc. of each DXCC entity
  *
  * @author BGY70Z
  * @date 2023-03-20
