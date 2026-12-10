@@ -131,12 +131,20 @@ public final class UploadQueue {
         }
     }
 
+    /** Sends due QSOs in batches of 50 until none are left or the logbook stops accepting. */
     private void drain(LogUploader uploader) {
+        while (drainBatch(uploader) == 50) publishPending(); // keep the Settings count moving
+    }
+
+    /** Returns how many QSOs it sent, or -1 if it stopped early (logbook down or setup problem). */
+    private int drainBatch(LogUploader uploader) {
         long now = System.currentTimeMillis();
+        int sent = 0;
         try (Cursor rows = db.rawQuery("SELECT id, adif, attempts, qso_key FROM upload_queue"
                         + " WHERE service = ? AND state = 'pending' AND next_attempt <= ? ORDER BY id LIMIT 50",
                 new String[]{uploader.service(), String.valueOf(now)})) {
             while (rows.moveToNext()) {
+                sent++;
                 long id = rows.getLong(0);
                 int attempts = rows.getInt(2) + 1;
                 String qso = rows.getString(3);
@@ -162,15 +170,16 @@ public final class UploadQueue {
                                 new Object[]{now + SETUP_RETRY_MS, outcome.detail, uploader.service()});
                         if (setupReported.add(uploader.service()))
                             ToastMessage.show(label(uploader) + " upload paused: " + outcome.detail);
-                        return;
+                        return -1;
                     default:
                         long backoff = Math.min(MAX_BACKOFF_MS, 30_000L << Math.min(attempts - 1, 10));
                         update(id, "pending", attempts, now + backoff, outcome.detail);
                         // The server or network is down: the next QSO would fail the same way.
-                        return;
+                        return -1;
                 }
             }
         }
+        return sent;
     }
 
     private void update(long id, String state, int attempts, long nextAttempt, String error) {
