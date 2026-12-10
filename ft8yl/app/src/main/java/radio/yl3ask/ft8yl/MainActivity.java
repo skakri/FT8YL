@@ -340,7 +340,7 @@ public class MainActivity extends AppCompatActivity {
 		if (navHostFragment == null) {
 			throw new IllegalStateException(
 				"NavHostFragment not found. " +
-				"Did you forget to set fragmentContainerView in activity_main?"
+				"Did you forget to set fragmentContainerView in main_activity?"
 			);
 		}
 

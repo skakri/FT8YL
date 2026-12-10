@@ -70,7 +70,6 @@ public class MyCallingFragment extends Fragment {
 	private int lastSelectedPosition = -1;    // 記錄上次選中的選項
 	//private boolean isSystemTriggered = false; // 用於標記是否為系統操作觸發
 	private boolean isUserClick = false; // 標記是否為使用者操作
-	private View customKeyboard;
 
     //}
 
