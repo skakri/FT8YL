@@ -262,7 +262,7 @@ public class IcomRig extends BaseRig {
             System.arraycopy(data, 0, dataBuffer, dataBuffer.length - commandEnd - 1, commandEnd + 1);
         }
 		
-		SSE_receiveData( TAG ,  ""+ dataBuffer ); //⬅️收到回應
+		SSE_receiveData(TAG, byteToStr(dataBuffer)); // received reply
 		
 		
         if (commandEnd != -1) {

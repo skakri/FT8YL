@@ -11,9 +11,7 @@ import android.util.Log;
 import radio.yl3ask.ft8yl.LogExt;
 
 import radio.yl3ask.ft8yl.R;
-import java.nio.charset.StandardCharsets;
 
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 /**
  * 电台的抽象类。
@@ -32,10 +30,6 @@ public abstract class BaseRig {
     private int baudRate;//波特率
     private boolean isPttOn=false;//ptt是否打开
     private BaseRigConnector connector = null;//连接电台的对象
-	
-	private float swr=0f;// 目前SWR
-	
-	private int noRespCnt=0; // 嘗試跟電台連絡次數
 	
 
     public abstract boolean isConnected();//确认电台是否连接
@@ -101,24 +95,13 @@ public abstract class BaseRig {
 
     public abstract String getName();//获取电台的名字
 
-    private final OnConnectReceiveData onConnectReceiveData = new OnConnectReceiveData() {
-        @Override
-        public void onData(byte[] data) {
-			String s = new String(data);
-			//GeneralVariables.log(TAG,"OnConnectReceiveData Rig:"+GeneralVariables.instructionSet+" onReceiveData:"+s);
-			
-			//GeneralVariables.sendToSSE("ReceiveData:"+s);
-            onReceiveData(data);
-        }
-    };
+;
 
     public void setPTT(boolean on) {//设置PTT打开或关闭
 		//LogExt.e(TAG, "setPTT:" );
 		LogExt.d(TAG, "➡️ " + GeneralVariables.getStringFromResource(R.string.SSE_setPTT)+":" + on );
 		//BaseRig.SendtoSSE(TAG + "➡️ " + GeneralVariables.getStringFromResource(R.string.SSE_setPTT)+":" + on);
-		
-		noRespCnt+=1; //電台連絡次數加1
-		
+
         isPttOn=on;
         if (onRigStateChanged != null) {
 			LogExt.d(TAG, "onRigStateChanged != null" );
@@ -182,12 +165,7 @@ public abstract class BaseRig {
         this.connector.setOnConnectReceiveData(new OnConnectReceiveData() {
             @Override
             public void onData(byte[] data) {
-				String s = new String(data);
-				
-				//GeneralVariables.log(TAG,"set Connector Rig:"+GeneralVariables.instructionSet+" onReceiveData:"+s);
-				//GeneralVariables.sendToSSE("ReceiveData:"+s);
-				// 先統一記錄到 SSE
-				BaseRig.SendtoSSE("⬅️ RX [" + bytesToHex(data) + "]"+data);
+				BaseRig.SendtoSSE("⬅️ RX [" + bytesToHex(data) + "]");
 				
 				
                 onReceiveData(data);
@@ -254,32 +232,11 @@ public abstract class BaseRig {
         catch (RuntimeException error) { LogExt.e(TAG, "Could not release PTT on disconnect: " + error.getMessage()); }
     }
 	
-	/* 2025/1/1 BV6LC */
-	public float getSwr() {
-        return swr;
-    }
-	
-	
 	public void setTimeToRig( String timeStr)//設定電台時間
 	{
 		//this.SendtoSSE(TAG + "➡️"+ GeneralVariables.getStringFromResource(R.string.sse_setTimeToRig) +":"+timeStr);
 		LogExt.i(TAG, "➡️"+ GeneralVariables.getStringFromResource(R.string.sse_setTimeToRig) +":"+timeStr );
-		noRespCnt+=1; //電台連絡次數加1
 	}
-	
-	
-	
-	public static void SSE_rigModel(String tag, String  rigModel)// Rig Model Name
-	{
-		//SendtoSSE( tag + "ℹ️"+GeneralVariables.getStringFromResource(R.string.sse_rigModel)+":"+rigModel  ); 
-		LogExt.d(TAG, GeneralVariables.getStringFromResource(R.string.sse_rigModel)+":"+rigModel );
-	}
-	
-	//public void SSE_currntFrequency(String tag, byte[] cmdBytes)// 收到目前頻率
-	//{
-	//	SendtoSSE( tag + "  "+String.format(GeneralVariables.getStringFromResource(R.string.current_frequency)
-    //                , BaseRigOperation.getFrequencyAllInfo(freq))   ); //⬅️收到目前頻率
-	//}
 	
 	public void SSE_onPttChanged(String tag, boolean onOff)// PTT目前情況
 	{
@@ -299,46 +256,10 @@ public abstract class BaseRig {
 					
 	}
 	
-	public void SSE_CurrntPower(String tag, String power)// 目前輸出功率
-	{
-		LogExt.i( tag ,String.format(GeneralVariables.getStringFromResource(R.string.SSE_CurrPwr))
-                    + ":"+power+" W"  ); 
-					
-		GeneralVariables.SendtoSSE_field("power",power +" W"  );		
-	}
-	
-	public void SSE_CurrntPower(String tag, float power)// 目前輸出功率
-	{
-		SSE_CurrntPower	(tag , String.valueOf(power) );
-	}
-	
-	
-	
-	public void SSE_readFrequency(String tag, byte[] cmdBytes)// 讀取目前頻率
-	{
-		
-		SendtoSSE( tag + " ℹ️"+ GeneralVariables.getStringFromResource(R.string.SSE_onFreqChanged)+":"  , cmdBytes  ); //⬅️收到目前頻率
-	}
-	
-	public void SSE_readFrequency(String tag, String rData)// 收到目前頻率
-	{
-		SendtoSSE( tag +" ℹ️" + GeneralVariables.getStringFromResource(R.string.SSE_onFreqChanged) + ":" + rData  ); //⬅️收到目前頻率
-	}
-	
-	
 	public void SSE_readFreqFromRig(String tag , byte[] cmdBytes )
 	{
 		//SendtoSSE( tag +"️➡️"+ GeneralVariables.getStringFromResource(R.string.sse_read_freq) + ":" , cmdBytes ); // ➡️讀取頻率
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.sse_read_freq) + ":" + cmdBytes );
-		noRespCnt+=1; //電台連絡次數加1
-	}
-	
-	public void SSE_readMeters(String tag, byte[] cmdBytes)//顯示電台S表
-	{
-		//SendtoSSE( tag + "➡️" + GeneralVariables.getStringFromResource(R.string.SSE_readMeters) , cmdBytes  );
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_readMeters) + ":" + cmdBytes );
-		
-		noRespCnt+=1; //電台連絡次數加1
+		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.sse_read_freq) + ":" + byteToStr(cmdBytes) );
 	}
 	
 	/// 可以傳String 或是 Float
@@ -357,63 +278,23 @@ public abstract class BaseRig {
 		//GeneralVariables.SendtoSSE_field("swr",String.valueOf( swr) );	
 	}
 	
-	public void SSE_readPower(String tag, byte[] cmdBytes)//顯示輸出Power
-	{
-		//SendtoSSE( tag + "➡️" + GeneralVariables.getStringFromResource(R.string.SSE_readPwr) , cmdBytes  );
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_readPwr)+":" + cmdBytes );
-		noRespCnt+=1; //電台連絡次數加1
-	}
-	
-	
 	public void SSE_receiveData(String tag, String rData)
 	{
 		//SendtoSSE( tag +"⬅️" +GeneralVariables.getStringFromResource(R.string.sse_received_data)+":" + rData  ); 
 		LogExt.i(tag , "️⬅️"+ GeneralVariables.getStringFromResource(R.string.sse_received_data)+":" + rData );
-		//noRespCnt=0; //電台連絡次數歸零 (要回應的內容是確認過有用的才算有回應)
 	}
-	
-	public void radioResponsed(){
-		noRespCnt=0; //電台連絡次數歸零
-	}
-	
-	public void checkradioResponsed(){
-			if(noRespCnt>=8) {	
-				//noRespAlert=false;
-				//noRespAlertshowed=true; //發射週期只顯示一次
-				ToastMessage.show("Rig no response!!!" );
-				noRespCnt=0;
-			}
-	}
-	
-	
 	
 	public void SSE_setFreqToRig(String tag, byte[] cmdBytes)
 	{
 		//SendtoSSE( tag + "➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setFreqToRig)+":"   , cmdBytes  );
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setFreqToRig)+":"  + cmdBytes );
+		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setFreqToRig)+":"  + byteToStr(cmdBytes) );
 		
-		noRespCnt+=1; //電台連絡次數加1
 	}
 	
 	public void SSE_setFreqToRig(String tag, String freq)
 	{
 		//SendtoSSE( tag + "➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setFreqToRig) +":"  + freq  );
 		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setFreqToRig) +":"  + freq  );
-		noRespCnt+=1; //電台連絡次數加1
-	}
-	
-	public void SSE_setUsbModeToRig(String tag, byte[] cmdBytes)
-	{
-		//SendtoSSE( tag + "➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setUsbModeToRig) +":"  + new String(cmdBytes, StandardCharsets.UTF_8)   );
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setUsbModeToRig) +":"  + new String(cmdBytes, StandardCharsets.UTF_8) );
-		noRespCnt+=1; //電台連絡次數加1
-	}
-	
-	public void SSE_setVfo(String tag, byte[] cmdBytes)
-	{
-		//SendtoSSE( tag + "➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setVfo) +":" , cmdBytes  ); //➡️設定VFO Mode:
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setVfo) +":"+ cmdBytes ); //➡️設定VFO Mode:
-		noRespCnt+=1; //電台連絡次數加1
 	}
 	
 	public void SSE_connect(String tag)
@@ -427,10 +308,4 @@ public abstract class BaseRig {
 		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_disconnect ) ); //"與電台中斷":
 	}
 	
-	public void SSE_show(String tag,String msg)
-	{
-		//SendtoSSE( tag + "️ℹ️"+ msg ); //"一般訊息":
-		LogExt.i(tag ,  msg ); //"一般訊息":
-	}
-
 }
