@@ -3,17 +3,17 @@ package radio.yl3ask.ft8yl;
 import radio.yl3ask.ft8yl.radio.RadioController;
 /**
  * -----2022.5.6-----fGetQTHRunnable
- * MainViewModel类，用于解码FT8信号以及保存与解码有关的变量数据。生存于APP的整个生命周期。
- * 1.解码的总条数。decoded_counter和mutable_Decoded_CounterdisconnectRig，将出现
- * 连续的周期内录音动作重叠，造成第二个录音动作失败。所以，第二个周期的录音开始前，要停止前一个周期的录音，造成的结果就是每一次录音
- * 的开始时间要晚于周期开始300毫秒（模拟器的结果），实际录音的长度一般在14.77秒左右
+ * MainViewModel decodes FT8 signals and holds decoding state. Lives for the whole app lifecycle.
+ * 1. Total decoded count: decoded_counter and mutable_Decoded_CounterdisconnectRig. Recordings in
+ * consecutive slots overlap and the second one fails, so the previous slot's recording is stopped before the next starts. As a result each recording
+ * starts about 300 ms after the slot start (measured on the emulator) and is typically about 14.77 s long
  * <p>
  *
- * 2023-08-16 由DS1UFX提交修改（基于0.9版），增加(tr)uSDX audio over cat的支持。
+ * 2023-08-16 DS1UFX (based on v0.9): added (tr)uSDX audio over CAT support.
  *
  * @author BG7YOZ
  * @date 2022.8.22
- * 2025/11/18 修正發射時Transmit還是Null時的問題
+ * 2025/11/18 fixed Transmit still being null when transmitting
  */
 
 import static radio.yl3ask.ft8yl.GeneralVariables.getStringFromResource;
@@ -123,7 +123,7 @@ public class MainViewModel extends AndroidViewModel {
 	/* 0817 private static MainViewModel instance = null;
 	*/
 	
-	// 錄音權限是否取得
+	// whether the recording permission is granted
 	public final MutableLiveData<Boolean> audioPermissionGranted = new MutableLiveData<>(false);
 	private boolean recorderInitialized = false;
 	public final MutableLiveData<Boolean> coreInitialized = new MutableLiveData<>(false);
@@ -139,7 +139,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	public void onAudioPermissionGranted() {
         //audioPermissionGranted.postValue(true);
-		//audioPermissionGranted.setValue(true); // ✅ 改 setValue，避免還沒生效
+		//audioPermissionGranted.setValue(true); // setValue so it takes effect immediately
 		audioPermissionGrantedFlag = true;
 		handler.post(() -> {
 			audioPermissionGranted.setValue(true);
@@ -191,14 +191,14 @@ public class MainViewModel extends AndroidViewModel {
 	/*
 	private MainViewModel(Application application) {
     this.application = application;
-    initAll();  // 你原本建構子的初始化全部搬進去
+    initAll();  // all constructor initialization moved here
 	}
 	*/
 	public MainViewModel(@NonNull Application application) {
         super(application);
         this.application = application;
-		//initAll();  // 你原本建構子的初始化全部搬進去
-		initBasics();   // ⭐只做資料庫、LiveData初始值等，不 start 任何東西
+		//initAll();  // all constructor initialization moved here
+		initBasics();   // only database, LiveData defaults, etc.; starts nothing
     }
 	
 	private void initBasics() {
@@ -224,7 +224,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	/*public static MainViewModel getInstance() {
 		if (instance == null) {
-			throw new IllegalStateException("MainViewModel尚未初始化");
+			throw new IllegalStateException("MainViewModel not initialized");
 		}
 		return instance;
 	}
@@ -236,18 +236,18 @@ public class MainViewModel extends AndroidViewModel {
     public boolean configIsLoaded = false;
 	private boolean audioPermissionGrantedFlag = false;
 	
-	public PSKReporter pskReport; // 公共的 PSKReporter 實例
+	public PSKReporter pskReport; // shared PSKReporter instance
 
-    private static MainViewModel viewModel = null;//当前存在的实例。
+    private static MainViewModel viewModel = null;//current instance
     //public static Application application;
 
-    /** 供跨 Activity 共用：由 MainActivity 設定，GridTrackerMainActivity 取用 */
+    /** Shared across Activities: set by MainActivity, read by GridTrackerMainActivity */
     public static void setMainInstance(MainViewModel vm) { viewModel = vm; }
     public static MainViewModel getMainInstance() { return viewModel; }
 
 
-    //public int decoded_counter = 0;//解码的总条数
-    public final ArrayList<Ft8Message> ft8Messages = new ArrayList<>();//消息列表
+    //public int decoded_counter = 0;//total decoded count
+    public final ArrayList<Ft8Message> ft8Messages = new ArrayList<>();//message list
     private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
     private final MutableLiveData<Boolean> earlyFt8RowsChanged = new MutableLiveData<>();
 
@@ -298,25 +298,25 @@ public class MainViewModel extends AndroidViewModel {
         }
     }
 
-    public UtcTimer UiUtcClockTimer;//同步触发动作的计时器。
+    public UtcTimer UiUtcClockTimer;//timer that triggers synchronized actions
 
 
-    //public CallsignDatabase callsignDatabase = null;//呼号信息的数据库
-    public DatabaseOpr databaseOpr;//配置信息，和相关数据的数据库
+    //public CallsignDatabase callsignDatabase = null;//callsign info database
+    public DatabaseOpr databaseOpr;//database for config and related data
 
 
-    public MutableLiveData<Integer> mutable_Decoded_Counter = new MutableLiveData<>();//解码的总条数
-    public int currentDecodeCount = 0;//本次解码的条数
-    public MutableLiveData<ArrayList<Ft8Message>> mutableFt8MessageList = new MutableLiveData<>();//消息列表
-    public MutableLiveData<Long> timerSec = new MutableLiveData<>();//当前UTC时间。更新频率由UtcTimer确定，未触发时约100毫秒。
-    public MutableLiveData<Boolean> mutableIsRecording = new MutableLiveData<>();//是否处于录音状态
-    public MutableLiveData<Boolean> mutableHamRecordIsRunning = new MutableLiveData<>();//HamRecord是否运转
-    public MutableLiveData<Float> mutableTimerOffset = new MutableLiveData<>();//本周期的时间延迟
-    public MutableLiveData<Boolean> mutableIsDecoding = new MutableLiveData<>();//会触发频谱图中的标记动作
-    public ArrayList<Ft8Message> currentMessages = null;//本周期解码的消息（用于画到频谱上）
+    public MutableLiveData<Integer> mutable_Decoded_Counter = new MutableLiveData<>();//total decoded count
+    public int currentDecodeCount = 0;//count decoded this time
+    public MutableLiveData<ArrayList<Ft8Message>> mutableFt8MessageList = new MutableLiveData<>();//message list
+    public MutableLiveData<Long> timerSec = new MutableLiveData<>();//current UTC time; update rate set by UtcTimer, about 100 ms when idle
+    public MutableLiveData<Boolean> mutableIsRecording = new MutableLiveData<>();//recording
+    public MutableLiveData<Boolean> mutableHamRecordIsRunning = new MutableLiveData<>();//HamRecord running
+    public MutableLiveData<Float> mutableTimerOffset = new MutableLiveData<>();//time offset of this slot
+    public MutableLiveData<Boolean> mutableIsDecoding = new MutableLiveData<>();//triggers marking in the spectrum view
+    public ArrayList<Ft8Message> currentMessages = null;//messages decoded this slot (drawn on the spectrum)
 
-    public MutableLiveData<Boolean> mutableIsFlexRadio = new MutableLiveData<>();//是不是flex电台
-    public MutableLiveData<Boolean> mutableIsXieguRadio = new MutableLiveData<>();//是不是flex电台
+    public MutableLiveData<Boolean> mutableIsFlexRadio = new MutableLiveData<>();//is a Flex radio
+    public MutableLiveData<Boolean> mutableIsXieguRadio = new MutableLiveData<>();//is a Xiegu radio
 
     private final ExecutorService getQTHThreadPool = Executors.newCachedThreadPool();
     private final ExecutorService sendWaveDataThreadPool = Executors.newCachedThreadPool();
@@ -324,7 +324,7 @@ public class MainViewModel extends AndroidViewModel {
     private final ExecutorService pttExecutor = Executors.newSingleThreadExecutor();
     private final GetQTHRunnable getQTHRunnable = new GetQTHRunnable(this);
 	
-	// 解碼耗時（毫秒）
+	// decode duration (ms)
     private volatile long lastDecodeAt;
     public boolean hasRecentDecode() {
         long at = lastDecodeAt;
@@ -337,12 +337,12 @@ public class MainViewModel extends AndroidViewModel {
 	
 	
 
-	//用于显示生成共享日志过程的变量
-    public MutableLiveData<String> mutableShareInfo=new MutableLiveData<>("");//分享数据的状态
-    public MutableLiveData<Integer> mutableSharePosition=new MutableLiveData<>(0);//分享数据当前的位置
-    public MutableLiveData<Boolean> mutableShareRunning=new MutableLiveData<>(false);//是否正在生成分享数据
-    public MutableLiveData<Integer> mutableShareCount=new MutableLiveData<>(0);//共享的总数
-    public MutableLiveData<Boolean> mutableImportShareRunning=new MutableLiveData<>(false);//是否正在导入分享数据
+	//progress state for shared-log generation
+    public MutableLiveData<String> mutableShareInfo=new MutableLiveData<>("");//share status
+    public MutableLiveData<Integer> mutableSharePosition=new MutableLiveData<>(0);//current share position
+    public MutableLiveData<Boolean> mutableShareRunning=new MutableLiveData<>(false);//generating share data
+    public MutableLiveData<Integer> mutableShareCount=new MutableLiveData<>(0);//total shared
+    public MutableLiveData<Boolean> mutableImportShareRunning=new MutableLiveData<>(false);//importing shared data
 
 	// GPS_TIME
 	private final MutableLiveData<Long> utcOffsetUpdate = new MutableLiveData<>();
@@ -354,8 +354,8 @@ public class MainViewModel extends AndroidViewModel {
 	}
 
 
-    public HamRecorder hamRecorder;//用于录音的对象
-    public FT8SignalListener ft8SignalListener;//用于监听FT8信号并解码的对象
+    public HamRecorder hamRecorder;//recorder
+    public FT8SignalListener ft8SignalListener;//listens for and decodes FT8 signals
     public FT8TransmitSignal ft8TransmitSignal; // transmit signal; null after onCleared()
 
     /** Null-safe: the signal is cleared with the ViewModel while observers may still run. */
@@ -363,22 +363,22 @@ public class MainViewModel extends AndroidViewModel {
         FT8TransmitSignal signal = ft8TransmitSignal;
         return signal != null && signal.isTransmitAudioActive();
     }
-    public SpectrumListener spectrumListener;//用于画频谱的对象
-    public boolean markMessage = true;//是否标记消息开关
+    public SpectrumListener spectrumListener;//draws the spectrum
+    public boolean markMessage = true;//mark messages toggle
 
-    //控制电台的方式
+    //rig control method
     public OperationBand operationBand = null;
-	private boolean BT2isConnecting = false;  // 用於追踪當前BT連接狀態
-	private boolean BTisDisConnecting = false;  // 用於追踪當前BT連接狀態
+	private boolean BT2isConnecting = false;  // tracks the current BT connection state
+	private boolean BTisDisConnecting = false;  // tracks the current BT connection state
 
-    private SWLQsoList swlQsoList = new SWLQsoList();//用于记录SWL的QSO对象，对SWL QSO做判断，防止重复。
+    private SWLQsoList swlQsoList = new SWLQsoList();//SWL QSOs seen, to avoid duplicates
 	
 	
 
 
     public MutableLiveData<ArrayList<CableSerialPort.SerialPort>> mutableSerialPorts = new MutableLiveData<>();
-    private ArrayList<CableSerialPort.SerialPort> serialPorts;//串口列表
-    public volatile BaseRig baseRig;//电台
+    private ArrayList<CableSerialPort.SerialPort> serialPorts;//serial port list
+    public volatile BaseRig baseRig;//rig
 	
     private final OnRigStateChanged onRigStateChanged = new OnRigStateChanged() {
 	//private final OnRigStateChanged baseRigCallback = new OnRigStateChanged() {	
@@ -387,13 +387,13 @@ public class MainViewModel extends AndroidViewModel {
             stopListening();
             confirmedNetworkSimplex = null;
             radioPanel.postValue(null);
-            //与电台连接中断
+            //rig disconnected
 			LogExt.d(TAG, getStringFromResource(R.string.disconnect_rig) +" " + GeneralVariables.btListen);
 			
 			if(GeneralVariables.btListen) {
 				ToastMessage.show(getStringFromResource(R.string.disconnect_rig));
-				//GeneralVariables.sendToSSE("⚠️與電台中斷連線");
-				baseRig.SSE_disConnect(TAG ); //"⚠️與電台中斷連線
+				//GeneralVariables.sendToSSE("⚠️Disconnected from rig");
+				baseRig.SSE_disConnect(TAG ); //"⚠️Disconnected from rig
 				GeneralVariables.btListen=false;
 				//GeneralVariables.hasShownUsbSelectDialog=false;
 			}
@@ -401,10 +401,10 @@ public class MainViewModel extends AndroidViewModel {
 
         @Override
         public void onConnected() {
-            //与电台建立连接
-			//GeneralVariables.sendToSSE(TAG); //"ℹ️與電台連線 "
+            //rig connected
+			//GeneralVariables.sendToSSE(TAG); //"ℹ️Connected to rig "
 			
-			// --- 防呆：baseRig 尚未初始化時避免 crash ---
+			// --- guard: avoid a crash if baseRig isn't initialized ---
 			if (baseRig == null) {
 				GeneralVariables.sendToSSE("MainViewModel", "E",
 					"⚠️ baseRig is null in onConnected() — skipping SSE_connect");
@@ -421,7 +421,7 @@ public class MainViewModel extends AndroidViewModel {
                     || connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
                 queueRadioCommand(MainViewModel.this::applyMgmMode, false);
             refreshRadioPanel();
-			baseRig.SSE_connect(TAG ); //"ℹ️與電台連線 "
+			baseRig.SSE_connect(TAG ); //"ℹ️Connected to rig "
 			if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) GeneralVariables.btListen=true;
 			ToastMessage.show(getStringFromResource(R.string.connected_rig));
 			
@@ -444,7 +444,7 @@ public class MainViewModel extends AndroidViewModel {
 			// SSE
 			baseRig.SSE_onFreqChanged(TAG ,freq );
 					
-            //当前频率:%s
+            //current frequency: %s
             synchronized (dialUpdates) {
                 if (spectrumGesture || spectrumTuning) {
                     spectrumTuning = true;
@@ -452,7 +452,7 @@ public class MainViewModel extends AndroidViewModel {
                     if (!spectrumGesture) scheduleSpectrumDialSettled();
                 } else showFrequencyChange(freq);
             }
-            //把频率的变化写回到全局变量中
+            //write the frequency change back to the globals
             onOperatingFrequency(freq);
             GeneralVariables.btListen = true;
             if (!(baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
@@ -464,7 +464,7 @@ public class MainViewModel extends AndroidViewModel {
         public void onRunError(String message) {
 			//GeneralVariables.sendToSSE("⚠️onRunError:" + message);
 			//baseRig.SSE_show( TAG , "onRunError:" + message );
-            //与电台通讯出现错误，
+            //rig communication error
 			LogExt.e(TAG , String.format(getStringFromResource(R.string.radio_communication_error),message ) );
                     
             ToastMessage.show(String.format(getStringFromResource(R.string.radio_communication_error)
@@ -474,34 +474,34 @@ public class MainViewModel extends AndroidViewModel {
 		
     };
 
-    //发射信号用的消息列表
+    //message list for transmitting
     //public ArrayList<Ft8Message> transmitMessages = new ArrayList<>();
     //public MutableLiveData<ArrayList<Ft8Message>> mutableTransmitMessages = new MutableLiveData<>();
     public MutableLiveData<Integer> mutableTransmitMessagesCount = new MutableLiveData<>();
 
 
-    public volatile boolean deNoise = false;//在频谱中抑制噪声
+    public volatile boolean deNoise = false;//suppress noise in the spectrum
 
-    //*********日志查询需要的变量********************
-    public boolean logListShowCallsign = false;//在日志查询列表的表现形式
-    public String queryKey = "";//查询的关键字
-    public int queryFilter = 0;//过滤，0全部，1，确认，2，未确认
+    //*********log query state********************
+    public boolean logListShowCallsign = false;//log query list display style
+    public String queryKey = "";//query keyword
+    public int queryFilter = 0;//filter: 0 all, 1 confirmed, 2 unconfirmed
     public MutableLiveData<Integer> mutableQueryFilter = new MutableLiveData<>();
     public ArrayList<QSLCallsignRecord> callsignRecords = new ArrayList<>();
     //public ArrayList<QSLRecordStr> qslRecords=new ArrayList<>();
     //********************************************
-    //关注呼号的列表
+    //followed callsigns
     //public ArrayList<String> followCallsign = new ArrayList<>();
 
 
-    //日志管理HTTP SERVER
+    //log management HTTP server
     private  LogHttpServer httpServer;
 
     /**
-     * 获取MainViewModel的实例，确保存在唯一的MainViewModel实例，该实例在APP的全部生存周期中。
+     * Get the single MainViewModel instance, which lives for the whole app lifecycle.
      *
-     * @param owner ViewModelStoreOwner 所有者，一般为Activity或Fragment。
-     * @return MainViewModel 返回一个MainViewModel实例
+     * @param owner ViewModelStoreOwner, usually an Activity or Fragment.
+     * @return MainViewModel the MainViewModel instance
      */
 	/*
     public static MainViewModel getInstance(ViewModelStoreOwner owner) {
@@ -520,9 +520,9 @@ public class MainViewModel extends AndroidViewModel {
 	
 
     /**
-     * MainViewModel的构造函数主要完成一下事情：
-     * 1.创建与UTC同步的时钟，时钟是UtcTimer类，内核是用Timer和TimerTask实现的。回调函数是多线程的，要考虑线程安全的问题。
-     * 2.创建Mutable型的解码消息列表。
+     * The MainViewModel constructor:
+     * 1. Creates a UTC-synced clock (UtcTimer, built on Timer and TimerTask). Callbacks are multithreaded, so mind thread safety.
+     * 2. Creates the mutable decoded message list.
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     //public MainViewModel() {
@@ -530,11 +530,11 @@ public class MainViewModel extends AndroidViewModel {
 
 	/*
 	public MainViewModel(@NonNull Application application) {
-        super(application); // 一定要呼叫父類別建構子	
+        super(application); // must call the superclass constructor	
 	*/
 	
 	private void initRecorderAndTimers() {
-		// 目前你真正的初始化全都在 initAll()，先直接轉呼叫
+		// the real initialization is in initAll(); just delegate for now
 		//initAll();
 		new Handler(Looper.getMainLooper()).post(() -> {
 			initAll();
@@ -545,7 +545,7 @@ public class MainViewModel extends AndroidViewModel {
 	private void initAll() {
         if (cleared) return;
 		//Context context = application.getApplicationContext();
-        //获取配置信息。
+        //load config
         //databaseOpr = DatabaseOpr.getInstance(GeneralVariables.getMainContext()
         //        , "data.db");
 		
@@ -565,8 +565,8 @@ public class MainViewModel extends AndroidViewModel {
 		databaseOpr = DatabaseOpr.getInstance(getContext() , "data.db");
 				
 
-        mutableIsDecoding.postValue(false);//解码状态
-        //创录音对象
+        mutableIsDecoding.postValue(false);//decoding state
+        //create the recorder
         if (spectrumListener != null) spectrumListener.close();
         hamRecorder = new HamRecorder(null);
 		
@@ -589,7 +589,7 @@ public class MainViewModel extends AndroidViewModel {
         mutableIsFlexRadio.setValue(false);
         mutableIsXieguRadio.setValue(false);
 
-        // 建立用於顯示時間、UTC時間同步的計時器
+        // timer for the clock display and UTC sync
         UiUtcClockTimer = new UtcTimer(1000, utc -> {
             timerSec.postValue(utc);
             mutableIsRecording.postValue(hamRecorder.isRunning());
@@ -597,7 +597,7 @@ public class MainViewModel extends AndroidViewModel {
         });
 		
 		
-		//同步一下时间。microsoft的NTP服务器
+		//sync time with Microsoft's NTP server
         //UtcTimer.syncTime(null);
 		
         UiUtcClockTimer.start();
@@ -606,9 +606,9 @@ public class MainViewModel extends AndroidViewModel {
 
         mutableFt8MessageList.setValue(ft8Messages);
 
-        //创建监听对象，回调中的动作用于处理解码、发射、关注的呼号列表添加等操作
+        //create the listener; its callbacks handle decoding, transmitting, adding followed callsigns, etc.
 		if (ft8SignalListener != null) {
-			ft8SignalListener.close();  // 停掉 timer
+			ft8SignalListener.close();  // stop the timer
 			ft8SignalListener = null;
 		}
 		
@@ -631,7 +631,7 @@ public class MainViewModel extends AndroidViewModel {
                 earlyFt8RowsChanged.postValue(true);
             }
 
-			// 解碼後
+			// after decoding
             @Override
             public void afterDecode(long utc, float time_sec, int sequential
                     , ArrayList<Ft8Message> messages, boolean isDeep) {
@@ -642,16 +642,16 @@ public class MainViewModel extends AndroidViewModel {
                 for (Ft8Message message : messages) FT8ForegroundService.incomingCall(message);
                 synchronized (ft8Messages) {
                     earlyFt8Messages.clear();
-                    ft8Messages.addAll(messages);//添加消息到列表
+                    ft8Messages.addAll(messages);//add messages to the list
 
 				//Log.d(TAG, "!!!ft8Messages size: " + ft8Messages.size());
-                GeneralVariables.deleteArrayListMore(ft8Messages);//删除多余的消息,FT8CN限定的可展示消息的总数量
+                GeneralVariables.deleteArrayListMore(ft8Messages);//trim to the maximum number of displayable messages
 				}
-                mutableFt8MessageList.postValue(ft8Messages);//触发添加消息的动作，让界面能观察到
-                mutableTimerOffset.postValue(time_sec);//本次时间偏移量
+                mutableFt8MessageList.postValue(ft8Messages);//notify the UI
+                mutableTimerOffset.postValue(time_sec);//time offset of this decode
 
-				if (ft8TransmitSignal != null) { // 增加判斷Null就不執行
-					findIncludedCallsigns(messages);//查找符合条件的消息，放到呼叫列表中
+				if (ft8TransmitSignal != null) { // skip if null
+					findIncludedCallsigns(messages);//add matching messages to the call list
 				}
 				
 				// 
@@ -659,7 +659,7 @@ public class MainViewModel extends AndroidViewModel {
                 // Keep display annotations out of the decoded reports list.
                 currentMessages = new ArrayList<>(messages);
 
-                // 發射模式中，把 TX 訊息加入瀑布圖顯示
+                // while transmitting, show the TX message on the waterfall
                 if (ft8TransmitSignal != null
                         && ft8TransmitSignal.isTransmitting()
                         && ft8TransmitSignal.getCurrentMessage() != null) {
@@ -671,7 +671,7 @@ public class MainViewModel extends AndroidViewModel {
 
                 if (spectrumListener != null) spectrumListener.addMessages(currentMessages);
 
-				int maxTransmitDelay = GeneralVariables.isFT4 ? 1500 : 2400; // FT4 發射為6秒，所以允許7.5-6=1.5秒 FT8發射為12.6秒，所以允選15-12.6=2.4
+				int maxTransmitDelay = GeneralVariables.isFT4 ? 1500 : 2400; // FT4 TX is 6 s, so allow 7.5-6=1.5 s; FT8 TX is 12.6 s, so allow 15-12.6=2.4 s
 				if ( ft8TransmitSignal != null  && ft8TransmitSignal.isActivated() ){
 					Long timecost = getDecodeDurationMs().getValue();
 					
@@ -685,12 +685,12 @@ public class MainViewModel extends AndroidViewModel {
 														//+ GeneralVariables.transmitDelay <= maxTransmitDelay)
                                                         //+ GeneralVariables.transmitDelay <= 2000)
 						{
-							ft8TransmitSignal.parseMessages(messages);//解析消息，并处理
+							ft8TransmitSignal.parseMessages(messages);//parse and handle messages
 						}
 					else
 						LogExt.e(TAG, "Too late: "+ (timecost + GeneralVariables.pttDelay) );
 					//	{
-					//		// 超過呼叫時間
+					//		// past the call deadline
 					//		ToastMessage.show("Over transmit limit!");
 					//	}
 															
@@ -705,22 +705,22 @@ public class MainViewModel extends AndroidViewModel {
                     currentDecodeCount = messages.size();
                 }
 
-                mutableIsDecoding.postValue(false);//解码的状态，会触发频谱图中的标记动作
+                mutableIsDecoding.postValue(false);//decoding state; triggers marking in the spectrum view
 
 
                 getQTHRunnable.messages = messages;
 				if (!getQTHThreadPool.isShutdown()) {
-					getQTHThreadPool.execute(getQTHRunnable);//用线程池的方式查询归属地
+					getQTHThreadPool.execute(getQTHRunnable);//look up locations on the thread pool
 				}
 
-                //此变量也是告诉消息列表变化的
+                //this also signals message list changes
                 mutable_Decoded_Counter.postValue(
-                        currentDecodeCount);//告知界面消息的总数量
+                        currentDecodeCount);//tell the UI the total count
 
                 if (GeneralVariables.saveSWLMessage) {
-                    databaseOpr.writeMessage(messages);//把SWL消息写到数据库
+                    databaseOpr.writeMessage(messages);//write SWL messages to the database
                 }
-                //检查QSO of SWL,并保存到SWLQSOTable中的通联列表qsoList中
+                //detect SWL QSOs and save them to qsoList in SWLQSOTable
                 if (GeneralVariables.saveSWL_QSO) {
                     // A locked copy: swipe-delete can shrink ft8Messages while this walks it by index.
                     ArrayList<Ft8Message> decoded;
@@ -728,23 +728,23 @@ public class MainViewModel extends AndroidViewModel {
                     swlQsoList.findSwlQso(messages, decoded, new SWLQsoList.OnFoundSwlQso() {
                         @Override
                         public void doFound(QSLRecord record) {
-                            databaseOpr.addSWL_QSO(record);//把SWL QSO保存到数据库
+                            databaseOpr.addSWL_QSO(record);//save the SWL QSO to the database
                             ToastMessage.show(record.swlQSOInfo());
                         }
                     });
                 }
-                //从列表中查找呼号和网格对应关系，并添加到表中
+                //extract callsign-to-grid mappings and add them to the table
                 getCallsignAndGrid(messages);
 				
 				
 				// BV6LC
-				//int frequency =  (int)GeneralVariables.band;        // 頻率
+				//int frequency =  (int)GeneralVariables.band;        // frequency
 				String swVersion=GeneralVariables.VERSION;
 				String myCallSign=GeneralVariables.myCallsign;
 				String myGrid=GeneralVariables.getMyGrid();
 				
 				if(GeneralVariables.enablePskSpot){
-				// 初始化 pskReport
+				// init pskReport
 					if (pskReport == null) { // Init Psk Class
 						try {
 							pskReport = new PSKReporter(
@@ -772,19 +772,19 @@ public class MainViewModel extends AndroidViewModel {
 
 					
 					for (Ft8Message message : messages) {
-						// 獲取呼號和其他資訊
-						String fromCallsign = message.getCallsignFrom(); // 發送呼號 getCallsignTo
+						// get callsigns and other info
+						String fromCallsign = message.getCallsignFrom(); // sender callsign
                         if (GeneralVariables.checkIsMyCallsign(fromCallsign)) continue;
-						String toCallsign = message.getCallsignTo();     // 接收呼號
+						String toCallsign = message.getCallsignTo();     // receiver callsign
 						//System.out.println(" ------------------ msg_frq:"+message.freq_hz+ " Freq:" +" gred:"+message.maidenGrid +" Band:" +message.band);
 						
 						String grid = message.getMaidenheadGrid(databaseOpr);
-						String snr = message.getdB().replaceAll("[^\\d-]", "").trim(); // 移除非數字字符
+						String snr = message.getdB().replaceAll("[^\\d-]", "").trim(); // strip non-digits
 						int snrInt = Integer.parseInt(snr);
 						byte snrByte = (byte) snrInt;
 
 
-						// 示例：將訊息內容輸出到日誌
+						// example: log the message contents
 						/*
 						Log.d("DecodeResult", "From: [" + fromCallsign + "], To: " + toCallsign 
 									+ ", Grid: " + grid + ", DB: " + snr + ", Frequency: " + message.band
@@ -809,7 +809,7 @@ public class MainViewModel extends AndroidViewModel {
 						 //GeneralVariables.sseServer.addMonitorMessage("Send Report to Psk Async");
 						
 						 GeneralVariables.enablePskSpotChange=false;
-					} // 如果是首次接收到就先上傳
+					} // upload right away on first reception
 				}
 				
             }
@@ -828,11 +828,11 @@ public class MainViewModel extends AndroidViewModel {
 
         ft8SignalListener.startListen(); 
 
-        //频谱监听对象
+        //spectrum listener
         spectrumListener = new SpectrumListener(hamRecorder, () -> deNoise, this::hasReceiveInput);
 
 
-        //创建发射对象，回调：发射前，发射后、QSL成功后。
+        //create the transmitter; callbacks: before TX, after TX, after QSL
         ft8TransmitSignal = new FT8TransmitSignal(databaseOpr, new OnDoTransmitted() {
             private boolean needControlSco() {// whether the control mode needs Bluetooth SCO audio
                 if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
@@ -962,7 +962,7 @@ public class MainViewModel extends AndroidViewModel {
                 if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
                     if (baseRig != null) {
                         if (baseRig.isConnected()) {
-                            //以线程池的方式执行网络数据包发送
+                            //send network packets on the thread pool
                             final BaseRig rig = baseRig;
                             sendWaveDataThreadPool.execute(() -> { if (rig != null) rig.sendWaveData(msg); });
                         }
@@ -970,13 +970,13 @@ public class MainViewModel extends AndroidViewModel {
                 }
             }
 
-        }, new OnTransmitSuccess() {//当通联成功时
+        }, new OnTransmitSuccess() {//on a successful QSO
             @Override
             public void doAfterTransmit(QSLRecord qslRecord) {
-                databaseOpr.addQSL_Callsign(qslRecord);//两个操作，把呼号和QSL记录下来
+                databaseOpr.addQSL_Callsign(qslRecord);//record both the callsign and the QSL
 				// Online logbooks: queued durably and retried until each confirms (or reports a duplicate).
 				radio.yl3ask.ft8yl.log.UploadQueue.enqueue(qslRecord);
-                if (qslRecord.getToCallsign() != null) {//把通联成功的分区加入到分区列表
+                if (qslRecord.getToCallsign() != null) {//add the worked zone to the zone list
                     GeneralVariables.callsignDatabase.getCallsignInformation(qslRecord.getToCallsign()
                             , new OnAfterQueryCallsignLocation() {
                                 @Override
@@ -994,7 +994,7 @@ public class MainViewModel extends AndroidViewModel {
         // Start the HTTP log server
         httpServer = new LogHttpServer(this, LogHttpServer.DEFAULT_PORT);
         try {
-            httpServer.start(30000); // 30秒 socket read timeout，避免手機瀏覽器上傳慢時被截斷（預設5秒）
+            httpServer.start(30000); // 30 s socket read timeout so slow phone-browser uploads aren't cut off (default 5 s)
         } catch (IOException e) {
             LogExt.e(TAG, "http server error:" + e.getMessage());
         }
@@ -1043,14 +1043,14 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 查找符合条件的消息，放到呼叫列表中
+     * Add matching messages to the call list
      *
-     * @param messages 消息
+     * @param messages messages
      */
     private synchronized void findIncludedCallsigns(ArrayList<Ft8Message> messages) {
         LogExt.d(TAG, "findIncludedCallsigns: looking up followed callsigns");
 		
-		if (ft8TransmitSignal == null) return; // 避免中斷
+		if (ft8TransmitSignal == null) return; // avoid a crash
 		
 		/*
         if (ft8TransmitSignal.isActivated() && ft8TransmitSignal.sequential != UtcTimer.getNowSequential()) {
@@ -1059,32 +1059,32 @@ public class MainViewModel extends AndroidViewModel {
 		
         int count = 0;
         for (Ft8Message msg : messages) {
-            //与我的呼号有关，与关注的呼号有关
+            //involves my callsign or a followed callsign
             //if (msg.getCallsignFrom().equals(GeneralVariables.myCallsign)
-            if (GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom()) 			//來自我自己呼叫的
+            if (GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom()) 			//sent by me
                     //|| msg.getCallsignTo().equals(GeneralVariables.myCallsign)
-                    || GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) 		//呼叫跟我有關
-                    || GeneralVariables.callsignInFollow(msg.getCallsignFrom())		// 呼叫者是我關注的乎號
+                    || GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) 		//addressed to me
+                    || GeneralVariables.callsignInFollow(msg.getCallsignFrom())		// sender is a followed callsign
                     || (GeneralVariables.callsignInFollow(msg.getCallsignTo()) && (msg.getCallsignTo() != null))
-                    //|| (GeneralVariables.autoFollowCQ && msg.checkIsCQ())) 			{//是CQ，并且允许关注CQ
-					||  msg.checkIsCQ()) 											{//是CQ
-                //看是不是通联成功的呼号的消息
+                    //|| (GeneralVariables.autoFollowCQ && msg.checkIsCQ())) 			{//is CQ and following CQ is allowed
+					||  msg.checkIsCQ()) 											{//is CQ
+                //check whether the callsign was already worked
                 msg.isQSL_Callsign = GeneralVariables.checkQSLCallsign(msg.getCallsignFrom());
 				msg.isFollow_Callsign = GeneralVariables.callsignInFollow(msg.getCallsignFrom());
 				
-                if (!GeneralVariables.checkIsExcludeCallsign(msg.callsignFrom)) {//不在排除呼号前缀的，才加入列表
+                if (!GeneralVariables.checkIsExcludeCallsign(msg.callsignFrom)) {//add only if not an excluded prefix
                     count++;
                     synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(msg); }
                 }
             }
         }
-        GeneralVariables.deleteArrayListMore(GeneralVariables.transmitMessages);//删除多余的消息
+        GeneralVariables.deleteArrayListMore(GeneralVariables.transmitMessages);//trim excess messages
         //mutableTransmitMessages.postValue(GeneralVariables.transmitMessages);
         mutableTransmitMessagesCount.postValue(count);
     }
 
     /**
-     * 清除传输消息列表
+     * Clear the transmit message list
      */
     public void clearTransmittingMessage() {
         synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.clear(); }
@@ -1093,16 +1093,16 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 从消息列表中查找呼号和网格的对应关系
+     * Extract callsign-to-grid mappings from messages
      *
-     * @param messages 消息列表
+     * @param messages message list
      */
     private void getCallsignAndGrid(ArrayList<Ft8Message> messages) {
         for (Ft8Message msg : messages) {
-            if (GeneralVariables.checkFun1(msg.extraInfo)) {//检查是不是网格
-                //如果内存表中没有，或不一致，就写入数据库中
+            if (GeneralVariables.checkFun1(msg.extraInfo)) {//is it a grid
+                //write to the database if missing from or different in the in-memory table
                 if (!GeneralVariables.getCallsignHasGrid(msg.getCallsignFrom(), msg.maidenGrid)) {
-                    databaseOpr.addCallsignQTH(msg.getCallsignFrom(), msg.maidenGrid);//写数据库
+                    databaseOpr.addCallsignQTH(msg.getCallsignFrom(), msg.maidenGrid);//write to the database
                 }
                 GeneralVariables.addCallsignAndGrid(msg.getCallsignFrom(), msg.maidenGrid);
             }
@@ -1110,7 +1110,7 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     /**
-     * 清除消息列表
+     * Clear the message list
      */
     public void clearFt8MessageList() {
         synchronized (ft8Messages) {
@@ -1124,9 +1124,9 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 向关注的呼号列表添加呼号
+     * Add a callsign to the followed list
      *
-     * @param callsign 呼号
+     * @param callsign callsign
      */
     public void addFollowCallsign(String callsign) {
         synchronized (GeneralVariables.followCallsign) {
@@ -1138,7 +1138,7 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 从数据库中获取关注的呼号列表
+     * Load the followed callsigns from the database
      */
     public void getFollowCallsignsFromDataBase() {
         databaseOpr.getFollowCallsigns(new OnAfterQueryFollowCallsigns() {
@@ -1157,7 +1157,7 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 设置操作载波频率。如果电台没有连接，就有操作
+     * Set the operating frequency (only acts when the radio is connected)
      */
     public final MutableLiveData<Boolean> phoneMode = new MutableLiveData<>(GeneralVariables.phoneMode);
     public final MutableLiveData<Boolean> listening = new MutableLiveData<>(false);
@@ -1675,7 +1675,7 @@ public class MainViewModel extends AndroidViewModel {
     public void setControlMode() {
 		
         if (baseRig != null) {
-			if(GeneralVariables.controlMode == ControlMode.VOX) // 如果切到VOX則切斷電台連線
+			if(GeneralVariables.controlMode == ControlMode.VOX) // switching to VOX disconnects the rig
 				disconnectRig(); 
 			else
 			    baseRig.setControlMode(GeneralVariables.controlMode);
@@ -1690,10 +1690,10 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 通过USB连接电台
+     * Connect the rig over USB
      *
      * @param context context
-     * @param port    串口
+     * @param port    serial port
      */
     public void connectCableRig(Context context, CableSerialPort.SerialPort port) {
         if (isTransmitAudioActive()) {
@@ -1738,7 +1738,7 @@ public class MainViewModel extends AndroidViewModel {
 				LogExt.d(TAG, "# baseRig != null: " + baseRig.getClass().getSimpleName());
 				baseRig.onDisconnecting();
 				if (baseRig.getConnector() != null) {
-					baseRig.getConnector().disconnect();  // CableConnector 負責把 SerialPort 關閉
+					baseRig.getConnector().disconnect();  // CableConnector closes the SerialPort
 				}
 				baseRig = null;
 			}
@@ -1752,7 +1752,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	
 
-	public void connectBluetoothRig(Context context, String btname) { // 如果傳入BT名稱，則先找到Device後，叫用下一段程式連線藍牙
+	public void connectBluetoothRig(Context context, String btname) { // given a BT name, find the device, then connect via the overload below
 		
 		if (btname == null || btname.isEmpty()) {
 			LogExt.e(TAG, "connectBluetoothRig: btname is null or empty, skip");
@@ -1765,22 +1765,22 @@ public class MainViewModel extends AndroidViewModel {
 	
 		BluetoothAdapter bluetoothAdapter;
 		bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
-		// 檢查權限是否已授予
+		// check the permission is granted
 		if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-			// 提示需要授權
+			// ask for permission
 			ToastMessage.show("Bluetooth permission is required.");
 			return;
 		}
 		if (bluetoothAdapter == null) {
             return;
         }
-		// 由手機藍牙清單逐一尋找
+		// search the phone's paired devices
 		for (BluetoothDevice device : bluetoothAdapter.getBondedDevices()) {
 			//if (device.getName().equals(btname) ) {
-			if ( Objects.equals(btname, device.getName()) ) {	// 避免NULL
+			if ( Objects.equals(btname, device.getName()) ) {	// null-safe
 				connectBluetoothRig(context,device);
-				//continue; // 找到則連線並完成
-				return ; // 改成找到就結束
+				//continue; // connect when found and continue
+				return ; // stop once found
 			}
         }
 	}
@@ -1814,8 +1814,8 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     /**
-     * 以网络方式连接到ICOM、协谷X6100系列电台
-     * @param wifiRig ICom,XieGu Wifi模式的电台
+     * Connect to an ICOM or Xiegu X6100 series rig over the network
+     * @param wifiRig ICOM or Xiegu rig in Wi-Fi mode
      */
     /** Attach the selected radio's CAT rig to Digibrig. */
     public synchronized boolean connectDigibrig(String address,
@@ -1886,8 +1886,8 @@ public class MainViewModel extends AndroidViewModel {
             }
         }
 
-        GeneralVariables.controlMode = ControlMode.CAT;//网络控制模式
-        //目前Icom与协谷x6100共用同一种连接器
+        GeneralVariables.controlMode = ControlMode.CAT;//network control mode
+        //ICOM and Xiegu X6100 currently share the same connector
         IComWifiConnector iComWifiConnector = new IComWifiConnector(GeneralVariables.controlMode
                 ,wifiRig);
         iComWifiConnector.setOnWifiDataReceived(new IComWifiConnector.OnWifiDataReceived() {
@@ -1903,14 +1903,14 @@ public class MainViewModel extends AndroidViewModel {
         });
 
         iComWifiConnector.connect();
-        connectRig();//给baseRig赋值
+        connectRig();//assign baseRig
         if (!networkRigReady(iComWifiConnector)) return;
 
         baseRig.setControlMode(GeneralVariables.controlMode);
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(iComWifiConnector);
 
-        new Handler().postDelayed(new Runnable() {//蓝牙连接是需要时间的，等2秒再设置频率
+        new Handler().postDelayed(new Runnable() {//connecting takes time; wait 2 s before setting the frequency
             @Override
             public void run() {
                 if (baseRig != null) baseRig.readFreqFromRig();
@@ -1919,10 +1919,10 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     /**
-     * 连接到flexRadio
+     * Connect to a FlexRadio
      *
      * @param context   context
-     * @param flexRadio flexRadio对象
+     * @param flexRadio FlexRadio object
      */
     public void connectFlexRadioRig(Context context, FlexRadio flexRadio) {
 		
@@ -1937,7 +1937,7 @@ public class MainViewModel extends AndroidViewModel {
                 }
             }
         }
-        GeneralVariables.controlMode = ControlMode.CAT;//网络控制模式
+        GeneralVariables.controlMode = ControlMode.CAT;//network control mode
         FlexConnector flexConnector = new FlexConnector(context, flexRadio, GeneralVariables.controlMode);
         flexConnector.setOnWaveDataReceived(new FlexConnector.OnWaveDataReceived() {
             @Override
@@ -1952,7 +1952,7 @@ public class MainViewModel extends AndroidViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(flexConnector);
 //
-        new Handler().postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
+        new Handler().postDelayed(new Runnable() {//connecting takes time; wait 2 s before setting the frequency
             @Override
             public void run() {
                 if (baseRig != null) baseRig.readFreqFromRig();
@@ -1961,15 +1961,15 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     /**
-     * 连接到协谷Radio
+     * Connect to a Xiegu radio
      *
      * @param context   context
-     * @param xieguRadio X6100Radio对象
+     * @param xieguRadio X6100Radio object
      */
     public void connectXieguRadioRig(Context context, X6100Radio xieguRadio) {
         disconnectRig();
         long audioGeneration = networkAudioGeneration.get();
-        GeneralVariables.controlMode = ControlMode.CAT;//网络控制模式
+        GeneralVariables.controlMode = ControlMode.CAT;//network control mode
         X6100Connector xieguConnector = new X6100Connector(context, xieguRadio, GeneralVariables.controlMode);
         xieguConnector.setOnWaveDataReceived(new X6100Connector.OnWaveDataReceived() {
             @Override
@@ -1984,7 +1984,7 @@ public class MainViewModel extends AndroidViewModel {
         connectRig();
         if (!networkRigReady(xieguConnector)) return;
         xieguConnector.setBaseRig(baseRig);
-        //接收电台发回的数据
+        //receive data from the rig
         xieguRadio.setOnReceiveDataListener(new X6100Radio.OnReceiveDataListener() {
             @Override
             public void onDataReceive(byte[] data) {
@@ -1996,7 +1996,7 @@ public class MainViewModel extends AndroidViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(xieguConnector);
 
-        new Handler().postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
+        new Handler().postDelayed(new Runnable() {//connecting takes time; wait 2 s before setting the frequency
             @Override
             public void run() {
                 if (baseRig != null) baseRig.readFreqFromRig();
@@ -2006,7 +2006,7 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 根据指令集创建不同型号的电台
+     * Create the rig model matching the instruction set
      */
     /** connectRig() only builds network rigs for Icom, Flex and X6100 instruction sets. */
     private boolean networkRigReady(BaseRigConnector connector) {
@@ -2019,7 +2019,7 @@ public class MainViewModel extends AndroidViewModel {
     public void connectRig() {
 		LogExt.d(TAG, "###   connectRig(): called");
         baseRig = null;
-        //此处判断是用什么类型的电台，ICOM,YAESU 2,YAESU 3
+        //pick the rig type: ICOM, YAESU 2, YAESU 3
 
         if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
             switch (GeneralVariables.instructionSet) {
@@ -2060,9 +2060,9 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 检察电台是否处于连接状态,两种情况：rigBaseClass没建立，串口没连接成功
+     * Whether the rig is connected. Not connected if rigBaseClass isn't created or the serial port failed to connect
      *
-     * @return 是否连接
+     * @return true if connected
      */
     public boolean isRigConnected() {
         if (baseRig == null) {
@@ -2075,7 +2075,7 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     /**
-     * 获取串口设备列表
+     * Get the serial device list
      */
     public void getUsbDevice() {
         //serialPorts =
@@ -2091,7 +2091,7 @@ public class MainViewModel extends AndroidViewModel {
 
 		} catch (Exception e) {
 			Log.e(TAG, "Error getting serial ports: " + e.getMessage());
-			mutableSerialPorts.postValue(new ArrayList<>()); // 傳回空列表避免UI掛掉
+			mutableSerialPorts.postValue(new ArrayList<>()); // post an empty list so the UI doesn't break
 		}
 		
 		
@@ -2104,13 +2104,13 @@ public class MainViewModel extends AndroidViewModel {
                 .getSystemService(Context.AUDIO_SERVICE);
         if (audioManager == null) return;
         if (!audioManager.isBluetoothScoAvailableOffCall()) {
-            //蓝牙设备不支持录音
+            //Bluetooth device doesn't support recording
             ToastMessage.show(getStringFromResource(R.string.does_not_support_recording));
             return;
         }
         audioManager.setBluetoothScoOn(true);
-        audioManager.startBluetoothSco();//71毫秒
-        audioManager.setSpeakerphoneOn(false);//进入耳机模式
+        audioManager.startBluetoothSco();//71 ms
+        audioManager.setSpeakerphoneOn(false);//enter headset mode
     }
 
     public void stopSco() {
@@ -2120,7 +2120,7 @@ public class MainViewModel extends AndroidViewModel {
         if (audioManager.isBluetoothScoOn()) {
             audioManager.setBluetoothScoOn(false);
             audioManager.stopBluetoothSco();
-            audioManager.setSpeakerphoneOn(true);//退出耳机模式
+            audioManager.setSpeakerphoneOn(true);//leave headset mode
         }
 
     }
@@ -2141,38 +2141,38 @@ public class MainViewModel extends AndroidViewModel {
 			return;
 		}
         if (!audioManager.isBluetoothScoAvailableOffCall()) {
-            //蓝牙设备不支持录音
+            //Bluetooth device doesn't support recording
             ToastMessage.show(getStringFromResource(R.string.does_not_support_recording));
         }
 
         /*
-        播放音乐的对应的就是MODE_NORMAL, 如果使用外放播则调用audioManager.setSpeakerphoneOn(true)即可.
-        若使用耳机和听筒,则需要先设置模式为MODE_IN_CALL(3.0以前)或MODE_IN_COMMUNICATION(3.0以后).
+        Music playback uses MODE_NORMAL; for the loudspeaker just call audioManager.setSpeakerphoneOn(true).
+        For headset or earpiece, first set MODE_IN_CALL (before 3.0) or MODE_IN_COMMUNICATION (3.0+).
          */
 		/*
-        audioManager.setMode(AudioManager.MODE_NORMAL);//178毫秒
+        audioManager.setMode(AudioManager.MODE_NORMAL);//178 ms
         audioManager.setBluetoothScoOn(true);
         audioManager.stopBluetoothSco();
-        audioManager.startBluetoothSco();//71毫秒
-        audioManager.setSpeakerphoneOn(false);//进入耳机模式
+        audioManager.startBluetoothSco();//71 ms
+        audioManager.setSpeakerphoneOn(false);//enter headset mode
 		*/
-		// 設定為通話模式，以便準備 Bluetooth SCO 使用的音訊環境
+		// set call mode to prepare audio for Bluetooth SCO
 		//audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
 		audioManager.setMode(AudioManager.MODE_NORMAL);
-		// 停止可能已經開啟的 Bluetooth SCO
+		// stop any Bluetooth SCO already running
 		audioManager.stopBluetoothSco();
-		audioManager.setBluetoothScoOn(true);  // 設置 SCO 可用
-		audioManager.startBluetoothSco();      // 啟動 SCO 連接
-		// 使用 Handler 延遲 200 毫秒後執行其他操作
+		audioManager.setBluetoothScoOn(true);  // enable SCO
+		audioManager.startBluetoothSco();      // start the SCO connection
+		// delay the rest via Handler
 		new Handler().postDelayed(() -> {
-			// 延遲後確保揚聲器關閉，進入耳機模式
+			// after the delay, turn the speaker off (headset mode)
 			audioManager.setSpeakerphoneOn(false);
-			// 其他可能的操作
-		}, 500); // 延遲 500 毫秒
-		// 確保揚聲器關閉，進入耳機模式
+			// other operations as needed
+		}, 500); // 500 ms delay
+		// make sure the speaker is off (headset mode)
         //audioManager.setSpeakerphoneOn(false);
 		
-        //进入到蓝牙耳机模式
+        //entered Bluetooth headset mode
         if(isBTConnected()) {
 			ToastMessage.show(getStringFromResource(R.string.bluetooth_headset_mode));
 		}
@@ -2193,26 +2193,26 @@ public class MainViewModel extends AndroidViewModel {
 			BTisDisConnecting=false;
 			return;
 		}
-		// 停止 Bluetooth SCO
-		if (audioManager.isBluetoothScoOn()) { //切換模式時，必須先停止 Bluetooth SCO 音訊傳輸，然後再設定為正常模式。順序很重要，否則可能會導致無法成功切換：
+		// stop Bluetooth SCO
+		if (audioManager.isBluetoothScoOn()) { //stop Bluetooth SCO audio before switching to normal mode; the order matters or the switch may fail
 			audioManager.stopBluetoothSco();
 			audioManager.setBluetoothScoOn(false);
 		}
-		// 切換模式到正常模式
+		// switch to normal mode
 		//audioManager.setMode(AudioManager.MODE_NORMAL);
-		//audioManager.setSpeakerphoneOn(true); // 重新開啟手機的擴音器 //退出耳机模式
-		// 使用 Handler 延遲 200 毫秒，確保 SCO 完全停止
+		//audioManager.setSpeakerphoneOn(true); // re-enable the phone speaker //leave headset mode
+		// delay via Handler so SCO fully stops
 		new Handler().postDelayed(() -> {
-			// 切換回正常模式
+			// back to normal mode
 			audioManager.setMode(AudioManager.MODE_NORMAL);
-		}, 5000); // 延遲 200 毫秒
+		}, 5000); // 5 s delay
 				new Handler().postDelayed(() -> {
-			// 切換回正常模式
-			audioManager.setSpeakerphoneOn(true); // 重新開啟手機的擴音器，退出耳機模式
-		}, 5000); // 延遲 200 毫秒
+			// back to normal mode
+			audioManager.setSpeakerphoneOn(true); // re-enable the phone speaker, leaving headset mode
+		}, 5000); // 5 s delay
 
-        //离开蓝牙耳机模式
-		if(GeneralVariables.controlMode == ControlMode.CAT && GeneralVariables.connectMode==ConnectMode.BLUE_TOOTH) // 如果是藍芽模式才顯示
+        //left Bluetooth headset mode
+		if(GeneralVariables.controlMode == ControlMode.CAT && GeneralVariables.connectMode==ConnectMode.BLUE_TOOTH) // only shown in Bluetooth mode
 			ToastMessage.show(getStringFromResource(R.string.bluetooth_Headset_mode_cancelled));
 		//GeneralVariables.btListen = false;
 		BTisDisConnecting=false;
@@ -2220,16 +2220,16 @@ public class MainViewModel extends AndroidViewModel {
 
 
     /**
-     * 查询蓝牙是否连接
+     * Whether Bluetooth is connected
      *
-     * @return 是否
+     * @return true if connected
      */
     @SuppressLint("MissingPermission")
     public boolean isBTConnected() {
         BluetoothAdapter blueAdapter = BluetoothAdapter.getDefaultAdapter();
         if (blueAdapter == null) return false;
 
-        //蓝牙头戴式耳机，支持语音输入输出
+        //Bluetooth headset with voice in/out
         int headset = blueAdapter.getProfileConnectionState(BluetoothProfile.HEADSET);
         int a2dp = blueAdapter.getProfileConnectionState(BluetoothProfile.A2DP);
         return headset == BluetoothAdapter.STATE_CONNECTED || a2dp == BluetoothAdapter.STATE_CONNECTED;
@@ -2255,7 +2255,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	
 	/**
-    * 設定電台時間 BV6LC
+    * Set the rig clock BV6LC
     */
     public void setRigTime(String timeStr) { // 135532 13:55:32
         if (!isRigConnected()) {
@@ -2263,15 +2263,15 @@ public class MainViewModel extends AndroidViewModel {
             return;
         }
 
-        //先设置上边带，再设置频率
-        //baseRig.setUsbModeToRig();//设置上边带
+        //set USB first, then the frequency
+        //baseRig.setUsbModeToRig();//set USB
 
-        //此处延迟1秒发送第二个指令，是防止协谷X6100断开连接的问题
+        //send the second command after 1 s to keep the Xiegu X6100 from disconnecting
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
 
-                baseRig.setTimeToRig(timeStr);//設定電台時間
+                baseRig.setTimeToRig(timeStr);//set the rig clock
                 //baseRig.setFreqToRig();
             }
         }, 800);
@@ -2318,7 +2318,7 @@ public class MainViewModel extends AndroidViewModel {
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
         getApplication().stopService(new android.content.Intent(getApplication(), FT8ForegroundService.class));
-		//1. 停掉解码监听，不再触发 afterDecode()
+		//1. stop the decode listener so afterDecode() no longer fires
 		if (ft8SignalListener != null) {
 			ft8SignalListener.close();
 		}
@@ -2329,21 +2329,21 @@ public class MainViewModel extends AndroidViewModel {
 		}
 		getQTHThreadPool.shutdown();
 		sendWaveDataThreadPool.shutdown();
-		// 停掉 UtcTimer，內部會取消所有 Timer/TimerTask & ExecutorService
+		// stop UtcTimer; it cancels all Timer/TimerTask and ExecutorService internally
 		if (UiUtcClockTimer != null) {
 			UiUtcClockTimer.stop();
 			UiUtcClockTimer = null;
 		}
 		
 		if (httpServer != null) {
-			httpServer.stop();       // 停掉 NanoHTTPD 监听线程
-			httpServer = null;       // 丢掉引用
+			httpServer.stop();       // stop the NanoHTTPD listener thread
+			httpServer = null;       // drop the reference
 		}
 
 	}
 	
 	public void syncTimeWithGpsOrNetwork(Context context, Activity activity, Runnable onSuccess, Consumer<String> onError) {
-		// 檢查定位權限
+		// check location permission
 		if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
 				!= PackageManager.PERMISSION_GRANTED) {
 			ActivityCompat.requestPermissions(activity, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
@@ -2356,7 +2356,7 @@ public class MainViewModel extends AndroidViewModel {
 		DatagramSocket[] udpSocketRef = { null };
 		LocationListener[] gpsListenerRef = { null };
 
-		// ── NTP fallback：GPS timeout 或兩者都失敗時執行 ──
+		// -- NTP fallback: runs on GPS timeout or when both fail --
 		final Runnable fallbackToNtp = () -> {
 			if (!finished.compareAndSet(false, true)) return;
 			DatagramSocket s = udpSocketRef[0];
@@ -2382,13 +2382,13 @@ public class MainViewModel extends AndroidViewModel {
 
 		ToastMessage.show(GeneralVariables.getStringFromResource(R.string.using_gps_time_sync));
 
-		// ① UDP GPRMC：永遠 3 秒 timeout，與 Android GPS 競速
+		// 1) UDP GPRMC: always a 3 s timeout, racing Android GPS
 		udpSocketRef[0] = GprmcUdpReceiver.receiveOnce(10100, 3000, new GprmcUdpReceiver.Callback() {
 			@Override
 			public void onSuccess(long gpsTimeMs, double lat, double lng) {
 				if (!finished.compareAndSet(false, true)) return;
 				handler.removeCallbacks(fallbackToNtp);
-				// 取消 Android GPS（需在 main thread）
+				// cancel Android GPS (must be on the main thread)
 				new Handler(Looper.getMainLooper()).post(() -> {
 					LocationListener gpsListener = gpsListenerRef[0];
 					if (gpsListener != null) locationManager.removeUpdates(gpsListener);
@@ -2401,13 +2401,13 @@ public class MainViewModel extends AndroidViewModel {
 
 			@Override
 			public void onFailed(String reason) {
-				if ("Cancelled".equals(reason)) return; // 被 GPS 取消，正常退出
-				// GPS 不可用時 UDP 失敗直接 NTP；GPS 可用時讓 GPS handler timeout 決定
+				if ("Cancelled".equals(reason)) return; // cancelled by GPS, normal exit
+				// without GPS, a UDP failure goes straight to NTP; with GPS, the GPS handler timeout decides
 				if (!gpsEnabled) fallbackToNtp.run();
 			}
 		});
 
-		// ② Android GPS：與 UDP 同時啟動，只在 GPS 可用時
+		// 2) Android GPS: starts alongside UDP, only when GPS is available
 		if (gpsEnabled) {
 			LocationListener listener = new LocationListener() {
 				@Override
@@ -2417,7 +2417,7 @@ public class MainViewModel extends AndroidViewModel {
 					if (!finished.compareAndSet(false, true)) return;
 					handler.removeCallbacks(fallbackToNtp);
 					locationManager.removeUpdates(this);
-					// 取消 UDP socket
+					// cancel the UDP socket
 					DatagramSocket s = udpSocketRef[0];
 					if (s != null && !s.isClosed()) s.close();
 
@@ -2425,7 +2425,7 @@ public class MainViewModel extends AndroidViewModel {
 					double lat = location.getLatitude();
 					double lng = location.getLongitude();
 
-					// 顯示 GPS 時間 toast（保留原有格式）
+					// show the GPS time toast (original format)
 					SimpleDateFormat sdf    = new SimpleDateFormat("HH:mm:ss");
 					SimpleDateFormat sdfQmx = new SimpleDateFormat("HHmmss");
 					Date date = new Date(location.getTime());
@@ -2437,7 +2437,7 @@ public class MainViewModel extends AndroidViewModel {
 
 				@Override
 				public void onStatusChanged(String provider, int status, Bundle extras) {
-					// Android 8 以後已廢棄，保留以避免 AbstractMethodError
+					// deprecated since Android 8; kept to avoid AbstractMethodError
 				}
 			};
 			gpsListenerRef[0] = listener;
@@ -2447,8 +2447,8 @@ public class MainViewModel extends AndroidViewModel {
 	}
 
 	/**
-	 * 套用 GPS/GPRMC 時間同步結果：更新 UtcTimer、更新 GRID、顯示偏差 toast。
-	 * 可從任意執行緒呼叫（toast/LiveData 內部已保證 thread-safe）。
+	 * Apply a GPS/GPRMC time sync result: update UtcTimer and the grid, show the offset toast.
+	 * Callable from any thread (toast/LiveData are thread-safe).
 	 */
 	private void applyGpsSyncResult(int trueDelay, double lat, double lng, Runnable onSuccess) {
 		UtcTimer.setTotalDelay(trueDelay);
@@ -2457,7 +2457,7 @@ public class MainViewModel extends AndroidViewModel {
 				: FT8Common.FT8_SLOT_TIME_MILLISECOND;
 		UtcTimer.ChgsyncTime(trueDelay % slotMs);
 
-		// 若有有效經緯度則更新 GRID
+		// update the grid if the position is valid
 		if (lat != 0.0 || lng != 0.0) {
 			String grid = MaidenheadGrid.getGridSquare(new LatLng(lat, lng));
 			if (!grid.isEmpty()) {
@@ -2470,7 +2470,7 @@ public class MainViewModel extends AndroidViewModel {
 		onSuccess.run();
 	}
 
-	/** 顯示時間同步偏差 toast（偏快／偏慢／準確） */
+	/** Show the time sync offset toast (fast / slow / accurate) */
 	private void showTimeSyncToast(int offsetMs) {
 		if (offsetMs > 100) {
 			ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.utc_time_sync_delay_slow), offsetMs));
@@ -2486,20 +2486,20 @@ public class MainViewModel extends AndroidViewModel {
 	
 	
 	/**
-	 * 使用 GPS fix + monotonic clock 推算「現在」的精準 UTC 時間
-	 * 適合 FT8 / FT4 slot 對齊
+	 * Estimate the precise current UTC time from the GPS fix plus the monotonic clock,
+	 * good enough for FT8 / FT4 slot alignment
 	 *
-	 * @return UTC millis，若不可用回傳 -1
+	 * @return UTC millis, or -1 if unavailable
 	 */
 	public static long getAccurateGpsUtcTime(Location location) {
 		if (location == null) return -1;
 
-		// elapsedRealtimeNanos 是 API 17+ 才有
+		// elapsedRealtimeNanos needs API 17+
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR1) {
 			return -1;
 		}
 
-	    long gpsFixUtcMillis = location.getTime(); // ⭐ 真 GPS UTC
+	    long gpsFixUtcMillis = location.getTime(); // true GPS UTC
 		long gpsFixElapsedNanos = location.getElapsedRealtimeNanos();
 		long nowElapsedNanos = SystemClock.elapsedRealtimeNanos();
 
@@ -2511,7 +2511,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	
 	public void restartAllTimersIfNeeded(int offsetMs) {
-		// 門檻值：避免小抖動一直重啟
+		// threshold so small jitter doesn't keep restarting
 		if (Math.abs(offsetMs) < 200) {
 			LogExt.i("MainViewModel", "⏱ offset " + offsetMs + "ms, skipping timer restart");
 			return;
@@ -2548,7 +2548,7 @@ public class MainViewModel extends AndroidViewModel {
 		}*/
 		
 		tryStartAudioPipeline();
-		isReady.postValue(true); // ✅ 我真的好了
+		isReady.postValue(true); // really ready now
 	}
 		
 	
