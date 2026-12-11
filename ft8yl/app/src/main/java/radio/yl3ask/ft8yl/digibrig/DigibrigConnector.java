@@ -73,10 +73,15 @@ public final class DigibrigConnector extends BaseRigConnector {
     }
 
     public boolean hasRecentAudio() {
+        return hasRecentAudio(AUDIO_GAP_MS);
+    }
+
+    /** Whether audio arrived within {@code withinMs}; uptime runs on through an app freeze. */
+    public boolean hasRecentAudio(long withinMs) {
         ReceiveStream stream = receiveStream;
         if (stream == null || handle != stream.session) return false;
         long last = stream.lastPacketAt;
-        return last != 0 && android.os.SystemClock.uptimeMillis() - last < AUDIO_GAP_MS;
+        return last != 0 && android.os.SystemClock.uptimeMillis() - last < withinMs;
     }
 
     public boolean isRetryingConnection() {

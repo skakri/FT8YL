@@ -825,6 +825,7 @@ public class MainViewModel extends AndroidViewModel {
         ft8SignalListener.setOnWaveDataListener((duration, startMonoMs, checkpointMs, onCheckpoint, onDone) -> {
             if (hasReceiveInput())
                 hamRecorder.getVoiceData(duration, true, checkpointMs, onCheckpoint, onDone, startMonoMs);
+            else LogExt.d(TAG, "No receive audio; slot not captured");
         });
 
         ft8SignalListener.startListen(); 
@@ -1201,7 +1202,9 @@ public class MainViewModel extends AndroidViewModel {
     private boolean hasReceiveInput() {
         if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) return true;
         DigibrigConnector connector = receiveDigibrig();
-        return connector != null && connector.hasRecentAudio();
+        // Longer than One UI's 1-3 s freezes: right after one the capture can run before the
+        // audio thread has delivered anything, and the slot is still in the recorder's history.
+        return connector != null && connector.hasRecentAudio(4_000);
     }
 
     public boolean canListen() {
