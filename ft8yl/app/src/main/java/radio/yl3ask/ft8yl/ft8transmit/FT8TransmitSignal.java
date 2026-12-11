@@ -1015,6 +1015,21 @@ public class FT8TransmitSignal {
 		}								
 	}
 
+	private final Map<String, CqDirected.Place> places = new java.util.HashMap<>();
+
+	/** Where a callsign or prefix is, from the callsign database; cached, null if unknown. */
+	private synchronized CqDirected.Place placeOf(String callsign) {
+		if (callsign == null || GeneralVariables.callsignDatabase == null) return null;
+		String key = callsign.replace("<", "").replace(">", "").trim().toUpperCase(java.util.Locale.ROOT);
+		if (key.isEmpty() || key.contains("...")) return null;
+		if (places.containsKey(key)) return places.get(key);
+		radio.yl3ask.ft8yl.callsign.CallsignInfo info = GeneralVariables.callsignDatabase.getCallInfo(key);
+		CqDirected.Place place = info == null ? null : new CqDirected.Place(info.Continent, info.ITUZone, info.DXCC);
+		if (places.size() > 1_000) places.clear();
+		places.put(key, place);
+		return place;
+	}
+
 	/* Auto CQ (AUTOCQ) auto-reply mode
 	   message parsing mode
 	   message handling parse BV6LC
@@ -1155,6 +1170,12 @@ public class FT8TransmitSignal {
 
 					if (QsoSequencer.ignores(msg, toCallsign == null ? null : toCallsign.callsign)) {
 						LogExt.d(TAG, "Not scoring " + fromCallsign);
+						continue;
+					}
+					// A directed CQ (CQ DX, CQ EU, CQ JA, CQ 28) that does not include us.
+					if (msg.checkIsCQ() && !CqDirected.mayAnswer(msg.callsignTo,
+							placeOf(myCallSign), placeOf(fromCallsign), this::placeOf)) {
+						LogExt.d(TAG, "Not for us: " + msg.callsignTo + " " + fromCallsign);
 						continue;
 					}
 
