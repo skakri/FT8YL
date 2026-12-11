@@ -119,14 +119,19 @@ public class TransmitAudioTest {
         TransmitAudio.Clock freezeClock = new TransmitAudio.Clock() {
             long time; int waits;
             public long now() { return time; }
-            public void await(long deadline) { time = Math.max(time, deadline) + (++waits == 250 ? 1_500_000_000L : 0); }
+            public void await(long deadline) { time = Math.max(time, deadline) + (++waits == 600 ? 1_500_000_000L : 0); }
         };
         leading.clock = freezeClock;
-        TransmitAudio.send(new float[480 * 300], 1, 100, leading, freezeClock);
-        if (leading.frames.size() != 300) throw new AssertionError("lead lost " + (300 - leading.frames.size()) + " frames");
+        TransmitAudio.send(new float[480 * 1000], 1, 100, leading, freezeClock);
+        if (leading.frames.size() != 1000) throw new AssertionError("lead lost " + (1000 - leading.frames.size()) + " frames");
         if (leading.sentAt.get(0) != 100_000_000L) throw new AssertionError("audio before the PTT delay");
-        if (leading.sentAt.get(1) != 100_000_000L) throw new AssertionError("lead not sent ahead");
-        if (freezeClock.now() != 100_000_000L + 3_000_000_000L + TransmitAudio.DRAIN_NANOS)
+        // The lead builds at twice real time, never in one burst.
+        for (int i = 1; i < leading.sentAt.size(); i++)
+            if (leading.sentAt.get(i) - leading.sentAt.get(i - 1) < TransmitAudio.LEAD_FRAME_SPACING_NANOS)
+                throw new AssertionError("frames " + (i - 1) + "-" + i + " sent in a burst");
+        if (leading.sentAt.get(400) != 100_000_000L + 400 * TransmitAudio.LEAD_FRAME_SPACING_NANOS)
+            throw new AssertionError("lead did not build at twice real time: " + leading.sentAt.get(400));
+        if (freezeClock.now() != 100_000_000L + 10_000_000_000L + TransmitAudio.DRAIN_NANOS)
             throw new AssertionError("unkeyed before the held audio played: " + freezeClock.now());
         TestSink retry = new TestSink();
         TransmitAudio.send(samples, 1, 0, retry, new TestClock());

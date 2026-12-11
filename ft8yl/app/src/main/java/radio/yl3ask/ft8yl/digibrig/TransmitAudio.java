@@ -18,6 +18,10 @@ public final class TransmitAudio {
     // router resumes on time. With a lead (see Sink.leadMillis) a stall shorter than the lead
     // never gets here.
     private static final long MAX_CATCH_UP_NANOS = 30_000_000L;
+    // When sending ahead, send at most twice real time: the lead builds over its first seconds and
+    // is restored the same way after a freeze. Sending it in one burst lost 20-80 frames per
+    // transmission over mobile data and a VPN.
+    static final long LEAD_FRAME_SPACING_NANOS = FRAME_NANOS / 2;
 
     public interface Sink {
         boolean hasWatchdog() throws IOException;
@@ -94,10 +98,11 @@ public final class TransmitAudio {
             sink.key();
             long firstFrame = clock.now() + pttDelayMillis * 1_000_000L;
             long deadline = firstFrame;
+            long nextSend = firstFrame;
             for (int offset = 0; offset < samples.length; offset += FRAME_SAMPLES) {
                 // deadline is the frame's air time; it may go out up to the lead earlier, but never
                 // before the PTT delay has passed, since the router plays audio as it arrives.
-                long sendAt = Math.max(firstFrame, deadline - lead);
+                long sendAt = Math.max(nextSend, deadline - lead);
                 clock.await(sendAt);
                 long woke = clock.now();
                 maxWake = Math.max(maxWake, woke - sendAt);
@@ -120,6 +125,7 @@ public final class TransmitAudio {
                 } finally {
                     maxSend = Math.max(maxSend, clock.now() - sendStart);
                 }
+                if (lead > 0) nextSend = clock.now() + LEAD_FRAME_SPACING_NANOS;
                 frames++;
                 deadline += FRAME_NANOS;
             }
