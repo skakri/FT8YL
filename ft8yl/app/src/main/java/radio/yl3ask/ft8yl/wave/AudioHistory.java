@@ -5,22 +5,24 @@ package radio.yl3ask.ft8yl.wave;
  * late (One UI pauses an app for 1-3 s as it leaves the foreground) takes its audio from here,
  * from the moment the slot began, instead of from whenever its callback ran.
  *
- * <p>The clock maps a sample index to the monotonic time it arrived at with the least delay seen.
- * A freeze delays delivery but not the audio itself (the source catches up afterwards), so a
- * delayed arrival never moves the clock. Arrivals that stay late for {@link #RESETTLE_MS} mean
- * the stream really shifted (a reconnect, lost input, clock drift), and the clock follows.
+ * <p>The clock maps a sample index to the monotonic time it usually arrives at: a slow average of
+ * the delivery delay, which is what an on-time capture starting "now" has always used (slot timing
+ * and the decoder's Δt are calibrated to it). An arrival far off that average is a freeze and its
+ * catch-up, and is left out. Arrivals that stay off for {@link #RESETTLE_MS} mean the stream
+ * really shifted (a reconnect, lost input, a new network path), and the clock jumps to them.
  * Not thread-safe; HamRecorder calls it under its own lock.
  */
 final class AudioHistory {
-    static final long TOLERANCE_MS = 20;
+    static final long TOLERANCE_MS = 100;
     static final long RESETTLE_MS = 3_000;
+    /** Weight of each delivery in the average; at 10 ms chunks the average spans about 2 s. */
+    static final double SMOOTHING = 0.005;
 
     private final int rate;
     private final float[] ring;
     private long total;
     private double anchor = Double.NaN; // monotonic ms at which sample 0 would have arrived
-    private long raisedSince = -1;
-    private double raisedMin;
+    private long offSince = -1;
 
     AudioHistory(int rate, int seconds) {
         this.rate = rate;
@@ -31,20 +33,16 @@ final class AudioHistory {
         for (int i = 0; i < length; i++) ring[(int) ((total + i) % ring.length)] = data[i];
         total += length;
         double observed = monoMs - total * 1000.0 / rate;
-        if (Double.isNaN(anchor) || observed <= anchor) {
+        if (Double.isNaN(anchor)) {
             anchor = observed;
-            raisedSince = -1;
-        } else if (observed - anchor <= TOLERANCE_MS) {
-            raisedSince = -1;
-        } else if (raisedSince < 0) {
-            raisedSince = monoMs;
-            raisedMin = observed;
-        } else {
-            raisedMin = Math.min(raisedMin, observed);
-            if (monoMs - raisedSince >= RESETTLE_MS) {
-                anchor = raisedMin;
-                raisedSince = -1;
-            }
+        } else if (Math.abs(observed - anchor) <= TOLERANCE_MS) {
+            anchor += (observed - anchor) * SMOOTHING;
+            offSince = -1;
+        } else if (offSince < 0) {
+            offSince = monoMs;
+        } else if (monoMs - offSince >= RESETTLE_MS) {
+            anchor = observed;
+            offSince = -1;
         }
     }
 
