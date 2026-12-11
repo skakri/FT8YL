@@ -1073,6 +1073,12 @@ public class FT8TransmitSignal {
         });
 
 		ArrayList<Ft8Message> messages = new ArrayList<>(msgList); // work on a copy to avoid concurrent modification
+		// Callers who gave up, or were heard calling CQ or working someone else, are no longer waiting.
+		CandidateQueue.dropExpired(GeneralVariables.candidateCallSignList_CQME, UtcTimer.getSystemTime());
+		for (Ft8Message heard : messages) {
+			CandidateQueue.dropMovedOn(GeneralVariables.candidateCallSignList_CQME,
+					heard.getCallsignFrom(), heard.getCallsignTo(), GeneralVariables::checkIsMyCallsign);
+		}
 		// check the received messages first; decide what to do next based on the current progress
 		if( (messages.size() > 0))
 		{

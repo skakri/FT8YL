@@ -1208,6 +1208,7 @@ public class GeneralVariables {
 						
 						LogExt.d(TAG, "==Updated Candedate Call Sign =========:" + fromCallsign + " Order:" + Order);
 					}
+					candidate.put("heard", UtcTimer.getSystemTime()); // still calling us
 					updated = true; // mark handled
 					break;
 				}
@@ -1223,6 +1224,7 @@ public class GeneralVariables {
 				candidate.put("snr", snr);
 				candidate.put("maidengrid", maidenGrid);
 				candidate.put("msgtext", msgText);
+				candidate.put("heard", UtcTimer.getSystemTime());
 				GeneralVariables.candidateCallSignList_CQME.add(candidate);
 				LogExt.d(TAG, "==Added Candedate Call Sign =========:" + fromCallsign + " Order:" + Order);
 			}
