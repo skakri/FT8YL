@@ -206,6 +206,8 @@ public final class HamlibLocalRig extends BaseRig {
             HamlibRig rig = rig();
             synchronized (rig) {
                 if (on) {
+                    // Until a release is confirmed the radio may still be keyed: do not key again.
+                    if (keyedWith != null) throw new IOException("The last PTT release was not confirmed; not keying again");
                     Prepared candidate = prepared;
                     prepared = null;
                     if (candidate == null || closed.get() || session != candidate.session

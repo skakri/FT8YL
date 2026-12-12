@@ -884,10 +884,25 @@ public class MainViewModel extends AndroidViewModel {
                     final BaseRig baseRig = MainViewModel.this.baseRig;
                     if (baseRig == null) return;
                     Runnable release = () -> {
-                        try { baseRig.setPTT(false); }
-                        catch (RuntimeException error) {
-                            Log.e(TAG, "Could not release radio PTT", error);
-                            ToastMessage.show("Could not release radio PTT: " + error.getMessage());
+                        // A radio left keyed is the worst outcome: retry at once, then stop transmitting.
+                        RuntimeException failure = null;
+                        for (int attempt = 0; attempt < 3; attempt++) {
+                            try {
+                                baseRig.setPTT(false);
+                                failure = null;
+                                break;
+                            } catch (RuntimeException error) {
+                                failure = error;
+                                try { Thread.sleep(300); }
+                                catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                            }
+                        }
+                        if (failure != null) {
+                            Log.e(TAG, "Could not release radio PTT", failure);
+                            FT8TransmitSignal tx = ft8TransmitSignal;
+                            if (tx != null) tx.setActivated(false);
+                            ToastMessage.show("The radio may still be transmitting: PTT release failed ("
+                                    + failure.getMessage() + "). Transmit is off; check the radio.");
                         }
                         //if (GeneralVariables.connectMode != ConnectMode.NETWORK) startSco();
                         if (needControlSco() && !GeneralVariables.btListen) startSco();
