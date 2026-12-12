@@ -10,6 +10,11 @@ unless you turn on a feature that sends it.
 | Callsign, grid, QSOs, decodes | Operating and the log | Only to services you enable: QRZ.com, Wavelog, PSKReporter |
 | Digibrig pairing (certificate, token) | Connecting to your router | Only to that router; stored encrypted with the Android Keystore |
 
+The grid tracker's MUF overlay downloads NOAA's solar cycle forecast (once a day)
+and D-region absorption data (every 10 minutes while the map is open) from
+services.swpc.noaa.gov. Nothing about you is sent; turn the overlay off in the
+map's Map menu to stop it.
+
 ## Local web servers
 
 While running, the app serves its log (port 7050) and a live event page (port

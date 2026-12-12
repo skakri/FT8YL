@@ -65,6 +65,15 @@ rim. Rings mark distance and spokes mark headings; night and twilight are shaded
 - Tap a CQ station, a path or a grid square for its details; a CQ popup can call
   the station.
 - The Map button picks outlines (land and borders) or plain (rings only), and turns
-  day/night shading on or off.
+  day/night shading and the MUF overlay on or off.
+
+The MUF overlay shows where your dial frequency should reach from your grid now:
+green where the path's maximum usable frequency is above it and absorption is low,
+amber where it is marginal, nothing where it is closed (including the skip zone
+around you). It is a model, not a measurement: the CCIR median ionosphere for this
+month, hour and the forecast solar flux, so on a given day the real edge can be
+15 to 25% higher or lower. Daytime D-layer absorption is estimated, and solar
+flares and proton events come from NOAA's D-RAP. Sporadic E is not predicted.
+The line at the bottom says which solar flux and D-RAP time were used.
 
 The map works offline.

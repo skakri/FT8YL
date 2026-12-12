@@ -69,6 +69,11 @@ public class AzimuthalMapView extends View {
     private final Matrix shadeMatrix = new Matrix();
     private final Path disc = new Path();
     private final Runnable shadeTick = this::invalidate;
+    // An extra cell layer in the same layout (e.g. the MUF overlay), valid for one projection.
+    private Bitmap cells;
+    private AzimuthalProjection cellsFor;
+    private String legend;
+    private final Paint legendBubble = new Paint(Paint.ANTI_ALIAS_FLAG);
     private double[] picked; // long-pressed point {lat, lon}
 
     public AzimuthalMapView(Context context, @Nullable AttributeSet attrs) {
@@ -176,6 +181,31 @@ public class AzimuthalMapView extends View {
         super.onDetachedFromWindow();
     }
 
+    public AzimuthalProjection getProjection() {
+        return projection;
+    }
+
+    /**
+     * Shades cells in the night shade's layout (rim to rim, rows from north) computed for
+     * {@code forProjection}; dropped when the map is centred elsewhere. Null removes it.
+     */
+    public void setCellLayer(@Nullable int[] argb, int size, @Nullable AzimuthalProjection forProjection) {
+        if (argb == null) {
+            cells = null;
+        } else {
+            if (cells == null || cells.getWidth() != size) cells = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            cells.setPixels(argb, 0, size, 0, 0, size, size);
+        }
+        cellsFor = forProjection;
+        invalidate();
+    }
+
+    /** A line at the bottom of the map explaining an overlay; null hides it. */
+    public void setLegend(@Nullable String text) {
+        legend = text;
+        invalidate();
+    }
+
     public void setOverlay(MapOverlay overlay) {
         this.overlay = overlay;
         invalidate();
@@ -270,9 +300,23 @@ public class AzimuthalMapView extends View {
                 (float) (baseRadius() * zoom / AzimuthalProjection.RIM_KM));
         source.draw(canvas, frame);
         if (dayNight) drawShade(canvas, frame);
+        if (cells != null && cellsFor == projection) drawCells(canvas, frame, cells);
         drawGrid(canvas, frame);
         if (overlay != null) overlay.draw(canvas, frame);
         drawPicked(canvas, frame);
+        drawLegend(canvas);
+    }
+
+    private void drawLegend(Canvas canvas) {
+        if (legend == null || legend.isEmpty()) return;
+        float pad = 6 * density, width = label.measureText(legend) + 2 * pad, height = label.getTextSize() + 2 * pad;
+        float left = 8 * density, top = getHeight() - height - 8 * density;
+        legendBubble.setColor(0xd0101820);
+        canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, legendBubble);
+        Paint.Align align = label.getTextAlign();
+        label.setTextAlign(Paint.Align.LEFT);
+        canvas.drawText(legend, left + pad, top + pad + label.getTextSize() * 0.85f, label);
+        label.setTextAlign(align);
     }
 
     private void drawShade(Canvas canvas, MapFrame frame) {
@@ -286,8 +330,13 @@ public class AzimuthalMapView extends View {
             removeCallbacks(shadeTick);
             postDelayed(shadeTick, SHADE_REFRESH_MS);
         }
+        drawCells(canvas, frame, shade);
+    }
+
+    /** A square grid of cells over the km plane, rim to rim, smoothed and clipped to the disc. */
+    private void drawCells(Canvas canvas, MapFrame frame, Bitmap grid) {
         // Bitmap pixels to km (rows from north), then km to the screen.
-        float cellKm = (float) (2 * AzimuthalProjection.RIM_KM / SHADE_SIZE);
+        float cellKm = (float) (2 * AzimuthalProjection.RIM_KM / grid.getWidth());
         shadeMatrix.setScale(cellKm, -cellKm);
         shadeMatrix.postTranslate((float) -AzimuthalProjection.RIM_KM, (float) AzimuthalProjection.RIM_KM);
         shadeMatrix.postConcat(frame.kmToScreen);
@@ -295,7 +344,7 @@ public class AzimuthalMapView extends View {
         disc.addCircle(frame.centerX, frame.centerY, frame.rimPx(), Path.Direction.CW);
         canvas.save();
         canvas.clipPath(disc);
-        canvas.drawBitmap(shade, shadeMatrix, shadePaint);
+        canvas.drawBitmap(grid, shadeMatrix, shadePaint);
         canvas.restore();
     }
 

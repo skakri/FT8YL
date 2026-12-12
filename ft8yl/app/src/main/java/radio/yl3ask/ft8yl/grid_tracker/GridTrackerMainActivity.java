@@ -71,6 +71,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String DataConfigShowCQ = "tracker_show_cq";
     private static final String DataConfigMapSource = "tracker_map_source";
     private static final String DataConfigDayNight = "tracker_map_day_night";
+    private static final String DataConfigMuf = "tracker_map_muf";
+    private MufOverlay mufOverlay;
 
     private MainViewModel mainViewModel;
     private ActivityGridTrackerMainBinding binding;
@@ -658,6 +660,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
      */
     /** The map button: base map (outlines or plain) and day/night shading. */
     private void initAzimuthalMap() {
+        mufOverlay = new MufOverlay(this, binding.azimuthalMap);
+        GeneralVariables.mutableBandChange.observe(this, index -> mufOverlay.refresh());
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
         binding.mapSourceButton.setOnClickListener(view -> {
             android.widget.PopupMenu menu = new android.widget.PopupMenu(this, view);
@@ -665,7 +669,15 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             menu.getMenu().add(0, 2, 2, R.string.tracker_map_plain);
             menu.getMenu().add(1, 3, 3, R.string.tracker_map_day_night).setCheckable(true)
                     .setChecked(binding.azimuthalMap.isDayNight());
+            menu.getMenu().add(1, 4, 4, R.string.tracker_map_muf).setCheckable(true)
+                    .setChecked(mufOverlay.isEnabled());
             menu.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 4) {
+                    boolean on = !mufOverlay.isEnabled();
+                    mufOverlay.setEnabled(on);
+                    writeConfig(DataConfigMuf, on ? "1" : "0");
+                    return true;
+                }
                 if (item.getItemId() == 3) {
                     boolean on = !binding.azimuthalMap.isDayNight();
                     binding.azimuthalMap.setDayNight(on);
@@ -732,6 +744,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                         }
                         if (KeyName.equalsIgnoreCase(DataConfigMapSource)) showMap(Value);
                         if (KeyName.equalsIgnoreCase(DataConfigDayNight)) binding.azimuthalMap.setDayNight(!"0".equals(Value));
+                        if (KeyName.equalsIgnoreCase(DataConfigMuf) && mufOverlay != null) mufOverlay.setEnabled(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigShowCQ)) {
                             trackerMap.setShowCQ(Value.equals("1"));
                             binding.trackerShowCqSwitch.setChecked(Value.equals("1"));
@@ -746,6 +759,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         mainViewModel.databaseOpr.getConfigByKey(DataConfigShowCQ, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigMapSource, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigDayNight, queryConfig);
+        mainViewModel.databaseOpr.getConfigByKey(DataConfigMuf, queryConfig);
     }
 
     /**
@@ -926,11 +940,13 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         ToastMessage.attach(binding.getRoot(), null);
+        if (mufOverlay != null) mufOverlay.start();
     }
 
     @Override
     protected void onPause() {
         ToastMessage.detach(binding.getRoot());
         super.onPause();
+        if (mufOverlay != null) mufOverlay.stop();
     }
 }

@@ -621,4 +621,5 @@ TX volume:%7$d%%"</string>
     <string name="tracker_map_plain">Map: plain</string>
     <string name="tracker_map_recenter">Back to my grid</string>
     <string name="tracker_map_day_night">Day and night</string>
+    <string name="tracker_map_muf">MUF at my frequency</string>
 </resources>
