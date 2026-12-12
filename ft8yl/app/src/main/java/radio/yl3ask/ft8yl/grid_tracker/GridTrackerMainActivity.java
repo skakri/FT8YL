@@ -709,6 +709,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         radio.yl3ask.ft8yl.maidenhead.LatLng center =
                 radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid.gridToLatLng(grid);
         if (center != null) binding.azimuthalMap.setCenter(center.latitude, center.longitude, grid);
+        binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
         binding.mapSourceButton.setOnClickListener(view -> {
             android.widget.PopupMenu menu = new android.widget.PopupMenu(this, view);
             menu.getMenu().add(0, 0, 0, R.string.tracker_map_classic);
@@ -737,6 +738,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             binding.mapSourceButton.setText(R.string.tracker_map_classic);
         }
         binding.azimuthalMap.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
+        binding.mapRecenterButton.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
         binding.osmMap.setVisibility(azimuthal ? View.GONE : View.VISIBLE);
     }
 

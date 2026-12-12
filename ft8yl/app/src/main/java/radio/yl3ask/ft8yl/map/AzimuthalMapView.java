@@ -1,33 +1,59 @@
 package radio.yl3ask.ft8yl.map;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import java.util.Locale;
 
 /**
  * Azimuthal equidistant map centred on the QTH: a straight line from the centre is the
  * great-circle path, its angle the beam heading and its length the distance. The base map comes
  * from a {@link MapSource}; rings, headings and the QTH are drawn on top.
+ *
+ * <p>Pinch to zoom, drag to pan, double-tap to zoom in, long-press for the heading, distance and
+ * grid of a point; a tap clears that readout and is passed to {@link OnMapTapListener}.
  */
 public class AzimuthalMapView extends View {
-    private static final int RING_STEP_KM = 1_000;
+    /** A tap on the map at a point in degrees, at screen position x, y. */
+    public interface OnMapTapListener {
+        void onMapTap(double lat, double lon, float x, float y);
+    }
+
     private static final int HEADING_STEP_DEG = 30;
+    private static final float MAX_ZOOM = 60;
+    private static final int[] RING_STEPS_KM = {100, 200, 500, 1000, 2000, 5000};
 
     private final Paint outside = new Paint();
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint qth = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pickLine = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bubble = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
+    private final ScaleGestureDetector scaleDetector;
+    private final GestureDetector gestureDetector;
 
     private AzimuthalProjection projection;
     private MapSource source;
     private String qthLabel = "";
+    private OnMapTapListener tapListener;
+    /** Zoom over the whole-world view, and the map centre's offset from the view centre in px. */
+    private float zoom = 1, panX, panY;
+    private MapFrame frame;
+    private double[] picked; // long-pressed point {lat, lon}
 
     public AzimuthalMapView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -44,13 +70,62 @@ public class AzimuthalMapView extends View {
         label.setTextSize(10 * getResources().getDisplayMetrics().scaledDensity);
         label.setTextAlign(Paint.Align.CENTER);
         qth.setColor(MapColors.QTH);
+        pickLine.setColor(MapColors.QTH);
+        pickLine.setStyle(Paint.Style.STROKE);
+        pickLine.setStrokeWidth(1.5f * density);
+        bubble.setColor(0xe0101820);
         source = new PlainSource();
+        scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(@NonNull ScaleGestureDetector detector) {
+                zoomAround(detector.getFocusX(), detector.getFocusY(), detector.getScaleFactor());
+                return true;
+            }
+        });
+        gestureDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(@NonNull MotionEvent e) { return true; }
+
+            @Override public boolean onScroll(@Nullable MotionEvent e1, @NonNull MotionEvent e2, float dx, float dy) {
+                panX -= dx;
+                panY -= dy;
+                clampPan();
+                invalidate();
+                return true;
+            }
+
+            @Override public boolean onDoubleTap(@NonNull MotionEvent e) {
+                zoomAround(e.getX(), e.getY(), 2);
+                return true;
+            }
+
+            @Override public void onLongPress(@NonNull MotionEvent e) {
+                double[] point = new double[2];
+                if (frame != null && frame.fromScreen(e.getX(), e.getY(), point)) {
+                    picked = point;
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                    invalidate();
+                }
+            }
+
+            @Override public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
+                if (picked != null) {
+                    picked = null;
+                    invalidate();
+                    return true;
+                }
+                double[] point = new double[2];
+                if (tapListener != null && frame != null && frame.fromScreen(e.getX(), e.getY(), point)) {
+                    tapListener.onMapTap(point[0], point[1], e.getX(), e.getY());
+                }
+                return true;
+            }
+        });
     }
 
     /** Centres the map on a point in degrees; {@code name} labels the centre (e.g. the grid). */
     public void setCenter(double lat, double lon, String name) {
         if (projection == null || projection.centerLat() != lat || projection.centerLon() != lon) {
             projection = new AzimuthalProjection(lat, lon);
+            picked = null;
         }
         qthLabel = name == null ? "" : name;
         invalidate();
@@ -65,24 +140,78 @@ public class AzimuthalMapView extends View {
         return source;
     }
 
+    public void setOnMapTapListener(OnMapTapListener listener) {
+        tapListener = listener;
+    }
+
+    /** Back to the QTH in the middle of the view, keeping the zoom. */
+    public void recenter() {
+        panX = 0;
+        panY = 0;
+        invalidate();
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // a map: taps are positions, not a click action
     @Override
-    protected void onDraw(Canvas canvas) {
+    public boolean onTouchEvent(MotionEvent event) {
+        scaleDetector.onTouchEvent(event);
+        if (!scaleDetector.isInProgress()) gestureDetector.onTouchEvent(event);
+        return true;
+    }
+
+    private float baseRadius() {
+        return Math.max(1, Math.min(getWidth(), getHeight()) / 2f - 18 * density);
+    }
+
+    private void zoomAround(float x, float y, float factor) {
+        float next = Math.max(1, Math.min(MAX_ZOOM, zoom * factor));
+        float applied = next / zoom;
+        // Keep the map point under the fingers where it is.
+        float cx = getWidth() / 2f + panX, cy = getHeight() / 2f + panY;
+        panX = x - getWidth() / 2f - (x - cx) * applied;
+        panY = y - getHeight() / 2f - (y - cy) * applied;
+        zoom = next;
+        clampPan();
+        invalidate();
+    }
+
+    /** The disc must stay on screen: its centre never leaves the rim's reach of the view centre. */
+    private void clampPan() {
+        float limit = baseRadius() * zoom;
+        float distance = (float) Math.hypot(panX, panY);
+        if (distance > limit) {
+            panX *= limit / distance;
+            panY *= limit / distance;
+        }
+    }
+
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
         canvas.drawRect(0, 0, getWidth(), getHeight(), outside);
         if (projection == null) return;
-        float margin = 18 * density;
-        float radius = Math.max(1, Math.min(getWidth(), getHeight()) / 2f - margin);
-        MapFrame frame = new MapFrame(projection, getWidth() / 2f, getHeight() / 2f,
-                (float) (radius / AzimuthalProjection.RIM_KM));
+        frame = new MapFrame(projection, getWidth() / 2f + panX, getHeight() / 2f + panY,
+                (float) (baseRadius() * zoom / AzimuthalProjection.RIM_KM));
         source.draw(canvas, frame);
         drawGrid(canvas, frame);
+        drawPicked(canvas, frame);
     }
 
     private void drawGrid(Canvas canvas, MapFrame frame) {
         float cx = frame.centerX, cy = frame.centerY, rimPx = frame.rimPx();
-        for (int km = RING_STEP_KM; km < AzimuthalProjection.RIM_KM; km += RING_STEP_KM) {
+        int step = RING_STEPS_KM[RING_STEPS_KM.length - 1], labelStep = step;
+        for (int candidate : RING_STEPS_KM) {
+            if (candidate * frame.pxPerKm >= 16 * density) { step = candidate; break; }
+        }
+        for (int candidate : RING_STEPS_KM) {
+            if (candidate >= step && candidate * frame.pxPerKm >= 70 * density) { labelStep = candidate; break; }
+        }
+        for (int km = step; km < AzimuthalProjection.RIM_KM; km += step) {
             float r = km * frame.pxPerKm;
             canvas.drawCircle(cx, cy, r, ring);
-            if (km % 5_000 == 0) canvas.drawText(km / 1000 + "k km", cx, cy - r - 2 * density, label);
+            if (km % labelStep == 0) {
+                String text = km >= 1000 && km % 1000 == 0 ? km / 1000 + "k km" : km + " km";
+                canvas.drawText(text, cx, cy - r - 2 * density, label);
+            }
         }
         for (int deg = 0; deg < 360; deg += HEADING_STEP_DEG) {
             double a = Math.toRadians(deg);
@@ -95,5 +224,23 @@ public class AzimuthalMapView extends View {
         canvas.drawCircle(cx, cy, rimPx, rim);
         canvas.drawCircle(cx, cy, 4 * density, qth);
         canvas.drawText(qthLabel, cx, cy + 16 * density, label);
+    }
+
+    private void drawPicked(Canvas canvas, MapFrame frame) {
+        if (picked == null) return;
+        float[] at = new float[2];
+        frame.toScreen(picked[0], picked[1], at);
+        canvas.drawLine(frame.centerX, frame.centerY, at[0], at[1], pickLine);
+        canvas.drawCircle(at[0], at[1], 4 * density, qth);
+        String grid = radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid.getGridSquare(
+                new radio.yl3ask.ft8yl.maidenhead.LatLng(picked[0], picked[1]));
+        String text = String.format(Locale.US, "%.0f°  %,.0f km  %s",
+                projection.bearingDeg(picked[0], picked[1]), projection.distanceKm(picked[0], picked[1]), grid);
+        float width = label.measureText(text) + 16 * density, height = label.getTextSize() + 12 * density;
+        float left = Math.max(4 * density, Math.min(getWidth() - width - 4 * density, at[0] - width / 2));
+        float top = at[1] - height - 10 * density;
+        if (top < 4 * density) top = at[1] + 10 * density;
+        canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, bubble);
+        canvas.drawText(text, left + width / 2, top + height / 2 + label.getTextSize() / 3, label);
     }
 }

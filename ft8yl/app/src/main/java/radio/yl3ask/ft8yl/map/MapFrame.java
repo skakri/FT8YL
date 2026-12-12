@@ -25,6 +25,11 @@ public final class MapFrame {
         return (float) (AzimuthalProjection.RIM_KM * pxPerKm);
     }
 
+    /** The point {lat, lon} under a screen position; false beyond the rim. */
+    public boolean fromScreen(float x, float y, double[] out) {
+        return projection.inverse((x - centerX) / pxPerKm, (centerY - y) / pxPerKm, out);
+    }
+
     /** Screen position {x, y} of a point in degrees. */
     public void toScreen(double lat, double lon, float[] out) {
         projection.forward(lat, lon, km);

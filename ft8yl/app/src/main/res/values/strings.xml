@@ -620,4 +620,5 @@ TX volume:%7$d%%"</string>
     <string name="tracker_map_classic">Map: classic</string>
     <string name="tracker_map_outlines">Map: azimuthal, outlines</string>
     <string name="tracker_map_plain">Map: azimuthal, plain</string>
+    <string name="tracker_map_recenter">Back to my grid</string>
 </resources>
