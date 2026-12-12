@@ -56,6 +56,7 @@ public class AzimuthalMapView extends View {
     private MapOverlay overlay;
     /** Zoom over the whole-world view, and the map centre's offset from the view centre in px. */
     private float zoom = 1, panX, panY;
+    private int leftInset;
     private MapFrame frame;
     // Day/night shading over the km plane, recomputed each minute and when the centre moves.
     private static final int SHADE_SIZE = 160;
@@ -72,8 +73,12 @@ public class AzimuthalMapView extends View {
     // An extra cell layer in the same layout (e.g. the MUF overlay), valid for one projection.
     private Bitmap cells;
     private AzimuthalProjection cellsFor;
+    private float cellsLeftKm, cellsTopKm, cellsKm; // the layer's west and north edges, and cell size
+    private Runnable onViewportSettled;
+    private final Runnable viewportSettled = () -> { if (onViewportSettled != null) onViewportSettled.run(); };
     private final String[] legend = new String[2];
     private final Paint legendBubble = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint labelBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
     private double[] picked; // long-pressed point {lat, lon}
 
     public AzimuthalMapView(Context context, @Nullable AttributeSet attrs) {
@@ -95,6 +100,7 @@ public class AzimuthalMapView extends View {
         pickLine.setStyle(Paint.Style.STROKE);
         pickLine.setStrokeWidth(1.5f * density);
         bubble.setColor(0xe0101820);
+        labelBackground.setColor(0xb0101820);
         source = new PlainSource();
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(@NonNull ScaleGestureDetector detector) {
@@ -110,6 +116,7 @@ public class AzimuthalMapView extends View {
                 panY -= dy;
                 clampPan();
                 invalidate();
+                viewportChanged();
                 return true;
             }
 
@@ -186,10 +193,12 @@ public class AzimuthalMapView extends View {
     }
 
     /**
-     * Shades cells in the night shade's layout (rim to rim, rows from north) computed for
-     * {@code forProjection}; dropped when the map is centred elsewhere. Null removes it.
+     * Shades a square of {@code size} x {@code size} cells (rows from north) whose west and north
+     * edges are at {@code leftKm} and {@code topKm} on the km plane, {@code cellKm} wide each,
+     * computed for {@code forProjection}; dropped when the map is centred elsewhere. Null removes it.
      */
-    public void setCellLayer(@Nullable int[] argb, int size, @Nullable AzimuthalProjection forProjection) {
+    public void setCellLayer(@Nullable int[] argb, int size, @Nullable AzimuthalProjection forProjection,
+                             float leftKm, float topKm, float cellKm) {
         if (argb == null) {
             cells = null;
         } else {
@@ -197,7 +206,37 @@ public class AzimuthalMapView extends View {
             cells.setPixels(argb, 0, size, 0, 0, size, size);
         }
         cellsFor = forProjection;
+        cellsLeftKm = leftKm;
+        cellsTopKm = topKm;
+        cellsKm = cellKm;
         invalidate();
+    }
+
+    /**
+     * The square of the km plane worth computing a cell layer for: the view's area, or the whole
+     * disc when that is smaller. {leftKm, topKm, sideKm}; null before the first draw.
+     */
+    @Nullable
+    public float[] visibleKm() {
+        if (frame == null) return null;
+        float rim = (float) AzimuthalProjection.RIM_KM;
+        float halfW = visibleWidth() / 2f / frame.pxPerKm, halfH = getHeight() / 2f / frame.pxPerKm;
+        float side = Math.min(2 * rim, 2 * Math.max(halfW, halfH));
+        float centerX = (middleX() - frame.centerX) / frame.pxPerKm;
+        float centerY = (frame.centerY - getHeight() / 2f) / frame.pxPerKm;
+        float left = Math.max(-rim, Math.min(rim - side, centerX - side / 2));
+        float top = Math.min(rim, Math.max(-rim + side, centerY + side / 2));
+        return new float[]{left, top, side};
+    }
+
+    /** Called once zooming and panning have paused, e.g. to recompute a cell layer for the new view. */
+    public void setOnViewportSettled(@Nullable Runnable listener) {
+        onViewportSettled = listener;
+    }
+
+    private void viewportChanged() {
+        removeCallbacks(viewportSettled);
+        postDelayed(viewportSettled, 400);
     }
 
     /** Line 0 or 1 at the bottom of the map, explaining an overlay; null hides it. */
@@ -228,6 +267,7 @@ public class AzimuthalMapView extends View {
         panY = (float) (km[1] * pxPerKm);
         clampPan();
         invalidate();
+        viewportChanged();
     }
 
     /** Zooms and pans so that all points {lat, lon} fit in the view with a margin. */
@@ -240,7 +280,7 @@ public class AzimuthalMapView extends View {
             minX = Math.min(minX, km[0]); maxX = Math.max(maxX, km[0]);
             minY = Math.min(minY, km[1]); maxY = Math.max(maxY, km[1]);
         }
-        float usable = Math.min(getWidth(), getHeight()) - 2 * 48 * density;
+        float usable = Math.min(visibleWidth(), getHeight()) - 2 * 48 * density;
         double spanKm = Math.max(Math.max(maxX - minX, maxY - minY), 200);
         float pxPerKmAtZoom1 = (float) (baseRadius() / AzimuthalProjection.RIM_KM);
         zoom = (float) Math.max(1, Math.min(MAX_ZOOM, usable / (spanKm * pxPerKmAtZoom1)));
@@ -249,6 +289,7 @@ public class AzimuthalMapView extends View {
         panY = (float) ((minY + maxY) / 2 * pxPerKm);
         clampPan();
         invalidate();
+        viewportChanged();
     }
 
     /** Back to the QTH in the middle of the view, keeping the zoom. */
@@ -256,6 +297,7 @@ public class AzimuthalMapView extends View {
         panX = 0;
         panY = 0;
         invalidate();
+        viewportChanged();
     }
 
     @SuppressLint("ClickableViewAccessibility") // a map: taps are positions, not a click action
@@ -266,20 +308,39 @@ public class AzimuthalMapView extends View {
         return true;
     }
 
+    /** Pixels along the left edge covered by another view (the tracker's message list). */
+    public void setLeftInset(int px) {
+        if (px == leftInset) return;
+        leftInset = Math.max(0, px);
+        clampPan();
+        invalidate();
+        viewportChanged();
+    }
+
+    private float visibleWidth() {
+        return Math.max(1, getWidth() - leftInset);
+    }
+
+    /** The middle of the uncovered part, where the map is centred. */
+    private float middleX() {
+        return leftInset + visibleWidth() / 2f;
+    }
+
     private float baseRadius() {
-        return Math.max(1, Math.min(getWidth(), getHeight()) / 2f - 18 * density);
+        return Math.max(1, Math.min(visibleWidth(), getHeight()) / 2f - 18 * density);
     }
 
     private void zoomAround(float x, float y, float factor) {
         float next = Math.max(1, Math.min(MAX_ZOOM, zoom * factor));
         float applied = next / zoom;
         // Keep the map point under the fingers where it is.
-        float cx = getWidth() / 2f + panX, cy = getHeight() / 2f + panY;
-        panX = x - getWidth() / 2f - (x - cx) * applied;
+        float cx = middleX() + panX, cy = getHeight() / 2f + panY;
+        panX = x - middleX() - (x - cx) * applied;
         panY = y - getHeight() / 2f - (y - cy) * applied;
         zoom = next;
         clampPan();
         invalidate();
+        viewportChanged();
     }
 
     /** The disc must stay on screen: its centre never leaves the rim's reach of the view centre. */
@@ -296,26 +357,28 @@ public class AzimuthalMapView extends View {
     protected void onDraw(@NonNull Canvas canvas) {
         canvas.drawRect(0, 0, getWidth(), getHeight(), outside);
         if (projection == null) return;
-        frame = new MapFrame(projection, getWidth() / 2f + panX, getHeight() / 2f + panY,
+        frame = new MapFrame(projection, middleX() + panX, getHeight() / 2f + panY,
                 (float) (baseRadius() * zoom / AzimuthalProjection.RIM_KM));
         source.draw(canvas, frame);
         if (dayNight) drawShade(canvas, frame);
-        if (cells != null && cellsFor == projection) drawCells(canvas, frame, cells);
+        if (cells != null && cellsFor == projection) drawCells(canvas, frame, cells, cellsLeftKm, cellsTopKm, cellsKm);
         drawGrid(canvas, frame);
         if (overlay != null) overlay.draw(canvas, frame);
+        drawQth(canvas, frame);
         drawPicked(canvas, frame);
         drawLegend(canvas);
     }
 
     private void drawLegend(Canvas canvas) {
+        float pad = 6 * density, maxWidth = visibleWidth() - 16 * density - 2 * pad;
         java.util.List<String> lines = new java.util.ArrayList<>();
-        for (String line : legend) if (line != null && !line.isEmpty()) lines.add(line);
+        for (String line : legend) if (line != null && !line.isEmpty()) wrap(line, maxWidth, lines);
         if (lines.isEmpty()) return;
-        float pad = 6 * density, lineHeight = label.getTextSize() * 1.25f, width = 0;
+        float lineHeight = label.getTextSize() * 1.25f, width = 0;
         for (String line : lines) width = Math.max(width, label.measureText(line));
         width += 2 * pad;
         float height = lines.size() * lineHeight + 2 * pad - (lineHeight - label.getTextSize());
-        float left = 8 * density, top = getHeight() - height - 8 * density;
+        float left = leftInset + 8 * density, top = getHeight() - height - 8 * density;
         legendBubble.setColor(0xd0101820);
         canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, legendBubble);
         Paint.Align align = label.getTextAlign();
@@ -324,6 +387,21 @@ public class AzimuthalMapView extends View {
             canvas.drawText(lines.get(i), left + pad, top + pad + i * lineHeight + label.getTextSize() * 0.85f, label);
         }
         label.setTextAlign(align);
+    }
+
+    /** Word-wraps {@code text} to {@code maxWidth} pixels of the label font. */
+    private void wrap(String text, float maxWidth, java.util.List<String> out) {
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String candidate = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && label.measureText(candidate) > maxWidth) {
+                out.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(candidate);
+            }
+        }
+        if (line.length() > 0) out.add(line.toString());
     }
 
     private void drawShade(Canvas canvas, MapFrame frame) {
@@ -337,15 +415,15 @@ public class AzimuthalMapView extends View {
             removeCallbacks(shadeTick);
             postDelayed(shadeTick, SHADE_REFRESH_MS);
         }
-        drawCells(canvas, frame, shade);
+        float rim = (float) AzimuthalProjection.RIM_KM;
+        drawCells(canvas, frame, shade, -rim, rim, 2 * rim / SHADE_SIZE);
     }
 
-    /** A square grid of cells over the km plane, rim to rim, smoothed and clipped to the disc. */
-    private void drawCells(Canvas canvas, MapFrame frame, Bitmap grid) {
+    /** A square grid of cells on the km plane, smoothed and clipped to the disc. */
+    private void drawCells(Canvas canvas, MapFrame frame, Bitmap grid, float leftKm, float topKm, float cellKm) {
         // Bitmap pixels to km (rows from north), then km to the screen.
-        float cellKm = (float) (2 * AzimuthalProjection.RIM_KM / grid.getWidth());
         shadeMatrix.setScale(cellKm, -cellKm);
-        shadeMatrix.postTranslate((float) -AzimuthalProjection.RIM_KM, (float) AzimuthalProjection.RIM_KM);
+        shadeMatrix.postTranslate(leftKm, topKm);
         shadeMatrix.postConcat(frame.kmToScreen);
         disc.rewind();
         disc.addCircle(frame.centerX, frame.centerY, frame.rimPx(), Path.Direction.CW);
@@ -367,9 +445,12 @@ public class AzimuthalMapView extends View {
         for (int km = step; km < AzimuthalProjection.RIM_KM; km += step) {
             float r = km * frame.pxPerKm;
             canvas.drawCircle(cx, cy, r, ring);
-            if (km % labelStep == 0) {
+            if (km % labelStep == 0) { // on the south side, clear of the controls along the top
                 String text = km >= 1000 && km % 1000 == 0 ? km / 1000 + "k km" : km + " km";
-                canvas.drawText(text, cx, cy - r - 2 * density, label);
+                float half = label.measureText(text) / 2 + 3 * density, y = cy + r + label.getTextSize() * 0.35f;
+                canvas.drawRoundRect(new RectF(cx - half, y - label.getTextSize(), cx + half, y + 3 * density),
+                        4 * density, 4 * density, labelBackground);
+                canvas.drawText(text, cx, y, label);
             }
         }
         for (int deg = 0; deg < 360; deg += HEADING_STEP_DEG) {
@@ -381,8 +462,16 @@ public class AzimuthalMapView extends View {
             canvas.drawText(text, cx + sx * lr, cy + sy * lr + label.getTextSize() / 3, label);
         }
         canvas.drawCircle(cx, cy, rimPx, rim);
+    }
+
+    /** Our grid, over everything drawn on the map. */
+    private void drawQth(Canvas canvas, MapFrame frame) {
+        float cx = frame.centerX, cy = frame.centerY;
         canvas.drawCircle(cx, cy, 4 * density, qth);
-        canvas.drawText(qthLabel, cx, cy + 16 * density, label);
+        float half = label.measureText(qthLabel) / 2 + 3 * density, y = cy + 17 * density;
+        canvas.drawRoundRect(new RectF(cx - half, y - label.getTextSize(), cx + half, y + 3 * density),
+                4 * density, 4 * density, labelBackground);
+        canvas.drawText(qthLabel, cx, y, label);
     }
 
     private void drawPicked(Canvas canvas, MapFrame frame) {

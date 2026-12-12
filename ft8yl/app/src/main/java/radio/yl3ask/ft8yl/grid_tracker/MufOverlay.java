@@ -56,6 +56,7 @@ final class MufOverlay {
     MufOverlay(Context context, AzimuthalMapView view) {
         this.context = context.getApplicationContext();
         this.view = view;
+        view.setOnViewportSettled(this::refresh);
     }
 
     boolean isEnabled() {
@@ -82,18 +83,19 @@ final class MufOverlay {
     void refresh() {
         main.removeCallbacks(tick);
         if (!enabled) {
-            view.setCellLayer(null, 0, null);
+            view.setCellLayer(null, 0, null, 0, 0, 0);
             view.setLegend(0, null);
             return;
         }
         if (!started) return;
         AzimuthalProjection projection = view.getProjection();
+        float[] window = view.visibleKm(); // only what is on screen, so zooming in keeps it sharp
         double mhz = GeneralVariables.band / 1e6;
-        if (projection != null && mhz > 0) worker.execute(() -> compute(projection, mhz));
+        if (projection != null && window != null && mhz > 0) worker.execute(() -> compute(projection, window, mhz));
         main.postDelayed(tick, REFRESH_MS);
     }
 
-    private void compute(AzimuthalProjection projection, double mhz) {
+    private void compute(AzimuthalProjection projection, float[] window, double mhz) {
         try {
             if (ccir == null) {
                 try (InputStream in = context.getAssets().open("ccir.bin")) { ccir = Ccir.read(in); }
@@ -114,13 +116,14 @@ final class MufOverlay {
             PathMuf.Conditions conditions = new PathMuf.Conditions(
                     new Ionosphere(ccir, modip, sun, month, hours), drap, sun.r12, now);
             int[] argb = new int[SIZE * SIZE];
-            MufShade.compute(projection, conditions, mhz, SIZE, argb);
+            float cellKm = window[2] / SIZE;
+            MufShade.compute(projection, conditions, mhz, SIZE, argb, window[0], window[1], cellKm);
             String legend = String.format(Locale.US, "%.3f MHz: green open, amber marginal (median model). SFI %.0f%s, %s",
                     mhz, sun.f107, f107 == null ? " assumed" : "",
                     drap == null ? "no D-RAP" : "D-RAP " + drap.validAt);
             main.post(() -> {
                 if (!enabled || view.getProjection() != projection) return;
-                view.setCellLayer(argb, SIZE, projection);
+                view.setCellLayer(argb, SIZE, projection, window[0], window[1], cellKm);
                 view.setLegend(0, legend);
             });
         } catch (IOException | RuntimeException e) {

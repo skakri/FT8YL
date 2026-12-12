@@ -12,14 +12,21 @@ public final class MufShade {
 
     private MufShade() { }
 
+    /** The whole disc. */
     public static void compute(AzimuthalProjection projection, PathMuf.Conditions conditions,
                                double mhz, int size, int[] argb) {
-        double cell = 2 * AzimuthalProjection.RIM_KM / size;
+        double rim = AzimuthalProjection.RIM_KM;
+        compute(projection, conditions, mhz, size, argb, -rim, rim, 2 * rim / size);
+    }
+
+    /** A square window of the km plane: west edge {@code leftKm}, north edge {@code topKm}. */
+    public static void compute(AzimuthalProjection projection, PathMuf.Conditions conditions,
+                               double mhz, int size, int[] argb, double leftKm, double topKm, double cell) {
         double[] latLon = new double[2], result = new double[2];
         for (int row = 0; row < size; row++) {
-            double y = AzimuthalProjection.RIM_KM - (row + 0.5) * cell;
+            double y = topKm - (row + 0.5) * cell;
             for (int col = 0; col < size; col++) {
-                double x = -AzimuthalProjection.RIM_KM + (col + 0.5) * cell;
+                double x = leftKm + (col + 0.5) * cell;
                 int colour = 0;
                 if (projection.inverse(x, y, latLon)) {
                     PathMuf.evaluate(conditions, projection.centerLat(), projection.centerLon(),

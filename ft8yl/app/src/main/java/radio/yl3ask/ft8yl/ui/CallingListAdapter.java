@@ -325,6 +325,20 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 		// Call frequency
         holder.callingListFreqTextView.setText(holder.ft8Message.getFreq_hz());
+        // Beside the tracker map the list is half the screen wide: dt and audio offset give the message room.
+        int numbers = showMode == ShowMode.TRACKER ? View.GONE : View.VISIBLE;
+        holder.callListDtTextView.setVisibility(numbers);
+        holder.callingListFreqTextView.setVisibility(numbers);
+        View messageStart = holder.itemView.findViewById(R.id.guideline2);
+        if (messageStart != null) {
+            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams params =
+                    (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) messageStart.getLayoutParams();
+            int begin = Math.round((showMode == ShowMode.TRACKER ? 48 : 105) * rowContext.getResources().getDisplayMetrics().density);
+            if (params.guideBegin != begin) {
+                params.guideBegin = begin;
+                messageStart.setLayoutParams(params);
+            }
+        }
 
         //Check whether the callsign was worked; stored in holder.otherBandIsQso
 		// Strike through if worked

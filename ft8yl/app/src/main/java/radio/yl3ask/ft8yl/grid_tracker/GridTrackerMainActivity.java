@@ -485,6 +485,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             @Override
             public void onAnimationStart(Animator animator) {
                 binding.openMessagesImageButton.setVisibility(View.GONE);
+                binding.azimuthalMap.setLeftInset(binding.callingListConstraintLayout.getRight());
             }
 
             @Override
@@ -523,6 +524,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             @Override
             public void onAnimationStart(Animator animator) {
                 binding.closeMessageImageButton.setVisibility(View.GONE);
+                binding.azimuthalMap.setLeftInset(0);
             }
 
             @Override
@@ -665,6 +667,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     /** The map button: base map (outlines or plain) and day/night shading. */
     private void initAzimuthalMap() {
         mufOverlay = new MufOverlay(this, binding.azimuthalMap);
+        // The message list covers the map's left side while open; centre the map beside it.
+        binding.callingListConstraintLayout.post(() -> binding.azimuthalMap.setLeftInset(
+                messageListIsClose ? 0 : binding.callingListConstraintLayout.getRight()));
         spotFeed = new SpotFeed(trackerMap::setSpots);
         GeneralVariables.mutableBandChange.observe(this, index -> {
             mufOverlay.refresh();
