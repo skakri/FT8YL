@@ -14,6 +14,7 @@ public final class RadioControllerTest {
         int writes;
         boolean rejectNextWrite;
         int failReads;
+        int failReadsAfterReject; // reads that fail once a rejected write has gone out
 
         @Override public State read(boolean preparing) throws IOException {
             if (failReads > 0) { failReads--; throw new IOException("No CAT reply after unkey"); }
@@ -24,6 +25,8 @@ public final class RadioControllerTest {
             state = new State(route.rxVfo, route.txVfo, route.rxHz, hz, route.split);
             if (rejectNextWrite) {
                 rejectNextWrite = false;
+                failReads = failReadsAfterReject;
+                failReadsAfterReject = 0;
                 throw new IOException("Acknowledgement lost after write");
             }
         }
@@ -108,6 +111,35 @@ public final class RadioControllerTest {
         radio.begin(orphaned);
         new RadioController(rig).restoreDial(orphaned.state, orphaned.txDialHz);
         check(rig.state.txHz == TX, "a new session restores an orphaned temporary dial");
+
+        // begin() failing before any write is not ours to undo: the operator may have tuned the TX
+        // dial to exactly the planned temporary frequency.
+        rig.state = new State(1, 2, RX, TX, Split.ON);
+        RadioController.Plan overtaken = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        rig.state = new State(1, 2, RX, overtaken.txDialHz, Split.ON);
+        int writesBefore = rig.writes;
+        try {
+            radio.begin(overtaken);
+            throw new AssertionError("begin accepted a changed dial");
+        } catch (RadioController.DialUncertainException wrong) {
+            throw new AssertionError("a failure before writing was reported as an uncertain dial");
+        } catch (IOException expected) {
+            check(rig.writes == writesBefore, "begin wrote to a radio whose dial had changed");
+        }
+
+        // A write whose acknowledgement is lost, and a restore that cannot be confirmed: uncertain.
+        rig.state = new State(1, 2, RX, TX, Split.ON);
+        RadioController.Plan lost = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        rig.rejectNextWrite = true;
+        rig.failReadsAfterReject = 1;
+        try {
+            radio.begin(lost);
+            throw new AssertionError("begin accepted a lost write");
+        } catch (RadioController.DialUncertainException uncertain) {
+            check(uncertain.plan == lost && rig.state.txHz == lost.txDialHz, "uncertain dial not reported with its plan");
+        }
+        radio.restoreDial(lost.state, lost.txDialHz);
+        check(rig.state.txHz == TX, "an uncertain dial is restored on the next try");
 
         rig.state = new State(0, 0, RX, 0, Split.UNKNOWN);
         rejects(() -> radio.prepare(RX, 700, Policy.FIXED_DIAL));

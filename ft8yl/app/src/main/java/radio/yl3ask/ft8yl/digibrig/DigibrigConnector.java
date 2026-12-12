@@ -398,8 +398,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                         if (radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
                             throw new SlotMissedException();
                         long verifyStart = android.os.SystemClock.elapsedRealtime();
+                        // Only a dial we wrote and could not put back is ours to restore later.
                         try { attempt = rig.controller().begin(prepared.plan); }
-                        catch (IOException | RuntimeException error) { unrestored = prepared.plan; throw error; }
+                        catch (RadioController.DialUncertainException uncertain) { unrestored = uncertain.plan; throw uncertain; }
                         android.util.Log.i("Digibrig", "Hamlib TX verification took "
                                 + (android.os.SystemClock.elapsedRealtime() - verifyStart) + " ms");
                         long wait = TxSlotTiming.waitBeforeKey(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot,

@@ -213,8 +213,9 @@ public final class HamlibLocalRig extends BaseRig {
                     if (candidate == null || closed.get() || session != candidate.session
                             || candidate.plan.policy != policy)
                         throw new IOException("Transmit frequency has not been prepared");
+                    // Only a dial we wrote and could not put back is ours to restore later.
                     try { transmitAttempt = rig.controller().begin(candidate.plan); }
-                    catch (IOException | RuntimeException error) { unrestored = candidate.plan; throw error; }
+                    catch (RadioController.DialUncertainException uncertain) { unrestored = uncertain.plan; throw uncertain; }
                     try {
                         keyedWith = mode;
                         key(rig, ptt, mode, true);

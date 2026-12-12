@@ -96,6 +96,20 @@ public final class RadioController {
         }
     }
 
+    /**
+     * begin() wrote the temporary TX dial and could not confirm the original back: only then is a
+     * later {@link #restoreDial} ours to do. A failure before any write is a plain IOException,
+     * since the dial may since be the operator's.
+     */
+    public static final class DialUncertainException extends IOException {
+        public final Plan plan;
+
+        DialUncertainException(Plan plan, Throwable cause) {
+            super(cause.getMessage(), cause);
+            this.plan = plan;
+        }
+    }
+
     /** Verify the route and apply any temporary dial immediately before keying. */
     public Attempt begin(Plan plan) throws IOException {
         synchronized (radio) {
@@ -111,7 +125,13 @@ public final class RadioController {
                 }
                 return attempt;
             } catch (IOException | RuntimeException error) {
-                try { attempt.close(); } catch (IOException restoreError) { error.addSuppressed(restoreError); }
+                try {
+                    attempt.close();
+                } catch (IOException restoreError) {
+                    DialUncertainException uncertain = new DialUncertainException(plan, error);
+                    uncertain.addSuppressed(restoreError);
+                    throw uncertain;
+                }
                 throw error;
             }
         }
