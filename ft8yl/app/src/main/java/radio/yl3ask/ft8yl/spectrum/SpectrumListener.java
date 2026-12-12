@@ -96,7 +96,6 @@ public class SpectrumListener {
     private long publishedTime;
     private final HamRecorder recorder;
     private final HamRecorder.VoiceDataMonitor monitor;
-    private final BooleanSupplier denoise;
     private final BooleanSupplier receiveInput;
     private volatile long lastFrameAt;
 
@@ -113,10 +112,9 @@ public class SpectrumListener {
     private long frameNumber;
     private long annotationNumber;
 
-    public SpectrumListener(HamRecorder recorder, BooleanSupplier denoise, BooleanSupplier receiveInput) {
+    public SpectrumListener(HamRecorder recorder, BooleanSupplier receiveInput) {
         this.receiveInput = receiveInput;
         this.recorder = recorder;
-        this.denoise = denoise;
         monitor = recorder.getVoiceData(HOP_MS, false, new OnGetVoiceDataDone() {
             @Override public void onGetDone(float[] data) { onAudio(data, 0); }
             @Override public void onGetDone(float[] data, int remaining) { onAudio(data, remaining); }
@@ -202,7 +200,7 @@ public class SpectrumListener {
     private void computeBins(float[] window, int[] bins) {
         // The bundled FFT shares its workspace between invocations.
         synchronized (SpectrumListener.class) {
-            Ft8DecodedMessage.getFFTDataInt(window, fft, denoise.getAsBoolean());
+            Ft8DecodedMessage.getFFTDataInt(window, fft);
         }
         // Both renderers use a fixed frequency grid, even across a mode change.
         int[] visible = window.length == FT4_SAMPLES ? shortBins : bins;

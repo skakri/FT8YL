@@ -4,7 +4,7 @@ import java.util.Random;
 
 /** Host JNI regression tests for the waterfall only. */
 final class Ft8DecodedMessage {
-    static native void getFFTDataInt(float[] data, int[] fft, boolean denoise);
+    static native void getFFTDataInt(float[] data, int[] fft);
 
     public static void main(String[] args) {
         System.load(args[0]);
@@ -14,15 +14,15 @@ final class Ft8DecodedMessage {
             Random random = new Random(42);
             for (int i = 0; i < n; i++)
                 audio[i] = (float) (.001 * Math.sin(Math.PI * i / 6) + .0005 * random.nextGaussian());
-            getFFTDataInt(audio, bins, false);
+            getFFTDataInt(audio, bins);
             int tone = n / 12;
             int baseline = bins[tone];
             assert baseline > 100;
             for (int i = 0; i < n; i++) audio[i] += .1 * Math.sin(2 * Math.PI * i / 3);
-            getFFTDataInt(audio, bins, false);
+            getFFTDataInt(audio, bins);
             assert Math.abs(bins[tone] - baseline) < 10 : bins[tone];
             for (int frame = 0; frame < 750; frame++) {
-                getFFTDataInt(audio, bins, true);
+                getFFTDataInt(audio, bins);
                 assert bins[tone] > 100 : frame;
                 assert bins[tone] > bins[tone - 1] && bins[tone] > bins[tone + 1];
             }

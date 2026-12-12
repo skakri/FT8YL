@@ -164,9 +164,7 @@ public class Ft8DecodedMessage {
     public static int[] computeHashes(String callsign) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.computeHashes(callsign); }	
 	
 	// Spectrum
-	//public static native void getFFTDataInt(float[] data, int fftData[]);
-	//public static native void getFFTDataIntDeNoise(float[] data, int fftData[]);
-	public static void getFFTDataInt(float[] data, int[] fftData, boolean denoise) { com.bg7yoz.ft8cn.Ft8DecodedMessage.getFFTDataInt(data, fftData, denoise); }
+	public static void getFFTDataInt(float[] data, int[] fftData) { com.bg7yoz.ft8cn.Ft8DecodedMessage.getFFTDataInt(data, fftData); }
 
 }
 

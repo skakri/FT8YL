@@ -84,25 +84,15 @@ public class SpectrumFragment extends Fragment {
 		
 		
 		binding.columnarView.setShowBlock(true);
-        binding.deNoiseSwitch.setChecked(mainViewModel.deNoise);//noise reduction
         binding.waterfallView.setSpectrumSource(listener);
         listener.annotationChanges.observe(getViewLifecycleOwner(), changed -> {
             if (binding != null) binding.waterfallView.updateHistory();
         });
-        setDeNoiseSwitchState();
         setMarkMessageSwitchState();
 
         binding.rulerFrequencyView.setFreq(Math.round(GeneralVariables.getBaseFrequency()));
 
 
-        //Raw spectrum switch
-        binding.deNoiseSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                mainViewModel.deNoise = b;
-                setDeNoiseSwitchState();
-            }
-        });
         //Message marker switch
         binding.showMessageSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -287,13 +277,6 @@ public class SpectrumFragment extends Fragment {
         binding.waterfallView.updateHistory();
     }
 
-    private void setDeNoiseSwitchState() {
-        if (mainViewModel.deNoise) {
-            binding.deNoiseSwitch.setText(getString(R.string.de_noise));
-        } else {
-            binding.deNoiseSwitch.setText(getString(R.string.raw_spectrum_data));
-        }
-    }
     private void setMarkMessageSwitchState(){
         binding.waterfallView.setMarkMessages(mainViewModel.markMessage);
         if (mainViewModel.markMessage) {

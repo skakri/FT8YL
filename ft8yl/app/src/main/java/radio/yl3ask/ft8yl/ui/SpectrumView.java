@@ -36,7 +36,6 @@ public class SpectrumView extends ConstraintLayout {
 	private static final String TAG = "[SpectrumView]";
     private MainViewModel mainViewModel;
     private ColumnarView columnarView;
-    private Switch controlDeNoiseSwitch;
     private Switch controlShowMessageSwitch;
     private WaterfallView waterfallView;
     private RulerFrequencyView rulerFrequencyView;
@@ -140,7 +139,6 @@ public class SpectrumView extends ConstraintLayout {
 		
         this.fragment=fragment;
         columnarView=findViewById(R.id.controlColumnarView);
-        controlDeNoiseSwitch=findViewById(R.id.controlDeNoiseSwitch);
         waterfallView=findViewById(R.id.controlWaterfallView);
         waterfallView.setFadeLabelsAtBottom(true);
         waterfallView.setSpectrumSource(mainViewModel.spectrumListener);
@@ -157,14 +155,6 @@ public class SpectrumView extends ConstraintLayout {
 		}	
 
 
-        //Raw spectrum switch
-        controlDeNoiseSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                mainViewModel.deNoise = b;
-                setDeNoiseSwitchState();
-            }
-        });
         //Message marker switch
         controlShowMessageSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -212,7 +202,6 @@ public class SpectrumView extends ConstraintLayout {
 		// Apply render options last (so the state is correct)
 		applyRenderOptions();
 		//if (!renderOptions.simpleMode) {
-		//	setDeNoiseSwitchState();
 		//	setMarkMessageSwitchState();
 		//}
 
@@ -234,15 +223,6 @@ public class SpectrumView extends ConstraintLayout {
 
 
 
-    }
-    private void setDeNoiseSwitchState() {
-        if (mainViewModel==null) return;
-        controlDeNoiseSwitch.setChecked(mainViewModel.deNoise);
-        if (mainViewModel.deNoise) {
-            controlDeNoiseSwitch.setText(GeneralVariables.getStringFromResource(R.string.de_noise));
-        } else {
-            controlDeNoiseSwitch.setText(GeneralVariables.getStringFromResource(R.string.raw_spectrum_data));
-        }
     }
     private void setMarkMessageSwitchState(){
         waterfallView.setMarkMessages(mainViewModel.markMessage);
@@ -326,7 +306,6 @@ public class SpectrumView extends ConstraintLayout {
 		columnarView = null;
 		waterfallView = null;
 		rulerFrequencyView = null;
-		controlDeNoiseSwitch = null;
 		controlShowMessageSwitch = null;
 		mainViewModel = null;
 		fragment = null;
@@ -341,17 +320,11 @@ public class SpectrumView extends ConstraintLayout {
 
 		if (renderOptions.simpleMode) {
 			// simple mode: hide control buttons
-			if (controlDeNoiseSwitch != null) {
-				controlDeNoiseSwitch.setVisibility(View.GONE);
-			}
 			if (controlShowMessageSwitch != null) {
 				controlShowMessageSwitch.setVisibility(View.GONE);
 			}
 		} else {
 			// full mode: show control buttons
-			if (controlDeNoiseSwitch != null) {
-				controlDeNoiseSwitch.setVisibility(View.VISIBLE);
-			}
 			if (controlShowMessageSwitch != null) {
 				controlShowMessageSwitch.setVisibility(View.VISIBLE);
 			}

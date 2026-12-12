@@ -480,7 +480,6 @@ public class MainViewModel extends AndroidViewModel {
     public MutableLiveData<Integer> mutableTransmitMessagesCount = new MutableLiveData<>();
 
 
-    public volatile boolean deNoise = false;//suppress noise in the spectrum
 
     //*********log query state********************
     public boolean logListShowCallsign = false;//log query list display style
@@ -831,7 +830,7 @@ public class MainViewModel extends AndroidViewModel {
         ft8SignalListener.startListen(); 
 
         //spectrum listener
-        spectrumListener = new SpectrumListener(hamRecorder, () -> deNoise, this::hasReceiveInput);
+        spectrumListener = new SpectrumListener(hamRecorder, this::hasReceiveInput);
 
 
         //create the transmitter; callbacks: before TX, after TX, after QSL

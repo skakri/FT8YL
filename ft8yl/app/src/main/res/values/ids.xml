@@ -223,7 +223,6 @@
     <id name="contiguous" />
     <id name="continuousVelocity" />
     <id name="controlColumnarView" />
-    <id name="controlDeNoiseSwitch" />
     <id name="controlModeDelayText" />
     <id name="controlModeHelpImageButton" />
     <id name="controlModeLayout" />
@@ -273,7 +272,6 @@
     <id name="dataBinding" />
     <id name="dataBitsSpinner" />
     <id name="date_picker_actions" />
-    <id name="deNoiseSwitch" />
     <id name="debugButton" />
     <id name="debugLayout" />
     <id name="debugMessageTextView" />

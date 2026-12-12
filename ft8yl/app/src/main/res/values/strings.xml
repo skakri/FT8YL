@@ -165,7 +165,6 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="dark_mode_2">Dark</string>
     <string name="data_stream">Data stream</string>
     <string name="db">dB</string>
-    <string name="de_noise">DeNoise</string>
     <string name="debug">Debug</string>
     <string name="decode">Decode</string>
     <string name="decode_mode_text">Decode mode</string>
@@ -460,7 +459,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="qsl_start_time">Start time : %s</string>
     <string name="qsl_unconfirmed">Unconfirmed</string>
     <string name="radio_communication_error">Communication error with rig: %s</string>
-    <string name="raw_spectrum_data">Original</string>
     <string name="recorder_cannot_record">Cannot record. Please check permissions or hardware support. %s</string>
     <string name="recorder_stop_record_error">Stop record error! %s</string>
     <string name="reply_to">Reply %1$s(%2$s)</string>

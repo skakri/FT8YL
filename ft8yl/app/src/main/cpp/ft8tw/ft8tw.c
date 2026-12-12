@@ -253,7 +253,7 @@ static bool fft_state_alloc(int n) {
 }
 
 JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
-    JNIEnv* env, jclass cls, jfloatArray data, jintArray fft, jboolean denoise) {
+    JNIEnv* env, jclass cls, jfloatArray data, jintArray fft) {
     (void)cls;
     if (data == NULL || fft == NULL) return;
     jsize n = (*env)->GetArrayLength(env, data);
@@ -296,7 +296,6 @@ JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     for (int k = 0; k <= last; k++) {
         float above = fft_state.db[k] - noise;
         float level = (above + 6.0f) * (254.0f / 48.0f);
-        if (denoise && above < 8.0f) level = 0;
         out[k] = (jint)fminf(254, fmaxf(0, level));
     }
     memset(out + last + 1, 0, (half - last - 1) * sizeof(*out));
