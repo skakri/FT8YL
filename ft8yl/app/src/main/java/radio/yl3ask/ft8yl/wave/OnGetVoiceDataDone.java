@@ -7,4 +7,9 @@ package radio.yl3ask.ft8yl.wave;
  */
 public interface OnGetVoiceDataDone {
     void onGetDone(float[] data);
+
+    /** Samples still to come from this same recorder delivery. */
+    default void onGetDone(float[] data, int remainingSamples) {
+        onGetDone(data);
+    }
 }

@@ -265,7 +265,7 @@ public class HamRecorder {
 					    // prepare to save
 						//LogExt.d(TAG, "Preparing to save...###");
 						
-                        onGetVoiceDataDone.onGetDone(voiceData);
+                        onGetVoiceDataDone.onGetDone(voiceData, remainingSize);
                         if (afterDoneRemove) {//one-shot: remove this listener from the recorder's list.
                             done = true;
                             hamRecorder.deleteVoiceDataMonitor(voiceDataMonitor);

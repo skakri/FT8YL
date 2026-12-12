@@ -40,6 +40,18 @@ public class RecorderTest {
     completed[0]++;
   }, 0);
   if(completed[0]!=5||recorder.getVoiceMonitorCount()!=0)throw new AssertionError("backfilled capture lingered");
+  final int[] pending = {480};
+  HamRecorder.VoiceDataMonitor spectrum = recorder.getVoiceData(20, false,
+      new radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone() {
+        public void onGetDone(float[] data) { throw new AssertionError("missing timing"); }
+        public void onGetDone(float[] data, int remaining) {
+          if (remaining != pending[0]) throw new AssertionError("incorrect burst timestamp");
+          pending[0] -= 240;
+        }
+      });
+  recorder.doOnWaveDataReceived(720, new float[720]);
+  if (pending[0] != -240) throw new AssertionError("missing waterfall hops");
+  recorder.deleteVoiceDataMonitor(spectrum);
  }
 }""",
 }

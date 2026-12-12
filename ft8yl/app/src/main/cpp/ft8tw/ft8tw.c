@@ -222,9 +222,8 @@ static struct {
     kiss_fftr_cfg cfg;
     kiss_fft_cpx* spectrum;
     float* db;
-    float* floor; // per-bin noise floor for denoise mode
 } fft_state;
-static float fft_peak = -60.0f;
+
 
 static float fast_db(float re, float im) {
     float p = 1e-12f + re * re + im * im;
@@ -238,21 +237,18 @@ static bool fft_state_alloc(int n) {
     free(fft_state.frame);
     free(fft_state.spectrum);
     free(fft_state.db);
-    free(fft_state.floor);
+    fft_state.n = 0;
     free(fft_state.window);
     int half = n / 2;
     fft_state.cfg = kiss_fftr_alloc(n, 0, NULL, NULL);
     fft_state.frame = malloc((size_t)n * sizeof(float));
     fft_state.spectrum = malloc((size_t)(half + 1) * sizeof(kiss_fft_cpx));
     fft_state.db = malloc((size_t)half * sizeof(float));
-    fft_state.floor = malloc((size_t)half * sizeof(float));
     fft_state.window = malloc((size_t)n * sizeof(float));
-    if (!fft_state.cfg || !fft_state.frame || !fft_state.spectrum || !fft_state.db || !fft_state.floor || !fft_state.window)
+    if (!fft_state.cfg || !fft_state.frame || !fft_state.spectrum || !fft_state.db || !fft_state.window)
         return false;
-    for (int k = 0; k < half; k++) fft_state.floor[k] = -90.0f;
     for (int i = 0; i < n; i++) fft_state.window[i] = 0.5f - 0.5f * cosf(2 * (float)M_PI * i / (float)(n - 1));
     fft_state.n = n;
-    fft_peak = -60.0f;
     return true;
 }
 
@@ -263,7 +259,7 @@ JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     jsize n = (*env)->GetArrayLength(env, data);
     jsize n_out = (*env)->GetArrayLength(env, fft);
     int half = n / 2;
-    if (n < 1 || n_out < half) return;
+    if (n < 4 || (n & 1) || n_out < half) return;
     float* in = (*env)->GetPrimitiveArrayCritical(env, data, NULL);
     jint* out = (*env)->GetPrimitiveArrayCritical(env, fft, NULL);
     if (in == NULL || out == NULL) {
@@ -276,36 +272,34 @@ JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     for (int i = 0; i < n; i++) fft_state.frame[i] = in[i] * fft_state.window[i];
     kiss_fftr(fft_state.cfg, fft_state.frame, fft_state.spectrum);
 
-    float max_db = -1e9f;
-    for (int k = 0; k < half; k++) {
+    // Display 0..3 kHz at 12 kHz sampling. A spatial median cannot learn
+    // persistent carriers as noise. Exclude DC and the edges of the passband.
+    int last = n / 4;
+    int histogram[256] = {0};
+    int count = 0;
+    float peak = -120.0f;
+    for (int k = 0; k <= last; k++) {
         float db = fast_db(fft_state.spectrum[k].r, fft_state.spectrum[k].i);
         fft_state.db[k] = db;
-        max_db = fmaxf(db, max_db);
-    }
-    fft_peak = max_db > fft_peak ? max_db : fft_peak * 0.9f + max_db * 0.1f;
-    if (n < 2) goto done;
-
-    float lo = fft_peak + -36.0f;
-    const float scale = 254.0f / 36.0f;
-    if (denoise) {
-        float suppressed = fft_peak + -136.0f;
-        for (int k = 0; k < half; k++) {
-            float db = fft_state.db[k];
-            float nf = fft_state.floor[k];
-            nf = db < nf ? nf * 0.8f + db * 0.2f : nf * 0.99f + db * 0.01f;
-            fft_state.floor[k] = nf;
-            if (db < nf + 8.0f) db = suppressed;
-            float v = (db - lo) * scale;
-            if (v < 100.0f) v = 0;
-            out[k] = (jint)fminf(v, 254.0f);
-        }
-    } else {
-        for (int k = 0; k < half; k++) {
-            float v = (fft_state.db[k] - lo) * scale;
-            if (v < 15.0f) v = 0;
-            out[k] = (jint)fminf(v, 254.0f);
+        peak = fmaxf(peak, db);
+        if (k > last / 15 && k <= last * 14 / 15) {
+            int bucket = (int)fminf(255, fmaxf(0, db + 120));
+            histogram[bucket]++;
+            count++;
         }
     }
+    int median = 0;
+    int rank = count / 2;
+    while (median < 255 && rank >= histogram[median]) rank -= histogram[median++];
+    // Bound the contrast for near-silent input and numerical sidelobes.
+    float noise = fmaxf(median - 119.5f, peak - 65.0f);
+    for (int k = 0; k <= last; k++) {
+        float above = fft_state.db[k] - noise;
+        float level = (above + 6.0f) * (254.0f / 48.0f);
+        if (denoise && above < 8.0f) level = 0;
+        out[k] = (jint)fminf(254, fmaxf(0, level));
+    }
+    memset(out + last + 1, 0, (half - last - 1) * sizeof(*out));
 done:
     (*env)->ReleasePrimitiveArrayCritical(env, data, in, 0);
     (*env)->ReleasePrimitiveArrayCritical(env, fft, out, 0);

@@ -186,8 +186,13 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
         }
     }
 
+    private int[] reduced;
+
     @Override
     public void onSurfaceChanged(GL10 unused, int width, int height) {
+        reduced = width > 0 && width < SpectrumListener.DISPLAY_BINS ? new int[width] : null;
+        uploadedFrame = 0;
+        rowCount = 0;
         GLES30.glViewport(0, 0, width, height);
     }
 
@@ -230,20 +235,25 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
 
     private void upload(List<SpectrumListener.Frame> frames) {
         for (SpectrumListener.Frame frame : frames) {
-            if (rowBytes == null || rowBytes.capacity() != frame.bins.length) {
-                allocateTexture(frame.bins.length);
+            int[] bins = frame.bins;
+            if (reduced != null) {
+                SpectrumListener.resample(bins, reduced);
+                bins = reduced;
+            }
+            if (rowBytes == null || rowBytes.capacity() != bins.length) {
+                allocateTexture(bins.length);
             }
             if (frame.number != uploadedFrame + 1) {
                 rowCount = 0;
             }
             rowBytes.clear();
-            for (int bin : frame.bins) {
+            for (int bin : bins) {
                 rowBytes.put((byte) Math.max(0, Math.min(255, bin)));
             }
             rowBytes.flip();
             int row = textureRow(frame.number);
             GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, row,
-                    frame.bins.length, 1, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, rowBytes);
+                    bins.length, 1, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, rowBytes);
             rowTuning.clear();
             rowTuning.put((int) (frame.receiveDialHz / 1_000_000));
             rowTuning.put((int) (frame.receiveDialHz % 1_000_000));
