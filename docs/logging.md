@@ -20,10 +20,15 @@ You can also share the log as an ADIF file through Android's share menu.
 Under **Settings → Upload to third-party**:
 
 - **QRZ.com**: uploads each QSO to your QRZ logbook (needs your logbook API key).
-- **Cloudlog**: uploads each QSO to your Cloudlog instance (URL and API key).
+- **Wavelog**: uploads each QSO to your Wavelog instance (URL, API key and station
+  ID). **Test** checks the connection and the key.
 - **PSKReporter**: reports the stations you decode.
 
-Uploads only happen for services you enable.
+Uploads only happen for services you enable. QSOs wait in a queue until they are
+sent, so nothing is lost without a connection: the app retries on its own and as
+soon as the network returns, and **Upload now** retries at once. A QSO already in
+the online log counts as sent, so none is uploaded twice. **Upload** sends QSOs
+already in the local log (today, this month, this year or all).
 
 ## SOTA and POTA
 

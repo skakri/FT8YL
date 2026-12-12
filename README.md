@@ -29,7 +29,7 @@ source (see below).
 - Phone (SSB) mode: spectrum and waterfall as a receive monitor
 - Connections: Digibrig, USB serial CAT (CAT, RTS or DTR PTT), Bluetooth serial,
   Icom network (RS-BA1), FlexRadio, Xiegu X6100, and audio only (VOX)
-- QSO log with ADIF import and export; QRZ.com, Cloudlog and PSKReporter
+- QSO log with ADIF import and export; QRZ.com, Wavelog and PSKReporter
 - SOTA/POTA callers highlighted, SOTA CSV export
 - Grid tracker map centred on your grid (azimuthal equidistant: true headings and
   distances), with day/night shading; works offline

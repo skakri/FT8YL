@@ -7,7 +7,7 @@ unless you turn on a feature that sends it.
 |---|---|---|
 | Microphone audio | Decoding, when the phone's microphone is the receive input | Never |
 | Location | Filling in your grid locator and GPS time | Only as your grid in transmitted messages and enabled uploads |
-| Callsign, grid, QSOs, decodes | Operating and the log | Only to services you enable: QRZ.com, Cloudlog, PSKReporter |
+| Callsign, grid, QSOs, decodes | Operating and the log | Only to services you enable: QRZ.com, Wavelog, PSKReporter |
 | Digibrig pairing (certificate, token) | Connecting to your router | Only to that router; stored encrypted with the Android Keystore |
 
 ## Local web servers
