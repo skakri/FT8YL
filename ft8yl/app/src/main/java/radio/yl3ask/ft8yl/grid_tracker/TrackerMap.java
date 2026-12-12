@@ -174,7 +174,8 @@ final class TrackerMap implements MapOverlay {
 
     public void initMap(String grid) {
         LatLng center = MaidenheadGrid.gridToLatLng(grid);
-        if (center != null) view.setCenter(center.latitude, center.longitude, grid);
+        // The centre uses the full locator; six characters are plenty for the label.
+        if (center != null) view.setCenter(center.latitude, center.longitude, grid.length() > 6 ? grid.substring(0, 6) : grid);
     }
 
     /** A decoded message: its grid, the path between the stations and, for a CQ, a marker. */

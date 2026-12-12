@@ -79,6 +79,8 @@ public class AzimuthalMapView extends View {
     private final String[] legend = new String[2];
     private final Paint legendBubble = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Top of the legend in the last frame; ring labels below it would be hidden. */
+    private float legendTop = Float.MAX_VALUE;
     private double[] picked; // long-pressed point {lat, lon}
 
     public AzimuthalMapView(Context context, @Nullable AttributeSet attrs) {
@@ -373,12 +375,16 @@ public class AzimuthalMapView extends View {
         float pad = 6 * density, maxWidth = visibleWidth() - 16 * density - 2 * pad;
         java.util.List<String> lines = new java.util.ArrayList<>();
         for (String line : legend) if (line != null && !line.isEmpty()) wrap(line, maxWidth, lines);
-        if (lines.isEmpty()) return;
+        if (lines.isEmpty()) {
+            legendTop = Float.MAX_VALUE;
+            return;
+        }
         float lineHeight = label.getTextSize() * 1.25f, width = 0;
         for (String line : lines) width = Math.max(width, label.measureText(line));
         width += 2 * pad;
         float height = lines.size() * lineHeight + 2 * pad - (lineHeight - label.getTextSize());
         float left = leftInset + 8 * density, top = getHeight() - height - 8 * density;
+        legendTop = top;
         legendBubble.setColor(0xd0101820);
         canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, legendBubble);
         Paint.Align align = label.getTextAlign();
@@ -448,6 +454,7 @@ public class AzimuthalMapView extends View {
             if (km % labelStep == 0) { // on the south side, clear of the controls along the top
                 String text = km >= 1000 && km % 1000 == 0 ? km / 1000 + "k km" : km + " km";
                 float half = label.measureText(text) / 2 + 3 * density, y = cy + r + label.getTextSize() * 0.35f;
+                if (y + 3 * density > legendTop) continue;
                 canvas.drawRoundRect(new RectF(cx - half, y - label.getTextSize(), cx + half, y + 3 * density),
                         4 * density, 4 * density, labelBackground);
                 canvas.drawText(text, cx, y, label);
