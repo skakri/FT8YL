@@ -82,6 +82,7 @@ async fn run_ptt_test(mode: &'static str) {
                 version: protocol::PROTOCOL_VERSION,
                 cat_ptt_watchdog: true,
                 teardown_watchdog: true,
+                tx_lead_ms: 0,
             },
         )
         .await

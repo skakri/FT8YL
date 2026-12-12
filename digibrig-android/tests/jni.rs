@@ -69,6 +69,7 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
                 version: protocol::PROTOCOL_VERSION,
                 cat_ptt_watchdog: false,
                 teardown_watchdog: false,
+                tx_lead_ms: 0,
             },
         )
         .await

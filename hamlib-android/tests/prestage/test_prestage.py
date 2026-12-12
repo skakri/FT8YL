@@ -116,13 +116,15 @@ STUBS = {
             public static void bufferAudio(long h) throws IOException { }
             public static float[] renderAudio(long h) throws IOException { return new float[1]; }
             public static boolean supportsCatPtt(long h) throws IOException { return true; }
+            public static int txLeadMillis(long h) throws IOException { return 0; }
             public static void sendAudio(long h,byte[] p) throws IOException { }
         }
     """,
     "radio/yl3ask/ft8yl/digibrig/TransmitAudio.java": """package radio.yl3ask.ft8yl.digibrig;
         import java.io.IOException; public class TransmitAudio {
             public interface Sink { boolean hasWatchdog() throws IOException; void key() throws IOException;
-                void send(byte[] b) throws IOException; void unkey() throws IOException; }
+                void send(byte[] b) throws IOException; void unkey() throws IOException;
+                default long leadMillis() throws IOException { return 0; } }
             public interface TimingObserver { void onTiming(int f, long w, long c, long s); }
             public static void send(float[] s,float g,int d,Sink sink,TimingObserver observer) throws IOException {
                 if (!sink.hasWatchdog()) throw new IOException("no watchdog");
