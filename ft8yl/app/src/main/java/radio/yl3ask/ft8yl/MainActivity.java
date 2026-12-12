@@ -598,10 +598,24 @@ public class MainActivity extends AppCompatActivity {
 	// Not OK: touching Views, creating the ViewModel, registering observers.
 	//// anything touching Window / Insets / DecorView does not belong here
 	
+	private static void deleteTree(java.io.File file) {
+		java.io.File[] children = file.listFiles();
+		if (children != null) for (java.io.File child : children) deleteTree(child);
+		//noinspection ResultOfMethodCallIgnored: best effort, the files are only leftovers
+		file.delete();
+	}
+
 	private void initRuntimeEnvironment(){
 		
 		// init logging
 		GeneralVariables.initLogFile(getApplicationContext()); //open the log file
+
+		// The osmdroid map is gone: drop its copied tile file and its tile cache.
+		java.io.File cache = getCacheDir(), files = getFilesDir();
+		new Thread(() -> {
+			deleteTree(new java.io.File(cache, "nightUSGS4Layer.sqlite"));
+			deleteTree(new java.io.File(files, "osmdroid"));
+		}, "old-map-cleanup").start();
 		
 		
 		// Start the SSE server

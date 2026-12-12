@@ -53,5 +53,18 @@ Switching back to *MGM FT8* or *MGM FT4* resumes decoding.
 
 ## Grid tracker
 
-The map button opens the grid tracker: worked and heard grids and QSO lines on an
-offline USGS map, or OpenStreetMap when online.
+The map button opens the grid tracker: worked and heard grids, QSO paths and CQ
+stations on a map centred on your grid. It is an azimuthal equidistant map: a
+straight line from the centre is the great-circle path, its direction the beam
+heading and its length the distance, with the far side of the world around the
+rim. Rings mark distance and spokes mark headings; night and twilight are shaded.
+
+- Pinch to zoom, drag to pan, double-tap to zoom in; the locate button brings your
+  grid back to the middle.
+- Long-press anywhere for the heading, distance and grid of that point.
+- Tap a CQ station, a path or a grid square for its details; a CQ popup can call
+  the station.
+- The Map button picks outlines (land and borders) or plain (rings only), and turns
+  day/night shading on or off.
+
+The map works offline.

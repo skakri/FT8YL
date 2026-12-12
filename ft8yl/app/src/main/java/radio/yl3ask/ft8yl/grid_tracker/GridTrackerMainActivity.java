@@ -71,14 +71,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String DataConfigShowCQ = "tracker_show_cq";
     private static final String DataConfigMapSource = "tracker_map_source";
     private static final String DataConfigDayNight = "tracker_map_day_night";
-    private static final String MAP_CLASSIC = "classic";
 
     private MainViewModel mainViewModel;
     private ActivityGridTrackerMainBinding binding;
     private FloatView floatView;
     private FloatViewButton transButton;
-    private GridOsmMapView gridOsmMapView;
-    /** Both maps; every update goes to each, so switching maps keeps what was drawn. */
     private TrackerMap trackerMap;
 
     private RecyclerView callMessagesRecyclerView;
@@ -165,9 +162,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 		
         binding = ActivityGridTrackerMainBinding.inflate(getLayoutInflater());
 
-        gridOsmMapView = new GridOsmMapView(getBaseContext(), binding.osmMap, mainViewModel);
-        trackerMap = new TrackerMaps(gridOsmMapView, new AzimuthalTrackerMap(this, binding.azimuthalMap,
-                binding.azimuthalPopups, mainViewModel));
+        trackerMap = new TrackerMap(this, binding.azimuthalMap, binding.azimuthalPopups, mainViewModel);
 
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
@@ -339,6 +334,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         });
         trackerMap.initMap(GeneralVariables.getMyMaidenheadGrid());
         initAzimuthalMap();
+        showMap(radio.yl3ask.ft8yl.map.OutlineSource.ID); // until the saved choice loads
 
         qslRecordList.observe(this, new Observer<ArrayList<QSLRecordStr>>() {
             @Override
@@ -660,17 +656,15 @@ public class GridTrackerMainActivity extends AppCompatActivity {
      * @param KeyName key
      * @param Value   value
      */
-    /** The azimuthal map, centred on our grid; chosen with the map button, next to the classic map. */
+    /** The map button: base map (outlines or plain) and day/night shading. */
     private void initAzimuthalMap() {
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
         binding.mapSourceButton.setOnClickListener(view -> {
             android.widget.PopupMenu menu = new android.widget.PopupMenu(this, view);
-            menu.getMenu().add(0, 0, 0, R.string.tracker_map_classic);
             menu.getMenu().add(0, 1, 1, R.string.tracker_map_outlines);
             menu.getMenu().add(0, 2, 2, R.string.tracker_map_plain);
             menu.getMenu().add(1, 3, 3, R.string.tracker_map_day_night).setCheckable(true)
-                    .setChecked(binding.azimuthalMap.isDayNight())
-                    .setVisible(binding.azimuthalMap.getVisibility() == View.VISIBLE);
+                    .setChecked(binding.azimuthalMap.isDayNight());
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 3) {
                     boolean on = !binding.azimuthalMap.isDayNight();
@@ -678,8 +672,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     writeConfig(DataConfigDayNight, on ? "1" : "0");
                     return true;
                 }
-                String choice = item.getItemId() == 1 ? radio.yl3ask.ft8yl.map.OutlineSource.ID
-                        : item.getItemId() == 2 ? radio.yl3ask.ft8yl.map.PlainSource.ID : MAP_CLASSIC;
+                String choice = item.getItemId() == 2 ? radio.yl3ask.ft8yl.map.PlainSource.ID
+                        : radio.yl3ask.ft8yl.map.OutlineSource.ID;
                 showMap(choice);
                 writeConfig(DataConfigMapSource, choice);
                 return true;
@@ -688,21 +682,15 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         });
     }
 
+    /** Outlines unless plain was chosen (an older "classic" choice also gets outlines). */
     private void showMap(String choice) {
-        boolean azimuthal = !MAP_CLASSIC.equals(choice) && binding.azimuthalMap != null;
-        if (radio.yl3ask.ft8yl.map.OutlineSource.ID.equals(choice)) {
-            binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.OutlineSource(this));
-            binding.mapSourceButton.setText(R.string.tracker_map_outlines);
-        } else if (radio.yl3ask.ft8yl.map.PlainSource.ID.equals(choice)) {
+        if (radio.yl3ask.ft8yl.map.PlainSource.ID.equals(choice)) {
             binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.PlainSource());
             binding.mapSourceButton.setText(R.string.tracker_map_plain);
         } else {
-            binding.mapSourceButton.setText(R.string.tracker_map_classic);
+            binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.OutlineSource(this));
+            binding.mapSourceButton.setText(R.string.tracker_map_outlines);
         }
-        binding.azimuthalMap.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
-        binding.mapRecenterButton.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
-        binding.azimuthalPopups.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
-        binding.osmMap.setVisibility(azimuthal ? View.GONE : View.VISIBLE);
     }
 
     private void writeConfig(String KeyName, String Value) {
@@ -938,13 +926,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         ToastMessage.attach(binding.getRoot(), null);
-        binding.osmMap.onResume();
     }
 
     @Override
     protected void onPause() {
         ToastMessage.detach(binding.getRoot());
         super.onPause();
-        binding.osmMap.onPause();
     }
 }

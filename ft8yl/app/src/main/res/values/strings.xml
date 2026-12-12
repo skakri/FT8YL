@@ -379,7 +379,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="maidenhead_help">maidenhead_en.txt</string>
     <string name="manual_confirmation">Manually confirmed</string>
     <string name="map_location_image">Locate in map</string>
-    <string name="map_name">nightUSGS4Layer.sqlite</string>
     <string name="markMessage">Show Msg</string>
     <string name="material_timepicker_am">AM</string>
     <string name="material_timepicker_pm">PM</string>
@@ -617,9 +616,9 @@ TX volume:%7$d%%"</string>
     <string name="session_receiving_on">Receiving on %1$s</string>
     <string name="config_vibrate_73">Vibrate when a QSO ends (73)</string>
     <string name="session_stop_transmit">Stop transmit</string>
-    <string name="tracker_map_classic">Map: classic</string>
-    <string name="tracker_map_outlines">Map: azimuthal, outlines</string>
-    <string name="tracker_map_plain">Map: azimuthal, plain</string>
+    <string name="about">About</string>
+    <string name="tracker_map_outlines">Map: outlines</string>
+    <string name="tracker_map_plain">Map: plain</string>
     <string name="tracker_map_recenter">Back to my grid</string>
     <string name="tracker_map_day_night">Day and night</string>
 </resources>

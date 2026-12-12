@@ -47,7 +47,6 @@
     <color name="text_view_error_color">#fb0000</color>
     <color name="tracker_cq_marker_is_qso_color">#000000</color>
     <color name="tracker_cq_marker_other_is_qso_color">#0000ff</color>
-    <color name="tracker_gray_line_color">#2fffffff</color>
     <color name="tracker_history_line_color">#2196f3</color>
     <color name="tracker_in_my_line_color">#ffff1e27</color>
     <color name="tracker_line_color">#ffffffff</color>

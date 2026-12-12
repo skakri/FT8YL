@@ -31,7 +31,8 @@ source (see below).
   Icom network (RS-BA1), FlexRadio, Xiegu X6100, and audio only (VOX)
 - QSO log with ADIF import and export; QRZ.com, Cloudlog and PSKReporter
 - SOTA/POTA callers highlighted, SOTA CSV export
-- Grid tracker map (offline USGS imagery, OpenStreetMap when online)
+- Grid tracker map centred on your grid (azimuthal equidistant: true headings and
+  distances), with day/night shading; works offline
 
 ## Documentation
 

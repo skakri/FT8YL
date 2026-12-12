@@ -11,8 +11,8 @@ import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 
 /**
- * Fills the grid tracker's popup layouts, for the classic map's info windows and the azimuthal
- * map's popups alike.
+ * Fills the grid tracker's popup layouts: CQ stations, paths between stations, logged QSOs and
+ * grid squares.
  */
 final class TrackerPopups {
     private TrackerPopups() { }
