@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
+import radio.yl3ask.ft8yl.R;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -41,7 +43,7 @@ public final class DigibrigPairingDialog extends DialogFragment {
     private EditText address;
     private Spinner discovered;
     private Spinner radioModel;
-    private android.widget.CheckBox digitalMode;
+    private CheckBox digitalMode, g90Acc;
     private List<HamlibModels.Model> models;
     private ArrayAdapter<String> addresses;
     private DigibrigDiscovery discovery;
@@ -83,10 +85,26 @@ public final class DigibrigPairingDialog extends DialogFragment {
         radioModel.setAdapter(modelAdapter);
         int savedModel = requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
                 .getInt(HamlibModels.MODEL_ID, 0);
+        if (savedState != null) savedModel = savedState.getInt(HamlibModels.MODEL_ID, savedModel);
         HamlibModels.Model selectedModel = HamlibModels.byId(models, savedModel);
         if (selectedModel != null) radioModel.setSelection(models.indexOf(selectedModel) + 1);
         layout.addView(radioModel);
-        digitalMode = new android.widget.CheckBox(requireContext());
+        g90Acc = new CheckBox(requireContext());
+        g90Acc.setText(R.string.g90_acc_compatibility);
+        boolean savedAcc = requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
+                .getBoolean(HamlibModels.G90_ACC, false);
+        g90Acc.setChecked(savedState == null ? savedAcc : savedState.getBoolean(HamlibModels.G90_ACC, savedAcc));
+        g90Acc.setVisibility(selectedModel != null && selectedModel.isG90() ? View.VISIBLE : View.GONE);
+        layout.addView(g90Acc);
+        radioModel.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                g90Acc.setVisibility(position > 0 && models.get(position - 1).isG90() ? View.VISIBLE : View.GONE);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {
+                g90Acc.setVisibility(View.GONE);
+            }
+        });
+        digitalMode = new CheckBox(requireContext());
         digitalMode.setText("Use USB data mode");
         digitalMode.setChecked(requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
                 .getBoolean(HamlibModels.DIGITAL_MODE, true));
@@ -119,8 +137,10 @@ public final class DigibrigPairingDialog extends DialogFragment {
         tokenButton.setOnClickListener(view -> selectToken.launch(new String[]{"*/*"}));
         layout.addView(tokenButton);
 
+        android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
+        scroll.addView(layout);
         AlertDialog dialog = new AlertDialog.Builder(requireContext()).setTitle("Connect to Digibrig")
-                .setView(layout).setNegativeButton(android.R.string.cancel, (d, which) -> { })
+                .setView(scroll).setNegativeButton(android.R.string.cancel, (d, which) -> { })
                 .setPositiveButton("Connect", null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(view -> submit(dialog)));
@@ -161,6 +181,9 @@ public final class DigibrigPairingDialog extends DialogFragment {
         super.onSaveInstanceState(out);
         out.putParcelable("certificate", certificateUri);
         out.putParcelable("token", tokenUri);
+        out.putBoolean(HamlibModels.G90_ACC, g90Acc.isChecked());
+        int index = radioModel.getSelectedItemPosition() - 1;
+        out.putInt(HamlibModels.MODEL_ID, index < 0 ? 0 : models.get(index).id);
     }
 
     private void submit(AlertDialog dialog) {
@@ -170,6 +193,8 @@ public final class DigibrigPairingDialog extends DialogFragment {
             return;
         }
         final int modelId = models.get(modelIndex).id;
+        final boolean isG90 = models.get(modelIndex).isG90();
+        final boolean compatibility = g90Acc.isChecked();
         final boolean useDigitalMode = digitalMode.isChecked();
         String typed = address.getText().toString().trim();
         String discoveredAddress = (String) discovered.getSelectedItem();
@@ -204,8 +229,9 @@ public final class DigibrigPairingDialog extends DialogFragment {
                 android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
                 main.post(() -> {
                     if (!isAdded()) return;
-                    app.getSharedPreferences(HamlibModels.PREFERENCES, 0).edit()
-                            .putBoolean(HamlibModels.DIGITAL_MODE, useDigitalMode).apply();
+                    android.content.SharedPreferences.Editor config = app.getSharedPreferences(HamlibModels.PREFERENCES, 0).edit();
+                    if (isG90) config.putBoolean(HamlibModels.G90_ACC, compatibility);
+                    config.putBoolean(HamlibModels.DIGITAL_MODE, useDigitalMode).apply();
                     completed = true;
                     ((Listener) getParentFragment()).onDigibrigPairing(endpoint, material, modelId);
                     dismiss();

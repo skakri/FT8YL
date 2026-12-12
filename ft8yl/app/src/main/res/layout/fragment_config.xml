@@ -34,7 +34,21 @@
                     <Spinner android:id="@+id/hamlibModelSpinner" android:visibility="invisible" android:layout_width="0.0dp" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="6.0dp" android:layout_marginBottom="6.0dp" android:prompt="@string/timeOffset" android:dropDownWidth="match_parent" android:spinnerMode="dropdown" android:layout_marginStart="8.0dp" android:layout_marginEnd="8.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toStartOf="@id/rigNameHelpImageButton" app:layout_constraintStart_toEndOf="@id/rigNameText" app:layout_constraintTop_toTopOf="parent" />
                     <ImageButton android:id="@id/rigNameHelpImageButton" android:background="@drawable/imagebutton_transparent_style" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/help" android:layout_marginEnd="8.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_info" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
-                <androidx.constraintlayout.widget.ConstraintLayout android:id="@id/controlModeLayout" android:background="@drawable/editor_layout_style1" android:layout_width="0.0dp" android:layout_height="wrap_content" android:layout_marginTop="2.0dp" android:layout_marginStart="4.0dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/rigNameLayout">
+                <CheckBox
+                    android:id="@+id/g90AccCompatibility"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:layout_marginHorizontal="8dp"
+                    android:saveEnabled="false"
+                    android:text="@string/g90_acc_compatibility"
+                    android:textSize="13sp"
+                    android:textColor="@color/text_view_color"
+                    android:visibility="gone"
+                    app:layout_constraintTop_toBottomOf="@id/rigNameLayout"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent" />
+                <androidx.constraintlayout.widget.ConstraintLayout android:id="@id/controlModeLayout" android:background="@drawable/editor_layout_style1" android:layout_width="0.0dp" android:layout_height="wrap_content" android:layout_marginTop="2.0dp" android:layout_marginStart="4.0dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/g90AccCompatibility">
                     <TextView android:textSize="14.0sp" android:textColor="@color/text_view_color" android:id="@id/controlModeDelayText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/connectMode" android:layout_marginStart="4.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
                     <ImageButton android:id="@id/controlModeHelpImageButton" android:background="@drawable/imagebutton_transparent_style" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/help" android:layout_marginEnd="8.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_info" />
                     <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:orientation="horizontal" android:id="@id/controlModeRadioGroup" android:layout_width="0.0dp" android:layout_height="wrap_content" android:layout_marginStart="8.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toStartOf="@id/controlModeHelpImageButton" app:layout_constraintStart_toEndOf="@id/controlModeDelayText" app:layout_constraintTop_toTopOf="parent">

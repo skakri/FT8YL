@@ -13,6 +13,7 @@ package radio.yl3ask.ft8yl.ui;
  */
 
 import android.Manifest;
+import radio.yl3ask.ft8yl.digibrig.HamlibModels;
 import android.content.pm.PackageManager;
 import androidx.core.app.ActivityCompat;
 
@@ -1480,27 +1481,38 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
     }
 
+    private java.util.List<HamlibModels.Model> hamlibModels;
+
     private void setupHamlibModelSpinner() {
-        java.util.List<radio.yl3ask.ft8yl.digibrig.HamlibModels.Model> models =
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.list();
+        hamlibModels = HamlibModels.list();
+        java.util.List<HamlibModels.Model> models = hamlibModels;
         java.util.ArrayList<String> labels = new java.util.ArrayList<>();
         labels.add("Select a Hamlib radio");
-        for (radio.yl3ask.ft8yl.digibrig.HamlibModels.Model model : models) labels.add(model.toString());
+        for (HamlibModels.Model model : models) labels.add(model.toString());
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(requireContext(),
                 android.R.layout.simple_spinner_dropdown_item, labels);
         binding.hamlibModelSpinner.setAdapter(adapter);
         android.content.SharedPreferences prefs = requireContext().getSharedPreferences(
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0);
-        radio.yl3ask.ft8yl.digibrig.HamlibModels.Model selected = radio.yl3ask.ft8yl.digibrig.HamlibModels.resolve(
-                models, prefs.getInt(radio.yl3ask.ft8yl.digibrig.HamlibModels.MODEL_ID, 0));
+                HamlibModels.PREFERENCES, 0);
+        HamlibModels.Model selected = HamlibModels.resolve(
+                models, prefs.getInt(HamlibModels.MODEL_ID, 0));
         binding.hamlibModelSpinner.setSelection(selected == null ? 0 : models.indexOf(selected) + 1);
+        binding.g90AccCompatibility.setChecked(prefs.getBoolean(HamlibModels.G90_ACC, false));
+        binding.g90AccCompatibility.setOnCheckedChangeListener((button, checked) -> {
+            if (prefs.getBoolean(HamlibModels.G90_ACC, false) == checked) return;
+            prefs.edit().putBoolean(HamlibModels.G90_ACC, checked).apply();
+            mainViewModel.onG90CompatibilityChanged();
+        });
         binding.hamlibModelSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 int next = position > 0 && position <= models.size() ? models.get(position - 1).id : 0;
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.Model current = radio.yl3ask.ft8yl.digibrig.HamlibModels.resolve(
-                        models, prefs.getInt(radio.yl3ask.ft8yl.digibrig.HamlibModels.MODEL_ID, 0));
+                HamlibModels.Model current = HamlibModels.resolve(
+                        models, prefs.getInt(HamlibModels.MODEL_ID, 0));
                 int currentId = current == null ? 0 : current.id;
-                if (next == currentId) return;
+                if (next == currentId) {
+                    updateHamlibModelVisibility();
+                    return;
+                }
                 if (mainViewModel != null && mainViewModel.isRigConnected()) {
                     if (mainViewModel.ft8TransmitSignal != null && mainViewModel.ft8TransmitSignal.isTransmitting()) {
                         ToastMessage.show("Stop transmission before changing the radio model");
@@ -1510,7 +1522,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                     if (mainViewModel.ft8TransmitSignal != null) mainViewModel.ft8TransmitSignal.setActivated(false);
                     mainViewModel.disconnectRig();
                 }
-                prefs.edit().putInt(radio.yl3ask.ft8yl.digibrig.HamlibModels.MODEL_ID, next).apply();
+                prefs.edit().putInt(HamlibModels.MODEL_ID, next).apply();
+                updateHamlibModelVisibility();
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
@@ -1520,6 +1533,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         boolean hamlib = GeneralVariables.connectMode != ConnectMode.NETWORK;
         binding.hamlibModelSpinner.setVisibility(hamlib ? View.VISIBLE : View.INVISIBLE);
         binding.rigNameSpinner.setVisibility(hamlib ? View.INVISIBLE : View.VISIBLE);
+        int index = binding.hamlibModelSpinner.getSelectedItemPosition() - 1;
+        boolean g90 = hamlib && index >= 0 && index < hamlibModels.size() && hamlibModels.get(index).isG90();
+        binding.g90AccCompatibility.setVisibility(g90 ? View.VISIBLE : View.GONE);
     }
 
     /**
@@ -1762,8 +1778,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      */
     @Override public void onDigibrigPairing(String address,
             radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing, int modelId) {
-        requireContext().getSharedPreferences(radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0)
-                .edit().putInt(radio.yl3ask.ft8yl.digibrig.HamlibModels.MODEL_ID, modelId).apply();
+        requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
+                .edit().putInt(HamlibModels.MODEL_ID, modelId).apply();
+        HamlibModels.Model selected = HamlibModels.byId(hamlibModels, modelId);
+        binding.hamlibModelSpinner.setSelection(hamlibModels.indexOf(selected) + 1);
+        binding.g90AccCompatibility.setChecked(requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
+                .getBoolean(HamlibModels.G90_ACC, false));
         boolean started = mainViewModel.connectDigibrig(address, pairing);
         if (started) {
             writeConfig("connectMode", String.valueOf(ConnectMode.DIGIBRIG));

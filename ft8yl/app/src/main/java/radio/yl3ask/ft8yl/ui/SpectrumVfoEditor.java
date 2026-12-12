@@ -61,6 +61,7 @@ final class SpectrumVfoEditor {
     private DialDrag waterfallDrag;
     private long shownRx, shownTx;
     private boolean shownSplit;
+    private String shownMode = "";
     private MainViewModel.ReceiveControls lastControls;
     private MainViewModel.RadioPanelState lastPanel;
 
@@ -118,6 +119,7 @@ final class SpectrumVfoEditor {
         MainViewModel.RadioPanelState snapshot = model.radioPanel.getValue();
         MainViewModel.ReceiveControls controls = model.receiveControls.getValue();
         RadioController.State state = snapshot == null ? null : snapshot.radio;
+        String rxLabel = state == null ? "" : receiveModeLabel(model.selectedReceiveMode(state.rxMode), state.rxMode);
         boolean split = state != null && state.split == RadioController.Split.ON;
         if (selectedPanel != null && (snapshot == null || !snapshot.sameRoute(selectedPanel) || (selectedTx && !split)))
             selectedPanel = null;
@@ -128,10 +130,11 @@ final class SpectrumVfoEditor {
         TextView selectedDial = selectedTx ? txDial : rxDial;
         boolean previewMatches = selectedPanel == null || selectedDial == null
                 || selectedDial.getText().toString().equals(DialFrequency.format(selectedTx ? tx : rx) + " MHz");
-        if (!force && previewMatches && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
+        if (!force && previewMatches && shownMode.equals(rxLabel) && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
                 && (snapshot == lastPanel || snapshot != null && snapshot.sameSession(lastPanel))
                 && lastControls == controls && (state == lastState || (state != null && lastState != null
                 && state.sameState(lastState)))) return;
+        shownMode = rxLabel;
         shownRx = rx;
         shownTx = tx;
         shownSplit = split;
@@ -195,7 +198,7 @@ final class SpectrumVfoEditor {
         identity.addView(title);
         if (!mode.isEmpty() && (tx || lastControls == null || lastControls.modes.length == 0)) {
             TextView detail = text();
-            detail.setText(modeName(mode));
+            detail.setText(tx ? modeName(mode) : shownMode);
             detail.setTextSize(11);
             detail.setTextColor(SECONDARY_TEXT);
             identity.addView(detail);
@@ -399,8 +402,8 @@ final class SpectrumVfoEditor {
     private void addReceiverControls(RadioController.State state, MainViewModel.ReceiveControls controls, boolean idle) {
         LinearLayout row = new LinearLayout(panel.getContext());
         row.setPaddingRelative(dp(12), 0, dp(12), dp(8));
-        if (controls.modes.length > 0) row.addView(button(modeName(state.rxMode), idle, () -> {
-            String[] labels = java.util.Arrays.stream(controls.modes).map(this::modeName).toArray(String[]::new);
+        if (controls.modes.length > 0) row.addView(button(shownMode, idle, () -> {
+            String[] labels = java.util.Arrays.stream(controls.modes).map(mode -> receiveModeLabel(mode, model.hardwareReceiveMode(mode))).toArray(String[]::new);
             showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("Receive mode")
                     .setItems(labels, (d, i) -> model.requestReceiveMode(controls.modes[i])).create());
         }));
@@ -444,6 +447,11 @@ final class SpectrumVfoEditor {
             resetTimeout();
         });
         next.show();
+    }
+
+    private String receiveModeLabel(String requested, String hardware) {
+        return requested.equals(hardware) ? modeName(requested)
+                : modeName(requested) + " → " + modeName(hardware);
     }
 
     private String modeName(String mode) {

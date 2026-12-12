@@ -13,6 +13,7 @@ public final class HamlibModels {
     public static final String PREFERENCES = "digibrig_hamlib";
     public static final String MODEL_ID = "model_id";
     public static final String DIGITAL_MODE = "digital_mode";
+    public static final String G90_ACC = "g90_acc_compatibility";
     private HamlibModels() { }
 
     public static final class Model {
@@ -24,6 +25,26 @@ public final class HamlibModels {
             this.manufacturer = manufacturer;
             this.name = name;
         }
+        public boolean isG90() {
+            return manufacturer.equalsIgnoreCase("Xiegu") && name.equalsIgnoreCase("G90");
+        }
+
+        /** Keep the dial on the carrier for AM reception through the upper sideband. */
+        public String receiveMode(String requested, boolean phone, boolean compatibility) {
+            if (!phone || !compatibility || !isG90()) return requested;
+            switch (requested) {
+                case "USB": case "AM": return "PKTUSB";
+                case "LSB": return "PKTLSB";
+                default: return requested;
+            }
+        }
+
+        /** Only attribute a CAT readback to a mapping this session actually applied. */
+        public String originalPhoneMode(String actual, String mapped) {
+            return mapped != null && isG90() && actual.equals(receiveMode(mapped, true, true))
+                    ? mapped : actual;
+        }
+
         public boolean usesCivAddress() {
             return manufacturer.equalsIgnoreCase("Icom") || manufacturer.equalsIgnoreCase("Xiegu");
         }

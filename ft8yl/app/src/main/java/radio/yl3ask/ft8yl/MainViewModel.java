@@ -1,6 +1,7 @@
 package radio.yl3ask.ft8yl;
 
 import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
+import radio.yl3ask.ft8yl.digibrig.HamlibModels;
 
 import radio.yl3ask.ft8yl.radio.RadioController;
 /**
@@ -420,8 +421,13 @@ public class MainViewModel extends AndroidViewModel {
             if (connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig)
                 ((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) connectedRig).readInitialState();
             if (connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
-                    || connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
-                queueRadioCommand(MainViewModel.this::applyMgmMode, false);
+                    || connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) {
+                if (useG90Compatibility()) {
+                    requestReceiveMode(application.getSharedPreferences("radio_modes", 0).getString("phone", "USB"));
+                } else {
+                    queueRadioCommand(MainViewModel.this::applyMgmMode, false);
+                }
+            }
             refreshRadioPanel();
 			baseRig.SSE_connect(TAG ); //"ℹ️Connected to rig "
 			if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) GeneralVariables.btListen=true;
@@ -1248,13 +1254,59 @@ public class MainViewModel extends AndroidViewModel {
             receiveMonitor.offer(count, samples);
     }
 
+    // Bind compatibility to the connected model, never a pending spinner choice.
+    private volatile HamlibModels.Model connectedModel;
+    private volatile String mappedPhoneMode;
+
+    private boolean useG90Compatibility() {
+        HamlibModels.Model model = connectedModel;
+        return GeneralVariables.phoneMode && model != null && model.isG90()
+                && application.getSharedPreferences(HamlibModels.PREFERENCES, 0)
+                    .getBoolean(HamlibModels.G90_ACC, false);
+    }
+
+    public String hardwareReceiveMode(String requested) {
+        HamlibModels.Model model = connectedModel;
+        return model == null ? requested : model.receiveMode(requested, GeneralVariables.phoneMode,
+                useG90Compatibility());
+    }
+
+    public String selectedReceiveMode(String actual) {
+        HamlibModels.Model model = connectedModel;
+        return model != null && useG90Compatibility()
+                ? model.originalPhoneMode(actual, mappedPhoneMode) : actual;
+    }
+
+    private void applyReceiveMode(radio.yl3ask.ft8yl.hamlib.HamlibRig rig, String requested)
+            throws java.io.IOException {
+        boolean phone = GeneralVariables.phoneMode;
+        String actual = hardwareReceiveMode(requested);
+        rig.setReceiveMode(actual);
+        BaseRig owner = baseRig;
+        if (phone != GeneralVariables.phoneMode || owner == null || rig != hamlib(owner)) return;
+        mappedPhoneMode = actual.equals(requested) ? null : requested;
+        GeneralVariables.receiveContext.incrementAndGet();
+        if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+        // Keep the user's choice separate from the mode reported by CAT.
+        application.getSharedPreferences("radio_modes", 0).edit()
+                .putString(phone ? "phone" : "mgm", requested).apply();
+    }
+
     public void requestReceiveMode(String mode) {
-        String profile = GeneralVariables.phoneMode ? "phone" : "mgm";
+        boolean phone = GeneralVariables.phoneMode;
         queueRadioCommand(rig -> {
-            rig.setReceiveMode(mode);
-            GeneralVariables.receiveContext.incrementAndGet();
-            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
-            application.getSharedPreferences("radio_modes", 0).edit().putString(profile, mode).apply();
+            if (phone == GeneralVariables.phoneMode) applyReceiveMode(rig, mode);
+        }, false);
+    }
+
+    public void onG90CompatibilityChanged() {
+        HamlibModels.Model model = connectedModel;
+        if (model == null || !model.isG90() || !GeneralVariables.phoneMode || !isRigConnected()) return;
+        queueRadioCommand(rig -> {
+            if (!GeneralVariables.phoneMode || connectedModel != model) return;
+            String actual = rig.read(false).rxMode;
+            String requested = model.originalPhoneMode(actual, mappedPhoneMode);
+            if (!actual.equals(hardwareReceiveMode(requested))) applyReceiveMode(rig, requested);
         }, false);
     }
 
@@ -1324,6 +1376,10 @@ public class MainViewModel extends AndroidViewModel {
     private void publishRadio(BaseRig owner, radio.yl3ask.ft8yl.hamlib.HamlibRig rig,
                               RadioController.State state) throws java.io.IOException {
         if (owner != baseRig || hamlib(owner) != rig) return;
+        HamlibModels.Model model = connectedModel;
+        String requested = mappedPhoneMode;
+        if (requested != null && (model == null || !GeneralVariables.phoneMode
+                || !requested.equals(model.originalPhoneMode(state.rxMode, requested)))) mappedPhoneMode = null;
         GeneralVariables.receiveSpectrum = ReceiveSpectrum.fromMode(state.rxMode);
         if (owner != observedRadioOwner || observedRadio == null || observedRadio.rxVfo != state.rxVfo
                 || !observedRadio.rxMode.equals(state.rxMode)) {
@@ -1599,6 +1655,10 @@ public class MainViewModel extends AndroidViewModel {
     public void refreshRadioPanel() { queueRadioCommand(null, true); }
 
     public void configureRadioUsbMode() {
+        if (useG90Compatibility()) {
+            requestReceiveMode("USB");
+            return;
+        }
         boolean digital = application.getSharedPreferences(
                 radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0)
                 .getBoolean(radio.yl3ask.ft8yl.digibrig.HamlibModels.DIGITAL_MODE, true);
@@ -1784,6 +1844,7 @@ public class MainViewModel extends AndroidViewModel {
                 ready -> handler.post(() -> { if (baseRig == ready) ready.readFreqFromRig(); }),
                 lost -> handler.post(() -> { if (baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
         rig.setTxPolicy(txPolicy);
+        connectedModel = model;
         baseRig = rig;
         CableConnector connector = new CableConnector(context, port, GeneralVariables.baudRate,
                 GeneralVariables.controlMode, rig);
@@ -1801,6 +1862,8 @@ public class MainViewModel extends AndroidViewModel {
             spectrumGesture = spectrumTuning = false;
             spectrumDialPreview.postValue(0L);
         }
+        connectedModel = null;
+        mappedPhoneMode = null;
         GeneralVariables.receiveSpectrum = ReceiveSpectrum.AUDIO;
         GeneralVariables.receiveContext.incrementAndGet();
         networkAudioGeneration.incrementAndGet(); // drop late audio from the old connector
@@ -1883,6 +1946,7 @@ public class MainViewModel extends AndroidViewModel {
                 ready -> handler.post(() -> { if (baseRig == ready) { setBlueToothOn(); ready.readFreqFromRig(); } }),
                 lost -> handler.post(() -> { if (baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
         rig.setTxPolicy(txPolicy);
+        connectedModel = model;
         baseRig = rig;
         BluetoothRigConnector connector = new BluetoothRigConnector(context, device.getAddress(), GeneralVariables.controlMode);
         rig.attachTransport(connector);
@@ -1915,6 +1979,7 @@ public class MainViewModel extends AndroidViewModel {
         long audioGeneration = networkAudioGeneration.get();
         GeneralVariables.connectMode = ConnectMode.DIGIBRIG;
         GeneralVariables.controlMode = ControlMode.CAT;
+        connectedModel = model;
         baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString());
         hamRecorder.setDataFromLan();
         mutableIsFlexRadio.postValue(false);

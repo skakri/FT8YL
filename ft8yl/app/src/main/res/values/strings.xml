@@ -624,4 +624,5 @@ TX volume:%7$d%%"</string>
     <string name="tracker_map_muf">MUF at my frequency</string>
     <string name="tracker_map_spots">PSK Reporter spots</string>
     <string name="tracker_spots_credit">Spots: PSK Reporter by Philip Gladstone, live from mqtt.pskreporter.info by Tom Fanning M0LTE</string>
+    <string name="g90_acc_compatibility">G90 ACC compatibility (Phone)\nUSB and AM → USB-D · LSB → LSB-D</string>
 </resources>
