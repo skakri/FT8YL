@@ -617,4 +617,7 @@ TX volume:%7$d%%"</string>
     <string name="session_receiving_on">Receiving on %1$s</string>
     <string name="config_vibrate_73">Vibrate when a QSO ends (73)</string>
     <string name="session_stop_transmit">Stop transmit</string>
+    <string name="tracker_map_classic">Map: classic</string>
+    <string name="tracker_map_outlines">Map: azimuthal, outlines</string>
+    <string name="tracker_map_plain">Map: azimuthal, plain</string>
 </resources>

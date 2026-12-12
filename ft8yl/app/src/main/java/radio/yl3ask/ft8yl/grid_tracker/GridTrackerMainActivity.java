@@ -69,6 +69,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String DataConfigShowMode = "tracker_show_mode";
     private static final String DataConfigShowQsx = "tracker_show_qsx";
     private static final String DataConfigShowCQ = "tracker_show_cq";
+    private static final String DataConfigMapSource = "tracker_map_source";
+    private static final String MAP_CLASSIC = "classic";
 
     private MainViewModel mainViewModel;
     private ActivityGridTrackerMainBinding binding;
@@ -351,6 +353,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
         gridOsmMapView.initMap(GeneralVariables.getMyMaidenhead4Grid(), true);
+        initAzimuthalMap();
 
         qslRecordList.observe(this, new Observer<ArrayList<QSLRecordStr>>() {
             @Override
@@ -700,6 +703,43 @@ public class GridTrackerMainActivity extends AppCompatActivity {
      * @param KeyName key
      * @param Value   value
      */
+    /** The azimuthal map, centred on our grid; chosen with the map button, next to the classic map. */
+    private void initAzimuthalMap() {
+        String grid = GeneralVariables.getMyMaidenheadGrid();
+        radio.yl3ask.ft8yl.maidenhead.LatLng center =
+                radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid.gridToLatLng(grid);
+        if (center != null) binding.azimuthalMap.setCenter(center.latitude, center.longitude, grid);
+        binding.mapSourceButton.setOnClickListener(view -> {
+            android.widget.PopupMenu menu = new android.widget.PopupMenu(this, view);
+            menu.getMenu().add(0, 0, 0, R.string.tracker_map_classic);
+            menu.getMenu().add(0, 1, 1, R.string.tracker_map_outlines);
+            menu.getMenu().add(0, 2, 2, R.string.tracker_map_plain);
+            menu.setOnMenuItemClickListener(item -> {
+                String choice = item.getItemId() == 1 ? radio.yl3ask.ft8yl.map.OutlineSource.ID
+                        : item.getItemId() == 2 ? radio.yl3ask.ft8yl.map.PlainSource.ID : MAP_CLASSIC;
+                showMap(choice);
+                writeConfig(DataConfigMapSource, choice);
+                return true;
+            });
+            menu.show();
+        });
+    }
+
+    private void showMap(String choice) {
+        boolean azimuthal = !MAP_CLASSIC.equals(choice) && binding.azimuthalMap != null;
+        if (radio.yl3ask.ft8yl.map.OutlineSource.ID.equals(choice)) {
+            binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.OutlineSource(this));
+            binding.mapSourceButton.setText(R.string.tracker_map_outlines);
+        } else if (radio.yl3ask.ft8yl.map.PlainSource.ID.equals(choice)) {
+            binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.PlainSource());
+            binding.mapSourceButton.setText(R.string.tracker_map_plain);
+        } else {
+            binding.mapSourceButton.setText(R.string.tracker_map_classic);
+        }
+        binding.azimuthalMap.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
+        binding.osmMap.setVisibility(azimuthal ? View.GONE : View.VISIBLE);
+    }
+
     private void writeConfig(String KeyName, String Value) {
         mainViewModel.databaseOpr.writeConfig(KeyName, Value, null);
     }
@@ -737,6 +777,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                             binding.trackerShowQsxSwitch.setChecked(Value.equals("1"));
                             binding.trackerShowQsxSwitch.callOnClick();
                         }
+                        if (KeyName.equalsIgnoreCase(DataConfigMapSource)) showMap(Value);
                         if (KeyName.equalsIgnoreCase(DataConfigShowCQ)) {
                             gridOsmMapView.setShowCQ(Value.equals("1"));
                             binding.trackerShowCqSwitch.setChecked(Value.equals("1"));
@@ -749,6 +790,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         mainViewModel.databaseOpr.getConfigByKey(DataConfigShowMode, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigShowQsx, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigShowCQ, queryConfig);
+        mainViewModel.databaseOpr.getConfigByKey(DataConfigMapSource, queryConfig);
     }
 
     /**
