@@ -865,8 +865,12 @@ public class MainViewModel extends AndroidViewModel {
                         if (GeneralVariables.connectMode == ConnectMode.NETWORK
                                 && (confirmedNetworkSimplex != baseRig || baseRig.getFreq() != message.band))
                             throw new IllegalStateException("Radio connection or RX dial changed before transmit");
+                        // This task can wait behind other CAT work: check again right before keying.
+                        FT8TransmitSignal tx = ft8TransmitSignal;
+                        if (MainViewModel.this.baseRig != baseRig || tx == null || !tx.mayKey(message))
+                            throw new FT8TransmitSignal.KeySkipped("transmission cancelled or slot passed before keying");
                         baseRig.setPTT(true);
-                    }));
+                    }), ft8TransmitSignal);
                 }
                 // The lists show our transmission as a transient row (transmitRow), not a logged message.
             }
@@ -912,7 +916,7 @@ public class MainViewModel extends AndroidViewModel {
                         && (rig == null || confirmedNetworkSimplex != rig || !rig.isConnected()))
                     throw new java.io.IOException("Confirm simplex in the radio panel before transmitting");
                 if (!(rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)) return null;
-                awaitPtt(pttExecutor.submit(() -> { })); // a pending unkey clears the prepared plan
+                awaitPtt(pttExecutor.submit(() -> { }), ft8TransmitSignal); // a pending unkey clears the prepared plan
                 return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig)
                         .prepareForTransmit(receiveHz, audioHz);
             }
@@ -2290,14 +2294,22 @@ public class MainViewModel extends AndroidViewModel {
     }
 	
 	
-	/** Waits for a PTT task without giving up on interrupt: the caller must know whether the radio was keyed. */
-	private static void awaitPtt(java.util.concurrent.Future<?> task) {
+	/**
+	 * Waits for the keying task until the slot's latest start (plus a little): a stalled CAT link
+	 * must not hold the transmit thread. A task still queued then does not key, as its own check
+	 * fails; one stuck mid-key is followed by the unkey the caller queues on failure.
+	 */
+	private static void awaitPtt(java.util.concurrent.Future<?> task, FT8TransmitSignal tx) {
+		long deadline = android.os.SystemClock.elapsedRealtime() + (tx == null ? 3000 : tx.msUntilLatestStart() + 500);
 		boolean interrupted = false;
 		try {
 			while (true) {
+				long left = deadline - android.os.SystemClock.elapsedRealtime();
 				try {
-					task.get();
+					task.get(Math.max(1, left), java.util.concurrent.TimeUnit.MILLISECONDS);
 					return;
+				} catch (java.util.concurrent.TimeoutException e) {
+					throw new IllegalStateException("Radio did not key in time; CAT is not answering");
 				} catch (InterruptedException e) {
 					interrupted = true;
 				} catch (java.util.concurrent.ExecutionException e) {

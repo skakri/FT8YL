@@ -1669,6 +1669,11 @@ public class FT8TransmitSignal {
                     if (localPlan != null) localTxTone = localPlan.audioHz;
                     if (!activated || Thread.currentThread().isInterrupted()) return;
                     transmitSignal.onDoTransmitted.onBeforeTransmit(msg, transmitSignal.functionOrder);
+                } catch (KeySkipped skipped) {
+                    Log.i(TAG, "Skipped local TX: " + skipped.getMessage());
+                    try { transmitSignal.onDoTransmitted.onAfterTransmit(msg, transmitSignal.functionOrder); }
+                    catch (RuntimeException releaseError) { Log.w(TAG, "Release after a skipped key failed", releaseError); }
+                    return;
                 } catch (java.io.IOException | RuntimeException error) {
                     Log.e(TAG, "Could not key the radio", error);
                     try { transmitSignal.onDoTransmitted.onAfterTransmit(msg, transmitSignal.functionOrder); }
@@ -1766,6 +1771,27 @@ public class FT8TransmitSignal {
 	 * Latest slot offset at which a manual start still fits: FT4 audio is 5.04 s of a 7.5 s slot,
 	 * and Digibrig refuses to key after 1.9 s and takes a few hundred ms to get there.
 	 */
+	/** A queued local key found its transmission cancelled or its slot gone: skip it, quietly. */
+	public static final class KeySkipped extends RuntimeException {
+		public KeySkipped(String why) { super(why); }
+	}
+
+	/**
+	 * Whether {@code msg} may still be keyed now, checked by the PTT task just before keying:
+	 * transmit on, still the message being sent, in its slot and before the latest start.
+	 */
+	public boolean mayKey(Ft8Message msg) {
+		long slotMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+		return activated && currentMessage == msg && UtcTimer.getNowSequential() == sequential
+				&& UtcTimer.getSystemTime() % slotMs < latestStartMs();
+	}
+
+	/** Milliseconds until the current slot's latest start; 0 once it has passed. */
+	public long msUntilLatestStart() {
+		long slotMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+		return Math.max(0, latestStartMs() - UtcTimer.getSystemTime() % slotMs);
+	}
+
 	private static long latestStartMs() {
 		return GeneralVariables.connectMode == ConnectMode.DIGIBRIG ? 1500
 				: GeneralVariables.isFT4 ? 1900 : 2500;

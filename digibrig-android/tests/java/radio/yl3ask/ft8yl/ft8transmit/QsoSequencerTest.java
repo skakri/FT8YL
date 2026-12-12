@@ -8,6 +8,7 @@ import java.util.List;
 
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.log.QSLRecord;
 
@@ -40,8 +41,37 @@ public final class QsoSequencerTest {
         hiddenCallerIsNotQueued();
         followedStationEndingAnotherQsoGetsAFreshCall();
         priorityChangedAfterStartTakesEffect();
+        localKeyIsCheckedAgainstItsSlot();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
+    }
+
+    /**
+     * The local PTT task keys only if, at that moment, transmit is on, the message is still the
+     * one being sent, and it is our slot before the latest start (2.5 s for FT8).
+     */
+    private static void localKeyIsCheckedAgainstItsSlot() throws Exception {
+        fresh();
+        GeneralVariables.connectMode = radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE;
+        Ft8Message sending = rx(DX, ME, "-07", 0), other = rx(DX, ME, "RR73", 0);
+        java.lang.reflect.Field current = FT8TransmitSignal.class.getDeclaredField("currentMessage");
+        current.setAccessible(true);
+        current.set(signal, sending);
+        signal.sequential = 1;
+        signal.setActivated(true);
+        UtcTimer.now = 15_000 + 1_000;                 // our slot (odd), 1.0 s in
+        check(signal.mayKey(sending), "may not key early in our slot");
+        check(signal.msUntilLatestStart() == 1_500, "time to the latest start: " + signal.msUntilLatestStart());
+        check(!signal.mayKey(other), "keyed for a message no longer being sent");
+        UtcTimer.now = 15_000 + 2_600;                 // past the latest start
+        check(!signal.mayKey(sending), "keyed after the latest start");
+        check(signal.msUntilLatestStart() == 0, "latest start passed but time left");
+        UtcTimer.now = 30_000 + 1_000;                 // the other station's slot
+        check(!signal.mayKey(sending), "keyed in the other slot");
+        UtcTimer.now = 15_000 + 1_000;
+        signal.setActivated(false);
+        check(!signal.mayKey(sending), "keyed after transmit was turned off");
+        UtcTimer.now = 0;
     }
 
     /** We answer DL1ABC's CQ by hand; it sends a report, then RR73; we reply 73. */
