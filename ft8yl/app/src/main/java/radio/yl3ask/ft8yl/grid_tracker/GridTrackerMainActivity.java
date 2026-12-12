@@ -671,6 +671,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         binding.callingListConstraintLayout.post(() -> binding.azimuthalMap.setLeftInset(
                 messageListIsClose ? 0 : binding.callingListConstraintLayout.getRight()));
         spotFeed = new SpotFeed(trackerMap::setSpots);
+        // Our transmissions are never decoded by us: draw them from the transmit row.
+        mainViewModel.transmitRow.observe(this, row -> {
+            if (row != null) trackerMap.addTransmission(row, mainViewModel.databaseOpr);
+        });
         GeneralVariables.mutableBandChange.observe(this, index -> {
             mufOverlay.refresh();
             if (spotsOn && spotFeed != null) spotFeed.start(); // follows the new band

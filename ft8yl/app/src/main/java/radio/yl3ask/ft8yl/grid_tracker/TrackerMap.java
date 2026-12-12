@@ -83,6 +83,7 @@ final class TrackerMap implements MapOverlay {
         final Ft8Message msg;     // a decoded message, or
         final QSLRecordStr record; // a logged QSO
         boolean selected;
+        long seenMillis = System.currentTimeMillis();
 
         PathLine(double[] from, double[] to, Ft8Message msg, QSLRecordStr record) {
             this.from = from;
@@ -114,6 +115,12 @@ final class TrackerMap implements MapOverlay {
     private final float density;
     private final Map<String, Square> squares = new LinkedHashMap<>();
     private final List<PathLine> decodePaths = new ArrayList<>();
+    /**
+     * Paths of our own QSOs: what we sent and what was sent to us, one per station. They outlive
+     * a slot, so a QSO stays drawn while it runs and for {@link #MY_PATH_KEEP_MS} after.
+     */
+    private final Map<String, PathLine> myPaths = new LinkedHashMap<>();
+    private static final long MY_PATH_KEEP_MS = 5 * 60_000L;
     private final List<PathLine> recordPaths = new ArrayList<>();
     private final List<Station> stations = new ArrayList<>();
     boolean showCQ = true, showQSX;
@@ -199,9 +206,40 @@ final class TrackerMap implements MapOverlay {
             square.subDescription = String.format(java.util.Locale.US, "%d dBm , %.1f ms", msg.snr, msg.time_sec);
         }
         PathLine path = pathFor(msg, db);
-        if (path != null) decodePaths.add(path);
+        if (path != null) keep(path);
         if (msg.checkIsCQ()) addStation(grid, msg);
         changed();
+    }
+
+    /** Our own transmission: a path from our grid to the station called. */
+    public synchronized void addTransmission(Ft8Message msg, DatabaseOpr db) {
+        PathLine path = pathFor(msg, db);
+        if (path != null) {
+            keep(path);
+            changed();
+        }
+    }
+
+    /** Ours go to {@link #myPaths}, replacing the earlier path with the same station. */
+    private void keep(PathLine path) {
+        String partner = partner(path.msg);
+        if (partner == null) {
+            decodePaths.add(path);
+        } else {
+            PathLine old = myPaths.remove(partner);
+            if (old != null && old.selected) path.selected = true;
+            myPaths.put(partner, path);
+        }
+    }
+
+    /** The other station of a message that involves us, or null. */
+    private static String partner(Ft8Message msg) {
+        if (msg == null) return null;
+        if (GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom())) {
+            String to = msg.getCallsignTo();
+            return to == null || to.isEmpty() ? null : to; // our CQ goes nowhere in particular
+        }
+        return GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) ? msg.getCallsignFrom() : null;
     }
 
     /** A logged QSO: the worked grid and the path from our grid. */
@@ -246,10 +284,11 @@ final class TrackerMap implements MapOverlay {
     /** Highlights a message's path, fits it in view and opens its popup; false without a path. */
     public synchronized boolean focusPath(Ft8Message msg, DatabaseOpr db) {
         for (PathLine p : decodePaths) p.selected = false;
+        for (PathLine p : myPaths.values()) p.selected = false;
         PathLine path = pathFor(msg, db);
         if (path == null) return false;
         path.selected = true;
-        decodePaths.add(path);
+        keep(path);
         view.fit(Geodesy.greatCircle(path.from[0], path.from[1], path.to[0], path.to[1], 16));
         hidePopups();
         openPath(path);
@@ -260,6 +299,8 @@ final class TrackerMap implements MapOverlay {
     /** Removes the previous slot's paths and CQ markers when a new decode starts. */
     public synchronized void clearDecodes() {
         decodePaths.clear();
+        long oldest = System.currentTimeMillis() - MY_PATH_KEEP_MS;
+        myPaths.values().removeIf(p -> p.seenMillis < oldest);
         stations.clear();
         hidePopups();
         changed();
@@ -280,7 +321,9 @@ final class TrackerMap implements MapOverlay {
         if (tipsMode == ShowTipsMode.NONE) return;
         boolean all = tipsMode == ShowTipsMode.ALL;
         if (showQSX) {
-            for (PathLine p : decodePaths) {
+            List<PathLine> paths = new ArrayList<>(decodePaths);
+            paths.addAll(myPaths.values());
+            for (PathLine p : paths) {
                 if (all || ((p.msg.fromDxcc || p.msg.fromItu || p.msg.fromCq)
                         && !GeneralVariables.checkQSLCallsign(p.msg.callsignFrom))) openPath(p);
             }
@@ -335,10 +378,24 @@ final class TrackerMap implements MapOverlay {
     }
 
     private PathLine pathFor(Ft8Message msg, DatabaseOpr db) {
-        double[] from = latLon(msg.getMaidenheadGrid(db)), to = latLon(msg.getToMaidenheadGrid(db));
+        // Our own end is our locator: our call is rarely in the callsign database.
+        double[] mine = latLon(GeneralVariables.getMyMaidenheadGrid());
+        double[] from = GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom()) ? mine : latLon(msg.getMaidenheadGrid(db));
+        double[] to = GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) ? mine : latLon(msg.getToMaidenheadGrid(db));
         if (from == null && msg.fromLatLng != null) from = new double[]{msg.fromLatLng.latitude, msg.fromLatLng.longitude};
         if (to == null && msg.toLatLng != null) to = new double[]{msg.toLatLng.latitude, msg.toLatLng.longitude};
+        if (from == null) from = country(msg.getCallsignFrom());
+        if (to == null) to = country(msg.getCallsignTo());
         return from == null || to == null ? null : new PathLine(from, to, msg, null);
+    }
+
+    /** Where a callsign's country is, when its locator is unknown; null if not found. */
+    private static double[] country(String callsign) {
+        if (callsign == null || callsign.isEmpty() || callsign.contains("...")
+                || GeneralVariables.callsignDatabase == null) return null;
+        radio.yl3ask.ft8yl.callsign.CallsignInfo info =
+                GeneralVariables.callsignDatabase.getCallInfo(callsign.replace("<", "").replace(">", ""));
+        return info == null ? null : new double[]{info.Latitude, -info.Longitude}; // cty.dat counts west positive
     }
 
     static double[] latLon(String grid) {
@@ -371,6 +428,7 @@ final class TrackerMap implements MapOverlay {
             }
         }
         List<PathLine> paths = new ArrayList<>(decodePaths);
+        paths.addAll(myPaths.values());
         paths.addAll(recordPaths);
         for (PathLine p : paths) {
             double[][] points = Geodesy.greatCircle(p.from[0], p.from[1], p.to[0], p.to[1], 32);
@@ -557,9 +615,8 @@ final class TrackerMap implements MapOverlay {
         historyLines.rewind();
         selectedLines.rewind();
         for (PathLine p : recordPaths) addPath(projection, p, p.selected ? selectedLines : historyLines);
-        for (PathLine p : decodePaths) {
-            addPath(projection, p, p.selected ? selectedLines : p.msg.inMyCall() ? myLines : decodeLines);
-        }
+        for (PathLine p : decodePaths) addPath(projection, p, p.selected ? selectedLines : decodeLines);
+        for (PathLine p : myPaths.values()) addPath(projection, p, p.selected ? selectedLines : myLines);
         builtFor = projection;
         dirty = false;
     }
