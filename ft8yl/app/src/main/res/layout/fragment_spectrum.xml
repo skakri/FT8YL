@@ -46,5 +46,17 @@
         app:layout_constraintBottom_toBottomOf="@id/waterfallView"
         app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />
     <Switch android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/showMessageSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:checked="true" android:text="@string/markMessage" android:layout_marginEnd="16.0dp" android:splitTrack="false" android:thumbTint="@color/spectrum_switch_color" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" />
-    <TextView android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/decodeDurationTextView" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintBottom_toTopOf="@id/showMessageSwitch" app:layout_constraintEnd_toStartOf="@id/showMessageSwitch" app:layout_constraintStart_toStartOf="parent" />
+    <TextView
+        android:id="@id/decodeDurationTextView"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="12dp"
+        android:textSize="12sp"
+        android:textColor="@color/spectrum_switch_color"
+        android:maxLines="1"
+        android:ellipsize="end"
+        app:layout_constraintBaseline_toBaselineOf="@id/showMessageSwitch"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/showMessageSwitch" />
 </androidx.constraintlayout.widget.ConstraintLayout>
