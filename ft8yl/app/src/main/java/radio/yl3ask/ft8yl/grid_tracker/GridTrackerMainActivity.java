@@ -73,6 +73,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String DataConfigDayNight = "tracker_map_day_night";
     private static final String DataConfigMuf = "tracker_map_muf";
     private MufOverlay mufOverlay;
+    private static final String DataConfigSpots = "tracker_map_spots";
+    private SpotFeed spotFeed;
+    private boolean spotsOn = true;
+    private boolean isResumed;
 
     private MainViewModel mainViewModel;
     private ActivityGridTrackerMainBinding binding;
@@ -661,7 +665,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     /** The map button: base map (outlines or plain) and day/night shading. */
     private void initAzimuthalMap() {
         mufOverlay = new MufOverlay(this, binding.azimuthalMap);
-        GeneralVariables.mutableBandChange.observe(this, index -> mufOverlay.refresh());
+        spotFeed = new SpotFeed(trackerMap::setSpots);
+        GeneralVariables.mutableBandChange.observe(this, index -> {
+            mufOverlay.refresh();
+            if (spotsOn && spotFeed != null) spotFeed.start(); // follows the new band
+        });
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
         binding.mapSourceButton.setOnClickListener(view -> {
             android.widget.PopupMenu menu = new android.widget.PopupMenu(this, view);
@@ -671,7 +679,13 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     .setChecked(binding.azimuthalMap.isDayNight());
             menu.getMenu().add(1, 4, 4, R.string.tracker_map_muf).setCheckable(true)
                     .setChecked(mufOverlay.isEnabled());
+            menu.getMenu().add(1, 5, 5, R.string.tracker_map_spots).setCheckable(true).setChecked(spotsOn);
             menu.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 5) {
+                    setSpots(!spotsOn);
+                    writeConfig(DataConfigSpots, spotsOn ? "1" : "0");
+                    return true;
+                }
                 if (item.getItemId() == 4) {
                     boolean on = !mufOverlay.isEnabled();
                     mufOverlay.setEnabled(on);
@@ -692,6 +706,18 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             });
             menu.show();
         });
+    }
+
+    /** PSK Reporter spots on the map, with the feed's credit; connected only while shown. */
+    private void setSpots(boolean on) {
+        spotsOn = on;
+        binding.azimuthalMap.setLegend(1, on ? getString(R.string.tracker_spots_credit) : null);
+        if (on && isResumed) {
+            spotFeed.start();
+        } else {
+            spotFeed.stop();
+            trackerMap.setSpots(new ArrayList<>());
+        }
     }
 
     /** Outlines unless plain was chosen (an older "classic" choice also gets outlines). */
@@ -745,6 +771,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                         if (KeyName.equalsIgnoreCase(DataConfigMapSource)) showMap(Value);
                         if (KeyName.equalsIgnoreCase(DataConfigDayNight)) binding.azimuthalMap.setDayNight(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigMuf) && mufOverlay != null) mufOverlay.setEnabled(!"0".equals(Value));
+                        if (KeyName.equalsIgnoreCase(DataConfigSpots) && spotFeed != null) setSpots(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigShowCQ)) {
                             trackerMap.setShowCQ(Value.equals("1"));
                             binding.trackerShowCqSwitch.setChecked(Value.equals("1"));
@@ -760,6 +787,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         mainViewModel.databaseOpr.getConfigByKey(DataConfigMapSource, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigDayNight, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigMuf, queryConfig);
+        mainViewModel.databaseOpr.getConfigByKey(DataConfigSpots, queryConfig);
     }
 
     /**
@@ -941,6 +969,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         super.onResume();
         ToastMessage.attach(binding.getRoot(), null);
         if (mufOverlay != null) mufOverlay.start();
+        isResumed = true;
+        if (spotFeed != null) setSpots(spotsOn);
     }
 
     @Override
@@ -948,5 +978,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         ToastMessage.detach(binding.getRoot());
         super.onPause();
         if (mufOverlay != null) mufOverlay.stop();
+        isResumed = false;
+        if (spotFeed != null) spotFeed.stop();
     }
 }

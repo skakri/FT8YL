@@ -83,7 +83,7 @@ final class MufOverlay {
         main.removeCallbacks(tick);
         if (!enabled) {
             view.setCellLayer(null, 0, null);
-            view.setLegend(null);
+            view.setLegend(0, null);
             return;
         }
         if (!started) return;
@@ -121,11 +121,11 @@ final class MufOverlay {
             main.post(() -> {
                 if (!enabled || view.getProjection() != projection) return;
                 view.setCellLayer(argb, SIZE, projection);
-                view.setLegend(legend);
+                view.setLegend(0, legend);
             });
         } catch (IOException | RuntimeException e) {
             android.util.Log.w("MufOverlay", "MUF overlay failed", e);
-            main.post(() -> view.setLegend("MUF overlay unavailable: " + e.getMessage()));
+            main.post(() -> view.setLegend(0, "MUF overlay unavailable: " + e.getMessage()));
         }
     }
 

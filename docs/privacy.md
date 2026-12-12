@@ -15,6 +15,11 @@ and D-region absorption data (every 10 minutes while the map is open) from
 services.swpc.noaa.gov. Nothing about you is sent; turn the overlay off in the
 map's Map menu to stop it.
 
+PSK Reporter spots on the map come from mqtt.pskreporter.info. While the map is
+open the app connects there (encrypted), names itself with your callsign as the
+feed asks, and subscribes to spots of your callsign and of senders in and around
+your grid square on the current band. Turn spots off in the Map menu to stop it.
+
 ## Local web servers
 
 While running, the app serves its log (port 7050) and a live event page (port

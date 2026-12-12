@@ -178,6 +178,7 @@ licence listed.
 | Natural Earth land and borders (grid tracker map) | Public domain | Natural Earth | https://www.naturalearthdata.com |
 | CCIR foF2 / M(3000)F2 maps, via PyIRI and IRI (MUF overlay) | MIT (PyIRI); IRI licence | victoriyaforsythe (PyIRI); International Reference Ionosphere | https://github.com/victoriyaforsythe/PyIRI, https://irimodel.org; see assets/third-party/ccir/LICENSE |
 | NOAA SWPC solar cycle forecast and D-RAP (downloaded, MUF overlay) | US Government work | NOAA Space Weather Prediction Center | https://www.swpc.noaa.gov |
+| PSK Reporter spots (live, grid tracker map) | Free to use under the feed's terms | PSK Reporter by Philip Gladstone; MQTT feed by Tom Fanning M0LTE | https://pskreporter.info, https://www.mqtt.pskreporter.info — credited on the map |
 
 ## Licence texts
 

@@ -76,4 +76,10 @@ month, hour and the forecast solar flux, so on a given day the real edge can be
 flares and proton events come from NOAA's D-RAP. Sporadic E is not predicted.
 The line at the bottom says which solar flux and D-RAP time were used.
 
+PSK Reporter spots show what is actually being heard right now on your band and
+mode: a cyan dot where a station reported hearing you, a grey dot where a station
+in or around your grid square was heard. Dots fade over 15 minutes. Turn them off
+in the Map menu. Spots come live from PSK Reporter by Philip Gladstone, through
+the mqtt.pskreporter.info feed by Tom Fanning M0LTE.
+
 The map works offline.

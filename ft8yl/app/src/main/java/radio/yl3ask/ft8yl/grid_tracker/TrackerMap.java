@@ -124,6 +124,11 @@ final class TrackerMap implements MapOverlay {
     private final Paint squareEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint decodeLine, myLine, historyLine, selectedLine;
     private final Drawable megaphone, megaphoneWorked, megaphoneWorkedElsewhere;
+    // PSK Reporter spots: where we, or senders around us, are heard; positions cached by locator.
+    private static final long SPOT_FADE_S = 15 * 60;
+    private List<radio.yl3ask.ft8yl.spots.Spot> spots = new ArrayList<>();
+    private final Map<String, double[]> locators = new java.util.HashMap<>();
+    private final Paint spotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     TrackerMap(Context context, AzimuthalMapView view, FrameLayout popupLayer, MainViewModel mainViewModel) {
         this.context = context;
@@ -279,6 +284,12 @@ final class TrackerMap implements MapOverlay {
     public void setShowQSX(boolean show) { showQSX = show; showPopups(); }
     public void setShowTipsMode(ShowTipsMode mode) { tipsMode = mode; showPopups(); }
     public void refresh() { view.postInvalidate(); }
+
+    /** Live spots to draw at their receivers; replaces the previous set. */
+    public synchronized void setSpots(List<radio.yl3ask.ft8yl.spots.Spot> spots) {
+        this.spots = spots;
+        view.invalidate();
+    }
 
     // ---- content ----
 
@@ -461,7 +472,33 @@ final class TrackerMap implements MapOverlay {
             d.setBounds(Math.round(at[0] - size / 2f), Math.round(at[1] - size), Math.round(at[0] + size / 2f), Math.round(at[1]));
             d.draw(canvas);
         }
+        drawSpots(canvas, frame);
         for (Popup p : popups) place(p, frame); // keep popups on their points as the map moves
+    }
+
+    /** Receivers of our signal in cyan, of signals from around us in grey, fading over 15 minutes. */
+    private void drawSpots(Canvas canvas, MapFrame frame) {
+        List<radio.yl3ask.ft8yl.spots.Spot> current;
+        synchronized (this) { current = spots; }
+        if (current.isEmpty()) return;
+        long now = System.currentTimeMillis() / 1000;
+        String me = GeneralVariables.myCallsign == null ? "" : GeneralVariables.myCallsign.trim();
+        float[] at = new float[2];
+        for (radio.yl3ask.ft8yl.spots.Spot s : current) {
+            double[] where = locators.get(s.receiverLocator);
+            if (where == null && !locators.containsKey(s.receiverLocator)) {
+                String loc = s.receiverLocator.length() >= 6 ? s.receiverLocator.substring(0, 6) : s.receiverLocator.substring(0, 4);
+                where = latLon(loc);
+                locators.put(s.receiverLocator, where);
+            }
+            if (where == null) continue;
+            boolean ours = s.sender.equalsIgnoreCase(me);
+            float fade = Math.max(0.25f, 1 - (now - s.time) / (float) SPOT_FADE_S);
+            spotPaint.setColor(ours ? 0xff22d3ee : 0xffd1d5db);
+            spotPaint.setAlpha(Math.round(255 * fade));
+            frame.toScreen(where[0], where[1], at);
+            canvas.drawCircle(at[0], at[1], (ours ? 3.5f : 2.5f) * density, spotPaint);
+        }
     }
 
     /** Km paths are moved to the screen, so dashes and widths stay in pixels at any zoom. */

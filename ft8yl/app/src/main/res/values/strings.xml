@@ -622,4 +622,6 @@ TX volume:%7$d%%"</string>
     <string name="tracker_map_recenter">Back to my grid</string>
     <string name="tracker_map_day_night">Day and night</string>
     <string name="tracker_map_muf">MUF at my frequency</string>
+    <string name="tracker_map_spots">PSK Reporter spots</string>
+    <string name="tracker_spots_credit">Spots: PSK Reporter by Philip Gladstone, live from mqtt.pskreporter.info by Tom Fanning M0LTE</string>
 </resources>

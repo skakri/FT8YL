@@ -72,7 +72,7 @@ public class AzimuthalMapView extends View {
     // An extra cell layer in the same layout (e.g. the MUF overlay), valid for one projection.
     private Bitmap cells;
     private AzimuthalProjection cellsFor;
-    private String legend;
+    private final String[] legend = new String[2];
     private final Paint legendBubble = new Paint(Paint.ANTI_ALIAS_FLAG);
     private double[] picked; // long-pressed point {lat, lon}
 
@@ -200,9 +200,9 @@ public class AzimuthalMapView extends View {
         invalidate();
     }
 
-    /** A line at the bottom of the map explaining an overlay; null hides it. */
-    public void setLegend(@Nullable String text) {
-        legend = text;
+    /** Line 0 or 1 at the bottom of the map, explaining an overlay; null hides it. */
+    public void setLegend(int line, @Nullable String text) {
+        legend[line] = text;
         invalidate();
     }
 
@@ -308,14 +308,21 @@ public class AzimuthalMapView extends View {
     }
 
     private void drawLegend(Canvas canvas) {
-        if (legend == null || legend.isEmpty()) return;
-        float pad = 6 * density, width = label.measureText(legend) + 2 * pad, height = label.getTextSize() + 2 * pad;
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (String line : legend) if (line != null && !line.isEmpty()) lines.add(line);
+        if (lines.isEmpty()) return;
+        float pad = 6 * density, lineHeight = label.getTextSize() * 1.25f, width = 0;
+        for (String line : lines) width = Math.max(width, label.measureText(line));
+        width += 2 * pad;
+        float height = lines.size() * lineHeight + 2 * pad - (lineHeight - label.getTextSize());
         float left = 8 * density, top = getHeight() - height - 8 * density;
         legendBubble.setColor(0xd0101820);
         canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, legendBubble);
         Paint.Align align = label.getTextAlign();
         label.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText(legend, left + pad, top + pad + label.getTextSize() * 0.85f, label);
+        for (int i = 0; i < lines.size(); i++) {
+            canvas.drawText(lines.get(i), left + pad, top + pad + i * lineHeight + label.getTextSize() * 0.85f, label);
+        }
         label.setTextAlign(align);
     }
 
