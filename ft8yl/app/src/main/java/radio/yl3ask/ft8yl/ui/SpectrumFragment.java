@@ -141,7 +141,7 @@ public class SpectrumFragment extends Fragment {
                 binding.spectrumVfo, getViewLifecycleOwner(), this::updateRadioShortcut);
         binding.waterfallView.setTrackReceiveDial(true);
         mainViewModel.spectrumDialPreview.observe(getViewLifecycleOwner(),
-                hz -> binding.waterfallView.previewReceiveDial(hz == null ? 0 : hz));
+                ignored -> updateWaterfallDial());
 
         binding.waterfallView.setOnTouchListener((view, event) ->
                 vfo.onWaterfallTouch(view, event) || touchListener.onTouch(view, event));
@@ -165,7 +165,10 @@ public class SpectrumFragment extends Fragment {
             binding.columnarView.showFrequencyGuide(-1);
         });
         mainViewModel.listening.observe(getViewLifecycleOwner(), active -> updateOperatingControls());
-        mainViewModel.radioPanel.observe(getViewLifecycleOwner(), radio -> updateOperatingControls());
+        mainViewModel.radioPanel.observe(getViewLifecycleOwner(), radio -> {
+            updateWaterfallDial();
+            updateOperatingControls();
+        });
         GeneralVariables.mutableIsFT4.observe(getViewLifecycleOwner(), ft4 -> updateOperatingControls());
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(),
                 active -> updateOperatingControls());
@@ -217,6 +220,11 @@ public class SpectrumFragment extends Fragment {
         binding.freqBandTextView.setContentDescription(editorOpen ? getString(R.string.spectrum_radio_controls) : null);
         binding.freqBandTextView.setCompoundDrawablesRelativeWithIntrinsicBounds(
                 0, 0, editorOpen ? R.drawable.lucide_sliders_horizontal : 0, 0);
+    }
+
+    private void updateWaterfallDial() {
+        binding.waterfallView.previewReceiveDial(
+                mainViewModel.spectrumTarget(mainViewModel.radioPanel.getValue(), false, 0));
     }
 
     private void updateOperatingControls() {

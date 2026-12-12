@@ -33,8 +33,10 @@ public final class DialFrequency {
         }
     }
     /** Tune so a rightward drag moves existing receive traces to the right. */
-    public static long tuneWaterfall(long hz, long step, int steps, int sideband) {
-        return adjust(hz, step, -steps * sideband);
+    public static long tuneWaterfall(long hz, float pixels, int width, int spanHz, int sideband) {
+        if (width <= 0) return hz;
+        int offset = Math.round(Math.abs(pixels) * spanHz / width);
+        return adjust(hz, 1, (pixels < 0 ? offset : -offset) * sideband);
     }
 
     /** Screen position of a captured row's zero-audio bin relative to the displayed dial. */

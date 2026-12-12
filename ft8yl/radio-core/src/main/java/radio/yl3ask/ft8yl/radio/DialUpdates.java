@@ -6,12 +6,21 @@ import java.util.function.Predicate;
 public final class DialUpdates<T> {
     private static final long INTERVAL_MS = 100;
     private T pending;
+    // A worker taking a target must not change the starting point of the next drag.
+    private T preview;
+    private long previewTime;
     private boolean scheduled;
     private long nextWrite;
 
     /** Returns the delay for a new worker, or -1 if a worker owns the queue. */
-    public synchronized long offer(T value, long now) {
+    public long offer(T value, long now) { return offer(value, now, false); }
+
+    public synchronized long offer(T value, long now, boolean interactive) {
         pending = value;
+        if (interactive) {
+            preview = value;
+            previewTime = now;
+        }
         if (scheduled) return -1;
         scheduled = true;
         return Math.max(0, nextWrite - now);
@@ -37,7 +46,10 @@ public final class DialUpdates<T> {
 
     public synchronized boolean hasWork() { return scheduled; }
 
-    public synchronized void discard() { pending = null; }
+    public synchronized T preview() { return preview; }
+    public synchronized long previewTime() { return previewTime; }
+    public synchronized void clearPreview() { preview = null; }
+    public synchronized void discard() { pending = preview = null; }
 
     /** Releases the worker when no newer value arrived. */
     public synchronized long complete(long now) {

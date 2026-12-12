@@ -597,8 +597,9 @@ TX volume:%7$d%%"</string>
     <string name="spectrum_vfo_connect">Connect a radio to tune</string>
     <string name="spectrum_vfo_transmitting">Tuning is paused during transmit</string>
     <string name="spectrum_vfo_split_unknown">Split status unavailable</string>
-    <string name="spectrum_vfo_idle">Tap a digit, then swipe the waterfall</string>
-    <string name="spectrum_vfo_step">%1$s %2$s per step. Swipe the waterfall.</string>
+    <string name="spectrum_vfo_idle">Swipe for audio offset or tap a digit to tune the radio</string>
+    <string name="spectrum_vfo_phone">Tap an RX digit to pan the waterfall</string>
+    <string name="spectrum_vfo_step">Swipe for %1$s · Digit ↕ %2$s · Tap waterfall to exit</string>
     <string name="spectrum_radio_controls">Radio controls and presets</string>
     <string name="calling_swr_reading">SWR %1$.1f</string>
     <string name="spectrum_reconnecting">Reconnecting to Digibrig…</string>

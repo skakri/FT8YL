@@ -113,6 +113,9 @@ public class SpectrumListener {
     private long noiseContext;
     private int noiseLength;
 
+    // A frequency-only change does not reset display history. For each FFT
+    // use just the contiguous capture at the center hop's confirmed dial.
+    private final long[] dialByHop = new long[WINDOW_MS / HOP_MS];
     private int samplesBuffered;
     private long receiveContext;
     private long frameNumber;
@@ -185,7 +188,9 @@ public class SpectrumListener {
         if (samplesBuffered == audio.length) {
             System.arraycopy(audio, chunk.length, audio, 0, audio.length - chunk.length);
             samplesBuffered -= chunk.length;
+            System.arraycopy(dialByHop, 1, dialByHop, 0, samplesBuffered / chunk.length);
         }
+        dialByHop[samplesBuffered / chunk.length] = GeneralVariables.band;
         System.arraycopy(chunk, 0, audio, samplesBuffered, chunk.length);
         samplesBuffered += chunk.length;
         if (samplesBuffered == audio.length) {
@@ -199,17 +204,39 @@ public class SpectrumListener {
             skipHop = halfRate;
             float[] spare = windows.poll();
             float[] window = spare != null && spare.length == length ? spare : new float[length];
-            System.arraycopy(audio, 0, window, 0, length);
+            long dial = copyTunedWindow(window, chunk.length);
             long at = centerTime(sampleTime, length);
             long utc = UtcTimer.getSystemTime() + at - now;
             int slotDuration = slotDuration();
-            long dial = GeneralVariables.band;
             int sideband = GeneralVariables.receiveSideband;
             worker.execute(() -> {
                 try { addFrame(window, utc, dial, sideband, slotDuration, at, context, halfRate); }
                 finally { windows.offer(window); capacity.release(); }
             });
         }
+    }
+
+    private long copyTunedWindow(float[] window, int hop) {
+        int count = window.length / hop;
+        int first = count / 2;
+        int end = first + 1;
+        long dial = dialByHop[first];
+        while (first > 0 && dialByHop[first - 1] == dial) first--;
+        while (end < count && dialByHop[end] == dial) end++;
+        int from = first * hop;
+        int to = end * hop;
+        java.util.Arrays.fill(window, 0, from, 0f);
+        System.arraycopy(audio, from, window, from, to - from);
+        java.util.Arrays.fill(window, to, window.length, 0f);
+        // Soften internal edges introduced by retuning. The native Hann
+        // window already tapers the two outside edges of the full capture.
+        int ramp = hop / 2;
+        for (int i = 0; i < ramp && (from > 0 || to < window.length); i++) {
+            float gain = i / (float) (ramp - 1);
+            if (from > 0) window[from + i] *= gain;
+            if (to < window.length) window[to - 1 - i] *= gain;
+        }
+        return dial;
     }
 
     private void addFrame(float[] window, long utc, long dial, int sideband, int slotDuration,

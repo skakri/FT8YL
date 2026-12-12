@@ -157,8 +157,15 @@ public final class RadioControllerTest {
         check(DialFrequency.waterfallOffset(7074100, 7074100, 1, 3000, 600) == 0,
                 "rows already at the current dial stay in place");
         for (int sideband : new int[]{1, -1}) {
-            long right = DialFrequency.tuneWaterfall(7074000, 100, 1, sideband);
-            long left = DialFrequency.tuneWaterfall(7074000, 100, -1, sideband);
+            for (int width : new int[]{1080, 2340}) {
+                for (float dx : new float[]{-56, 56, width / 2f}) {
+                    long target = DialFrequency.tuneWaterfall(RX, dx, width, 3000, sideband);
+                    check(Math.abs(DialFrequency.waterfallOffset(RX, target, sideband, 3000, width) - dx) <= .5,
+                            "trace follows finger within rounding error");
+                }
+            }
+            long right = DialFrequency.tuneWaterfall(7074000, 20, 600, 3000, sideband);
+            long left = DialFrequency.tuneWaterfall(7074000, -20, 600, 3000, sideband);
             check(DialFrequency.waterfallOffset(7074000, right, sideband, 3000, 600) == 20,
                     "rightward drag moves traces right");
             check(DialFrequency.waterfallOffset(7074000, left, sideband, 3000, 600) == -20,
@@ -183,6 +190,19 @@ public final class RadioControllerTest {
                 "the newest compatible target reuses the preflight");
         check(updates.complete(230) == -1, "an adopted target is not written twice");
 
+        updates.offer(7074100L, 400, true);
+        updates.take(400);
+        check(updates.preview() == 7074100L, "next drag starts at the in-flight target");
+        updates.offer(updates.preview() + 100, 430, true);
+        updates.takeMatching(hz -> true);
+        updates.complete(470);
+        check(updates.preview() == 7074200L && updates.previewTime() == 430,
+                "CAT completion leaves the latest preview until settlement");
+        updates.clearPreview();
+        check(updates.preview() == null, "failure or settlement restores confirmed dial");
+        updates.offer(7074300L, 500, true);
+        updates.discard();
+        check(updates.preview() == null && !updates.hasPending(), "disconnect drops stale targets");
         System.out.println("Radio controller tests passed");
     }
 }

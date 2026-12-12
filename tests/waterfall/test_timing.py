@@ -19,7 +19,15 @@ stubs = {
     "timer.UtcTimer": "public static long getSystemTime(){return android.os.SystemClock.now;}",
     "Ft8Message": "public int band,signalFormat; public long getSlotStartUtc(){return 0;}",
     "Ft8DecodedMessage": """public static volatile int calls;
-        public static float getFFTDataInt(float[] audio,int[] bins,float noise){calls++; bins[0]=100; return 0;}""",
+        public static float getFFTDataInt(float[] audio,int[] bins,float noise){calls++;
+            float center=audio[(audio.length/480)*240+120];
+            if(center!=0) {
+                for(int i=120;i<audio.length;i+=240)
+                    if(audio[i]!=0 && audio[i]!=center) throw new AssertionError("mixed dials");
+                bins[audio.length==1200?5:8]=(int)center;
+            }
+            bins[0]=100;
+            return 0;}""",
     "wave.HamRecorder": """public static class VoiceDataMonitor {}
         public OnGetVoiceDataDone listener;
         public boolean isRunning(){return true;}
@@ -46,7 +54,7 @@ import android.os.SystemClock;
 class Timing {
     static void await(SpectrumListener listener, int rows) throws Exception {
         for(int i=0;i<200 && listener.framesAfter(0).size()<rows;i++) Thread.sleep(5);
-        assert listener.framesAfter(0).size()==rows;
+        assert listener.framesAfter(0).size()==rows : "expected "+rows+" got "+listener.framesAfter(0).size();
     }
     public static void main(String[] args) throws Exception {
         for(boolean ft4 : new boolean[]{false,true}) {
@@ -80,6 +88,37 @@ class Timing {
                 for(int k=0;k<200 && !listener.hasRecentFrame();k++) Thread.sleep(5);
                 assert listener.hasRecentFrame();
                 assert Ft8DecodedMessage.calls==(ft4?10:6);
+            } finally { listener.close(); }
+            // Retune every 100 ms, faster than the FT8 window. Tag each
+            // capture so a blended or mislabelled row cannot pass.
+            recorder=new HamRecorder();
+            listener=new SpectrumListener(recorder,()->true);
+            try {
+                int hops=ft4?5:16;
+                long start=SystemClock.now;
+                for(int k=0;k<hops+40;k++) {
+                    int tag=1+k/5;
+                    GeneralVariables.band=7074000+tag;
+                    float[] audio=new float[240];
+                    java.util.Arrays.fill(audio,tag);
+                    SystemClock.now+=20;
+                    recorder.listener.onGetDone(audio);
+                    if(k>=hops-1 && (ft4 || (k-hops+1)%2==0)) await(listener,k-hops+2);
+                }
+                var frames=listener.framesAfter(0);
+                assert frames.size()==41;
+                for(var row:frames) {
+                    assert row.bins[0]==100 : "blank while tuning";
+                    assert row.receiveDialHz==7074000+row.bins[8] : "wrong capture dial";
+                    long time=row.utc-start;
+                    // An FT8 transform supplies two adjacent display rows.
+                    long tag=1+(time+(!ft4 && row.number%2==0?20:0))/100;
+                    assert row.bins[8]==tag : "misaligned center hop";
+                }
+                GeneralVariables.receiveContext.incrementAndGet();
+                SystemClock.now+=20;
+                recorder.listener.onGetDone(new float[240]);
+                assert listener.framesAfter(41).isEmpty();
             } finally { listener.close(); }
         }
     }
