@@ -11,7 +11,7 @@ FAKE_NATIVE = """package radio.yl3ask.ft8yl.hamlib; import java.io.*;
 final class HamlibNative {
  static long hz=7074000; static boolean split=true, dropSplitOnWrite; static String mode="USB";
  static String[] listModels(){return new String[0];} static byte[] capturePttOff(long h)throws IOException{return new byte[0];}
- static void setDirectPtt(long h,boolean on)throws IOException{} static long openRig(int m,String e,int c,PrivateSerialBridge.SerialWriter w)throws IOException{return 1;}
+ static void setDirectPtt(long h,boolean on)throws IOException{} static void pttReleasedExternally(long h){} static long openRig(int m,String e,int c,PrivateSerialBridge.SerialWriter w)throws IOException{return 1;}
  static void close(long h)throws IOException{} static void setUsbMode(long h,boolean d)throws IOException{}
  static long getFrequency(long h)throws IOException{return hz;} static void setFrequency(long h,long f)throws IOException{hz=f; if(dropSplitOnWrite)split=false;}
  static long getSplitInfo(long h,boolean r)throws IOException{return split?1:0;} // TX VFO field is 0: unreadable
