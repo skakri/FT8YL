@@ -1359,6 +1359,9 @@ public class MainViewModel extends AndroidViewModel {
                 }
             } catch (java.io.IOException | RuntimeException error) {
                 if (owner == baseRig && !readOnly) {
+                    // Debug builds log the CAT bytes behind a rejected command.
+                    if (owner != null && owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                        ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).logModeFailureCatTrace();
                     onRigStateChanged.onRunError(error.getMessage());
                     GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
                 }
@@ -1667,7 +1670,12 @@ public class MainViewModel extends AndroidViewModel {
         String mode = application.getSharedPreferences("radio_modes", 0).getString("mgm", "PKTUSB");
         // A mode failure must not undo a band change that already succeeded.
         try { rig.setReceiveMode(mode); }
-        catch (java.io.IOException error) { ToastMessage.show("Could not set " + mode + ": " + error.getMessage()); }
+        catch (java.io.IOException error) {
+            BaseRig owner = baseRig;
+            if (owner != null && owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).logModeFailureCatTrace();
+            ToastMessage.show("Could not set " + mode + ": " + error.getMessage());
+        }
     }
 
     public void setCivAddress() {

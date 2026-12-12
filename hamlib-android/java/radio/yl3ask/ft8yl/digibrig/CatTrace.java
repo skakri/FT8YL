@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /** A bounded snapshot of recent raw serial chunks, never QUIC or pairing data. */
 public final class CatTrace {
-    private static final int CAPACITY = 16;
+    private static final int CAPACITY = 32; // a split mode change with echoes runs to about 20 chunks
     private static final int MAX_CHUNK_BYTES = 48;
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private static final class Chunk {

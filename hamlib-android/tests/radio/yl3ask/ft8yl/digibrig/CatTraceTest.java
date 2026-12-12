@@ -13,9 +13,9 @@ public final class CatTraceTest {
         reusable[0] = 0;
         trace.record(false, new byte[]{(byte) 0xff});
         if (!trace.snapshot().equals("TX fe02\nRX ff")) throw new AssertionError(trace.snapshot());
-        for (int i = 0; i < 20; i++) trace.record(false, new byte[]{(byte) i});
+        for (int i = 0; i < 40; i++) trace.record(false, new byte[]{(byte) i});
         String[] chunks = trace.snapshot().split("\n");
-        if (chunks.length != 16 || !chunks[0].equals("RX 04") || !chunks[15].equals("RX 13"))
+        if (chunks.length != 32 || !chunks[0].equals("RX 08") || !chunks[31].equals("RX 27"))
             throw new AssertionError(trace.snapshot());
         trace.record(true, new byte[1_000_000]);
         chunks = trace.snapshot().split("\n");
