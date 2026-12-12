@@ -232,16 +232,17 @@ static float fast_db(float re, float im) {
     return (float)bits * 0x1.815182p-22f + -0x1.7e22b6p+8f; // about 10*log10(p)
 }
 
-static bool fft_state_alloc(int n) {
+static bool fft_state_alloc(int n, int padded) {
     free(fft_state.cfg);
     free(fft_state.frame);
     free(fft_state.spectrum);
     free(fft_state.db);
     fft_state.n = 0;
     free(fft_state.window);
-    int half = n / 2;
-    fft_state.cfg = kiss_fftr_alloc(n, 0, NULL, NULL);
-    fft_state.frame = malloc((size_t)n * sizeof(float));
+    int half = padded / 2;
+    fft_state.cfg = kiss_fftr_alloc(padded, 0, NULL, NULL);
+    // KISS reads the input without modifying it. Keep the tail zero across frames.
+    fft_state.frame = calloc((size_t)padded, sizeof(float));
     fft_state.spectrum = malloc((size_t)(half + 1) * sizeof(kiss_fft_cpx));
     fft_state.db = malloc((size_t)half * sizeof(float));
     fft_state.window = malloc((size_t)n * sizeof(float));
@@ -259,8 +260,10 @@ JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     if (data == NULL || fft == NULL) return -200.0f;
     jsize n = (*env)->GetArrayLength(env, data);
     jsize n_out = (*env)->GetArrayLength(env, fft);
-    int half = n / 2;
-    if (n < 4 || (n & 1) || n_out < half) return -200.0f;
+    // Window the captured samples only, then pad for finer display sampling.
+    int padded = n == 3840 ? 7680 : n == 1200 ? 4800 : 0;
+    int last = padded / 4;
+    if (!padded || n_out <= last) return -200.0f;
     float* in = (*env)->GetPrimitiveArrayCritical(env, data, NULL);
     jint* out = (*env)->GetPrimitiveArrayCritical(env, fft, NULL);
     if (in == NULL || out == NULL) {
@@ -268,14 +271,13 @@ JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
         if (out != NULL) (*env)->ReleasePrimitiveArrayCritical(env, fft, out, 0);
         return -200.0f;
     }
-    if ((fft_state.window == NULL || fft_state.n != n) && !fft_state_alloc(n)) goto done;
+    if ((fft_state.window == NULL || fft_state.n != n) && !fft_state_alloc(n, padded)) goto done;
 
     for (int i = 0; i < n; i++) fft_state.frame[i] = in[i] * fft_state.window[i];
     kiss_fftr(fft_state.cfg, fft_state.frame, fft_state.spectrum);
 
     // Display 0..3 kHz at 12 kHz sampling. A spatial median cannot learn
     // persistent carriers as noise. Exclude DC and the edges of the passband.
-    int last = n / 4;
     int histogram[256] = {0};
     int count = 0;
     float peak = -120.0f;
@@ -305,7 +307,6 @@ JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
         float level = (above + 6.0f) * (254.0f / 48.0f);
         out[k] = (jint)fminf(254, fmaxf(0, level));
     }
-    memset(out + last + 1, 0, (half - last - 1) * sizeof(*out));
 done:
     (*env)->ReleasePrimitiveArrayCritical(env, data, in, 0);
     (*env)->ReleasePrimitiveArrayCritical(env, fft, out, 0);

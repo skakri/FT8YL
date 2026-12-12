@@ -10,13 +10,14 @@ final class Ft8DecodedMessage {
         System.load(args[0]);
         for (int n : new int[]{3840, 1200, 3840}) {
             float[] audio = new float[n];
-            int[] bins = new int[n / 2];
+            int padded = n == 3840 ? 7680 : 4800;
+            int[] bins = new int[padded / 4 + 1];
             float noise = -200;
             Random random = new Random(42);
             for (int i = 0; i < n; i++)
                 audio[i] = (float) (.001 * Math.sin(Math.PI * i / 6) + .0005 * random.nextGaussian());
             noise = getFFTDataInt(audio, bins, noise);
-            int tone = n / 12;
+            int tone = padded / 12;
             int baseline = bins[tone];
             assert baseline > 100;
             for (int i = 0; i < n; i++) audio[i] += .1 * Math.sin(2 * Math.PI * i / 3);
@@ -34,7 +35,17 @@ final class Ft8DecodedMessage {
             float reset = getFFTDataInt(audio, bins, -200);
             assert noise < smoothed && smoothed < reset;
             assert reset - noise > 4 && reset - noise < 8;
-            System.out.println(n + " samples, 1 kHz level " + baseline + " -> " + bins[tone]);
+            // A tone between the original bins should peak on the new grid.
+            int target = tone + 1;
+            random.setSeed(42);
+            for (int i = 0; i < n; i++)
+                audio[i] = (float) (.001 * Math.sin(2 * Math.PI * target * i / padded)
+                        + .0005 * random.nextGaussian());
+            getFFTDataInt(audio, bins, -200);
+            int peak = 0;
+            for (int i = 1; i < bins.length; i++) if (bins[i] > bins[peak]) peak = i;
+            assert peak == target : peak;
+            System.out.println(n + " samples, 1 kHz level " + baseline + ", off-grid peak " + peak);
         }
     }
 }

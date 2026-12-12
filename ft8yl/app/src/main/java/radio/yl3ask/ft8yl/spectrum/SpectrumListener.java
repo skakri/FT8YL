@@ -35,7 +35,7 @@ public class SpectrumListener {
     // The overlap gives frequent updates while the window can still separate nearby tones.
     private static final int WINDOW_MS = 320;
     private static final int WINDOW_SAMPLES = FT8Common.SAMPLE_RATE * WINDOW_MS / 1000;
-    private static final int LAST_BIN = DISPLAY_MAX_HZ * WINDOW_SAMPLES / FT8Common.SAMPLE_RATE;
+    private static final int LAST_BIN = DISPLAY_MAX_HZ * (2 * WINDOW_SAMPLES) / FT8Common.SAMPLE_RATE;
 
     public static final int DISPLAY_BINS = LAST_BIN + 1;
     private static final int FT4_SAMPLES = FT8Common.SAMPLE_RATE / 10;
@@ -90,8 +90,7 @@ public class SpectrumListener {
     private final ArrayDeque<Frame> history = new ArrayDeque<>();
     private final ArrayDeque<Annotation> annotations = new ArrayDeque<>();
     private float[] audio = new float[WINDOW_SAMPLES];
-    private final int[] fft = new int[WINDOW_SAMPLES / 2];
-    private final int[] shortBins = new int[FT4_SAMPLES / 4 + 1];
+    private final int[] shortBins = new int[FT4_SAMPLES + 1];
     private final ArrayBlockingQueue<float[]> windows = new ArrayBlockingQueue<>(12);
     private long sampleTime;
     private long publishedTime;
@@ -257,13 +256,12 @@ public class SpectrumListener {
     }
 
     private void computeBins(float[] window, int[] bins) {
+        // FT8 pads 2x and FT4 pads 4x. Both histories use the denser FT8 grid.
+        int[] visible = window.length == FT4_SAMPLES ? shortBins : bins;
         // The bundled FFT shares its workspace between invocations.
         synchronized (SpectrumListener.class) {
-            noise = Ft8DecodedMessage.getFFTDataInt(window, fft, noise);
+            noise = Ft8DecodedMessage.getFFTDataInt(window, visible, noise);
         }
-        // Both renderers use a fixed frequency grid, even across a mode change.
-        int[] visible = window.length == FT4_SAMPLES ? shortBins : bins;
-        System.arraycopy(fft, 0, visible, 0, visible.length);
         if (visible != bins) resample(visible, bins);
     }
 
