@@ -1,76 +1,28 @@
 package radio.yl3ask.ft8yl.grid_tracker;
-/**
- * Info window for a QSO log record.
- * @author BGY70Z
- * @date 2023-03-20
- */
 
 import android.annotation.SuppressLint;
-import android.util.Log;
-import android.view.MotionEvent;
-import android.view.View;
-import android.widget.TextView;
-
-import androidx.constraintlayout.widget.ConstraintLayout;
-
-import radio.yl3ask.ft8yl.R;
 
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.OverlayWithIW;
 import org.osmdroid.views.overlay.infowindow.InfoWindow;
 
+/** Info window for a logged QSO's line in the grid tracker. */
 public class GridRecordInfoWindow extends InfoWindow {
-    public static final int UNDEFINED_RES_ID = 0;
-    private final TextView titleView;
-    private final TextView descriptionView;
-    private final TextView subDescriptionView;
-
-
-    @SuppressLint("UseCompatLoadingForDrawables")
+    @SuppressLint("ClickableViewAccessibility")
     public GridRecordInfoWindow(int layoutResId, MapView mapView) {
         super(layoutResId, mapView);
-        //setResIds(mapView.getContext());
-        titleView = (TextView) this.mView.findViewById(R.id.tracker_rec_info_bubble_title);
-        descriptionView = (TextView) this.mView.findViewById(R.id.tracker_rec_info_bubble_description);
-        subDescriptionView = (TextView) this.mView.findViewById(R.id.tracker_rec_info_bubble_subdescription);
-
-        ConstraintLayout layout=(ConstraintLayout) mView.findViewById(R.id.trackerGridRecInfoConstraintLayout);
-
-
-        this.mView.setOnTouchListener(new View.OnTouchListener() {
-            public boolean onTouch(View v, MotionEvent e) {
-                if (e.getAction() == 1) {
-                    GridRecordInfoWindow.this.close();
-                }
-                return true;
-            }
+        mView.setOnTouchListener((v, e) -> {
+            if (e.getAction() == android.view.MotionEvent.ACTION_UP) close();
+            return true;
         });
     }
-
 
     @Override
     public void onOpen(Object item) {
         OverlayWithIW overlay = (OverlayWithIW) item;
-        String title = overlay.getTitle();
-        if (title == null) {
-            title = "";
-        }
-
-        if (this.mView == null) {
-            Log.w("OsmDroid", "Error trapped, BasicInfoWindow.open, mView is null!");
-        } else {
-            titleView.setText(title);
-            String snippet = overlay.getSnippet();
-            //Spanned snippetHtml = Html.fromHtml(snippet);
-            descriptionView.setText(snippet);
-            String subDesc = overlay.getSubDescription();
-            subDescriptionView.setText(subDesc);
-
-        }
+        TrackerPopups.setRecordTexts(mView, overlay.getTitle(), overlay.getSnippet(), overlay.getSubDescription());
     }
 
     @Override
-    public void onClose() {
-
-    }
+    public void onClose() { }
 }

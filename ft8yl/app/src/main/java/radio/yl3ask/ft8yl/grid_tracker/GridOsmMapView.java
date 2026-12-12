@@ -370,27 +370,10 @@ public class GridOsmMapView implements TrackerMap {
             }
         }
 
-        gridPolygon.setSnippet(String.format(String.format("%s %s",
-                String.format(GeneralVariables.getStringFromResource(R.string.qsl_freq)
-                        , recordStr.getFreq()),
-                String.format(GeneralVariables.getStringFromResource(R.string.qsl_band)
-                        , recordStr.getBand()))));
-
-        gridPolygon.setSubDescription(String.format("%s\n%s\n%s  %s\n%s %s",
-                String.format(GeneralVariables.getStringFromResource(R.string.qsl_start_time)
-                        , recordStr.getTime_on()),
-                String.format(GeneralVariables.getStringFromResource(R.string.qsl_end_time)
-                        , recordStr.getTime_off()),
-                String.format(GeneralVariables.getStringFromResource(R.string.qsl_rst_rcvd)
-                        , recordStr.getRst_rcvd()),
-                String.format(GeneralVariables.getStringFromResource(R.string.qsl_rst_sent)
-                        , recordStr.getRst_sent()),
-
-                String.format(GeneralVariables.getStringFromResource(R.string.qsl_mode)
-                        , recordStr.getMode()),
-                recordStr.getComment()
-        ));
-        gridPolygon.setTitle(String.format("%s--%s", recordStr.getCall(), recordStr.getStation_callsign()));//show message text
+        String[] texts = TrackerPopups.recordTexts(recordStr);
+        gridPolygon.setTitle(texts[0]);
+        gridPolygon.setSnippet(texts[1]);
+        gridPolygon.setSubDescription(texts[2]);
         gridPolygon.setInfoWindow(new GridRecordInfoWindow(R.layout.tracker_record_info_win, gridMapView));
         return gridPolygon;
     }
@@ -587,27 +570,10 @@ public class GridOsmMapView implements TrackerMap {
         public GridPolyLine(MapView mapView, LatLng fromLatLng, LatLng toLatLng, QSLRecordStr recordStr) {
             super(mapView);
             this.recorder = recordStr;
-            setSnippet(String.format(String.format("%s %s",
-                    String.format(GeneralVariables.getStringFromResource(R.string.qsl_freq)
-                            , recordStr.getFreq()),
-                    String.format(GeneralVariables.getStringFromResource(R.string.qsl_band)
-                            , recordStr.getBand()))));
-
-            setSubDescription(String.format("%s\n%s\n%s  %s\n%s %s",
-                    String.format(GeneralVariables.getStringFromResource(R.string.qsl_start_time)
-                            , recordStr.getTime_on()),
-                    String.format(GeneralVariables.getStringFromResource(R.string.qsl_end_time)
-                            , recordStr.getTime_off()),
-                    String.format(GeneralVariables.getStringFromResource(R.string.qsl_rst_rcvd)
-                            , recordStr.getRst_rcvd()),
-                    String.format(GeneralVariables.getStringFromResource(R.string.qsl_rst_sent)
-                            , recordStr.getRst_sent()),
-
-                    String.format(GeneralVariables.getStringFromResource(R.string.qsl_mode)
-                            , recordStr.getMode()),
-                    recordStr.getComment()
-            ));
-            setTitle(String.format("%s--%s", recordStr.getCall(), recordStr.getStation_callsign()));//show message text
+            String[] texts = TrackerPopups.recordTexts(recordStr);
+            setTitle(texts[0]);
+            setSnippet(texts[1]);
+            setSubDescription(texts[2]);
             this.mOutlinePaint = getStrokePaint(
                     mapView.getResources().getColor(
                             R.color.tracker_history_line_color), 3);

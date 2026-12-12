@@ -165,7 +165,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         binding = ActivityGridTrackerMainBinding.inflate(getLayoutInflater());
 
         gridOsmMapView = new GridOsmMapView(getBaseContext(), binding.osmMap, mainViewModel);
-        trackerMap = new TrackerMaps(gridOsmMapView, new AzimuthalTrackerMap(this, binding.azimuthalMap));
+        trackerMap = new TrackerMaps(gridOsmMapView, new AzimuthalTrackerMap(this, binding.azimuthalMap,
+                binding.azimuthalPopups, mainViewModel));
 
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
@@ -690,6 +691,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         }
         binding.azimuthalMap.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
         binding.mapRecenterButton.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
+        binding.azimuthalPopups.setVisibility(azimuthal ? View.VISIBLE : View.GONE);
         binding.osmMap.setVisibility(azimuthal ? View.GONE : View.VISIBLE);
     }
 

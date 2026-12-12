@@ -7,6 +7,11 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
+import android.os.Looper;
+import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,6 +20,7 @@ import java.util.Map;
 
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
@@ -28,7 +34,8 @@ import radio.yl3ask.ft8yl.map.MapOverlay;
 
 /**
  * The grid tracker on the azimuthal map: worked and heard grid squares, paths between stations
- * (straight from our grid, curved between others) and CQ markers.
+ * (straight from our grid, curved between others) and CQ markers, with the tracker's popups:
+ * tapped, or opened by the tips mode, pinned to their point as the map moves.
  */
 final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
     /** A step this long on the map wraps around the rim near the antipode; paths break there. */
@@ -71,8 +78,25 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
         }
     }
 
+    /** A popup pinned to a point; lifted by {@code lift} px above it (a marker's height). */
+    private static final class Popup {
+        final View view;
+        final double lat, lon;
+        final float lift;
+
+        Popup(View view, double lat, double lon, float lift) {
+            this.view = view;
+            this.lat = lat;
+            this.lon = lon;
+            this.lift = lift;
+        }
+    }
+
     private final Context context;
     private final AzimuthalMapView view;
+    private final FrameLayout popupLayer;
+    private final MainViewModel mainViewModel;
+    private final List<Popup> popups = new ArrayList<>();
     private final float density;
     private final Map<String, Square> squares = new LinkedHashMap<>();
     private final List<PathLine> decodePaths = new ArrayList<>();
@@ -94,9 +118,11 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
     private final Paint decodeLine, myLine, historyLine, selectedLine;
     private final Drawable megaphone, megaphoneWorked, megaphoneWorkedElsewhere;
 
-    AzimuthalTrackerMap(Context context, AzimuthalMapView view) {
+    AzimuthalTrackerMap(Context context, AzimuthalMapView view, FrameLayout popupLayer, MainViewModel mainViewModel) {
         this.context = context;
         this.view = view;
+        this.popupLayer = popupLayer;
+        this.mainViewModel = mainViewModel;
         density = context.getResources().getDisplayMetrics().density;
         int[] fills = {R.color.tracker_sample_qsx_color, R.color.tracker_sample_qso_color, R.color.tracker_sample_qsl_color};
         for (int i = 0; i < 3; i++) {
@@ -114,6 +140,7 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
         megaphoneWorked = icon(context.getColor(R.color.tracker_cq_marker_is_qso_color));
         megaphoneWorkedElsewhere = icon(context.getColor(R.color.tracker_cq_marker_other_is_qso_color));
         view.setOverlay(this);
+        view.setOnMapTapListener(this::onTap);
     }
 
     private Paint line(int color, float widthDp, boolean dashed) {
@@ -156,7 +183,13 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
     @Override
     public synchronized void addRecord(QSLRecordStr record) {
         Square square = squareFor(record.getGridsquare());
-        if (square != null) square.mode = higher(square.mode, record.isQSL || record.isLotW_QSL ? GridMode.QSL : GridMode.QSO);
+        if (square != null) {
+            square.mode = higher(square.mode, record.isQSL || record.isLotW_QSL ? GridMode.QSL : GridMode.QSO);
+            String[] texts = TrackerPopups.recordTexts(record);
+            square.title = texts[0];
+            square.snippet = texts[1];
+            square.subDescription = texts[2];
+        }
         double[] from = latLon(record.getGridsquare()), to = latLon(record.getMy_gridsquare());
         if (from != null && to != null) recordPaths.add(new PathLine(from, to, null, record));
         changed();
@@ -181,6 +214,8 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
         if (station == null) station = addStation(msg.getMaidenheadGrid(db), msg);
         if (station == null) return;
         view.showPoint(station.lat, station.lon, 6);
+        hidePopups();
+        openStation(station);
         changed();
     }
 
@@ -192,6 +227,8 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
         path.selected = true;
         decodePaths.add(path);
         view.fit(Geodesy.greatCircle(path.from[0], path.from[1], path.to[0], path.to[1], 16));
+        hidePopups();
+        openPath(path);
         changed();
         return true;
     }
@@ -200,14 +237,43 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
     public synchronized void clearDecodes() {
         decodePaths.clear();
         stations.clear();
+        hidePopups();
         changed();
     }
 
-    @Override public void hidePopups() { }
-    @Override public void showPopups() { }
-    @Override public void setShowCQ(boolean show) { showCQ = show; }
-    @Override public void setShowQSX(boolean show) { showQSX = show; }
-    @Override public void setShowTipsMode(ShowTipsMode mode) { tipsMode = mode; }
+    @Override
+    public void hidePopups() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            popupLayer.post(this::hidePopups);
+            return;
+        }
+        popups.clear();
+        popupLayer.removeAllViews();
+    }
+
+    /** As on the classic map: all, or only new zones and unworked stations, behind their switches. */
+    @Override
+    public synchronized void showPopups() {
+        hidePopups();
+        if (tipsMode == ShowTipsMode.NONE) return;
+        boolean all = tipsMode == ShowTipsMode.ALL;
+        if (showQSX) {
+            for (PathLine p : decodePaths) {
+                if (all || ((p.msg.fromDxcc || p.msg.fromItu || p.msg.fromCq)
+                        && !GeneralVariables.checkQSLCallsign(p.msg.callsignFrom))) openPath(p);
+            }
+        }
+        if (showCQ) {
+            for (Station s : stations) {
+                if (all || ((s.msg.fromDxcc || s.msg.fromItu || s.msg.fromCq || s.msg.checkIsCQ())
+                        && !GeneralVariables.checkQSLCallsign(s.msg.callsignFrom))) openStation(s);
+            }
+        }
+    }
+
+    @Override public void setShowCQ(boolean show) { showCQ = show; showPopups(); view.invalidate(); }
+    @Override public void setShowQSX(boolean show) { showQSX = show; showPopups(); }
+    @Override public void setShowTipsMode(ShowTipsMode mode) { tipsMode = mode; showPopups(); }
     @Override public void refresh() { view.postInvalidate(); }
 
     // ---- content ----
@@ -254,6 +320,115 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
         view.postInvalidate();
     }
 
+    // ---- popups ----
+
+    /** A tap opens the popup of the CQ station, path or grid square under it, or closes all. */
+    private synchronized void onTap(double lat, double lon, float x, float y) {
+        MapFrame frame = view.getFrame();
+        if (frame == null) return;
+        hidePopups();
+        float[] at = new float[2], prev = new float[2];
+        float reach = 14 * density;
+        if (showCQ) {
+            for (Station s : stations) {
+                frame.toScreen(s.lat, s.lon, at);
+                if (Math.abs(x - at[0]) < reach && y > at[1] - 24 * density - reach / 2 && y < at[1] + reach / 2) {
+                    openStation(s);
+                    return;
+                }
+            }
+        }
+        List<PathLine> paths = new ArrayList<>(decodePaths);
+        paths.addAll(recordPaths);
+        for (PathLine p : paths) {
+            double[][] points = Geodesy.greatCircle(p.from[0], p.from[1], p.to[0], p.to[1], 32);
+            for (int i = 0; i < points.length; i++) {
+                frame.toScreen(points[i][0], points[i][1], at);
+                // A step longer than the map's radius wraps around the rim: not a drawn segment.
+                if (i > 0 && Math.hypot(at[0] - prev[0], at[1] - prev[1]) < frame.rimPx()
+                        && segmentDistance(x, y, prev, at) < reach) {
+                    openPath(p);
+                    return;
+                }
+                prev[0] = at[0];
+                prev[1] = at[1];
+            }
+        }
+        String tapped = MaidenheadGrid.getGridSquare(new LatLng(lat, lon));
+        for (int length : new int[]{6, 4}) {
+            Square square = tapped.length() >= length ? squares.get(tapped.substring(0, length)) : null;
+            if (square != null) {
+                double[] c = latLon(square.grid);
+                View v = inflate(R.layout.tracker_record_info_win);
+                TrackerPopups.setRecordTexts(v, square.title, square.snippet, square.subDescription);
+                pin(v, c[0], c[1], 0);
+                return;
+            }
+        }
+    }
+
+    private static float segmentDistance(float x, float y, float[] a, float[] b) {
+        float dx = b[0] - a[0], dy = b[1] - a[1];
+        float t = dx == 0 && dy == 0 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
+        return (float) Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
+    }
+
+    private void openStation(Station s) {
+        View v = inflate(R.layout.tracker_cq_marker_info_win);
+        TrackerPopups.styleCq(v, s.msg, mainViewModel);
+        String grid = MaidenheadGrid.getGridSquare(new LatLng(s.lat, s.lon));
+        TrackerPopups.setCqTexts(v, s.msg.getMessageText(),
+                String.format(java.util.Locale.US, "%d dBm , %.1f ms", s.msg.snr, s.msg.time_sec),
+                String.format("%s , %s", MaidenheadGrid.getDistStr(grid, GeneralVariables.getMyMaidenheadGrid()),
+                        s.msg.fromWhere));
+        pin(v, s.lat, s.lon, 24 * density);
+    }
+
+    private void openPath(PathLine p) {
+        double[] middle = Geodesy.greatCircle(p.from[0], p.from[1], p.to[0], p.to[1], 2)[1];
+        View v;
+        if (p.record != null) {
+            v = inflate(R.layout.tracker_record_info_win);
+            String[] texts = TrackerPopups.recordTexts(p.record);
+            TrackerPopups.setRecordTexts(v, texts[0], texts[1], texts[2]);
+        } else {
+            v = inflate(R.layout.tracker_grid_info_win);
+            TrackerPopups.stylePath(v, p.msg);
+            TrackerPopups.setPathTexts(v, p.msg.getMessageText(), String.format("%s<--%s", p.msg.toWhere, p.msg.fromWhere),
+                    String.format(java.util.Locale.US, "%dBm , %.1f ms , %s", p.msg.snr, p.msg.time_sec,
+                            MaidenheadGrid.getDistLatLngStr(new LatLng(p.from[0], p.from[1]), new LatLng(p.to[0], p.to[1]))));
+        }
+        pin(v, middle[0], middle[1], 0);
+    }
+
+    private View inflate(int layout) {
+        return LayoutInflater.from(context).inflate(layout, popupLayer, false);
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void pin(View v, double lat, double lon, float lift) {
+        Popup popup = new Popup(v, lat, lon, lift);
+        v.setOnTouchListener((touched, e) -> { // a tap on the popup closes it; its buttons still work
+            if (e.getAction() == MotionEvent.ACTION_UP) {
+                popups.remove(popup);
+                popupLayer.removeView(touched);
+            }
+            return true;
+        });
+        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        popups.add(popup);
+        popupLayer.addView(v);
+        place(popup, view.getFrame());
+    }
+
+    private void place(Popup p, MapFrame frame) {
+        if (frame == null) return;
+        float[] at = new float[2];
+        frame.toScreen(p.lat, p.lon, at);
+        p.view.setTranslationX(at[0] - p.view.getMeasuredWidth() / 2f);
+        p.view.setTranslationY(at[1] - p.lift - p.view.getMeasuredHeight() - 4 * density);
+    }
+
     // ---- drawing ----
 
     @Override
@@ -278,6 +453,7 @@ final class AzimuthalTrackerMap implements TrackerMap, MapOverlay {
             d.setBounds(Math.round(at[0] - size / 2f), Math.round(at[1] - size), Math.round(at[0] + size / 2f), Math.round(at[1]));
             d.draw(canvas);
         }
+        for (Popup p : popups) place(p, frame); // keep popups on their points as the map moves
     }
 
     /** Km paths are moved to the screen, so dashes and widths stay in pixels at any zoom. */
