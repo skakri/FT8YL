@@ -50,6 +50,7 @@ public class AzimuthalMapView extends View {
     private MapSource source;
     private String qthLabel = "";
     private OnMapTapListener tapListener;
+    private MapOverlay overlay;
     /** Zoom over the whole-world view, and the map centre's offset from the view centre in px. */
     private float zoom = 1, panX, panY;
     private MapFrame frame;
@@ -144,6 +145,51 @@ public class AzimuthalMapView extends View {
         tapListener = listener;
     }
 
+    public void setOverlay(MapOverlay overlay) {
+        this.overlay = overlay;
+        invalidate();
+    }
+
+    /** The last drawn frame, for placing things over the map; null before the first draw. */
+    @Nullable
+    public MapFrame getFrame() {
+        return frame;
+    }
+
+    /** Puts a point in degrees in the middle of the view at {@code zoom} (1 shows the whole world). */
+    public void showPoint(double lat, double lon, float zoom) {
+        if (projection == null || getWidth() == 0) return;
+        double[] km = new double[2];
+        projection.forward(lat, lon, km);
+        this.zoom = Math.max(1, Math.min(MAX_ZOOM, zoom));
+        float pxPerKm = (float) (baseRadius() * this.zoom / AzimuthalProjection.RIM_KM);
+        panX = (float) (-km[0] * pxPerKm);
+        panY = (float) (km[1] * pxPerKm);
+        clampPan();
+        invalidate();
+    }
+
+    /** Zooms and pans so that all points {lat, lon} fit in the view with a margin. */
+    public void fit(double[][] points) {
+        if (projection == null || points.length == 0 || getWidth() == 0) return;
+        double[] km = new double[2];
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+        for (double[] p : points) {
+            projection.forward(p[0], p[1], km);
+            minX = Math.min(minX, km[0]); maxX = Math.max(maxX, km[0]);
+            minY = Math.min(minY, km[1]); maxY = Math.max(maxY, km[1]);
+        }
+        float usable = Math.min(getWidth(), getHeight()) - 2 * 48 * density;
+        double spanKm = Math.max(Math.max(maxX - minX, maxY - minY), 200);
+        float pxPerKmAtZoom1 = (float) (baseRadius() / AzimuthalProjection.RIM_KM);
+        zoom = (float) Math.max(1, Math.min(MAX_ZOOM, usable / (spanKm * pxPerKmAtZoom1)));
+        float pxPerKm = pxPerKmAtZoom1 * zoom;
+        panX = (float) (-(minX + maxX) / 2 * pxPerKm);
+        panY = (float) ((minY + maxY) / 2 * pxPerKm);
+        clampPan();
+        invalidate();
+    }
+
     /** Back to the QTH in the middle of the view, keeping the zoom. */
     public void recenter() {
         panX = 0;
@@ -193,6 +239,7 @@ public class AzimuthalMapView extends View {
                 (float) (baseRadius() * zoom / AzimuthalProjection.RIM_KM));
         source.draw(canvas, frame);
         drawGrid(canvas, frame);
+        if (overlay != null) overlay.draw(canvas, frame);
         drawPicked(canvas, frame);
     }
 

@@ -165,7 +165,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         binding = ActivityGridTrackerMainBinding.inflate(getLayoutInflater());
 
         gridOsmMapView = new GridOsmMapView(getBaseContext(), binding.osmMap, mainViewModel);
-        trackerMap = new TrackerMaps(gridOsmMapView);
+        trackerMap = new TrackerMaps(gridOsmMapView, new AzimuthalTrackerMap(this, binding.azimuthalMap));
 
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
@@ -335,7 +335,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 openMessage();
             }
         });
-        trackerMap.initMap(GeneralVariables.getMyMaidenhead4Grid());
+        trackerMap.initMap(GeneralVariables.getMyMaidenheadGrid());
         initAzimuthalMap();
 
         qslRecordList.observe(this, new Observer<ArrayList<QSLRecordStr>>() {
@@ -660,10 +660,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
      */
     /** The azimuthal map, centred on our grid; chosen with the map button, next to the classic map. */
     private void initAzimuthalMap() {
-        String grid = GeneralVariables.getMyMaidenheadGrid();
-        radio.yl3ask.ft8yl.maidenhead.LatLng center =
-                radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid.gridToLatLng(grid);
-        if (center != null) binding.azimuthalMap.setCenter(center.latitude, center.longitude, grid);
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
         binding.mapSourceButton.setOnClickListener(view -> {
             android.widget.PopupMenu menu = new android.widget.PopupMenu(this, view);
