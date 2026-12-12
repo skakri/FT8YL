@@ -45,6 +45,9 @@ final class TrackerMap implements MapOverlay {
     /** Which popups open by themselves: all, only for new zones and unworked stations, or none. */
     enum ShowTipsMode { ALL, NEW, NONE }
 
+    /** Opacity of grid square fills, 0-255. */
+    private static final int SQUARE_ALPHA = 0x48;
+
     /** A step this long on the map wraps around the rim near the antipode; paths break there. */
     private static final double WRAP_KM = 4_000;
 
@@ -139,15 +142,16 @@ final class TrackerMap implements MapOverlay {
         int[] fills = {R.color.tracker_sample_qsx_color, R.color.tracker_sample_qso_color, R.color.tracker_sample_qsl_color};
         for (int i = 0; i < 3; i++) {
             squareFill[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
-            squareFill[i].setColor(context.getColor(fills[i]));
+            // The colour key's hues, faint enough for the map underneath to show through.
+            squareFill[i].setColor(withAlpha(context.getColor(fills[i]), SQUARE_ALPHA));
         }
-        squareEdge.setColor(context.getColor(R.color.osm_grid_out_line_color));
+        squareEdge.setColor(0x26ffffff);
         squareEdge.setStyle(Paint.Style.STROKE);
         squareEdge.setStrokeWidth(0);
-        decodeLine = line(R.color.tracker_line_color, 1.5f, true);
-        myLine = line(R.color.tracker_in_my_line_color, 2f, true);
-        historyLine = line(R.color.tracker_history_line_color, 1.5f, false);
-        selectedLine = line(R.color.tracker_select_line_color, 3f, false);
+        decodeLine = line(R.color.tracker_line_color, 1f, true, 0xa0);
+        myLine = line(R.color.tracker_in_my_line_color, 1.5f, true, 0xe0);
+        historyLine = line(R.color.tracker_history_line_color, 1f, false, 0xb0);
+        selectedLine = line(R.color.tracker_select_line_color, 2.5f, false, 0xff);
         megaphone = icon(0);
         megaphoneWorked = icon(context.getColor(R.color.tracker_cq_marker_is_qso_color));
         megaphoneWorkedElsewhere = icon(context.getColor(R.color.tracker_cq_marker_other_is_qso_color));
@@ -155,12 +159,16 @@ final class TrackerMap implements MapOverlay {
         view.setOnMapTapListener(this::onTap);
     }
 
-    private Paint line(int color, float widthDp, boolean dashed) {
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00ffffff) | (alpha << 24);
+    }
+
+    private Paint line(int color, float widthDp, boolean dashed, int alpha) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(context.getColor(color));
+        paint.setColor(withAlpha(context.getColor(color), alpha));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(widthDp * density);
-        if (dashed) paint.setPathEffect(new DashPathEffect(new float[]{7 * density, 4 * density}, 0));
+        if (dashed) paint.setPathEffect(new DashPathEffect(new float[]{5 * density, 4 * density}, 0));
         return paint;
     }
 
