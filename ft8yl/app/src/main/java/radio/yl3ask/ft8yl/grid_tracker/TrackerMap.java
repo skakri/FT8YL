@@ -45,6 +45,10 @@ final class TrackerMap implements MapOverlay {
     /** Which popups open by themselves: all, only for new zones and unworked stations, or none. */
     enum ShowTipsMode { ALL, NEW, NONE }
 
+    /** Dashed paths: dash and gap lengths, how fast they flow, and how often the map redraws for it. */
+    private static final float DASH_DP = 5, GAP_DP = 4, DASH_SPEED_DP_S = 18;
+    private static final long ANIMATION_FRAME_MS = 66;
+
     /** Opacity of grid square fills, 0-255. */
     private static final int SQUARE_ALPHA = 0x48;
 
@@ -168,7 +172,7 @@ final class TrackerMap implements MapOverlay {
         paint.setColor(withAlpha(context.getColor(color), alpha));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(widthDp * density);
-        if (dashed) paint.setPathEffect(new DashPathEffect(new float[]{5 * density, 4 * density}, 0));
+        if (dashed) paint.setPathEffect(new DashPathEffect(new float[]{DASH_DP * density, GAP_DP * density}, 0));
         return paint;
     }
 
@@ -469,6 +473,15 @@ final class TrackerMap implements MapOverlay {
         for (int i = 0; i < 3; i++) drawKm(canvas, frame, squareFills[i], squareFill[i]);
         drawKm(canvas, frame, squareEdges, squareEdge);
         drawKm(canvas, frame, historyLines, historyLine);
+        if (!decodeLines.isEmpty() || !myLines.isEmpty()) {
+            // Dashes run from the sender to the station called, as on the classic map.
+            float cycle = DASH_DP * density + GAP_DP * density;
+            float moved = (android.os.SystemClock.uptimeMillis() * DASH_SPEED_DP_S * density / 1000f) % cycle;
+            DashPathEffect dashes = new DashPathEffect(new float[]{DASH_DP * density, GAP_DP * density}, cycle - moved);
+            decodeLine.setPathEffect(dashes);
+            myLine.setPathEffect(dashes);
+            view.postInvalidateDelayed(ANIMATION_FRAME_MS); // only while dashed paths are drawn
+        }
         drawKm(canvas, frame, decodeLines, decodeLine);
         drawKm(canvas, frame, myLines, myLine);
         drawKm(canvas, frame, selectedLines, selectedLine);
