@@ -12,7 +12,9 @@ fn azimuthal_projection_great_circles_and_sun_position() {
         .arg(map.join("AzimuthalProjection.java"))
         .arg(map.join("Geodesy.java"))
         .arg(map.join("Sun.java"))
+        .arg(map.join("NightShade.java"))
         .arg(project.join("tests/java/radio/yl3ask/ft8yl/map/MapMathTest.java"))
+        .arg(project.join("tests/java/radio/yl3ask/ft8yl/map/NightShadeTest.java"))
         .status()
         .unwrap();
     assert!(result.success(), "map math test compilation failed");
@@ -23,5 +25,12 @@ fn azimuthal_projection_great_circles_and_sun_position() {
         .status()
         .unwrap();
     assert!(result.success(), "map math test failed");
+    let result = Command::new("java")
+        .arg("-cp")
+        .arg(&directory)
+        .arg("radio.yl3ask.ft8yl.map.NightShadeTest")
+        .status()
+        .unwrap();
+    assert!(result.success(), "night shade test failed");
     fs::remove_dir_all(directory).unwrap();
 }

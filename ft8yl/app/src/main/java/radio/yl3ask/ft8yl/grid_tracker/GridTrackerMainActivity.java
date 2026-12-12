@@ -70,6 +70,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String DataConfigShowQsx = "tracker_show_qsx";
     private static final String DataConfigShowCQ = "tracker_show_cq";
     private static final String DataConfigMapSource = "tracker_map_source";
+    private static final String DataConfigDayNight = "tracker_map_day_night";
     private static final String MAP_CLASSIC = "classic";
 
     private MainViewModel mainViewModel;
@@ -667,7 +668,16 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             menu.getMenu().add(0, 0, 0, R.string.tracker_map_classic);
             menu.getMenu().add(0, 1, 1, R.string.tracker_map_outlines);
             menu.getMenu().add(0, 2, 2, R.string.tracker_map_plain);
+            menu.getMenu().add(1, 3, 3, R.string.tracker_map_day_night).setCheckable(true)
+                    .setChecked(binding.azimuthalMap.isDayNight())
+                    .setVisible(binding.azimuthalMap.getVisibility() == View.VISIBLE);
             menu.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 3) {
+                    boolean on = !binding.azimuthalMap.isDayNight();
+                    binding.azimuthalMap.setDayNight(on);
+                    writeConfig(DataConfigDayNight, on ? "1" : "0");
+                    return true;
+                }
                 String choice = item.getItemId() == 1 ? radio.yl3ask.ft8yl.map.OutlineSource.ID
                         : item.getItemId() == 2 ? radio.yl3ask.ft8yl.map.PlainSource.ID : MAP_CLASSIC;
                 showMap(choice);
@@ -733,6 +743,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                             binding.trackerShowQsxSwitch.callOnClick();
                         }
                         if (KeyName.equalsIgnoreCase(DataConfigMapSource)) showMap(Value);
+                        if (KeyName.equalsIgnoreCase(DataConfigDayNight)) binding.azimuthalMap.setDayNight(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigShowCQ)) {
                             trackerMap.setShowCQ(Value.equals("1"));
                             binding.trackerShowCqSwitch.setChecked(Value.equals("1"));
@@ -746,6 +757,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         mainViewModel.databaseOpr.getConfigByKey(DataConfigShowQsx, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigShowCQ, queryConfig);
         mainViewModel.databaseOpr.getConfigByKey(DataConfigMapSource, queryConfig);
+        mainViewModel.databaseOpr.getConfigByKey(DataConfigDayNight, queryConfig);
     }
 
     /**

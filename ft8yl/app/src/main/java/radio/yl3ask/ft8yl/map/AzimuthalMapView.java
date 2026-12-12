@@ -2,7 +2,10 @@ package radio.yl3ask.ft8yl.map;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Path;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -54,6 +57,18 @@ public class AzimuthalMapView extends View {
     /** Zoom over the whole-world view, and the map centre's offset from the view centre in px. */
     private float zoom = 1, panX, panY;
     private MapFrame frame;
+    // Day/night shading over the km plane, recomputed each minute and when the centre moves.
+    private static final int SHADE_SIZE = 160;
+    private static final long SHADE_REFRESH_MS = 60_000;
+    private boolean dayNight = true;
+    private Bitmap shade;
+    private AzimuthalProjection shadeFor;
+    private long shadeAt;
+    private final int[] shadePixels = new int[SHADE_SIZE * SHADE_SIZE];
+    private final Paint shadePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Matrix shadeMatrix = new Matrix();
+    private final Path disc = new Path();
+    private final Runnable shadeTick = this::invalidate;
     private double[] picked; // long-pressed point {lat, lon}
 
     public AzimuthalMapView(Context context, @Nullable AttributeSet attrs) {
@@ -143,6 +158,22 @@ public class AzimuthalMapView extends View {
 
     public void setOnMapTapListener(OnMapTapListener listener) {
         tapListener = listener;
+    }
+
+    /** Shades night and twilight by the sun's position; on by default. */
+    public void setDayNight(boolean on) {
+        dayNight = on;
+        invalidate();
+    }
+
+    public boolean isDayNight() {
+        return dayNight;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(shadeTick);
+        super.onDetachedFromWindow();
     }
 
     public void setOverlay(MapOverlay overlay) {
@@ -238,9 +269,34 @@ public class AzimuthalMapView extends View {
         frame = new MapFrame(projection, getWidth() / 2f + panX, getHeight() / 2f + panY,
                 (float) (baseRadius() * zoom / AzimuthalProjection.RIM_KM));
         source.draw(canvas, frame);
+        if (dayNight) drawShade(canvas, frame);
         drawGrid(canvas, frame);
         if (overlay != null) overlay.draw(canvas, frame);
         drawPicked(canvas, frame);
+    }
+
+    private void drawShade(Canvas canvas, MapFrame frame) {
+        long now = System.currentTimeMillis();
+        if (shade == null || shadeFor != projection || now - shadeAt >= SHADE_REFRESH_MS) {
+            NightShade.compute(projection, Sun.subsolarPoint(now), SHADE_SIZE, shadePixels);
+            if (shade == null) shade = Bitmap.createBitmap(SHADE_SIZE, SHADE_SIZE, Bitmap.Config.ARGB_8888);
+            shade.setPixels(shadePixels, 0, SHADE_SIZE, 0, 0, SHADE_SIZE, SHADE_SIZE);
+            shadeFor = projection;
+            shadeAt = now;
+            removeCallbacks(shadeTick);
+            postDelayed(shadeTick, SHADE_REFRESH_MS);
+        }
+        // Bitmap pixels to km (rows from north), then km to the screen.
+        float cellKm = (float) (2 * AzimuthalProjection.RIM_KM / SHADE_SIZE);
+        shadeMatrix.setScale(cellKm, -cellKm);
+        shadeMatrix.postTranslate((float) -AzimuthalProjection.RIM_KM, (float) AzimuthalProjection.RIM_KM);
+        shadeMatrix.postConcat(frame.kmToScreen);
+        disc.rewind();
+        disc.addCircle(frame.centerX, frame.centerY, frame.rimPx(), Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(disc);
+        canvas.drawBitmap(shade, shadeMatrix, shadePaint);
+        canvas.restore();
     }
 
     private void drawGrid(Canvas canvas, MapFrame frame) {
