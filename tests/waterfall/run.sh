@@ -12,3 +12,4 @@ cc -shared -fPIC -O3 -ffast-math -I"$tmp" -I"$jdk/include" -I"$jdk/include/linux
     "$src/ft8tw/ft8tw.c" "$lib/common/monitor.c" "$lib"/fft/*.c "$lib"/ft8/*.c -lm -o "$tmp/fft.so"
 javac -d "$tmp" Ft8DecodedMessage.java
 java -ea -cp "$tmp" com.bg7yoz.ft8cn.Ft8DecodedMessage "$tmp/fft.so"
+python3 test_timing.py

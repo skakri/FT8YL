@@ -252,20 +252,21 @@ static bool fft_state_alloc(int n) {
     return true;
 }
 
-JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
-    JNIEnv* env, jclass cls, jfloatArray data, jintArray fft) {
+JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
+    JNIEnv* env, jclass cls, jfloatArray data, jintArray fft, jfloat previousNoise) {
     (void)cls;
-    if (data == NULL || fft == NULL) return;
+    float noise = -200.0f;
+    if (data == NULL || fft == NULL) return -200.0f;
     jsize n = (*env)->GetArrayLength(env, data);
     jsize n_out = (*env)->GetArrayLength(env, fft);
     int half = n / 2;
-    if (n < 4 || (n & 1) || n_out < half) return;
+    if (n < 4 || (n & 1) || n_out < half) return -200.0f;
     float* in = (*env)->GetPrimitiveArrayCritical(env, data, NULL);
     jint* out = (*env)->GetPrimitiveArrayCritical(env, fft, NULL);
     if (in == NULL || out == NULL) {
         if (in != NULL) (*env)->ReleasePrimitiveArrayCritical(env, data, in, 0);
         if (out != NULL) (*env)->ReleasePrimitiveArrayCritical(env, fft, out, 0);
-        return;
+        return -200.0f;
     }
     if ((fft_state.window == NULL || fft_state.n != n) && !fft_state_alloc(n)) goto done;
 
@@ -292,9 +293,15 @@ JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     int rank = count / 2;
     while (median < 255 && rank >= histogram[median]) rank -= histogram[median++];
     // Bound the contrast for near-silent input and numerical sidelobes.
-    float noise = fmaxf(median - 119.5f, peak - 65.0f);
+    noise = median - 119.5f;
+    // Smooth only the broadband estimate. Follow large gain changes immediately.
+    if (fabsf(noise - previousNoise) < 10.0f) {
+        float weight = n == 3840 ? 0.2f : 0.1f;
+        noise = previousNoise + weight * (noise - previousNoise);
+    }
+    float displayFloor = fmaxf(noise, peak - 65.0f);
     for (int k = 0; k <= last; k++) {
-        float above = fft_state.db[k] - noise;
+        float above = fft_state.db[k] - displayFloor;
         float level = (above + 6.0f) * (254.0f / 48.0f);
         out[k] = (jint)fminf(254, fmaxf(0, level));
     }
@@ -302,6 +309,7 @@ JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
 done:
     (*env)->ReleasePrimitiveArrayCritical(env, data, in, 0);
     (*env)->ReleasePrimitiveArrayCritical(env, fft, out, 0);
+    return noise;
 }
 
 // ---------------------------------------------------------------------------

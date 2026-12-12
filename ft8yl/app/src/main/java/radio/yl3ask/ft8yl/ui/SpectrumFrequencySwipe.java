@@ -19,7 +19,7 @@ final class SpectrumFrequencySwipe implements View.OnTouchListener {
     private final WaterfallView waterfall;
     private final ColumnarView spectrum;
     private final RulerFrequencyView ruler;
-    private final Runnable keepGuideVisible;
+    private final Runnable hideGuide = () -> showGuide(-1);
     private final int touchSlop;
 
     private boolean tracking;
@@ -29,12 +29,11 @@ final class SpectrumFrequencySwipe implements View.OnTouchListener {
     private float startFrequency;
 
     SpectrumFrequencySwipe(MainViewModel viewModel, WaterfallView waterfall, ColumnarView spectrum,
-                           RulerFrequencyView ruler, Runnable keepGuideVisible) {
+                           RulerFrequencyView ruler) {
         this.viewModel = viewModel;
         this.waterfall = waterfall;
         this.spectrum = spectrum;
         this.ruler = ruler;
-        this.keepGuideVisible = keepGuideVisible;
         touchSlop = ViewConfiguration.get(waterfall.getContext()).getScaledTouchSlop();
     }
 
@@ -99,7 +98,8 @@ final class SpectrumFrequencySwipe implements View.OnTouchListener {
     }
 
     private void showGuide(int hz) {
-        keepGuideVisible.run();
+        waterfall.removeCallbacks(hideGuide);
+        if (hz > 0) waterfall.postDelayed(hideGuide, 9600);
         waterfall.showFrequencyGuide(hz);
         spectrum.showFrequencyGuide(hz);
     }

@@ -10,7 +10,8 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
@@ -91,21 +92,27 @@ public class SpectrumListener {
     private float[] audio = new float[WINDOW_SAMPLES];
     private final int[] fft = new int[WINDOW_SAMPLES / 2];
     private final int[] shortBins = new int[FT4_SAMPLES / 4 + 1];
-    private final ArrayBlockingQueue<float[]> windows = new ArrayBlockingQueue<>(4);
+    private final ArrayBlockingQueue<float[]> windows = new ArrayBlockingQueue<>(12);
     private long sampleTime;
     private long publishedTime;
     private final HamRecorder recorder;
     private final HamRecorder.VoiceDataMonitor monitor;
     private final BooleanSupplier receiveInput;
     private volatile long lastFrameAt;
+    private volatile long lastInputAt;
 
     public boolean hasRecentFrame() {
         long at = lastFrameAt;
         return at != 0 && SystemClock.elapsedRealtime() - at < 1500;
     }
-    private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0,
-            TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(2),
-            task -> new Thread(task, "spectrum-fft"), new ThreadPoolExecutor.DiscardOldestPolicy());
+    // Bound pending audio without blocking capture or evicting the clock task.
+    private final Semaphore capacity = new Semaphore(12);
+    private final ScheduledThreadPoolExecutor worker = new ScheduledThreadPoolExecutor(1,
+            task -> new Thread(task, "spectrum-fft"));
+    private boolean skipHop;
+    private float noise = -200;
+    private long noiseContext;
+    private int noiseLength;
 
     private int samplesBuffered;
     private long receiveContext;
@@ -119,6 +126,35 @@ public class SpectrumListener {
             @Override public void onGetDone(float[] data) { onAudio(data, 0); }
             @Override public void onGetDone(float[] data, int remaining) { onAudio(data, remaining); }
         });
+        worker.scheduleWithFixedDelay(this::advanceDuringSilence, 40, 40, TimeUnit.MILLISECONDS);
+    }
+
+    private static int slotDuration() {
+        return GeneralVariables.phoneMode ? 0 : GeneralVariables.isFT4
+                ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+    }
+
+    private static int windowLength() {
+        return GeneralVariables.isFT4 && !GeneralVariables.phoneMode ? FT4_SAMPLES : WINDOW_SAMPLES;
+    }
+
+    private static long centerTime(long end, int length) {
+        return end - length * 500L / FT8Common.SAMPLE_RATE;
+    }
+
+    private void advanceDuringSilence() {
+        if (frameNumber == 0) return;
+        FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
+        boolean transmitting = tx != null && tx.isTransmitAudioActive();
+        long now = SystemClock.elapsedRealtime();
+        if (!transmitting && (!recorder.isRunning() || now - lastInputAt < WINDOW_MS)) return;
+        long target = centerTime(now, windowLength());
+        // Stay on the same row grid even when the timer runs late.
+        long at = publishedTime + (target - publishedTime) / HOP_MS * HOP_MS;
+        if (at <= publishedTime) return;
+        noise = -200;
+        publish(BLANK, UtcTimer.getSystemTime() + at - now, GeneralVariables.band,
+                GeneralVariables.receiveSideband, slotDuration(), at, false);
     }
 
     private void onAudio(float[] chunk, int remaining) {
@@ -127,7 +163,7 @@ public class SpectrumListener {
         FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
         boolean transmitting = tx != null && tx.isTransmitAudioActive();
         long context = GeneralVariables.receiveContext.get();
-        int length = GeneralVariables.isFT4 && !GeneralVariables.phoneMode ? FT4_SAMPLES : WINDOW_SAMPLES;
+        int length = windowLength();
         if (audio.length != length) {
             audio = new float[length];
             samplesBuffered = 0;
@@ -136,6 +172,7 @@ public class SpectrumListener {
         // samples within a burst, resynchronizing on a real input interruption.
         if (samplesBuffered == 0 || receiveContext != context || Math.abs(arrival - sampleTime - HOP_MS) > 100 || transmitting) {
             sampleTime = arrival;
+            skipHop = false;
             receiveContext = context;
             samplesBuffered = 0;
         } else {
@@ -145,6 +182,7 @@ public class SpectrumListener {
             samplesBuffered = 0;
             return;
         }
+        lastInputAt = now;
         if (samplesBuffered == audio.length) {
             System.arraycopy(audio, chunk.length, audio, 0, audio.length - chunk.length);
             samplesBuffered -= chunk.length;
@@ -152,23 +190,37 @@ public class SpectrumListener {
         System.arraycopy(chunk, 0, audio, samplesBuffered, chunk.length);
         samplesBuffered += chunk.length;
         if (samplesBuffered == audio.length) {
+            // FT8 uses a 40 ms stride, FT4 retains 20 ms for its shorter symbols.
+            boolean halfRate = length == WINDOW_SAMPLES && !GeneralVariables.phoneMode;
+            if (halfRate && skipHop) {
+                skipHop = false;
+                return;
+            }
+            if (!capacity.tryAcquire()) return;
+            skipHop = halfRate;
             float[] spare = windows.poll();
             float[] window = spare != null && spare.length == length ? spare : new float[length];
             System.arraycopy(audio, 0, window, 0, length);
-            long at = sampleTime;
+            long at = centerTime(sampleTime, length);
             long utc = UtcTimer.getSystemTime() + at - now;
-            int slotDuration = GeneralVariables.phoneMode ? 0 : GeneralVariables.isFT4
-                    ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+            int slotDuration = slotDuration();
             long dial = GeneralVariables.band;
             int sideband = GeneralVariables.receiveSideband;
             worker.execute(() -> {
-                try { addFrame(window, utc, dial, sideband, slotDuration, at); }
-                finally { windows.offer(window); }
+                try { addFrame(window, utc, dial, sideband, slotDuration, at, context, halfRate); }
+                finally { windows.offer(window); capacity.release(); }
             });
         }
     }
 
-    private void addFrame(float[] window, long utc, long dial, int sideband, int slotDuration, long capturedAt) {
+    private void addFrame(float[] window, long utc, long dial, int sideband, int slotDuration,
+                          long capturedAt, long context, boolean halfRate) {
+        if (context != GeneralVariables.receiveContext.get() || (frameNumber > 0 && capturedAt <= publishedTime)) return;
+        if (context != noiseContext || noiseLength != window.length || capturedAt - publishedTime > WINDOW_MS) {
+            noise = -200;
+            noiseContext = context;
+            noiseLength = window.length;
+        }
         int[] bins = new int[LAST_BIN + 1];
         // Digital silence has no spectrum to normalize.
         for (float sample : window) {
@@ -176,13 +228,20 @@ public class SpectrumListener {
             computeBins(window, bins);
             break;
         }
-        lastFrameAt = capturedAt;
+        lastFrameAt = capturedAt + window.length * 500L / FT8Common.SAMPLE_RATE;
+        publish(bins, utc, dial, sideband, slotDuration, capturedAt, halfRate);
+    }
+
+    private void publish(int[] bins, long utc, long dial, int sideband, int slotDuration,
+                         long capturedAt, boolean halfRate) {
         Frame frame;
         synchronized (this) {
             // Recover dropped jobs, TX and disconnected periods on the next RX row.
             long hops = frameNumber == 0 ? 1 : Math.round((capturedAt - publishedTime) / (double) HOP_MS);
             for (long gap = Math.min(HISTORY_ROWS, hops) - 1; gap > 0; gap--) {
-                history.addLast(new Frame(++frameNumber, utc - gap * HOP_MS, dial, sideband, slotDuration, BLANK));
+                // Hold each FT8 spectrum for two display rows. Missing windows stay blank.
+                int[] row = halfRate && gap == 1 ? bins : BLANK;
+                history.addLast(new Frame(++frameNumber, utc - gap * HOP_MS, dial, sideband, slotDuration, row));
             }
             publishedTime = capturedAt;
             frame = new Frame(++frameNumber, utc, dial, sideband, slotDuration, bins);
@@ -200,7 +259,7 @@ public class SpectrumListener {
     private void computeBins(float[] window, int[] bins) {
         // The bundled FFT shares its workspace between invocations.
         synchronized (SpectrumListener.class) {
-            Ft8DecodedMessage.getFFTDataInt(window, fft);
+            noise = Ft8DecodedMessage.getFFTDataInt(window, fft, noise);
         }
         // Both renderers use a fixed frequency grid, even across a mode change.
         int[] visible = window.length == FT4_SAMPLES ? shortBins : bins;

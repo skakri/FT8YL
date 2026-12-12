@@ -1,0 +1,88 @@
+"""Exercise the actual spectrum worker with controlled Android clocks and audio."""
+from pathlib import Path
+import tempfile
+import subprocess
+
+src = Path(__file__).resolve().parents[2] / "ft8yl/app/src/main/java/radio/yl3ask/ft8yl"
+package = "radio.yl3ask.ft8yl"
+stubs = {
+    "android.os.SystemClock": """public static volatile long now=10000;
+        public static long elapsedRealtime(){return now;}""",
+    "androidx.lifecycle.LiveData": "",
+    "androidx.lifecycle.MutableLiveData": "public void postValue(T value){}",
+    "FT8Common": "public static final int SAMPLE_RATE=12000, FT4_SLOT_TIME_MILLISECOND=7500, FT8_SLOT_TIME_MILLISECOND=15000;",
+    "GeneralVariables": """public static volatile boolean isFT4,phoneMode;
+        public static long band; public static int receiveSideband=1;
+        public static final java.util.concurrent.atomic.AtomicLong receiveContext=new java.util.concurrent.atomic.AtomicLong();
+        public static final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal ft8TransmitSignal=new radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal();""",
+    "ft8transmit.FT8TransmitSignal": "public volatile boolean tx; public boolean isTransmitAudioActive(){return tx;}",
+    "timer.UtcTimer": "public static long getSystemTime(){return android.os.SystemClock.now;}",
+    "Ft8Message": "public int band,signalFormat; public long getSlotStartUtc(){return 0;}",
+    "Ft8DecodedMessage": """public static volatile int calls;
+        public static float getFFTDataInt(float[] audio,int[] bins,float noise){calls++; bins[0]=100; return 0;}""",
+    "wave.HamRecorder": """public static class VoiceDataMonitor {}
+        public OnGetVoiceDataDone listener;
+        public boolean isRunning(){return true;}
+        public VoiceDataMonitor getVoiceData(int ms,boolean once,OnGetVoiceDataDone cb){listener=cb;return null;}
+        public void deleteVoiceDataMonitor(VoiceDataMonitor m){}""",
+}
+with tempfile.TemporaryDirectory() as tmp:
+    files = [src / "spectrum/SpectrumListener.java", src / "wave/OnGetVoiceDataDone.java"]
+    for name, body in stubs.items():
+        full = name if name.startswith("android") else package + "." + name
+        namespace, cls = full.rsplit(".", 1)
+        file = Path(tmp) / (cls + ".java")
+        if cls.endswith("LiveData"):
+            cls += "<T>"
+            if cls.startswith("Mutable"):
+                cls += " extends LiveData<T>"
+        file.write_text(f"package {namespace}; public class {cls} {{ {body} }}")
+        files.append(file)
+    test = Path(tmp) / "Timing.java"
+    test.write_text("""import radio.yl3ask.ft8yl.*;
+import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
+import radio.yl3ask.ft8yl.wave.HamRecorder;
+import android.os.SystemClock;
+class Timing {
+    static void await(SpectrumListener listener, int rows) throws Exception {
+        for(int i=0;i<200 && listener.framesAfter(0).size()<rows;i++) Thread.sleep(5);
+        assert listener.framesAfter(0).size()==rows;
+    }
+    public static void main(String[] args) throws Exception {
+        for(boolean ft4 : new boolean[]{false,true}) {
+            GeneralVariables.isFT4=ft4;
+            GeneralVariables.ft8TransmitSignal.tx=false;
+            Ft8DecodedMessage.calls=0;
+            HamRecorder recorder=new HamRecorder();
+            SpectrumListener listener=new SpectrumListener(recorder,()->true);
+            try {
+                float[] chunk=new float[240]; chunk[0]=1;
+                long start=SystemClock.now;
+                for(int i=(ft4?5:16)+8-1;i>=0;i--) recorder.listener.onGetDone(chunk,i*240);
+                await(listener,9);
+                assert Ft8DecodedMessage.calls==(ft4?9:5);
+                long center=start-(ft4?50:160);
+                int i=0;
+                for(var row:listener.framesAfter(0)) {
+                    assert row.utc==center-160+20*i++;
+                    assert row.bins[0]==100;
+                }
+                GeneralVariables.ft8TransmitSignal.tx=true;
+                SystemClock.now+=2000;
+                await(listener,109);
+                assert !listener.hasRecentFrame();
+                for(var row:listener.framesAfter(9)) assert row.bins[0]==0;
+                GeneralVariables.ft8TransmitSignal.tx=false;
+                for(int k=0;k<(ft4?5:16);k++) {
+                    SystemClock.now+=20;
+                    recorder.listener.onGetDone(chunk);
+                }
+                for(int k=0;k<200 && !listener.hasRecentFrame();k++) Thread.sleep(5);
+                assert listener.hasRecentFrame();
+                assert Ft8DecodedMessage.calls==(ft4?10:6);
+            } finally { listener.close(); }
+        }
+    }
+}""")
+    subprocess.run(["javac", "-sourcepath", "", "-d", tmp, *files, test], check=True)
+    subprocess.run(["java", "-ea", "-cp", tmp, "Timing"], check=True)

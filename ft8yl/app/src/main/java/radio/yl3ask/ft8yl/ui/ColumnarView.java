@@ -22,6 +22,7 @@ public class ColumnarView extends View {
     private int[] columns = new int[0];
     private float[] peakY = new float[0];
     private boolean showPeaks;
+    private long previousPeakTime;
     private int touchX = -1;
     /** While transmitting there is no receive spectrum; show what we send instead. */
     private String transmitText;
@@ -64,7 +65,9 @@ public class ColumnarView extends View {
             SpectrumListener.resample(bins, columns);
             float height = getHeight();
             float scale = height * 0.95f / 255f;
-            float peakFall = 5f * SpectrumListener.HOP_MS / 160f;
+            long now = android.os.SystemClock.elapsedRealtime();
+            float peakFall = 5f * (now - previousPeakTime) / 160f;
+            previousPeakTime = now;
             spectrum.moveTo(0, height);
             for (int x = 0; x < width; x++) {
                 float y = height - Math.max(0, Math.min(255, columns[x])) * scale;

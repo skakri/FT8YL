@@ -43,7 +43,6 @@ public class SpectrumFragment extends Fragment {
     private int inputStatus;
 
 
-    private int frequencyLineTimeOut = 0;//how long to draw the frequency line
 	
 	private boolean spectrumInited = false;
 
@@ -137,8 +136,7 @@ public class SpectrumFragment extends Fragment {
 
 
         SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
-                binding.waterfallView, binding.columnarView, binding.rulerFrequencyView,
-                () -> frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS);
+                binding.waterfallView, binding.columnarView, binding.rulerFrequencyView);
         vfo = new SpectrumVfoEditor(mainViewModel, binding.columnarView,
                 binding.spectrumVfo, getViewLifecycleOwner(), this::updateRadioShortcut);
         binding.waterfallView.setTrackReceiveDial(true);
@@ -268,10 +266,6 @@ public class SpectrumFragment extends Fragment {
     public void drawSpectrum(SpectrumListener.Frame frame) {
         if (binding == null || frame == null) {
             return;
-        }
-        if (frequencyLineTimeOut > 0 && --frequencyLineTimeOut == 0) {
-            binding.waterfallView.showFrequencyGuide(-1);
-            binding.columnarView.showFrequencyGuide(-1);
         }
         if (inputStatus == 0 && binding.columnarView.getVisibility() == View.VISIBLE) binding.columnarView.setWaveData(frame.bins);
         binding.waterfallView.updateHistory();

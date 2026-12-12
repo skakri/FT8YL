@@ -4,28 +4,36 @@ import java.util.Random;
 
 /** Host JNI regression tests for the waterfall only. */
 final class Ft8DecodedMessage {
-    static native void getFFTDataInt(float[] data, int[] fft);
+    static native float getFFTDataInt(float[] data, int[] fft, float previousNoise);
 
     public static void main(String[] args) {
         System.load(args[0]);
         for (int n : new int[]{3840, 1200, 3840}) {
             float[] audio = new float[n];
             int[] bins = new int[n / 2];
+            float noise = -200;
             Random random = new Random(42);
             for (int i = 0; i < n; i++)
                 audio[i] = (float) (.001 * Math.sin(Math.PI * i / 6) + .0005 * random.nextGaussian());
-            getFFTDataInt(audio, bins);
+            noise = getFFTDataInt(audio, bins, noise);
             int tone = n / 12;
             int baseline = bins[tone];
             assert baseline > 100;
             for (int i = 0; i < n; i++) audio[i] += .1 * Math.sin(2 * Math.PI * i / 3);
-            getFFTDataInt(audio, bins);
+            noise = getFFTDataInt(audio, bins, noise);
             assert Math.abs(bins[tone] - baseline) < 10 : bins[tone];
             for (int frame = 0; frame < 750; frame++) {
-                getFFTDataInt(audio, bins);
+                noise = getFFTDataInt(audio, bins, noise);
                 assert bins[tone] > 100 : frame;
                 assert bins[tone] > bins[tone - 1] && bins[tone] > bins[tone + 1];
             }
+            // A small broadband step should settle gradually, and a reset
+            // should read the new noise immediately without prior history.
+            for (int i = 0; i < n; i++) audio[i] *= 2;
+            float smoothed = getFFTDataInt(audio, bins, noise);
+            float reset = getFFTDataInt(audio, bins, -200);
+            assert noise < smoothed && smoothed < reset;
+            assert reset - noise > 4 && reset - noise < 8;
             System.out.println(n + " samples, 1 kHz level " + baseline + " -> " + bins[tone]);
         }
     }

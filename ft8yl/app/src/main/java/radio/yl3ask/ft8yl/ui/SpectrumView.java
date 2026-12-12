@@ -42,7 +42,6 @@ public class SpectrumView extends ConstraintLayout {
     private Fragment fragment;
 
 
-    private int frequencyLineTimeOut = 0;//how long to draw the frequency line
 	
 	private SpectrumRenderOptions renderOptions =
             new SpectrumRenderOptions(); // default FULL
@@ -196,8 +195,7 @@ public class SpectrumView extends ConstraintLayout {
 
         //Touch action on the spectrum
         SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
-                waterfallView, columnarView, rulerFrequencyView,
-                () -> frequencyLineTimeOut = 9600 / SpectrumListener.HOP_MS);
+                waterfallView, columnarView, rulerFrequencyView);
         waterfallView.setOnTouchListener(touchListener);
 		// Apply render options last (so the state is correct)
 		applyRenderOptions();
@@ -240,10 +238,6 @@ public class SpectrumView extends ConstraintLayout {
         if (frame == null || columnarView == null || waterfallView == null) {
             return;
         }
-        if (!renderOptions.simpleMode && frequencyLineTimeOut > 0 && --frequencyLineTimeOut == 0) {
-            waterfallView.showFrequencyGuide(-1);
-            columnarView.showFrequencyGuide(-1);
-        }
         columnarView.setWaveData(frame.bins);
         waterfallView.updateHistory();
     }
@@ -265,7 +259,6 @@ public class SpectrumView extends ConstraintLayout {
 	// Stop -------------
 	public void stop() {
 		// Stop any periodic refresh / animation / handler threads (if any)
-		frequencyLineTimeOut = 0;
 
 		// Clear UI cached data
 		if (columnarView != null) {
