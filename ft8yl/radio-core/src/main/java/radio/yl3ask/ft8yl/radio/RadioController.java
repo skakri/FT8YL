@@ -102,7 +102,8 @@ public final class RadioController {
      * since the dial may since be the operator's.
      */
     public static final class DialUncertainException extends IOException {
-        public final Plan plan;
+        private static final long serialVersionUID = 1L;
+        public final transient Plan plan; // never serialized; only read by the rig that caught it
 
         DialUncertainException(Plan plan, Throwable cause) {
             super(cause.getMessage(), cause);
