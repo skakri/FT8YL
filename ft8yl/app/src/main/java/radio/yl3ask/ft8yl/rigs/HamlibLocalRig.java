@@ -264,6 +264,22 @@ public final class HamlibLocalRig extends BaseRig {
         ConnectorHamlibSession old;
         HardwarePttLine oldPtt;
         synchronized (this) { old = session; session = null; oldPtt = hardwarePtt; hardwarePtt = null; prepared = null; }
+        // While the session is still open: unkey first, then put back a temporary TX dial.
+        if (old != null) {
+            try {
+                HamlibRig rig = old.rig();
+                synchronized (rig) {
+                    Integer keyed = keyedWith;
+                    if (keyed != null) {
+                        key(rig, oldPtt, keyed, false);
+                        keyedWith = null;
+                    }
+                    restoreTransmitDial();
+                }
+            } catch (IOException | RuntimeException error) {
+                Log.e(TAG, "Could not unkey or restore the TX dial while disconnecting", error);
+            }
+        }
         if (oldPtt != null) try { oldPtt.close(); } catch (IOException error) { Log.e(TAG, "PTT release failed", error); }
         if (old != null) try { old.close(); } catch (IOException error) { Log.e(TAG, "CAT close failed", error); }
     }
