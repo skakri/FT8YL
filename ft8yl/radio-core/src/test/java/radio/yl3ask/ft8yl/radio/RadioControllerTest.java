@@ -171,6 +171,10 @@ public final class RadioControllerTest {
             check(DialFrequency.waterfallOffset(7074000, left, sideband, 3000, 600) == -20,
                     "leftward drag moves traces left");
         }
+        check(DialFrequency.tuneWaterfall(RX, 100, 1000, 5000, 0) == RX + 500,
+                "audio-only drag tunes the dial directly");
+        check(DialFrequency.waterfallOffset(RX, RX + 500, 0, 5000, 1000) == 0,
+                "AM history stays on the audio scale after retuning");
         DialUpdates<Long> updates = new DialUpdates<>();
         check(updates.offer(7074000L, 10) == 0, "initial update");
         check(updates.take(10) == 7074000L, "initial value");

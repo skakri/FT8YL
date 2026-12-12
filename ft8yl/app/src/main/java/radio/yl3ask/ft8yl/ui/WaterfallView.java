@@ -143,6 +143,8 @@ public class WaterfallView extends FrameLayout {
     private int[] pixels = new int[0];
     private int newestRow;
     private int rowCount;
+    private int newestSideband;
+    private int spanHz = SpectrumListener.DISPLAY_MAX_HZ;
     private long newestFrame;
     private long newestFrameUtc;
     private long lastAnnotation;
@@ -280,6 +282,8 @@ public class WaterfallView extends FrameLayout {
             return;
         }
         List<SpectrumListener.Frame> frames = spectrum.framesAfter(newestFrame);
+        if (!frames.isEmpty() && newestFrame != 0 && frames.get(0).number != newestFrame + 1)
+            resetDisplay(getWidth());
         boolean animate = rowCount > 0 && !frames.isEmpty() && frames.size() < HISTORY_ROWS;
         for (SpectrumListener.Frame frame : frames) {
             append(frame);
@@ -367,6 +371,9 @@ public class WaterfallView extends FrameLayout {
                 slots.addLast(new Slot(slotStart, frame.slotDuration, firstFrame, label, frame.receiveSideband));
             }
         }
+        if (spanHz != frame.spanHz) touchX = -1;
+        spanHz = frame.spanHz;
+        newestSideband = frame.receiveSideband;
         newestFrame = frame.number;
         newestFrameUtc = frame.utc;
         rowCount = Math.min(rowCount + 1, HISTORY_ROWS);
@@ -391,7 +398,7 @@ public class WaterfallView extends FrameLayout {
     @Override
     protected void dispatchDraw(Canvas canvas) {
         displayDial = dialPreview > 0 ? dialPreview : GeneralVariables.band;
-        displaySideband = trackReceiveDial ? GeneralVariables.receiveSideband : 0;
+        displaySideband = trackReceiveDial ? newestSideband : 0;
         if (surface == null) {
             canvas.drawColor(Color.BLACK);
         } else {
@@ -446,7 +453,7 @@ public class WaterfallView extends FrameLayout {
                         && capturedSideband[row + matching] == sideband) matching++;
                 count = matching;
                 left = DialFrequency.waterfallOffset(dial, displayDial, displaySideband,
-                        SpectrumListener.DISPLAY_MAX_HZ, getWidth());
+                        spanHz, getWidth());
                 reversed = displaySideband != sideband;
                 if (reversed) left -= getWidth();
             }
@@ -469,7 +476,7 @@ public class WaterfallView extends FrameLayout {
         if (displaySideband != 0 && slot.sideband != displaySideband) return false;
         float horizontalOffset = displaySideband == 0 ? 0
                 : DialFrequency.waterfallOffset(overlay.dial, displayDial, displaySideband,
-                        SpectrumListener.DISPLAY_MAX_HZ, getWidth());
+                        spanHz, getWidth());
         if (Math.abs(horizontalOffset) >= getWidth()) return false;
         boolean receiving = slot.nextSlotFrame == Long.MAX_VALUE;
         float slotEnd;
@@ -574,7 +581,7 @@ public class WaterfallView extends FrameLayout {
     }
 
     private float frequencyX(float hz) {
-        return hz * getWidth() / SpectrumListener.DISPLAY_MAX_HZ;
+        return hz * getWidth() / spanHz;
     }
 
     public void showFrequencyGuide(int hz) {

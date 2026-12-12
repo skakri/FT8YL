@@ -120,6 +120,7 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             .order(ByteOrder.nativeOrder()).asIntBuffer();
     private final int[] textures = new int[2];
     private int tuningUniform;
+    private int spanUniform;
     private int program;
     private int newestRowUniform;
     private int scrollRowsUniform;
@@ -176,7 +177,7 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "visibleRows"), SpectrumListener.VISIBLE_ROWS);
             GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "history"), 0);
             GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "rowTuning"), 1);
-            GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "spanHz"), SpectrumListener.DISPLAY_MAX_HZ);
+            spanUniform = GLES30.glGetUniformLocation(program, "spanHz");
             tuningUniform = GLES30.glGetUniformLocation(program, "viewTuning");
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1);
             GLES30.glClearColor(0, 0, 0, 1);
@@ -234,6 +235,7 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
     }
 
     private void upload(List<SpectrumListener.Frame> frames) {
+        if (!frames.isEmpty()) GLES30.glUniform1f(spanUniform, frames.get(0).spanHz);
         for (SpectrumListener.Frame frame : frames) {
             int[] bins = frame.bins;
             if (reduced != null) {

@@ -238,7 +238,8 @@ public class SpectrumView extends ConstraintLayout {
         if (frame == null || columnarView == null || waterfallView == null) {
             return;
         }
-        columnarView.setWaveData(frame.bins);
+        rulerFrequencyView.setSpanHz(frame.spanHz);
+        columnarView.setWaveData(frame);
         waterfallView.updateHistory();
     }
 

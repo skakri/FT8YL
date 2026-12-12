@@ -25,6 +25,13 @@ public class RulerFrequencyView extends View {
     private static final String TAG = "RulerFrequencyView";
     private int rulerWidth = getWidth();
     private int freq = 1000;
+    private int spanHz = 3000;
+
+    public void setSpanHz(int hz) {
+        if (spanHz == hz) return;
+        spanHz = hz;
+        invalidate();
+    }
 
     public RulerFrequencyView(Context context) {
         super(context);
@@ -67,40 +74,24 @@ public class RulerFrequencyView extends View {
     public void drawRuler(Canvas canvas) {
         int top = 1;
         //rulerWidth=getRight();
-        int width_rate = Math.round((float) rulerWidth / 30f);
-        int lineWidth = (int) (getResources().getDisplayMetrics().density);
-        int lineHeight = (int) (2 * getResources().getDisplayMetrics().density);
+        float pixelsPerHz = rulerWidth / (float) spanHz;
+        int lineWidth = Math.max(1, dpToPixel(1));
+        int lineHeight = dpToPixel(2);
         Rect rect = new Rect();
         Paint paint = new Paint();
-        paint.setColor(0xff00ffff);
-        for (int i = 0; i <= 300; i++) {
-            if (i % 1 == 0) {
-                rect.top = top;
-                rect.left = Math.round((float) i * width_rate);
-                rect.right = rect.left + lineWidth;
-                if (i % 5 == 0) {
-                    rect.bottom = top + lineHeight * 3;
-                    Paint fontPaint = new Paint();
-                    fontPaint.setTextSize(dpToPixel(8));
-                    fontPaint.setColor(0xff00ffff);
-                    fontPaint.setAntiAlias(true);
-                    fontPaint.setDither(true);
-                    if (i == 0) {
-                        fontPaint.setTextAlign(Paint.Align.LEFT);
-                    } else if (i == 300) {
-                        fontPaint.setTextAlign(Paint.Align.RIGHT);
-                    } else {
-                        fontPaint.setTextAlign(Paint.Align.CENTER);
-                    }
-                    canvas.drawText(String.format("%dHz", i * 100), rect.left
-                            , rect.bottom + 8 * getResources().getDisplayMetrics().density
-                            , fontPaint);
-
-                } else {
-                    rect.bottom = top + lineHeight;
-                }
-                canvas.drawRect(rect, paint);
-
+        paint.setColor(Color.CYAN);
+        Paint labels = new Paint(Paint.ANTI_ALIAS_FLAG);
+        labels.setTextSize(dpToPixel(8));
+        labels.setColor(Color.CYAN);
+        int interval = pixelsPerHz * 500 < labels.measureText("5000Hz") * 1.5f ? 1000 : 500;
+        for (int hz = 0; hz <= spanHz; hz += 100) {
+            boolean major = hz % interval == 0;
+            int x = Math.round(hz * pixelsPerHz);
+            rect.set(x, top, x + lineWidth, top + lineHeight * (major ? 3 : 1));
+            canvas.drawRect(rect, paint);
+            if (major) {
+                labels.setTextAlign(hz == 0 ? Paint.Align.LEFT : hz == spanHz ? Paint.Align.RIGHT : Paint.Align.CENTER);
+                canvas.drawText(hz + "Hz", x, rect.bottom + dpToPixel(8), labels);
             }
         }
         //Main line
@@ -115,8 +106,8 @@ public class RulerFrequencyView extends View {
         Rect mark = new Rect();
         paint.setColor(0xffff0000);
         mark.top = 1;
-        mark.left = width_rate * (freq - 50) / 100;
-        mark.right = width_rate * (freq + 50) / 100;
+        mark.left = Math.round(pixelsPerHz * (freq - 50));
+        mark.right = Math.round(pixelsPerHz * (freq + 50));
         mark.bottom = (int) (mark.top + 3*getResources().getDisplayMetrics().density);
         canvas.drawRect(mark, paint);
 		
@@ -148,10 +139,10 @@ public class RulerFrequencyView extends View {
 		
 		
         // === Hz -> screen coordinates ===
-        int safeStartX = width_rate * (safeStartHz / 100);
-        int safeEndX   = width_rate * (safeEndHz / 100);
-        int cautionStartX = width_rate * (cautionStartHz / 100);
-        int cautionEndX   = width_rate * (cautionEndHz / 100);
+        int safeStartX = Math.round(pixelsPerHz * safeStartHz);
+        int safeEndX   = Math.round(pixelsPerHz * safeEndHz);
+        int cautionStartX = Math.round(pixelsPerHz * cautionStartHz);
+        int cautionEndX   = Math.round(pixelsPerHz * cautionEndHz);
 		
 		// === Yellow semi-transparent outer warning zones ===
         Paint cautionPaint = new Paint();

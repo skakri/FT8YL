@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl;
+
+import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 /**
  * Shared globals. mainContext is a potential memory leak, to be fixed later.
  * mainContext
@@ -372,7 +374,7 @@ public class GeneralVariables {
     public static int baudRate = 19200;//baud rate
     public static final java.util.concurrent.atomic.AtomicLong receiveContext = new java.util.concurrent.atomic.AtomicLong();
     public static volatile boolean phoneMode;
-    public static volatile int receiveSideband = 1;
+    public static volatile ReceiveSpectrum receiveSpectrum = ReceiveSpectrum.AUDIO;
     public static volatile long band = 14074000;//carrier frequency
     public static int serialDataBits=8;//default 8
     public static int serialParity = 0;//UsbSerialPort.PARITY_NONE, default 0 (none)

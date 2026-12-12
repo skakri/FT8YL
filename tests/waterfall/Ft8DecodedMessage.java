@@ -8,6 +8,22 @@ final class Ft8DecodedMessage {
 
     public static void main(String[] args) {
         System.load(args[0]);
+        // The broadcast transform includes the top of the demodulated audio
+        // passband. Keep levels below saturation so the peak is unambiguous.
+        for (int hz : new int[]{1000, 4000, 4500, 5000}) {
+            float[] audio = new float[960];
+            int[] bins = new int[1921];
+            Random random = new Random(42);
+            for (int i = 0; i < audio.length; i++)
+                audio[i] = (float) (.001 * Math.sin(2 * Math.PI * hz * i / 12000)
+                        + .0005 * random.nextGaussian());
+            getFFTDataInt(audio, bins, -200);
+            int peak = 0;
+            for (int i = 1; i < bins.length; i++) if (bins[i] > bins[peak]) peak = i;
+            assert Math.abs(peak - hz * 1920 / 5000) <= 1 : peak;
+            assert bins[peak] > 100;
+            System.out.println("Broadcast " + hz + " Hz, peak bin " + peak);
+        }
         for (int n : new int[]{3840, 1200, 3840}) {
             float[] audio = new float[n];
             int padded = n == 3840 ? 7680 : 4800;

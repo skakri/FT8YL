@@ -28,7 +28,7 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.radio.DialFrequency;
-import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
+import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 import radio.yl3ask.ft8yl.radio.RadioController;
 
 final class SpectrumVfoEditor {
@@ -157,6 +157,8 @@ final class SpectrumVfoEditor {
         else if ((state == null && snapshot.nativeNetwork)
                 || (state != null && state.split == RadioController.Split.UNKNOWN)) {
             tuningHint.setText(R.string.spectrum_vfo_split_unknown);
+        } else if (GeneralVariables.phoneMode && GeneralVariables.receiveSpectrum.sideband == 0) {
+            tuningHint.setText(R.string.spectrum_vfo_audio);
         } else tuningHint.setText(GeneralVariables.phoneMode ? R.string.spectrum_vfo_phone : R.string.spectrum_vfo_idle);
 
         if (state != null && controls != null) addReceiverControls(state, controls, idle);
@@ -227,9 +229,10 @@ final class SpectrumVfoEditor {
             long hz = selectedTx ? radio.txHz : radio == null ? GeneralVariables.band : radio.rxHz;
             hz = model.spectrumTarget(snapshot, selectedTx, hz);
             if (hz <= 0 || view.getWidth() <= 0) return false;
-            // The TX dial increases to the right without panning RX history.
+            // Audio-only modes tune the dial directly: no unique RF offset exists.
+            ReceiveSpectrum mode = GeneralVariables.receiveSpectrum;
             waterfallDrag = new DialDrag(snapshot, selectedTx, hz, selectedStep, event.getX(),
-                    selectedTx ? -1 : GeneralVariables.receiveSideband, view.getWidth());
+                    selectedTx ? -1 : mode.sideband, view.getWidth());
             touching = true;
             model.beginSpectrumDialGesture();
             resetTimeout();
@@ -317,13 +320,14 @@ final class SpectrumVfoEditor {
         final boolean tx;
         final long hz, step;
         final float start;
-        final int waterfallSideband, width;
+        final int waterfallSideband, width, spanHz;
         long requested;
         boolean moved;
 
         DialDrag(MainViewModel.RadioPanelState snapshot, boolean tx, long hz, long step, float start,
                  int waterfallSideband, int width) {
             this.width = width;
+            this.spanHz = GeneralVariables.receiveSpectrum.spanHz(GeneralVariables.phoneMode);
             this.snapshot = snapshot;
             this.tx = tx;
             this.hz = hz;
@@ -337,7 +341,7 @@ final class SpectrumVfoEditor {
             moved |= Math.abs(delta) >= slop;
             if (!moved) return;
             long target = width == 0 ? DialFrequency.adjust(hz, step, (int) (delta / dp(20)))
-                    : DialFrequency.tuneWaterfall(hz, delta, width, SpectrumListener.DISPLAY_MAX_HZ, waterfallSideband);
+                    : DialFrequency.tuneWaterfall(hz, delta, width, spanHz, waterfallSideband);
             if (target != requested) {
                 requested = target;
                 displaySelectedDial(target);

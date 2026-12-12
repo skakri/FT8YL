@@ -12,7 +12,8 @@ stubs = {
     "androidx.lifecycle.MutableLiveData": "public void postValue(T value){}",
     "FT8Common": "public static final int SAMPLE_RATE=12000, FT4_SLOT_TIME_MILLISECOND=7500, FT8_SLOT_TIME_MILLISECOND=15000;",
     "GeneralVariables": """public static volatile boolean isFT4,phoneMode;
-        public static long band; public static int receiveSideband=1;
+        public static long band; public static volatile radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum receiveSpectrum =
+            radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum.UPPER;
         public static final java.util.concurrent.atomic.AtomicLong receiveContext=new java.util.concurrent.atomic.AtomicLong();
         public static final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal ft8TransmitSignal=new radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal();""",
     "ft8transmit.FT8TransmitSignal": "public volatile boolean tx; public boolean isTransmitAudioActive(){return tx;}",
@@ -35,7 +36,7 @@ stubs = {
         public void deleteVoiceDataMonitor(VoiceDataMonitor m){}""",
 }
 with tempfile.TemporaryDirectory() as tmp:
-    files = [src / "spectrum/SpectrumListener.java", src / "wave/OnGetVoiceDataDone.java"]
+    files = [src / "spectrum/ReceiveSpectrum.java", src / "spectrum/SpectrumListener.java", src / "wave/OnGetVoiceDataDone.java"]
     for name, body in stubs.items():
         full = name if name.startswith("android") else package + "." + name
         namespace, cls = full.rsplit(".", 1)
@@ -49,6 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
     test = Path(tmp) / "Timing.java"
     test.write_text("""import radio.yl3ask.ft8yl.*;
 import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
+import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 import radio.yl3ask.ft8yl.wave.HamRecorder;
 import android.os.SystemClock;
 class Timing {
@@ -57,6 +59,42 @@ class Timing {
         assert listener.framesAfter(0).size()==rows : "expected "+rows+" got "+listener.framesAfter(0).size();
     }
     public static void main(String[] args) throws Exception {
+        assert ReceiveSpectrum.fromMode("PKTUSB").sideband==1;
+        assert ReceiveSpectrum.fromMode("PKTLSB").sideband==-1;
+        assert ReceiveSpectrum.fromMode("CW").sideband==0;
+        assert ReceiveSpectrum.fromMode("CWR").sideband==0;
+        assert ReceiveSpectrum.fromMode("").sideband==0;
+        for(String mode : new String[]{"AM","FM","FMN","WFM"}) {
+            ReceiveSpectrum broadcast=ReceiveSpectrum.fromMode(mode);
+            assert broadcast.sideband==0 && broadcast.spanHz(true)==5000;
+            assert broadcast.spanHz(false)==3000;
+        }
+        GeneralVariables.phoneMode=true;
+        HamRecorder phone=new HamRecorder();
+        SpectrumListener display=new SpectrumListener(phone,()->true);
+        try {
+            long previous=0;
+            for(String name : new String[]{"USB","AM","LSB","CW","FM"}) {
+                ReceiveSpectrum mode=ReceiveSpectrum.fromMode(name);
+                GeneralVariables.receiveSpectrum=mode;
+                GeneralVariables.receiveContext.incrementAndGet();
+                int duration=mode==ReceiveSpectrum.BROADCAST?80:100;
+                for(int k=0;k<duration/20;k++) {
+                    SystemClock.now+=20;
+                    phone.listener.onGetDone(new float[240]);
+                }
+                for(int k=0;k<200 && display.framesAfter(previous).isEmpty();k++) Thread.sleep(5);
+                var rows=display.framesAfter(0);
+                assert rows.size()==1 : "previous axis retained";
+                var frame=rows.get(0);
+                assert frame.number>previous && frame.slotDuration==0;
+                assert frame.utc==SystemClock.now-duration/2;
+                assert frame.spanHz==mode.spanHz(true) && frame.receiveSideband==mode.sideband;
+                previous=frame.number;
+            }
+        } finally { display.close(); }
+        GeneralVariables.phoneMode=false;
+        GeneralVariables.receiveSpectrum=ReceiveSpectrum.UPPER;
         for(boolean ft4 : new boolean[]{false,true}) {
             GeneralVariables.isFT4=ft4;
             GeneralVariables.ft8TransmitSignal.tx=false;

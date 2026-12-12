@@ -24,6 +24,8 @@ public class ColumnarView extends View {
     private boolean showPeaks;
     private long previousPeakTime;
     private int touchX = -1;
+    private int spanHz = SpectrumListener.DISPLAY_MAX_HZ;
+    private int sideband;
     /** While transmitting there is no receive spectrum; show what we send instead. */
     private String transmitText;
     private final Paint txLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -57,7 +59,16 @@ public class ColumnarView extends View {
         invalidate();
     }
 
-    public void setWaveData(int[] bins) {
+    public void setWaveData(SpectrumListener.Frame frame) {
+        if (frame == null || spanHz != frame.spanHz || sideband != frame.receiveSideband) {
+            java.util.Arrays.fill(peakY, getHeight());
+            touchX = -1;
+        }
+        if (frame != null) {
+            spanHz = frame.spanHz;
+            sideband = frame.receiveSideband;
+        }
+        int[] bins = frame == null ? null : frame.bins;
         spectrum.rewind();
         peaks.rewind();
         int width = columns.length;
@@ -119,7 +130,7 @@ public class ColumnarView extends View {
     }
 
     public void showFrequencyGuide(int hz) {
-        touchX = hz > 0 ? Math.round(hz * (float) getWidth() / SpectrumListener.DISPLAY_MAX_HZ) : -1;
+        touchX = hz > 0 ? Math.round(hz * (float) getWidth() / spanHz) : -1;
         invalidate();
     }
 }

@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl;
 
+import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
+
 import radio.yl3ask.ft8yl.radio.RadioController;
 /**
  * -----2022.5.6-----fGetQTHRunnable
@@ -1322,12 +1324,12 @@ public class MainViewModel extends AndroidViewModel {
     private void publishRadio(BaseRig owner, radio.yl3ask.ft8yl.hamlib.HamlibRig rig,
                               RadioController.State state) throws java.io.IOException {
         if (owner != baseRig || hamlib(owner) != rig) return;
+        GeneralVariables.receiveSpectrum = ReceiveSpectrum.fromMode(state.rxMode);
         if (owner != observedRadioOwner || observedRadio == null || observedRadio.rxVfo != state.rxVfo
                 || !observedRadio.rxMode.equals(state.rxMode)) {
             GeneralVariables.receiveContext.incrementAndGet();
             if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
         }
-        GeneralVariables.receiveSideband = "LSB".equals(state.rxMode) || "PKTLSB".equals(state.rxMode) ? -1 : 1;
         observedRadioOwner = owner;
         observedRadio = state;
         if (owner.getFreq() != state.rxHz) owner.setFreq(state.rxHz);
@@ -1799,6 +1801,7 @@ public class MainViewModel extends AndroidViewModel {
             spectrumGesture = spectrumTuning = false;
             spectrumDialPreview.postValue(0L);
         }
+        GeneralVariables.receiveSpectrum = ReceiveSpectrum.AUDIO;
         GeneralVariables.receiveContext.incrementAndGet();
         networkAudioGeneration.incrementAndGet(); // drop late audio from the old connector
         stopListening();

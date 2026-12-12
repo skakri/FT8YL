@@ -36,7 +36,8 @@ public final class DialFrequency {
     public static long tuneWaterfall(long hz, float pixels, int width, int spanHz, int sideband) {
         if (width <= 0) return hz;
         int offset = Math.round(Math.abs(pixels) * spanHz / width);
-        return adjust(hz, 1, (pixels < 0 ? offset : -offset) * sideband);
+        int direction = sideband == 0 ? 1 : -sideband;
+        return adjust(hz, 1, (pixels < 0 ? -offset : offset) * direction);
     }
 
     /** Screen position of a captured row's zero-audio bin relative to the displayed dial. */

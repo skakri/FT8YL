@@ -261,8 +261,11 @@ JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     jsize n = (*env)->GetArrayLength(env, data);
     jsize n_out = (*env)->GetArrayLength(env, fft);
     // Window the captured samples only, then pad for finer display sampling.
-    int padded = n == 3840 ? 7680 : n == 1200 ? 4800 : 0;
-    int last = padded / 4;
+    // 80 ms broadcast audio uses 1921 bins across 5 kHz. The longer
+    // digital and SSB windows cover 3 kHz at the same 12 kHz sample rate.
+    int padded = n == 3840 ? 7680 : n == 1200 ? 4800 : n == 960 ? 4608 : 0;
+    int span_hz = n == 960 ? 5000 : 3000;
+    int last = padded * span_hz / 12000;
     if (!padded || n_out <= last) return -200.0f;
     float* in = (*env)->GetPrimitiveArrayCritical(env, data, NULL);
     jint* out = (*env)->GetPrimitiveArrayCritical(env, fft, NULL);
@@ -276,7 +279,7 @@ JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     for (int i = 0; i < n; i++) fft_state.frame[i] = in[i] * fft_state.window[i];
     kiss_fftr(fft_state.cfg, fft_state.frame, fft_state.spectrum);
 
-    // Display 0..3 kHz at 12 kHz sampling. A spatial median cannot learn
+    // A spatial median cannot learn
     // persistent carriers as noise. Exclude DC and the edges of the passband.
     int histogram[256] = {0};
     int count = 0;

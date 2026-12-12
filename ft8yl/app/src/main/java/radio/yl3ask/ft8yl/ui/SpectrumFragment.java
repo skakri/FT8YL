@@ -275,7 +275,8 @@ public class SpectrumFragment extends Fragment {
         if (binding == null || frame == null) {
             return;
         }
-        if (inputStatus == 0 && binding.columnarView.getVisibility() == View.VISIBLE) binding.columnarView.setWaveData(frame.bins);
+        binding.rulerFrequencyView.setSpanHz(frame.spanHz);
+        if (inputStatus == 0 && binding.columnarView.getVisibility() == View.VISIBLE) binding.columnarView.setWaveData(frame);
         binding.waterfallView.updateHistory();
     }
 
