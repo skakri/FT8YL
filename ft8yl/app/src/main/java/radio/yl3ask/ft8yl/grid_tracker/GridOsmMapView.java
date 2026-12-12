@@ -57,16 +57,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-public class GridOsmMapView {
+public class GridOsmMapView implements TrackerMap {
     private static final String TAG = "GridOsmMapView";
-
-    public enum GridMode {//grid mode
-        QSX, QSO, QSL
-    }
-
-    public enum ShowTipsMode {
-        ALL, NEW, NONE
-    }
 
     private final MainViewModel mainViewModel;
     //public static int COLOR_QSX = 0x7f0000ff;//red 50%, not worked
@@ -94,6 +86,73 @@ public class GridOsmMapView {
         this.mainViewModel = mainViewModel;
     }
 
+
+    @Override
+    public void initMap(String grid) {
+        initMap(grid, true);
+    }
+
+    @SuppressLint("DefaultLocale")
+    @Override
+    public void addMessage(Ft8Message msg, DatabaseOpr db) {
+        String grid = msg.getMaidenheadGrid(db);
+        upgradeGridInfo(grid, msg.getMessageText(), String.format("%d dBm , %.1f ms", msg.snr, msg.time_sec));
+        drawLine(msg, db);
+        if (msg.checkIsCQ()) addGridMarker(grid, msg);
+    }
+
+    @Override
+    public void addRecord(QSLRecordStr record) {
+        upgradeGridInfo(record);
+        drawLine(record);
+    }
+
+    @Override
+    public boolean markGrid(String grid, GridMode mode) {
+        return upgradeGridMode(grid, mode);
+    }
+
+    @Override
+    public void focusCq(Ft8Message msg, DatabaseOpr db) {
+        GridMarker marker = getMarker(msg);
+        if (marker == null) marker = addGridMarker(msg.getMaidenheadGrid(db), msg);
+        if (marker == null) return;
+        hideInfoWindows();
+        gotoCqGrid(marker, true);
+        marker.showInfoWindow();
+    }
+
+    @Override
+    public boolean focusPath(Ft8Message msg, DatabaseOpr db) {
+        hideInfoWindows();
+        clearSelectedLines();
+        GridPolyLine line = drawLine(msg, db);
+        if (line == null) return false;
+        zoomToLineBound(line);
+        line.showInfoWindow();
+        return true;
+    }
+
+    @Override
+    public void clearDecodes() {
+        clearLines();
+        clearMarkers();
+    }
+
+    @Override
+    public void hidePopups() {
+        hideInfoWindows();
+    }
+
+    @Override
+    public void showPopups() {
+        showInfoWindows();
+    }
+
+    @Override
+    public void refresh() {
+        mapUpdate();
+    }
 
     public void initMap(String grid, boolean offset) {
         mapViewOtherData(gridMapView);//set the built-in source
@@ -820,16 +879,19 @@ public class GridOsmMapView {
     }
 
 
+    @Override
     public void setShowCQ(boolean showCQ) {
         this.showCQ = showCQ;
         showInfoWindows();
     }
 
+    @Override
     public void setShowQSX(boolean showQSX) {
         this.showQSX = showQSX;
         showInfoWindows();
     }
 
+    @Override
     public void setShowTipsMode(ShowTipsMode showTipsMode) {
         this.showTipsMode = showTipsMode;
         hideInfoWindows();

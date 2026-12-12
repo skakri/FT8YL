@@ -77,6 +77,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private FloatView floatView;
     private FloatViewButton transButton;
     private GridOsmMapView gridOsmMapView;
+    /** Both maps; every update goes to each, so switching maps keeps what was drawn. */
+    private TrackerMap trackerMap;
 
     private RecyclerView callMessagesRecyclerView;
     private CallingListAdapter callingListAdapter;
@@ -102,10 +104,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         Intent intentGet = getIntent();
         qlsRecorder = (QSLRecordStr) intentGet.getSerializableExtra("qslList");
         if (qlsRecorder != null) {
-            GridOsmMapView.GridPolyLine line = drawMessage(qlsRecorder);//draw each message on the map
-            if (line != null) {
-                line.showInfoWindow();
-            }
+            drawMessage(qlsRecorder);
         }
         //Draw all messages returned by the log screen query
         String queryKey = intentGet.getStringExtra("qslAll");
@@ -166,6 +165,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         binding = ActivityGridTrackerMainBinding.inflate(getLayoutInflater());
 
         gridOsmMapView = new GridOsmMapView(getBaseContext(), binding.osmMap, mainViewModel);
+        trackerMap = new TrackerMaps(gridOsmMapView);
 
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
@@ -187,24 +187,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 if (msg == null) return;
 
                 if (msg.checkIsCQ()) {
-                    GridOsmMapView.GridMarker marker = gridOsmMapView.getMarker(msg);
-                    if (marker == null) marker = gridOsmMapView.addGridMarker(
-                            msg.getMaidenheadGrid(mainViewModel.databaseOpr), msg);
-                    if (marker != null) {
-                        gridOsmMapView.hideInfoWindows();
-                        gridOsmMapView.gotoCqGrid(marker, true);
-                        marker.showInfoWindow();
-                    }
-                } else {
-                    gridOsmMapView.hideInfoWindows();
-                    gridOsmMapView.clearSelectedLines();
-                    GridOsmMapView.GridPolyLine line;
-                    line = gridOsmMapView.drawLine(msg, mainViewModel.databaseOpr);
-                    if (line != null) {
-                        gridOsmMapView.zoomToLineBound(line);
-                        line.showInfoWindow();
-                        closeMessages();
-                    }
+                    trackerMap.focusCq(msg, mainViewModel.databaseOpr);
+                } else if (trackerMap.focusPath(msg, mainViewModel.databaseOpr)) {
+                    closeMessages();
                 }
             }
         });
@@ -222,8 +207,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             @Override
             public void onChanged(Boolean aBoolean) {
                 if (aBoolean) {
-                    gridOsmMapView.clearLines();
-                    gridOsmMapView.clearMarkers();
+                    trackerMap.clearDecodes();
                 }
             }
         });
@@ -251,9 +235,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 //Draw lines between stations
                 //Plot CQ stations
                 for (Ft8Message msg : tempMsg) {
-                    drawMessage(msg);//draw each message on the map
+                    trackerMap.addMessage(msg, mainViewModel.databaseOpr);
                 }
-                gridOsmMapView.showInfoWindows();
+                trackerMap.showPopups();
                 //}
             }
         });
@@ -309,18 +293,17 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         InitFloatView();
 
 
-        //gridOsmMapView.initMap(GeneralVariables.getMyMaidenhead4Grid(), true);
 
         //Extract the grids from the callsign-to-grid map
         for (Map.Entry<String, String> entry : GeneralVariables.callsignAndGrids.entrySet()) {
-            gridOsmMapView.upgradeGridMode(entry.getValue(), GridOsmMapView.GridMode.QSX);
+            trackerMap.markGrid(entry.getValue(), TrackerMap.GridMode.QSX);
         }
 
         //Observe the callsign-to-grid map and add new entries
         GeneralVariables.mutableNewGrid.observe(this, new Observer<String>() {
             @Override
             public void onChanged(String s) {
-                if (!gridOsmMapView.upgradeGridMode(s, GridOsmMapView.GridMode.QSX)) {
+                if (!trackerMap.markGrid(s, TrackerMap.GridMode.QSX)) {
                     ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
                             R.string.grid_tracker_new_grid), s));
                 }
@@ -332,8 +315,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             @Override
             public void onAfterQuery(HashMap<String, Boolean> grids) {
                 for (Map.Entry<String, Boolean> entry : grids.entrySet()) {
-                    gridOsmMapView.upgradeGridMode(entry.getKey()
-                            , entry.getValue() ? GridOsmMapView.GridMode.QSL : GridOsmMapView.GridMode.QSO);
+                    trackerMap.markGrid(entry.getKey()
+                            , entry.getValue() ? TrackerMap.GridMode.QSL : TrackerMap.GridMode.QSO);
                 }
             }
         });
@@ -352,7 +335,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 openMessage();
             }
         });
-        gridOsmMapView.initMap(GeneralVariables.getMyMaidenhead4Grid(), true);
+        trackerMap.initMap(GeneralVariables.getMyMaidenhead4Grid());
         initAzimuthalMap();
 
         qslRecordList.observe(this, new Observer<ArrayList<QSLRecordStr>>() {
@@ -362,7 +345,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     //todo very large data sets may hang or OOM
                     drawMessage(record);//draw each message on the map
                 }
-                gridOsmMapView.mapUpdate();
+                trackerMap.refresh();
             }
         });
 
@@ -379,37 +362,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
 
-    /**
-     * Draw a message on the map, including sent/received and CQ messages
-     *
-     * @param msg message
-     */
-    @SuppressLint("DefaultLocale")
-    private void drawMessage(Ft8Message msg) {
-        gridOsmMapView.upgradeGridInfo(
-                msg.getMaidenheadGrid(mainViewModel.databaseOpr), msg.getMessageText()
-                , String.format("%d dBm , %.1f ms", msg.snr, msg.time_sec));
-        gridOsmMapView.drawLine(msg, mainViewModel.databaseOpr);
-        if (msg.checkIsCQ()) {
-            gridOsmMapView.addGridMarker(
-                    msg.getMaidenheadGrid(mainViewModel.databaseOpr)
-                    , msg);
-        }
-    }
-
-    private GridOsmMapView.GridPolyLine drawMessage(QSLRecordStr recordStr) {
-        if (recordStr.getMy_gridsquare().equals("") || recordStr.getGridsquare().equals("")) {
-            return null;
-        }
-        gridOsmMapView.gridMapView.post(new Runnable() {
-            @Override
-            public void run() {
-                gridOsmMapView.upgradeGridInfo(recordStr);
-                gridOsmMapView.drawLine(recordStr);
-            }
-        });
-
-        return null;
+    private void drawMessage(QSLRecordStr recordStr) {
+        if (recordStr.getMy_gridsquare().equals("") || recordStr.getGridsquare().equals("")) return;
+        binding.getRoot().post(() -> trackerMap.addRecord(recordStr));
     }
 
     private void setShowTipsSwitchClickerListener() {
@@ -417,7 +372,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         binding.trackerShowQsxSwitch.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                gridOsmMapView.hideInfoWindows();
+                trackerMap.hidePopups();
                 if (binding.trackerShowQsxSwitch.isChecked()) {
                     binding.trackerShowQsxSwitch.setText(GeneralVariables.getStringFromResource(
                             R.string.tracker_show_qsx_tips));
@@ -425,7 +380,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     binding.trackerShowQsxSwitch.setText(GeneralVariables.getStringFromResource(
                             R.string.tracker_hide_qsx_tips));
                 }
-                gridOsmMapView.setShowQSX(binding.trackerShowQsxSwitch.isChecked());
+                trackerMap.setShowQSX(binding.trackerShowQsxSwitch.isChecked());
                 writeConfig(DataConfigShowQsx, binding.trackerShowQsxSwitch.isChecked() ? "1" : "0");
             }
         });
@@ -433,7 +388,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         binding.trackerShowCqSwitch.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                gridOsmMapView.hideInfoWindows();
+                trackerMap.hidePopups();
                 if (binding.trackerShowCqSwitch.isChecked()) {
                     binding.trackerShowCqSwitch.setText(GeneralVariables.getStringFromResource(
                             R.string.tracker_show_cq_tips));
@@ -441,7 +396,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     binding.trackerShowCqSwitch.setText(GeneralVariables.getStringFromResource(
                             R.string.tracker_hide_cq_tips));
                 }
-                gridOsmMapView.setShowCQ(binding.trackerShowCqSwitch.isChecked());
+                trackerMap.setShowCQ(binding.trackerShowCqSwitch.isChecked());
                 writeConfig(DataConfigShowCQ, binding.trackerShowCqSwitch.isChecked() ? "1" : "0");
 
             }
@@ -456,15 +411,15 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             @Override
             public void onClick(View view) {
                 if (binding.tipsAllRadioButton.isChecked()) {
-                    gridOsmMapView.setShowTipsMode(GridOsmMapView.ShowTipsMode.ALL);
+                    trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.ALL);
                     writeConfig(DataConfigShowMode, "0");
                 }
                 if (binding.tipsNewRadioButton.isChecked()) {
-                    gridOsmMapView.setShowTipsMode(GridOsmMapView.ShowTipsMode.NEW);
+                    trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NEW);
                     writeConfig(DataConfigShowMode, "1");
                 }
                 if (binding.tipsNoneRadioButton.isChecked()) {
-                    gridOsmMapView.setShowTipsMode(GridOsmMapView.ShowTipsMode.NONE);
+                    trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NONE);
                     binding.trackerShowQsxSwitch.setVisibility(View.GONE);
                     binding.trackerShowCqSwitch.setVisibility(View.GONE);
                     writeConfig(DataConfigShowMode, "2");
@@ -760,28 +715,28 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     public void run() {
                         if (KeyName.equalsIgnoreCase(DataConfigShowMode)) {
                             if (Value.equals("1")) {
-                                gridOsmMapView.setShowTipsMode(GridOsmMapView.ShowTipsMode.NEW);
+                                trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NEW);
                                 binding.tipsNewRadioButton.setChecked(true);
                                 binding.tipsNewRadioButton.callOnClick();
                             } else if (Value.equals("2")) {
-                                gridOsmMapView.setShowTipsMode(GridOsmMapView.ShowTipsMode.NONE);
+                                trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NONE);
                                 binding.tipsNoneRadioButton.setChecked(true);
                                 binding.tipsNoneRadioButton.callOnClick();
                             } else {
-                                gridOsmMapView.setShowTipsMode(GridOsmMapView.ShowTipsMode.ALL);
+                                trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.ALL);
                                 binding.tipsAllRadioButton.setChecked(true);
                                 binding.tipsAllRadioButton.callOnClick();
                             }
                             //tipsAllRadioButton
                         }
                         if (KeyName.equalsIgnoreCase(DataConfigShowQsx)) {
-                            gridOsmMapView.setShowQSX(Value.equals("1"));
+                            trackerMap.setShowQSX(Value.equals("1"));
                             binding.trackerShowQsxSwitch.setChecked(Value.equals("1"));
                             binding.trackerShowQsxSwitch.callOnClick();
                         }
                         if (KeyName.equalsIgnoreCase(DataConfigMapSource)) showMap(Value);
                         if (KeyName.equalsIgnoreCase(DataConfigShowCQ)) {
-                            gridOsmMapView.setShowCQ(Value.equals("1"));
+                            trackerMap.setShowCQ(Value.equals("1"));
                             binding.trackerShowCqSwitch.setChecked(Value.equals("1"));
                             binding.trackerShowCqSwitch.callOnClick();
                         }
