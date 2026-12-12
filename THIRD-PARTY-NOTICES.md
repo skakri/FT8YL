@@ -176,6 +176,8 @@ licence listed.
 | Lucide icons | ISC | Copyright (c) Lucide Contributors | https://lucide.dev |
 | cty.dat country data | Free to distribute | Jim Reisert AD1C | https://www.country-files.com |
 | Natural Earth land and borders (grid tracker map) | Public domain | Natural Earth | https://www.naturalearthdata.com |
+| CCIR foF2 / M(3000)F2 maps, via PyIRI and IRI (MUF overlay) | MIT (PyIRI); IRI licence | victoriyaforsythe (PyIRI); International Reference Ionosphere | https://github.com/victoriyaforsythe/PyIRI, https://irimodel.org; see assets/third-party/ccir/LICENSE |
+| NOAA SWPC solar cycle forecast and D-RAP (downloaded, MUF overlay) | US Government work | NOAA Space Weather Prediction Center | https://www.swpc.noaa.gov |
 
 ## Licence texts
 
