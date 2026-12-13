@@ -1,10 +1,11 @@
 package radio.yl3ask.ft8yl.propagation;
 
 import java.io.FileInputStream;
+import radio.yl3ask.ft8yl.map.Geodesy;
 
 public class PathMufTest {
     private static void near(double actual, double expected, double tolerance, String what) {
-        if (Math.abs(actual - expected) > tolerance) throw new AssertionError(what + ": " + actual + " vs " + expected);
+        if (!Double.isFinite(actual) || Math.abs(actual - expected) > tolerance) throw new AssertionError(what + ": " + actual + " vs " + expected);
     }
 
     private static void check(boolean ok, String what) {
@@ -66,7 +67,7 @@ public class PathMufTest {
         check(out[1] == 0 && PathMuf.state(3.573, out[0], out[1]) == PathMuf.State.OPEN,
                 "80 m at night: muf " + out[0] + " loss " + out[1]);
 
-        // An X-class flare (D-RAP 30 MHz) closes 20 m on the sunlit path.
+        // Global HAF already includes both D-layer crossings in a vertical round trip.
         StringBuilder flare = new StringBuilder("#\n");
         StringBuilder lons = new StringBuilder("     ");
         for (int lon = -178; lon <= 178; lon += 4) lons.append(' ').append(lon);
@@ -76,9 +77,25 @@ public class PathMufTest {
             for (int lon = -178; lon <= 178; lon += 4) flare.append(" 30.0");
             flare.append('\n');
         }
-        PathMuf.Conditions flaring = new PathMuf.Conditions(day.ionosphere, Drap.parse(flare.toString()), sun.r12, noon);
-        PathMuf.evaluate(flaring, riga[0], riga[1], rome[0], rome[1], 14.074, out);
-        check(PathMuf.state(14.074, out[0], out[1]) == PathMuf.State.CLOSED, "flare did not close 20 m: " + out[1] + " dB");
+        String table = "# Product Valid At : 2026-12-12 12:00 UTC\n" + flare;
+        check(Drap.current(table, noon) != null, "current D-RAP");
+        check(Drap.current(table, noon - 60000) == null, "future D-RAP");
+        check(Drap.current(table, noon + 3600000) == null, "expired D-RAP");
+        check(Drap.current(drapText, noon + 224 * 60000L) == null, "truncated grid");
+        check(Drap.current(flare.toString(), noon) == null, "missing timestamp");
+        check(Drap.current("# X-RAY Warning : NO NEW DATA\n" + table, noon).sensorWarning, "sensor gap");
+        check(!Drap.current("# Proton Warning :  \n" + table, noon).sensorWarning, "empty warning");
+        PathMuf.Conditions flaring = new PathMuf.Conditions(day.ionosphere, Drap.current(table, noon), sun.r12, noon);
+        double distance = Geodesy.distanceKm(riga[0], riga[1], rome[0], rome[1]);
+        for (double frequency : new double[]{7.074, 14.074, 30, 60}) {
+            PathMuf.evaluate(day, riga[0], riga[1], rome[0], rome[1], frequency, out);
+            double quiet = out[1];
+            PathMuf.evaluate(flaring, riga[0], riga[1], rome[0], rome[1], frequency, out);
+            double ratio = 30 / frequency;
+            near(out[1] - quiet, PathMuf.secant(distance, 100) * ratio * Math.sqrt(ratio), 1e-8, "D-RAP scale");
+        }
+        PathMuf.evaluate(flaring, riga[0], riga[1], rome[0], rome[1], 7.074, out);
+        check(out[1] > PathMuf.LOSS_MARGINAL_DB, "flare did not close 40 m");
         System.out.println("Path MUF passed");
     }
 }

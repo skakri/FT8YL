@@ -24,6 +24,7 @@ public final class MufShade {
                                double mhz, int size, int[] argb, double leftKm, double topKm, double cell) {
         double[] latLon = new double[2], result = new double[2];
         for (int row = 0; row < size; row++) {
+            if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
             double y = topKm - (row + 0.5) * cell;
             for (int col = 0; col < size; col++) {
                 double x = leftKm + (col + 0.5) * cell;

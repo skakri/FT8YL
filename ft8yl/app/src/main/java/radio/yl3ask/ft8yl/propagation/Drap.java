@@ -1,5 +1,9 @@
 package radio.yl3ask.ft8yl.propagation;
 
+import java.time.DateTimeException;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,24 +17,48 @@ public final class Drap {
     private final double[] lons; // west to east
     private final double[][] mhz;
     public final String validAt;
+    public final boolean sensorWarning;
 
-    private Drap(double[] lats, double[] lons, double[][] mhz, String validAt) {
+    private Drap(double[] lats, double[] lons, double[][] mhz, String validAt, boolean sensorWarning) {
         this.lats = lats;
         this.lons = lons;
         this.mhz = mhz;
         this.validAt = validAt;
+        this.sensorWarning = sensorWarning;
+    }
+
+    /** Reject missing, stale or future timestamps and incomplete grids. */
+    public static Drap current(String text, long now) {
+        if (text == null) return null;
+        try {
+            Drap table = parse(text);
+            if (table == null || table.lats.length != 90 || table.lons.length != 90) return null;
+            for (int i = 0; i < 90; i++) {
+                if (table.lats[i] != 89 - 2 * i || table.lons[i] != -178 + 4 * i) return null;
+                for (double value : table.mhz[i]) if (!Double.isFinite(value) || value < 0) return null;
+            }
+            DateTimeFormatter format = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm 'UTC'", java.util.Locale.US)
+                    .withResolverStyle(java.time.format.ResolverStyle.STRICT);
+            long age = now - LocalDateTime.parse(table.validAt, format).toInstant(ZoneOffset.UTC).toEpochMilli();
+            return age >= 0 && age < 3600_000L ? table : null;
+        } catch (DateTimeException | NumberFormatException badData) {
+            return null;
+        }
     }
 
     /** Null if the text is not a D-RAP table. */
     public static Drap parse(String text) {
         double[] lons = null;
         String validAt = "";
+        boolean sensorWarning = false;
         List<Double> lats = new ArrayList<>();
         List<double[]> rows = new ArrayList<>();
         for (String line : text.split("\n")) {
             String t = line.trim();
             if (t.isEmpty()) continue;
             if (t.startsWith("#")) {
+                int warning = t.indexOf("Warning :");
+                if (warning >= 0 && !t.substring(warning + "Warning :".length()).trim().isEmpty()) sensorWarning = true;
                 int at = t.indexOf("Valid At :");
                 if (at >= 0) validAt = t.substring(at + "Valid At :".length()).trim();
                 continue;
@@ -51,7 +79,7 @@ public final class Drap {
         for (double[] row : rows) if (row.length != lons.length) return null;
         double[] latArray = new double[lats.size()];
         for (int i = 0; i < latArray.length; i++) latArray[i] = lats.get(i);
-        return new Drap(latArray, lons, rows.toArray(new double[0][]), validAt);
+        return new Drap(latArray, lons, rows.toArray(new double[0][]), validAt, sensorWarning);
     }
 
     private static double[] numbers(String s) {

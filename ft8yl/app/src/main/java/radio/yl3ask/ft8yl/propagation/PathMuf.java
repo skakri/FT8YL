@@ -15,7 +15,7 @@ import radio.yl3ask.ft8yl.map.Sun;
  * <p>Absorption, an estimate: quiet-day D layer loss per hop after George and Bradley,
  * 677.2 sec(i100) I / ((f + 1.2)^1.98 + 10.2) dB with I = (1 + 0.0037 R12) cos(0.881 chi)^1.3
  * at the solar zenith angle chi, plus flare and proton absorption from D-RAP (1 dB at its
- * frequency, scaling as 1/f^2, twice per hop through the D layer).
+ * frequency for a vertical round trip, scaled by the NOAA 1.5 power law).
  */
 public final class PathMuf {
     public static final double MAX_HOP_KM = 4_000;
@@ -54,7 +54,6 @@ public final class PathMuf {
                         Geodesy.intermediate(lat1, lon1, lat2, lon2, 1 - hop / 2 / distance)};
         double muf = Double.MAX_VALUE, loss = 0;
         double secD = secant(hop, 100);
-        double flareScale = 2 * secD / (mhz * mhz);
         double quietScale = 677.2 * secD * (1 + 0.0037 * c.r12) / (Math.pow(mhz + 1.2, 1.98) + 10.2);
         for (double[] p : points) {
             double foF2 = c.ionosphere.foF2(p[0], p[1]);
@@ -65,7 +64,7 @@ public final class PathMuf {
             double hopLoss = chi < 102 && cosine > 0 ? quietScale * Math.pow(cosine, 1.3) : 0;
             if (c.drap != null) {
                 double haf = c.drap.mhzAt(p[0], p[1]);
-                hopLoss += flareScale * haf * haf;
+                hopLoss += secD * Math.pow(haf / mhz, 1.5);
             }
             loss += hopLoss * hops / points.length;
         }
