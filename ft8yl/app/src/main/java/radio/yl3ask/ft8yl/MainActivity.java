@@ -318,8 +318,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		//prevent sleep / keep screen on
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                , WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        radio.yl3ask.ft8yl.ui.ScreenAwake.apply(this);
 		
 		
 	}
@@ -382,33 +381,15 @@ public class MainActivity extends AppCompatActivity {
         navController.navigate(id);
     }
 
-	private void initNavigationObservers() {
-		if (navController == null) return;
-		
-		// listen for navigation destination changes
-		navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
-			
-			if (floatView == null) return; // simpler
-			
-			int destinationId = destination.getId();
-			
-			boolean isConfigPage =
-            (destinationId == R.id.menu_nav_config || destinationId == R.id.menu_nav_history);
-			
-			
-			shouldHideFloatView = isConfigPage;
-			
-			floatView.setVisibility(shouldHideFloatView  ? View.GONE : View.VISIBLE);
-			
-			// don't hide the FloatView on first launch (so the post-animation show takes effect)
-			//}
-
-			// normal hide/show starts from the next page after the animation
-			
-		});		
-		
-		
-	}
+    private void initNavigationObservers() {
+        if (navController == null) return;
+        // The restored destination can arrive before initFloatingUi creates the toolbar.
+        navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
+            int id = destination.getId();
+            shouldHideFloatView = id == R.id.menu_nav_config || id == R.id.menu_nav_history;
+            if (floatView != null) floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
+        });
+    }
 
 	private void startMainProgram() {
 		

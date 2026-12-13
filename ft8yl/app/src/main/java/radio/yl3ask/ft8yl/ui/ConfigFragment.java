@@ -13,6 +13,7 @@ package radio.yl3ask.ft8yl.ui;
  */
 
 import android.Manifest;
+import com.google.android.material.tabs.TabLayout;
 import radio.yl3ask.ft8yl.digibrig.HamlibModels;
 import android.content.pm.PackageManager;
 import androidx.core.app.ActivityCompat;
@@ -116,19 +117,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	
 	private boolean isUiReady = false;
 	
-
-	// Handler + Runnable for updating the scroll arrows
-	private final Handler scrollHandler = new Handler(Looper.getMainLooper());
-	private final Runnable scrollUpdater = new Runnable() {
-		@Override
-		public void run() {
-			// binding is null once the view is destroyed; stop calling then
-			if (binding != null) {
-				setScrollImageVisible();
-				scrollHandler.postDelayed(this, 500);
-			}
-		}
-	};
 
     public ConfigFragment() {
         // Required empty public constructor
@@ -568,16 +556,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         //OnItemSelected handlers for the spinners
         setSpinnerOnItemSelected();
 
-        //Show scroll arrows
-        // Start the first delayed update
-        scrollHandler.postDelayed(scrollUpdater, 500);
-		
-        binding.scrollView3.setOnScrollChangeListener(new View.OnScrollChangeListener() {
-            @Override
-            public void onScrollChange(View view, int i, int i1, int i2, int i3) {
-                setScrollImageVisible();
-            }
-        });
+        setupSectionTabs(savedInstanceState);
+        binding.keepScreenOnSwitch.setChecked(ScreenAwake.enabled(requireContext()));
+        binding.keepScreenOnSwitch.setOnCheckedChangeListener((button, checked) ->
+                ScreenAwake.set(requireActivity(), checked));
 
         //FAQ button onClick
         binding.faqButton.setOnClickListener(new View.OnClickListener() {
@@ -668,7 +650,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		//Save PSK Report option
         binding.pskReportSwitch.setOnCheckedChangeListener(null);
         binding.pskReportSwitch.setChecked(GeneralVariables.enablePskSpot); //PSK
-        setPskSwl();
+
 		binding.pskReportSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
 			@Override
 			public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -679,7 +661,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				} else {
 					mainViewModel.databaseOpr.writeConfig("spotPSK", "0", null);
 				}
-				setPskSwl();
+
 			}
 		});
 		//PSK help
@@ -707,9 +689,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		// SWR/ALC Alert
 		binding.swrAlcAlertSwitch.setOnCheckedChangeListener(null);
         binding.swrAlcAlertSwitch.setChecked(GeneralVariables.enableswrAlcAlert); // SWR/Alc
-		
-		if(GeneralVariables.enableswrAlcAlert)
-			binding.swrAlcAlertSwitch.setText(GeneralVariables.getStringFromResource(R.string.config_enable_swr_alert));
+
 		
 		binding.swrAlcAlertSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
 			@Override
@@ -717,19 +697,20 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				GeneralVariables.enableswrAlcAlert = binding.swrAlcAlertSwitch.isChecked();
 				if (binding.swrAlcAlertSwitch.isChecked()) {
 					mainViewModel.databaseOpr.writeConfig("swrAlert", "1", null);
-					binding.swrAlcAlertSwitch.setText(GeneralVariables.getStringFromResource(R.string.config_enable_swr_alert));
+
 				} else {
 					mainViewModel.databaseOpr.writeConfig("swrAlert", "0", null);
-					binding.swrAlcAlertSwitch.setText(GeneralVariables.getStringFromResource(R.string.config_disable_swr_alert));
+
 				}
-				setPskSwl();
+
 			}
 		});
 
         //Same-frequency transmit switch
         binding.synFrequencySwitch.setOnCheckedChangeListener(null);
         binding.synFrequencySwitch.setChecked(GeneralVariables.synFrequency);
-        setSyncFreqText();//set the switch text
+        binding.inputFreqEditor.setEnabled(!GeneralVariables.synFrequency);
+
         binding.synFrequencySwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -740,7 +721,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                     setfreq(binding.inputFreqEditor.getText().toString());
                 }
                 GeneralVariables.synFrequency = binding.synFrequencySwitch.isChecked();
-                setSyncFreqText();
+
                 binding.inputFreqEditor.setEnabled(!binding.synFrequencySwitch.isChecked());
             }
         });
@@ -813,7 +794,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
         binding.followCQSwitch.setOnCheckedChangeListener(null);
         binding.followCQSwitch.setChecked(GeneralVariables.autoFollowCQ);
-        setAutoFollowCQText();
+
         binding.followCQSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -823,7 +804,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 } else {
                     mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", "0", null);
                 }
-                setAutoFollowCQText();
+
             }
         });
 
@@ -833,34 +814,19 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         //Save SWL option
         binding.saveSWLSwitch.setOnCheckedChangeListener(null);
         binding.saveSWLSwitch.setChecked(GeneralVariables.saveSWLMessage);
-        setSaveSwl();
+
         binding.saveSWLSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
                 GeneralVariables.saveSWLMessage = binding.saveSWLSwitch.isChecked();
-                if (binding.saveSWLSwitch.isChecked()) {
-					// On: use the transmit accent color
-					//binding.saveSWLSwitch.setThumbTintList(
-					//		ColorStateList.valueOf(
-					//				requireContext().getColor(R.color.purple_500)
-					//		)
-                    mainViewModel.databaseOpr.writeConfig("saveSWL", "1", null);
-                } else {
-					// Off: faint white + translucent black
-					//binding.saveSWLSwitch.setThumbTintList(
-					//		ColorStateList.valueOf(
-					//				requireContext().getColor(R.color.image_button_ground_color)
-					//		)
-                    mainViewModel.databaseOpr.writeConfig("saveSWL", "0", null);
-                }
-                setSaveSwl();
+                mainViewModel.databaseOpr.writeConfig("saveSWL", b ? "1" : "0", null);
             }
         });
 
         //Save SWL option
         binding.saveSWLQSOSwitch.setOnCheckedChangeListener(null);
-        binding.saveSWLQSOSwitch.setChecked(GeneralVariables.saveSWLMessage);
-        setSaveSwlQSO();
+        binding.saveSWLQSOSwitch.setChecked(GeneralVariables.saveSWL_QSO);
+
         binding.saveSWLQSOSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
@@ -873,7 +839,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					Log.d(TAG, "writeConfig saveSWLQSO:0 " );
                     mainViewModel.databaseOpr.writeConfig("saveSWLQSO", "0", null);
                 }
-                setSaveSwlQSO();
+
             }
         });
 
@@ -1070,20 +1036,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
 
-    /**
-     * Set the same-frequency transmit switch text
-     */
-    private void setSyncFreqText() {
-        if (binding.synFrequencySwitch.isChecked()) {
-            binding.synFrequencySwitch.setText(getString(R.string.freq_syn));
-        } else {
-            binding.synFrequencySwitch.setText(getString(R.string.freq_asyn));
-        }
-    }
-
-    /**
-     * Set the auto-follow CQ switch text
-     */
     private void setFt4Mode(boolean ft4) {
         boolean changed = GeneralVariables.isFT4 != ft4;
         if (changed && mainViewModel.ft8TransmitSignal != null)
@@ -1096,41 +1048,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         }
     }
 
-    private void setAutoFollowCQText() {
-        if (binding.followCQSwitch.isChecked()) { // auto CQ
-            binding.followCQSwitch.setText(getString(R.string.auto_follow_cq));
-        } else {
-            binding.followCQSwitch.setText(getString(R.string.not_concerned_about_CQ));
-        }
-    }
-
-    //Auto-call followed callsigns
-	
-    private void setSaveSwl() {
-        if (binding.saveSWLSwitch.isChecked()) {
-            binding.saveSWLSwitch.setText(getString(R.string.config_save_swl));
-        } else {
-            binding.saveSWLSwitch.setText(getString(R.string.config_donot_save_swl));
-        }
-    }
-    private void setSaveSwlQSO() {
-		if (isAdded()){
-			if (binding.saveSWLQSOSwitch.isChecked()) {
-				binding.saveSWLQSOSwitch.setText(getString(R.string.config_save_swl_qso));
-			} else {
-				binding.saveSWLQSOSwitch.setText(getString(R.string.config_donot_save_swl_qso));
-			}
-		}
-    }
-	
-	private void setPskSwl() {
-        if (binding.pskReportSwitch.isChecked()) {
-			binding.pskReportSwitch.setText("(O)Spot to PSKReporter");
-        } else {
-			binding.pskReportSwitch.setText("(X)Spot to PSKReporter");
-        }
-    }
-	
     /**
      * Set up the UTC offset spinner
      */
@@ -1799,10 +1716,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setConnectMode() {
         updateHamlibModelVisibility();
         if (digibrigRadioButton == null) {
-            digibrigRadioButton = new RadioButton(requireContext());
+            digibrigRadioButton = new RadioButton(requireContext(), null, 0, R.style.SettingsRadio);
             digibrigRadioButton.setId(View.generateViewId());
             digibrigRadioButton.setText("Digibrig");
-            digibrigRadioButton.setTextSize(12);
+
             binding.connectModeRadioGroup.addView(digibrigRadioButton);
         }
         if ((GeneralVariables.controlMode == ControlMode.CAT)
@@ -2314,23 +2231,67 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 		}
 
-    /**
-     * Set the up/down scroll icons
-     */
-    private void setScrollImageVisible() {
-
-        if (binding.scrollView3.getScrollY() == 0) {
-            binding.configScrollUpImageView.setVisibility(View.GONE);
-        } else {
-            binding.configScrollUpImageView.setVisibility(View.VISIBLE);
+    // Restore the top card, since labels and radio choices wrap differently after rotation.
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        if (binding == null) return;
+        int y = binding.scrollView3.getScrollY();
+        ViewGroup form = binding.scrollLinearLayout;
+        for (int i = 0; i < form.getChildCount(); i++) {
+            View card = form.getChildAt(i);
+            if (card.getVisibility() == View.VISIBLE && card.getBottom() > y) {
+                state.putInt("settingsCard", card.getId());
+                state.putInt("settingsOffset", y - card.getTop());
+                break;
+            }
         }
+    }
 
-        if (binding.scrollView3.getHeight() + binding.scrollView3.getScrollY()
-                < binding.scrollLinearLayout.getMeasuredHeight()) {
-            binding.configScrollDownImageView.setVisibility(View.VISIBLE);
-        } else {
-            binding.configScrollDownImageView.setVisibility(View.GONE);
+    /** Keep one scrollable form so moving between sections never recreates radio controls. */
+    private void setupSectionTabs(@Nullable Bundle state) {
+        TabLayout tabs = binding.settingsTabs;
+        android.widget.ScrollView scroll = binding.scrollView3;
+        android.widget.TextView[] headings = {binding.sectionStation, binding.sectionRadio,
+                binding.sectionOperating, binding.sectionLogging, binding.sectionApp};
+        for (android.widget.TextView heading : headings) {
+            tabs.addTab(tabs.newTab().setText(heading.getText()));
         }
+        class Sections implements TabLayout.OnTabSelectedListener, View.OnScrollChangeListener {
+            private boolean followingScroll;
+
+            private void jump(TabLayout.Tab tab) {
+                if (followingScroll) return;
+                scroll.clearFocus();
+                scroll.scrollTo(0, headings[tab.getPosition()].getTop());
+            }
+
+            @Override public void onTabSelected(TabLayout.Tab tab) { jump(tab); }
+            @Override public void onTabReselected(TabLayout.Tab tab) { jump(tab); }
+            @Override public void onTabUnselected(TabLayout.Tab tab) {}
+
+            @Override public void onScrollChange(View view, int x, int y, int oldX, int oldY) {
+                int section = 0;
+                while (section + 1 < headings.length && headings[section + 1].getTop() <= y) section++;
+                if (!view.canScrollVertically(1)) section = headings.length - 1;
+                if (section == tabs.getSelectedTabPosition()) return;
+                followingScroll = true;
+                tabs.selectTab(tabs.getTabAt(section));
+                followingScroll = false;
+            }
+        }
+        Sections sections = new Sections();
+        scroll.setOnScrollChangeListener(sections);
+        tabs.addOnTabSelectedListener(sections);
+        int anchor = state == null ? View.NO_ID : state.getInt("settingsCard", View.NO_ID);
+        int offset = state == null ? 0 : state.getInt("settingsOffset");
+        androidx.core.view.OneShotPreDrawListener.add(scroll, () -> {
+            View card = anchor == View.NO_ID ? null : scroll.findViewById(anchor);
+            if (card != null && card.getVisibility() == View.VISIBLE) {
+                scroll.scrollTo(0, card.getTop() + Math.min(offset, card.getHeight() - 1));
+            }
+            sections.onScrollChange(scroll, 0, scroll.getScrollY(), 0, 0);
+            tabs.setScrollPosition(tabs.getSelectedTabPosition(), 0f, true);
+        });
     }
 
 	@Override
@@ -2397,9 +2358,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		// 3) Remove the ScrollView listener
         binding.scrollView3.setOnScrollChangeListener(null);
 		
-		// 4) Stop scheduled tasks so they do not run() after onDestroyView
-        scrollHandler.removeCallbacks(scrollUpdater);
-		
+        binding.settingsTabs.clearOnTabSelectedListeners();
 		// 4) Release binding last
         digibrigRadioButton = null;
 		binding = null; // release view memory to prevent leaks
