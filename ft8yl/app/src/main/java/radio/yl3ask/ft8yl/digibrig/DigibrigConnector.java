@@ -69,6 +69,8 @@ public final class DigibrigConnector extends BaseRigConnector {
         final long openedAt = android.os.SystemClock.uptimeMillis();
         volatile long lastPacketAt;
         final PlayoutClock clock = new PlayoutClock();
+        long statsDueAt;
+        long[] lastStats;
 
         ReceiveStream(long session) { this.session = session; }
     }
@@ -208,6 +210,20 @@ public final class DigibrigConnector extends BaseRigConnector {
         }
     }
 
+    // A resync drops the backlog, so every slot it lands in decodes nothing; missing frames are
+    // silence. Check once a second and log only seconds with a resync or 100 ms of loss.
+    private void logReceiveLoss(ReceiveStream stream, long now) throws IOException {
+        stream.statsDueAt = now + 1000;
+        long[] stats = DigibrigNative.receiveStats(stream.session);
+        long[] last = stream.lastStats;
+        stream.lastStats = stats;
+        if (last == null) return;
+        long missing = stats[0] - last[0], late = stats[1] - last[1], resyncs = stats[2] - last[2];
+        if (resyncs > 0 || missing >= 10 || late >= 10)
+            android.util.Log.w(TAG, "Receive audio in the last second: " + missing + " frames missing (silence), "
+                    + late + " late (dropped), " + resyncs + " resyncs (backlog dropped, timeline shifted)");
+    }
+
     private void renderAudio(long session) {
         if (!active.get() || handle != session) return;
         try {
@@ -220,6 +236,7 @@ public final class DigibrigConnector extends BaseRigConnector {
             if (!stream.clock.due(now)) return;
             float[] samples = DigibrigNative.renderAudio(session);
             stream.clock.rendered(now, samples.length);
+            if (now >= stream.statsDueAt) logReceiveLoss(stream, now);
             // Keep decoder timing continuous without feeding it TX leakage.
             if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
                     && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive())

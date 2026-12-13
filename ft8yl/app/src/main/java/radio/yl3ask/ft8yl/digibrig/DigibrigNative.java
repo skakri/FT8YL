@@ -29,6 +29,8 @@ public final class DigibrigNative {
     public static native void bufferAudio(long handle) throws IOException;
     /** Render 10 ms of 12 kHz mono float audio; call on a steady clock. */
     public static native float[] renderAudio(long handle) throws IOException;
+    /** Receive playout totals: missing frames, late frames and resyncs. */
+    public static native long[] receiveStats(long handle) throws IOException;
     /** One 10 ms frame of 48 kHz mono signed 16-bit little-endian samples. */
     public static native void sendAudio(long handle, byte[] pcm) throws IOException;
 }

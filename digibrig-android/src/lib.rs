@@ -22,7 +22,7 @@ use jni::{
     jni_str,
     objects::{JByteArray, JClass, JString},
     strings::JNIString,
-    sys::{JNI_FALSE, JNI_TRUE, jboolean, jbyteArray, jfloatArray, jint, jlong},
+    sys::{JNI_FALSE, JNI_TRUE, jboolean, jbyteArray, jfloatArray, jint, jlong, jlongArray},
 };
 use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::runtime::Runtime;
@@ -535,6 +535,25 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAud
                 return Ok(());
             }
         }
+    })
+}
+
+/// Receive playout totals for diagnostics: missing frames (played as silence), late frames
+/// (dropped) and resyncs (the backlog dropped, which shifts the audio timeline).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_receiveStats(
+    env: EnvUnowned<'_>,
+    _: JClass<'_>,
+    id: jlong,
+) -> jlongArray {
+    jni_call(env, |env| -> Result<jlongArray> {
+        let client = client(id)?;
+        let stats = lock(&client.playout, "playout")?.stats();
+        let totals = [stats.missing, stats.late, stats.resyncs]
+            .map(|total| jlong::try_from(total).unwrap_or(jlong::MAX));
+        let array = env.new_long_array(totals.len())?;
+        array.set_region(env, 0, &totals)?;
+        Ok(array.into_raw())
     })
 }
 
