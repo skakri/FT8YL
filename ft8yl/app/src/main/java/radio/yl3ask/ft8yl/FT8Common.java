@@ -22,4 +22,9 @@ public final class FT8Common {
     public static final int FT8_TRANSMIT_DELAY=500;//default transmit delay, ms
     public static final long DEEP_DECODE_TIMEOUT=7*1000;//max deep-decode time
     public static final int DECODE_MAX_ITERATIONS=1;//iteration count
+
+    /** Bandwidth above the base tone: 8 tones 6.25 Hz apart (FT8) or 4 tones 20.83 Hz apart (FT4). */
+    public static float signalWidthHz(boolean ft4) {
+        return ft4 ? 4 * 12000f / 576 : 8 * 6.25f;
+    }
 }

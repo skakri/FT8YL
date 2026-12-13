@@ -110,8 +110,9 @@ public class RulerFrequencyView extends View {
         Rect mark = new Rect();
         paint.setColor(0xffff0000);
         mark.top = 1;
-        mark.left = Math.round(pixelsPerHz * (freq - 50));
-        mark.right = Math.round(pixelsPerHz * (freq + 50));
+        // The signal occupies the base tone and the bandwidth above it.
+        mark.left = Math.round(pixelsPerHz * freq);
+        mark.right = Math.round(pixelsPerHz * (freq + radio.yl3ask.ft8yl.FT8Common.signalWidthHz(GeneralVariables.isFT4)));
         mark.bottom = (int) (mark.top + 3*getResources().getDisplayMetrics().density);
         canvas.drawRect(mark, paint);
 		
