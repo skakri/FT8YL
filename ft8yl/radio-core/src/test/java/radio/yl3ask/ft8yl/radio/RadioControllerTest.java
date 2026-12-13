@@ -15,10 +15,17 @@ public final class RadioControllerTest {
         boolean rejectNextWrite;
         int failReads;
         int failReadsAfterReject; // reads that fail once a rejected write has gone out
+        int reads, dialReads;
+        long dialError; // added to the dial a dial-only read reports
 
         @Override public State read(boolean preparing) throws IOException {
             if (failReads > 0) { failReads--; throw new IOException("No CAT reply after unkey"); }
+            reads++;
             return state;
+        }
+        @Override public long readDial() {
+            dialReads++;
+            return state.rxHz + dialError;
         }
         @Override public void writeSimplex(long hz) {
             writes++;
@@ -63,6 +70,19 @@ public final class RadioControllerTest {
         radio.transmit(fake, () -> check(rig.state.rxHz == RX - 1000 && rig.state.split == Split.OFF,
                 "Fake It uses the active dial"));
         check(rig.state.rxHz == RX, "Fake It restore");
+
+        RadioController.Plan quick = radio.prepare(RX, 700, Policy.FAKE_IT);
+        int reads = rig.reads, dialReads = rig.dialReads;
+        try (RadioController.Attempt attempt = radio.begin(quick)) {
+            check(rig.reads - reads == 1 && rig.dialReads - dialReads == 1,
+                    "Fake It keying should read the route once and confirm only the dial");
+        }
+        check(rig.state.rxHz == RX, "Fake It restore after a quick check");
+        RadioController.Plan misread = radio.prepare(RX, 700, Policy.FAKE_IT);
+        rig.dialError = 10;
+        rejects(() -> radio.begin(misread));
+        rig.dialError = 0;
+        check(rig.state.rxHz == RX, "a wrong Fake It dial must be restored before keying");
         rejects(() -> radio.transmit(radio.prepare(RX, 2300, Policy.FAKE_IT), () -> {
             throw new IOException("cancelled");
         }));

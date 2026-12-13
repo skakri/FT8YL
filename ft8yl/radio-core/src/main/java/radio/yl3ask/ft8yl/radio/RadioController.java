@@ -40,6 +40,8 @@ public final class RadioController {
 
     public interface Backend {
         State read(boolean preparing) throws IOException;
+        /** The active dial alone, in as few CAT exchanges as the backend allows. */
+        default long readDial() throws IOException { return read(false).rxHz; }
         void writeTx(State route, long hz) throws IOException;
         default void writeSimplex(long hz) throws IOException {
             throw new IOException("Temporary simplex tuning unavailable");
@@ -151,9 +153,16 @@ public final class RadioController {
                     throw new IOException("Radio route or dial changed before transmit");
                 if (change) {
                     attempt.wrote = true;
-                    if (plan.policy == Policy.FAKE_IT) radio.writeSimplex(plan.txDialHz);
-                    else radio.writeTx(plan.state, plan.txDialHz);
-                    attempt.verify();
+                    if (plan.policy == Policy.FAKE_IT) {
+                        radio.writeSimplex(plan.txDialHz);
+                        // Mode and split were read just before, and a dial write cannot change
+                        // them. Confirming only the dial saves two CAT round trips before keying.
+                        if (radio.readDial() != plan.txDialHz)
+                            throw new IOException("Radio transmit route or dial did not match");
+                    } else {
+                        radio.writeTx(plan.state, plan.txDialHz);
+                        attempt.verify();
+                    }
                 }
                 return attempt;
             } catch (IOException | RuntimeException error) {
