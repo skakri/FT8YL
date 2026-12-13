@@ -75,6 +75,13 @@ public class FT8TransmitSignal {
 	
 	// audio frequency for this transmission (not written back to settings)
 	private volatile float currentTxFrequency = -1;
+	/** The tone actually used: the base frequency, or the other station's when following it. */
+	public final MutableLiveData<Float> mutableTxFrequency = new MutableLiveData<>();
+
+	private void useTxFrequency(float hz) {
+		currentTxFrequency = hz;
+		mutableTxFrequency.postValue(hz);
+	}
 
     private volatile boolean isTransmitting = false;
     private volatile int transmitPercent = -1;
@@ -1169,7 +1176,7 @@ public class FT8TransmitSignal {
 						&& msg.freq_hz > 0
 					) {
 						if (Math.abs(currentTxFrequency - msg.freq_hz) > 1) {
-							currentTxFrequency = msg.freq_hz;
+							useTxFrequency(msg.freq_hz);
 							toCallsign.frequency= msg.freq_hz;
 							prestageDigibrig();
 							LogExt.d(TAG, "🎯 Follow frequency update (decode) → " + currentTxFrequency + " Hz");
@@ -1885,12 +1892,12 @@ public class FT8TransmitSignal {
 	// depending on the current call state, check whether the audio frequency needs adjusting
 	private void updateTxFrequencyForCurrentState() {
 		if (toCallsign == null || "CQ".equalsIgnoreCase(toCallsign.callsign)) {
-			currentTxFrequency = GeneralVariables.getBaseFrequency();
+			useTxFrequency(GeneralVariables.getBaseFrequency());
 		} else {
 			if (GeneralVariables.synFrequency && toCallsign.frequency > 0) {
-				currentTxFrequency = toCallsign.frequency;
+				useTxFrequency(toCallsign.frequency);
 			} else {
-				currentTxFrequency = GeneralVariables.getBaseFrequency();
+				useTxFrequency(GeneralVariables.getBaseFrequency());
 			}
 		}
 

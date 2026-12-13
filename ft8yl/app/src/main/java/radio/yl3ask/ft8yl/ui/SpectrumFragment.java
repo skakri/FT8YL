@@ -171,6 +171,10 @@ public class SpectrumFragment extends Fragment {
             updateOperatingControls();
         });
         GeneralVariables.mutableIsFT4.observe(getViewLifecycleOwner(), ft4 -> updateOperatingControls());
+        // The marker follows the tone in use, which is the other station's when following it.
+        mainViewModel.ft8TransmitSignal.mutableTxFrequency.observe(getViewLifecycleOwner(), hz -> {
+            if (hz != null && hz > 0) binding.rulerFrequencyView.setFreq(Math.round(hz));
+        });
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), active -> {
             updateOperatingControls();
             binding.rulerFrequencyView.invalidate(); // starts and ends its sent-audio waterfall
