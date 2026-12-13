@@ -271,6 +271,7 @@ public class MainViewModel extends AndroidViewModel {
         row.isTransmitRow = true;
         row.utcTime = UtcTimer.getSystemTime();
         row.band = GeneralVariables.band;
+        lastMapTransmission = row;
         transmitRow.setValue(row);
         // ponytail: fixed safety net in case the end of transmission is never reported
         long slotMs = GeneralVariables.isFT4 ? 7500 : 15000;
@@ -316,6 +317,23 @@ public class MainViewModel extends AndroidViewModel {
     public MutableLiveData<Boolean> mutableHamRecordIsRunning = new MutableLiveData<>();//HamRecord running
     public MutableLiveData<Float> mutableTimerOffset = new MutableLiveData<>();//time offset of this slot
     public MutableLiveData<Boolean> mutableIsDecoding = new MutableLiveData<>();//triggers marking in the spectrum view
+    // Final receive batches only. Empty slots must also replace the previous map activity.
+    private final MutableLiveData<ArrayList<Ft8Message>> mapDecodes = new MutableLiveData<>();
+
+    // A final decode can arrive after PTT has dropped and transmitRow has been cleared.
+    private volatile Ft8Message lastMapTransmission;
+
+    public boolean wasMapTransmitSlot(long utc) {
+        Ft8Message tx = lastMapTransmission;
+        return tx != null && tx.band == GeneralVariables.band
+                && (tx.signalFormat == FT8Common.FT4_MODE) == GeneralVariables.isFT4
+                && tx.getSlotStartUtc() == utc;
+    }
+
+    public LiveData<ArrayList<Ft8Message>> getMapDecodes() {
+        return mapDecodes;
+    }
+
     public ArrayList<Ft8Message> currentMessages = null;//messages decoded this slot (drawn on the spectrum)
 
     public MutableLiveData<Boolean> mutableIsFlexRadio = new MutableLiveData<>();//is a Flex radio
@@ -633,6 +651,8 @@ public class MainViewModel extends AndroidViewModel {
             @Override
             public void afterDecode(long utc, float time_sec, int sequential
                     , ArrayList<Ft8Message> messages, boolean isDeep) {
+                if (GeneralVariables.phoneMode) mapDecodes.postValue(new ArrayList<>());
+                else if (!wasMapTransmitSlot(utc)) mapDecodes.postValue(new ArrayList<>(messages));
                 if (GeneralVariables.phoneMode || messages.isEmpty()) {
                     onEarlyDecode(new ArrayList<>());
                     return;
@@ -1132,6 +1152,7 @@ public class MainViewModel extends AndroidViewModel {
      * Clear the message list
      */
     public void clearFt8MessageList() {
+        mapDecodes.postValue(new ArrayList<>());
         synchronized (ft8Messages) {
             earlyFt8Messages.clear();
             ft8Messages.clear();
@@ -1726,6 +1747,7 @@ public class MainViewModel extends AndroidViewModel {
     /** Called with a frequency the radio confirmed (or chosen offline); only that is restored on the next start. */
     private void onOperatingFrequency(long hz, boolean fromRadio) {
         boolean changed = GeneralVariables.band != hz;
+        if (changed) mapDecodes.postValue(new ArrayList<>());
         if (changed && ft8SignalListener != null) ft8SignalListener.invalidateDsp();
         synchronized (dialUpdates) {
             GeneralVariables.band = hz;

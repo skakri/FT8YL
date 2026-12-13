@@ -11,13 +11,16 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import radio.yl3ask.ft8yl.ui.SettingsPanelDialog;
+import radio.yl3ask.ft8yl.databinding.TrackerSettingsBinding;
+import radio.yl3ask.ft8yl.map.OutlineSource;
+import radio.yl3ask.ft8yl.map.PlainSource;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
@@ -86,8 +89,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
     private RecyclerView callMessagesRecyclerView;
     private CallingListAdapter callingListAdapter;
-    private boolean messageListIsClose = false;
-    private boolean configBarIsClose = false;
+    private boolean messageListIsClose = true;
+    private static final String INFER_REPLIES = "inferReplies";
+    private SettingsPanelDialog settings;
     private QSLRecordStr qlsRecorder = null;//for showing log records
     private MutableLiveData<ArrayList<QSLRecordStr>> qslRecordList = new MutableLiveData<>();
     public static final int DRAW_LINE = 1;
@@ -99,8 +103,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         callingListAdapter.refresh();
         callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 
-        setTipsRadioGroupClickerListener();//display mode radio group
-        setShowTipsSwitchClickerListener();//show info windows switch
         readConfig();
 
         //Read the intent extras; if present, draw the messages they carry
@@ -132,8 +134,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
 
         //Keep the screen on
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                , WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        radio.yl3ask.ft8yl.ui.ScreenAwake.apply(this);
 
         //Dark mode
         getDelegate().setLocalNightMode(AppCompatDelegate.MODE_NIGHT_YES);
@@ -168,7 +169,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 		
         binding = ActivityGridTrackerMainBinding.inflate(getLayoutInflater());
 
-        trackerMap = new TrackerMap(this, binding.azimuthalMap, binding.azimuthalPopups, mainViewModel);
+        trackerMap = new TrackerMap(this, binding.azimuthalMap, binding.pathFlow, binding.azimuthalPopups, mainViewModel);
 
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
@@ -199,49 +200,17 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         //Message list swipe, for quick calling
         initRecyclerViewAction();
 
-        //Observe the decode count
-        mainViewModel.mutable_Decoded_Counter.observe(this, new Observer<Integer>() {
-            @SuppressLint({"DefaultLocale", "NotifyDataSetChanged"})
-            @Override
-            public void onChanged(Integer integer) {
-            }
-        });
-        mainViewModel.mutableIsDecoding.observe(this, new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                if (aBoolean) {
-                    trackerMap.clearDecodes();
-                }
-            }
-        });
+        mainViewModel.getMapDecodes().observe(this, this::showPeriod);
         mainViewModel.mutableFt8MessageList.observe(this, new Observer<ArrayList<Ft8Message>>() {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onChanged(ArrayList<Ft8Message> messages) {
-                if (mainViewModel.currentMessages == null) return;
-                ArrayList<Ft8Message> tempMsg = new ArrayList<>(mainViewModel.currentMessages);
                 callingListAdapter.refresh();
                 if (callMessagesRecyclerView.computeVerticalScrollRange()
                         - callMessagesRecyclerView.computeVerticalScrollExtent()
                         - callMessagesRecyclerView.computeVerticalScrollOffset() < 500) {
                     callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
                 }
-
-                binding.gridMessageTextView.setText(String.format("%s %s"
-                        , String.format(GeneralVariables.getStringFromResource(
-                                        R.string.tracker_decoded_new)
-                                , mainViewModel.currentDecodeCount), String.format(
-                                getString(R.string.decoding_takes_milliseconds)
-                                , mainViewModel.getDecodeDurationMs().getValue()  )));
-
-
-                //Draw lines between stations
-                //Plot CQ stations
-                for (Ft8Message msg : tempMsg) {
-                    trackerMap.addMessage(msg, mainViewModel.databaseOpr);
-                }
-                trackerMap.showPopups();
-                //}
             }
         });
 
@@ -303,15 +272,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         }
 
         //Observe the callsign-to-grid map and add new entries
-        GeneralVariables.mutableNewGrid.observe(this, new Observer<String>() {
-            @Override
-            public void onChanged(String s) {
-                if (!trackerMap.markGrid(s, TrackerMap.GridMode.QSX)) {
-                    ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
-                            R.string.grid_tracker_new_grid), s));
-                }
-            }
-        });
+        GeneralVariables.mutableNewGrid.observe(this, grid -> trackerMap.markGrid(grid, TrackerMap.GridMode.QSX));
 
         //Get grids worked before
         mainViewModel.databaseOpr.getQsoGridQuery(new DatabaseOpr.OnGetQsoGrids() {
@@ -339,7 +300,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
         trackerMap.initMap(GeneralVariables.getMyMaidenheadGrid());
+        binding.azimuthalMap.restoreViewport(getPreferences(MODE_PRIVATE));
         initAzimuthalMap();
+        bindDots(binding.cqDots, "cqDots", true);
+        bindDots(binding.qsoDots, "qsoDots", false);
         showMap(radio.yl3ask.ft8yl.map.OutlineSource.ID); // until the saved choice loads
 
         qslRecordList.observe(this, new Observer<ArrayList<QSLRecordStr>>() {
@@ -353,127 +317,150 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
 
-        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                closeMessages();
-                closeConfigBar();
-                doAfterCreate();
-            }
-        }, 1000);
-
+        // Keep the message panel measured for its slide-in animation without shifting the first frame.
+        binding.callingListConstraintLayout.setVisibility(View.INVISIBLE);
+        binding.closeMessageImageButton.setVisibility(View.GONE);
+        binding.openMessagesImageButton.setVisibility(View.VISIBLE);
         setContentView(binding.getRoot());
+        doAfterCreate();
     }
 
+
+    private void bindDots(android.widget.CheckBox button, String key, boolean cq) {
+        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        boolean visible = prefs.getBoolean(key, true);
+        button.setChecked(visible);
+        button.setAlpha(visible ? 1f : 0.4f);
+        trackerMap.setDots(cq, visible);
+        button.setOnCheckedChangeListener((control, checked) -> {
+            control.setAlpha(checked ? 1f : 0.4f);
+            trackerMap.setDots(cq, checked);
+            prefs.edit().putBoolean(key, checked).apply();
+        });
+    }
+
+    private Ft8Message displayedPeriod;
+    private final Runnable expirePeriod = this::checkPeriodExpiry;
+
+    private void clearPeriod() {
+        binding.azimuthalMap.removeCallbacks(expirePeriod);
+        displayedPeriod = null;
+        trackerMap.clearDecodes();
+        binding.gridMessageTextView.setText(getString(R.string.tracker_decoded_new, 0));
+    }
+
+    // Recheck at expiry because TX can start after the previous receive batch was drawn.
+    private void checkPeriodExpiry() {
+        if (displayedPeriod == null) return;
+        long remaining = remainingPeriodMs(displayedPeriod);
+        if (remaining > 0) binding.azimuthalMap.postDelayed(expirePeriod, remaining);
+        else clearPeriod();
+    }
+
+    private long remainingPeriodMs(Ft8Message first) {
+        boolean ft4 = first.signalFormat == radio.yl3ask.ft8yl.FT8Common.FT4_MODE;
+        if (GeneralVariables.phoneMode || first.band != GeneralVariables.band || ft4 != GeneralVariables.isFT4) return 0;
+        long slot = ft4 ? 7500L : 15000L;
+        long start = first.getSlotStartUtc();
+        long age = radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime() - start;
+        if (age < 0) return 0;
+        // Allow the next RX decoder to finish. A real result, including zero messages,
+        // always replaces the display immediately. The timeout covers stopped capture.
+        long lifetime = mainViewModel.wasMapTransmitSlot(start + slot) ? 3 * slot + 2000 : 2 * slot;
+        return lifetime - age;
+    }
+
+    private void showPeriod(ArrayList<Ft8Message> messages) {
+        clearPeriod();
+        if (messages == null || messages.isEmpty()) return;
+        Ft8Message first = messages.get(0);
+        long remaining = remainingPeriodMs(first);
+        if (remaining <= 0) return;
+        displayedPeriod = first;
+        Long duration = mainViewModel.getDecodeDurationMs().getValue();
+        String count = getString(R.string.tracker_decoded_new, messages.size());
+        binding.gridMessageTextView.setText(duration == null ? count
+                : count + "\n" + getString(R.string.decoding_takes_milliseconds, duration));
+        for (Ft8Message message : messages) trackerMap.addMessage(message, mainViewModel.databaseOpr);
+        trackerMap.showPopups();
+        binding.azimuthalMap.postDelayed(expirePeriod, remaining);
+    }
 
     private void drawMessage(QSLRecordStr recordStr) {
         if (recordStr.getMy_gridsquare().equals("") || recordStr.getGridsquare().equals("")) return;
         binding.getRoot().post(() -> trackerMap.addRecord(recordStr));
     }
 
-    private void setShowTipsSwitchClickerListener() {
+    private void openSettings() {
+        if (settings != null) return;
+        SettingsPanelDialog dialog = new SettingsPanelDialog(this, R.string.tracker_map_settings);
+        settings = dialog;
+        TrackerSettingsBinding panel = TrackerSettingsBinding.inflate(getLayoutInflater());
+        dialog.setBody(panel.getRoot());
+        dialog.setOnDismissListener(ignored -> settings = null);
 
-        binding.trackerShowQsxSwitch.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                trackerMap.hidePopups();
-                if (binding.trackerShowQsxSwitch.isChecked()) {
-                    binding.trackerShowQsxSwitch.setText(GeneralVariables.getStringFromResource(
-                            R.string.tracker_show_qsx_tips));
-                } else {
-                    binding.trackerShowQsxSwitch.setText(GeneralVariables.getStringFromResource(
-                            R.string.tracker_hide_qsx_tips));
-                }
-                trackerMap.setShowQSX(binding.trackerShowQsxSwitch.isChecked());
-                writeConfig(DataConfigShowQsx, binding.trackerShowQsxSwitch.isChecked() ? "1" : "0");
-            }
+        SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        panel.baseMap.check(PlainSource.ID.equals(binding.azimuthalMap.getSource().id())
+                ? R.id.plain : R.id.outlines);
+        panel.dayNight.setChecked(binding.azimuthalMap.isDayNight());
+        panel.muf.setChecked(mufOverlay.isEnabled());
+        panel.spots.setChecked(spotsOn);
+        panel.infer.setChecked(prefs.getBoolean(INFER_REPLIES, true));
+        panel.cqTips.setChecked(trackerMap.showCQ);
+        panel.pathTips.setChecked(trackerMap.showQSX);
+        panel.tips.check(trackerMap.tipsMode == TrackerMap.ShowTipsMode.ALL ? R.id.allTips
+                : trackerMap.tipsMode == TrackerMap.ShowTipsMode.NEW ? R.id.newTips : R.id.noTips);
+        updateTipControls(panel);
+
+        panel.baseMap.setOnCheckedChangeListener((group, id) -> {
+            String source = id == R.id.plain ? PlainSource.ID : OutlineSource.ID;
+            showMap(source);
+            writeConfig(DataConfigMapSource, source);
+        });
+        panel.dayNight.setOnCheckedChangeListener((button, on) -> {
+            binding.azimuthalMap.setDayNight(on);
+            writeConfig(DataConfigDayNight, on ? "1" : "0");
+        });
+        panel.muf.setOnCheckedChangeListener((button, on) -> {
+            mufOverlay.setEnabled(on);
+            writeConfig(DataConfigMuf, on ? "1" : "0");
+        });
+        panel.spots.setOnCheckedChangeListener((button, on) -> {
+            setSpots(on);
+            writeConfig(DataConfigSpots, on ? "1" : "0");
+        });
+        panel.infer.setOnCheckedChangeListener((button, on) -> {
+            binding.pathFlow.setShowInferred(on);
+            prefs.edit().putBoolean(INFER_REPLIES, on).apply();
+        });
+        panel.tips.setOnCheckedChangeListener((group, id) -> {
+            trackerMap.setShowTipsMode(id == R.id.allTips ? TrackerMap.ShowTipsMode.ALL
+                    : id == R.id.newTips ? TrackerMap.ShowTipsMode.NEW : TrackerMap.ShowTipsMode.NONE);
+            updateTipControls(panel);
+            writeConfig(DataConfigShowMode, id == R.id.allTips ? "0" : id == R.id.newTips ? "1" : "2");
+        });
+        panel.cqTips.setOnCheckedChangeListener((button, on) -> {
+            trackerMap.setShowCQ(on);
+            writeConfig(DataConfigShowCQ, on ? "1" : "0");
+        });
+        panel.pathTips.setOnCheckedChangeListener((button, on) -> {
+            trackerMap.setShowQSX(on);
+            writeConfig(DataConfigShowQsx, on ? "1" : "0");
         });
 
-        binding.trackerShowCqSwitch.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                trackerMap.hidePopups();
-                if (binding.trackerShowCqSwitch.isChecked()) {
-                    binding.trackerShowCqSwitch.setText(GeneralVariables.getStringFromResource(
-                            R.string.tracker_show_cq_tips));
-                } else {
-                    binding.trackerShowCqSwitch.setText(GeneralVariables.getStringFromResource(
-                            R.string.tracker_hide_cq_tips));
-                }
-                trackerMap.setShowCQ(binding.trackerShowCqSwitch.isChecked());
-                writeConfig(DataConfigShowCQ, binding.trackerShowCqSwitch.isChecked() ? "1" : "0");
-
-            }
-        });
+        dialog.show();
     }
 
-    /**
-     * Set up display mode actions
-     */
-    private void setTipsRadioGroupClickerListener() {
-        View.OnClickListener listener = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if (binding.tipsAllRadioButton.isChecked()) {
-                    trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.ALL);
-                    writeConfig(DataConfigShowMode, "0");
-                }
-                if (binding.tipsNewRadioButton.isChecked()) {
-                    trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NEW);
-                    writeConfig(DataConfigShowMode, "1");
-                }
-                if (binding.tipsNoneRadioButton.isChecked()) {
-                    trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NONE);
-                    binding.trackerShowQsxSwitch.setVisibility(View.GONE);
-                    binding.trackerShowCqSwitch.setVisibility(View.GONE);
-                    writeConfig(DataConfigShowMode, "2");
-                } else {
-                    binding.trackerShowQsxSwitch.setVisibility(View.VISIBLE);
-                    binding.trackerShowCqSwitch.setVisibility(View.VISIBLE);
-                }
-            }
-        };
-        binding.tipsAllRadioButton.setOnClickListener(listener);
-        binding.tipsNewRadioButton.setOnClickListener(listener);
-        binding.tipsNoneRadioButton.setOnClickListener(listener);
-
-        View.OnClickListener barListener = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                closeConfigBar();
-            }
-        };
-        binding.closeTIpsImageView.setOnClickListener(barListener);
-        binding.trackerInfoModeTextView.setOnClickListener(barListener);
-
+    private static void updateTipControls(TrackerSettingsBinding panel) {
+        int visibility = panel.noTips.isChecked() ? View.GONE : View.VISIBLE;
+        panel.cqTips.setVisibility(visibility);
+        panel.pathTips.setVisibility(visibility);
     }
 
-    private void openConfigBar() {
-        if (!configBarIsClose) return;
-        configBarIsClose = false;
-        ObjectAnimator openConfigAnimator = ObjectAnimator.ofFloat(binding.trackerConfigLayout
-                , "translationY", 0);
-        //openConfigAnimator.setDuration(500);
-        openConfigAnimator.setFloatValues(binding.trackerConfigLayout.getHeight() + 10, 0);
-        openConfigAnimator.start();
-    }
-
-    private void closeConfigBar() {
-        if (configBarIsClose) return;
-        configBarIsClose = true;
-        ObjectAnimator openConfigAnimator = ObjectAnimator.ofFloat(binding.trackerConfigLayout
-                , "translationY", 0);
-        //openConfigAnimator.setDuration(500);
-        openConfigAnimator.setFloatValues(0, binding.trackerConfigLayout.getHeight() + 100);
-        openConfigAnimator.start();
-    }
-
-    /**
-     * Close the message panel
-     */
     private void openMessage() {
         if (!messageListIsClose) return;
         messageListIsClose = false;
+        binding.callingListConstraintLayout.setVisibility(View.VISIBLE);
         ObjectAnimator openMessageAnimator = ObjectAnimator.ofFloat(binding.callingListConstraintLayout
                 , "translationX", 0);
         //openMessageAnimator.setDuration(500);
@@ -595,19 +582,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                         new SetVolumeDialog(binding.trackConstraint.getContext(), mainViewModel).show();
                     }
                 });
-		floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config"
-                , R.drawable.lucide_settings
-                , new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        if (configBarIsClose) {
-                            openConfigBar();
-                        } else {
-                            closeConfigBar();
-                        }
-                    }
-                });
-
+        floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config", R.drawable.lucide_settings,
+                v -> openSettings()).setContentDescription(getString(R.string.tracker_map_settings));
 
         //Observe the transmit state button; with null check
         Observer<Boolean> transmittingObserver = new Observer<Boolean>() {
@@ -658,63 +634,19 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         floatView.initLocation();
     }
 
-    /**
-     * Write a config value to the database
-     *
-     * @param KeyName key
-     * @param Value   value
-     */
-    /** The map button: base map (outlines or plain) and day/night shading. */
     private void initAzimuthalMap() {
         mufOverlay = new MufOverlay(this, binding.azimuthalMap);
-        // The message list covers the map's left side while open; centre the map beside it.
-        binding.callingListConstraintLayout.post(() -> binding.azimuthalMap.setLeftInset(
-                messageListIsClose ? 0 : binding.callingListConstraintLayout.getRight()));
         spotFeed = new SpotFeed(trackerMap::setSpots);
         // Our transmissions are never decoded by us: draw them from the transmit row.
         mainViewModel.transmitRow.observe(this, row -> {
-            if (row != null) trackerMap.addTransmission(row, mainViewModel.databaseOpr);
+            trackerMap.setTransmission(row, mainViewModel.databaseOpr);
         });
         GeneralVariables.mutableBandChange.observe(this, index -> {
             mufOverlay.refresh();
             if (spotsOn && spotFeed != null) spotFeed.start(); // follows the new band
         });
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
-        binding.mapSourceButton.setOnClickListener(view -> {
-            android.widget.PopupMenu menu = new android.widget.PopupMenu(this, view);
-            menu.getMenu().add(0, 1, 1, R.string.tracker_map_outlines);
-            menu.getMenu().add(0, 2, 2, R.string.tracker_map_plain);
-            menu.getMenu().add(1, 3, 3, R.string.tracker_map_day_night).setCheckable(true)
-                    .setChecked(binding.azimuthalMap.isDayNight());
-            menu.getMenu().add(1, 4, 4, R.string.tracker_map_muf).setCheckable(true)
-                    .setChecked(mufOverlay.isEnabled());
-            menu.getMenu().add(1, 5, 5, R.string.tracker_map_spots).setCheckable(true).setChecked(spotsOn);
-            menu.setOnMenuItemClickListener(item -> {
-                if (item.getItemId() == 5) {
-                    setSpots(!spotsOn);
-                    writeConfig(DataConfigSpots, spotsOn ? "1" : "0");
-                    return true;
-                }
-                if (item.getItemId() == 4) {
-                    boolean on = !mufOverlay.isEnabled();
-                    mufOverlay.setEnabled(on);
-                    writeConfig(DataConfigMuf, on ? "1" : "0");
-                    return true;
-                }
-                if (item.getItemId() == 3) {
-                    boolean on = !binding.azimuthalMap.isDayNight();
-                    binding.azimuthalMap.setDayNight(on);
-                    writeConfig(DataConfigDayNight, on ? "1" : "0");
-                    return true;
-                }
-                String choice = item.getItemId() == 2 ? radio.yl3ask.ft8yl.map.PlainSource.ID
-                        : radio.yl3ask.ft8yl.map.OutlineSource.ID;
-                showMap(choice);
-                writeConfig(DataConfigMapSource, choice);
-                return true;
-            });
-            menu.show();
-        });
+        binding.pathFlow.setShowInferred(getPreferences(MODE_PRIVATE).getBoolean(INFER_REPLIES, true));
     }
 
     /** PSK Reporter spots on the map, with the feed's credit; connected only while shown. */
@@ -731,12 +663,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
     /** Outlines unless plain was chosen (an older "classic" choice also gets outlines). */
     private void showMap(String choice) {
+        if (binding.azimuthalMap.getSource().id().equals(choice)) return;
         if (radio.yl3ask.ft8yl.map.PlainSource.ID.equals(choice)) {
             binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.PlainSource());
-            binding.mapSourceButton.setText(R.string.tracker_map_plain);
         } else {
             binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.OutlineSource(this));
-            binding.mapSourceButton.setText(R.string.tracker_map_outlines);
         }
     }
 
@@ -757,34 +688,16 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     @Override
                     public void run() {
                         if (KeyName.equalsIgnoreCase(DataConfigShowMode)) {
-                            if (Value.equals("1")) {
-                                trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NEW);
-                                binding.tipsNewRadioButton.setChecked(true);
-                                binding.tipsNewRadioButton.callOnClick();
-                            } else if (Value.equals("2")) {
-                                trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.NONE);
-                                binding.tipsNoneRadioButton.setChecked(true);
-                                binding.tipsNoneRadioButton.callOnClick();
-                            } else {
-                                trackerMap.setShowTipsMode(TrackerMap.ShowTipsMode.ALL);
-                                binding.tipsAllRadioButton.setChecked(true);
-                                binding.tipsAllRadioButton.callOnClick();
-                            }
-                            //tipsAllRadioButton
+                            trackerMap.setShowTipsMode("1".equals(Value) ? TrackerMap.ShowTipsMode.NEW
+                                    : "2".equals(Value) ? TrackerMap.ShowTipsMode.NONE : TrackerMap.ShowTipsMode.ALL);
                         }
-                        if (KeyName.equalsIgnoreCase(DataConfigShowQsx)) {
-                            trackerMap.setShowQSX(Value.equals("1"));
-                            binding.trackerShowQsxSwitch.setChecked(Value.equals("1"));
-                            binding.trackerShowQsxSwitch.callOnClick();
-                        }
+                        if (KeyName.equalsIgnoreCase(DataConfigShowQsx)) trackerMap.setShowQSX("1".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigMapSource)) showMap(Value);
                         if (KeyName.equalsIgnoreCase(DataConfigDayNight)) binding.azimuthalMap.setDayNight(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigMuf) && mufOverlay != null) mufOverlay.setEnabled(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigSpots) && spotFeed != null) setSpots(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigShowCQ)) {
                             trackerMap.setShowCQ(Value.equals("1"));
-                            binding.trackerShowCqSwitch.setChecked(Value.equals("1"));
-                            binding.trackerShowCqSwitch.callOnClick();
                         }
                     }
                 });
@@ -983,7 +896,16 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onDestroy() {
+        if (settings != null) settings.dismiss();
+        binding.azimuthalMap.removeCallbacks(expirePeriod);
+        if (mufOverlay != null) mufOverlay.close();
+        super.onDestroy();
+    }
+
+    @Override
     protected void onPause() {
+        binding.azimuthalMap.saveViewport(getPreferences(MODE_PRIVATE));
         ToastMessage.detach(binding.getRoot());
         super.onPause();
         if (mufOverlay != null) mufOverlay.stop();

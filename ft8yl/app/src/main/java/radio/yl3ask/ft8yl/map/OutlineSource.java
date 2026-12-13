@@ -20,10 +20,16 @@ public final class OutlineSource implements MapSource {
     private final Paint coast = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
     // In map km, built once per centre; drawing only scales them.
-    private AzimuthalProjection builtFor;
-    private Path landPath;
-    private Path wrappedLandPath; // rings around the antipode: their land lies between them and the rim
-    private Path borderPath;
+    private static final class Geometry {
+        final AzimuthalProjection projection;
+        final Path land = new Path(), wrapped = new Path(), borders = new Path();
+
+        Geometry(AzimuthalProjection projection) {
+            this.projection = projection;
+        }
+    }
+
+    private volatile Geometry geometry;
 
     public OutlineSource(Context context) {
         this.context = context.getApplicationContext();
@@ -41,40 +47,40 @@ public final class OutlineSource implements MapSource {
 
     @Override public void draw(Canvas canvas, MapFrame frame) {
         canvas.drawCircle(frame.centerX, frame.centerY, frame.rimPx(), sea);
-        if (!build(frame.projection)) return;
+        Geometry ready = geometry;
+        if (ready == null || ready.projection != frame.projection) return;
         canvas.save();
         canvas.concat(frame.kmToScreen);
-        canvas.drawPath(wrappedLandPath, land);
-        canvas.drawPath(landPath, land);
-        canvas.drawPath(landPath, coast);
-        canvas.drawPath(borderPath, border);
+        canvas.drawPath(ready.wrapped, land);
+        canvas.drawPath(ready.land, land);
+        canvas.drawPath(ready.land, coast);
+        canvas.drawPath(ready.borders, border);
         canvas.restore();
     }
 
-    private boolean build(AzimuthalProjection projection) {
-        if (projection == builtFor) return true;
+    // Publish all paths together. Once visible to Canvas they are never mutated.
+    void prepare(AzimuthalProjection projection) {
+        if (geometry != null && geometry.projection == projection) return;
         Outlines data = load(context);
-        if (data == null) return false;
+        if (data == null) return;
         double antipodeLat = -projection.centerLat();
         double antipodeLon = AzimuthalProjection.normalizeLon(projection.centerLon() + 180);
-        landPath = new Path();
-        wrappedLandPath = new Path();
-        wrappedLandPath.setFillType(Path.FillType.EVEN_ODD);
+        Geometry next = new Geometry(projection);
+        next.wrapped.setFillType(Path.FillType.EVEN_ODD);
         for (short[] ring : data.layers.get(Outlines.LAND)) {
+            if (Thread.currentThread().isInterrupted()) return;
             boolean wraps = Outlines.encloses(ring, antipodeLat, antipodeLon);
             for (float[] run : Outlines.project(ring, true, projection)) {
-                addRun(wraps ? wrappedLandPath : landPath, run, true);
+                addRun(wraps ? next.wrapped : next.land, run, true);
             }
-            if (wraps) wrappedLandPath.addCircle(0, 0, (float) AzimuthalProjection.RIM_KM, Path.Direction.CW);
+            if (wraps) next.wrapped.addCircle(0, 0, (float) AzimuthalProjection.RIM_KM, Path.Direction.CW);
         }
-        borderPath = new Path();
         if (data.layers.size() > Outlines.BORDERS) {
             for (short[] line : data.layers.get(Outlines.BORDERS)) {
-                for (float[] run : Outlines.project(line, false, projection)) addRun(borderPath, run, false);
+                for (float[] run : Outlines.project(line, false, projection)) addRun(next.borders, run, false);
             }
         }
-        builtFor = projection;
-        return true;
+        if (!Thread.currentThread().isInterrupted()) geometry = next;
     }
 
     private static void addRun(Path path, float[] run, boolean close) {

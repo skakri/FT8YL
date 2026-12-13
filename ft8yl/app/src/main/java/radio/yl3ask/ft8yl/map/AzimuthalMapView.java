@@ -2,6 +2,7 @@ package radio.yl3ask.ft8yl.map;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
@@ -19,6 +20,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Azimuthal equidistant map centred on the QTH: a straight line from the centre is the
@@ -64,14 +68,15 @@ public class AzimuthalMapView extends View {
     private boolean dayNight = true;
     private Bitmap shade;
     private AzimuthalProjection shadeFor;
-    private long shadeAt;
-    private final int[] shadePixels = new int[SHADE_SIZE * SHADE_SIZE];
+    private ExecutorService geography;
+    private Future<?> outlineTask, shadeTask;
+    private long shadeGeneration;
     private final Paint shadePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Matrix shadeMatrix = new Matrix();
     private final Path disc = new Path();
-    private final Runnable shadeTick = this::invalidate;
+    private final Runnable shadeTick = this::prepareShade;
     // An extra cell layer in the same layout (e.g. the MUF overlay), valid for one projection.
-    private Bitmap cells;
+    private Bitmap forecast, cells;
     private AzimuthalProjection cellsFor;
     private float cellsLeftKm, cellsTopKm, cellsKm; // the layer's west and north edges, and cell size
     private Runnable onViewportSettled;
@@ -155,6 +160,8 @@ public class AzimuthalMapView extends View {
     public void setCenter(double lat, double lon, String name) {
         if (projection == null || projection.centerLat() != lat || projection.centerLon() != lon) {
             projection = new AzimuthalProjection(lat, lon);
+            prepareOutlines();
+            prepareShade();
             picked = null;
         }
         qthLabel = name == null ? "" : name;
@@ -163,6 +170,7 @@ public class AzimuthalMapView extends View {
 
     public void setSource(MapSource source) {
         this.source = source;
+        prepareOutlines();
         invalidate();
     }
 
@@ -176,7 +184,9 @@ public class AzimuthalMapView extends View {
 
     /** Shades night and twilight by the sun's position; on by default. */
     public void setDayNight(boolean on) {
+        if (dayNight == on) return;
         dayNight = on;
+        prepareShade();
         invalidate();
     }
 
@@ -185,8 +195,52 @@ public class AzimuthalMapView extends View {
     }
 
     @Override
-    protected void onDetachedFromWindow() {
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        geography = Executors.newSingleThreadExecutor(r -> new Thread(r, "map-geography"));
+        prepareOutlines();
+        prepareShade();
+    }
+
+    private void prepareOutlines() {
+        if (outlineTask != null) outlineTask.cancel(true);
+        if (geography == null || projection == null || !(source instanceof OutlineSource)) return;
+        OutlineSource outlines = (OutlineSource) source;
+        AzimuthalProjection center = projection;
+        outlineTask = geography.submit(() -> {
+            outlines.prepare(center);
+            if (!Thread.currentThread().isInterrupted()) postInvalidate();
+        });
+    }
+
+    private void prepareShade() {
+        long ticket = ++shadeGeneration;
         removeCallbacks(shadeTick);
+        if (shadeTask != null) shadeTask.cancel(true);
+        if (geography == null || projection == null || !dayNight) return;
+        AzimuthalProjection center = projection;
+        shadeTask = geography.submit(() -> {
+            int[] pixels = new int[SHADE_SIZE * SHADE_SIZE];
+            NightShade.compute(center, Sun.subsolarPoint(System.currentTimeMillis()), SHADE_SIZE, pixels);
+            if (Thread.currentThread().isInterrupted()) return;
+            Bitmap next = Bitmap.createBitmap(pixels, SHADE_SIZE, SHADE_SIZE, Bitmap.Config.ARGB_8888);
+            post(() -> {
+                if (ticket != shadeGeneration) return;
+                shade = next;
+                shadeFor = center;
+                invalidate();
+                postDelayed(shadeTick, SHADE_REFRESH_MS);
+            });
+        });
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        shadeGeneration++;
+        geography.shutdownNow();
+        geography = null;
+        removeCallbacks(shadeTick);
+        removeCallbacks(viewportSettled);
         super.onDetachedFromWindow();
     }
 
@@ -194,20 +248,21 @@ public class AzimuthalMapView extends View {
         return projection;
     }
 
-    /**
-     * Shades a square of {@code size} x {@code size} cells (rows from north) whose west and north
-     * edges are at {@code leftKm} and {@code topKm} on the km plane, {@code cellKm} wide each,
-     * computed for {@code forProjection}; dropped when the map is centred elsewhere. Null removes it.
-     */
-    public void setCellLayer(@Nullable int[] argb, int size, @Nullable AzimuthalProjection forProjection,
-                             float leftKm, float topKm, float cellKm) {
+    /** The entire disc stays available while a zoomed window is being computed. */
+    public void setForecast(@Nullable int[] argb, int size, @Nullable AzimuthalProjection forProjection) {
+        forecast = argb == null ? null : Bitmap.createBitmap(argb, size, size, Bitmap.Config.ARGB_8888);
+        cellsFor = forProjection;
+        cells = null;
+        invalidate();
+    }
+
+    public void setForecastDetail(@Nullable int[] argb, int size, float leftKm, float topKm, float cellKm) {
         if (argb == null) {
             cells = null;
         } else {
             if (cells == null || cells.getWidth() != size) cells = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             cells.setPixels(argb, 0, size, 0, 0, size, size);
         }
-        cellsFor = forProjection;
         cellsLeftKm = leftKm;
         cellsTopKm = topKm;
         cellsKm = cellKm;
@@ -238,7 +293,7 @@ public class AzimuthalMapView extends View {
 
     private void viewportChanged() {
         removeCallbacks(viewportSettled);
-        postDelayed(viewportSettled, 400);
+        postDelayed(viewportSettled, 120);
     }
 
     /** Line 0 or 1 at the bottom of the map, explaining an overlay; null hides it. */
@@ -292,6 +347,31 @@ public class AzimuthalMapView extends View {
         clampPan();
         invalidate();
         viewportChanged();
+    }
+
+    // Pan as a fraction of the projected radius, independent of screen size and orientation.
+    public void saveViewport(SharedPreferences prefs) {
+        if (projection == null || getWidth() == 0) return;
+        float radius = baseRadius() * zoom;
+        prefs.edit().putString("mapCenter", qthLabel).putFloat("mapZoom", zoom)
+                .putFloat("mapX", panX / radius).putFloat("mapY", panY / radius).apply();
+    }
+
+    public void restoreViewport(SharedPreferences prefs) {
+        if (projection == null || !qthLabel.equals(prefs.getString("mapCenter", null))) return;
+        addOnLayoutChangeListener(new OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b,
+                                                  int oldL, int oldT, int oldR, int oldB) {
+                if (r <= l || b <= t) return;
+                removeOnLayoutChangeListener(this);
+                zoom = Math.max(1, Math.min(MAX_ZOOM, prefs.getFloat("mapZoom", 1)));
+                float radius = baseRadius() * zoom;
+                panX = prefs.getFloat("mapX", 0) * radius;
+                panY = prefs.getFloat("mapY", 0) * radius;
+                clampPan();
+                invalidate();
+            }
+        });
     }
 
     /** Back to the QTH in the middle of the view, keeping the zoom. */
@@ -359,11 +439,15 @@ public class AzimuthalMapView extends View {
     protected void onDraw(@NonNull Canvas canvas) {
         canvas.drawRect(0, 0, getWidth(), getHeight(), outside);
         if (projection == null) return;
+        if (frame == null || frame.projection != projection) {
+            removeCallbacks(viewportSettled);
+            post(viewportSettled);
+        }
         frame = new MapFrame(projection, middleX() + panX, getHeight() / 2f + panY,
                 (float) (baseRadius() * zoom / AzimuthalProjection.RIM_KM));
         source.draw(canvas, frame);
         if (dayNight) drawShade(canvas, frame);
-        if (cells != null && cellsFor == projection) drawCells(canvas, frame, cells, cellsLeftKm, cellsTopKm, cellsKm);
+        if (forecast != null && cellsFor == projection) drawForecast(canvas, frame);
         drawGrid(canvas, frame);
         if (overlay != null) overlay.draw(canvas, frame);
         drawQth(canvas, frame);
@@ -411,18 +495,27 @@ public class AzimuthalMapView extends View {
     }
 
     private void drawShade(Canvas canvas, MapFrame frame) {
-        long now = System.currentTimeMillis();
-        if (shade == null || shadeFor != projection || now - shadeAt >= SHADE_REFRESH_MS) {
-            NightShade.compute(projection, Sun.subsolarPoint(now), SHADE_SIZE, shadePixels);
-            if (shade == null) shade = Bitmap.createBitmap(SHADE_SIZE, SHADE_SIZE, Bitmap.Config.ARGB_8888);
-            shade.setPixels(shadePixels, 0, SHADE_SIZE, 0, 0, SHADE_SIZE, SHADE_SIZE);
-            shadeFor = projection;
-            shadeAt = now;
-            removeCallbacks(shadeTick);
-            postDelayed(shadeTick, SHADE_REFRESH_MS);
-        }
+        if (shade == null || shadeFor != projection) return;
         float rim = (float) AzimuthalProjection.RIM_KM;
         drawCells(canvas, frame, shade, -rim, rim, 2 * rim / SHADE_SIZE);
+    }
+
+    private void drawForecast(Canvas canvas, MapFrame frame) {
+        float rim = (float) AzimuthalProjection.RIM_KM;
+        if (cells != null) {
+            // Closed cells are transparent. Exclude the entire patch to avoid showing stale
+            // colours through them or applying the tint twice over open cells.
+            float left = frame.centerX + cellsLeftKm * frame.pxPerKm;
+            float top = frame.centerY - cellsTopKm * frame.pxPerKm;
+            float side = cells.getWidth() * cellsKm * frame.pxPerKm;
+            canvas.save();
+            canvas.clipOutRect(left, top, left + side, top + side);
+        }
+        drawCells(canvas, frame, forecast, -rim, rim, 2 * rim / forecast.getWidth());
+        if (cells != null) {
+            canvas.restore();
+            drawCells(canvas, frame, cells, cellsLeftKm, cellsTopKm, cellsKm);
+        }
     }
 
     /** A square grid of cells on the km plane, smoothed and clipped to the disc. */

@@ -2,11 +2,8 @@ package radio.yl3ask.ft8yl.grid_tracker;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PorterDuff;
-import android.graphics.drawable.Drawable;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -14,6 +11,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,11 +29,10 @@ import radio.yl3ask.ft8yl.map.AzimuthalProjection;
 import radio.yl3ask.ft8yl.map.Geodesy;
 import radio.yl3ask.ft8yl.map.MapFrame;
 import radio.yl3ask.ft8yl.map.MapOverlay;
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 /**
  * The grid tracker's map, azimuthal and centred on our grid: worked and heard grid squares, paths between stations
- * (straight from our grid, curved between others) and CQ markers, with the tracker's popups:
+ * (straight from our grid, curved between others) and sender dots, with the tracker's popups:
  * tapped, or opened by the tips mode, pinned to their point as the map moves.
  */
 final class TrackerMap implements MapOverlay {
@@ -45,15 +42,9 @@ final class TrackerMap implements MapOverlay {
     /** Which popups open by themselves: all, only for new zones and unworked stations, or none. */
     enum ShowTipsMode { ALL, NEW, NONE }
 
-    /** Dashed paths: dash and gap lengths, how fast they flow, and how often the map redraws for it. */
-    private static final float DASH_DP = 5, GAP_DP = 4, DASH_SPEED_DP_S = 18;
-    private static final long ANIMATION_FRAME_MS = 66;
-
-    /** Opacity of grid square fills, 0-255. */
     private static final int SQUARE_ALPHA = 0x48;
-
     /** A step this long on the map wraps around the rim near the antipode; paths break there. */
-    private static final double WRAP_KM = 4_000;
+    static final double WRAP_KM = 4_000;
 
     static final class Square {
         final String grid;
@@ -83,7 +74,6 @@ final class TrackerMap implements MapOverlay {
         final Ft8Message msg;     // a decoded message, or
         final QSLRecordStr record; // a logged QSO
         boolean selected;
-        long seenMillis = System.currentTimeMillis();
 
         PathLine(double[] from, double[] to, Ft8Message msg, QSLRecordStr record) {
             this.from = from;
@@ -115,14 +105,12 @@ final class TrackerMap implements MapOverlay {
     private final float density;
     private final Map<String, Square> squares = new LinkedHashMap<>();
     private final List<PathLine> decodePaths = new ArrayList<>();
-    /**
-     * Paths of our own QSOs: what we sent and what was sent to us, one per station. They outlive
-     * a slot, so a QSO stays drawn while it runs and for {@link #MY_PATH_KEEP_MS} after.
-     */
+    // Received calls to us in this period, separate from the current transmission.
     private final Map<String, PathLine> myPaths = new LinkedHashMap<>();
-    private static final long MY_PATH_KEEP_MS = 5 * 60_000L;
+    private PathLine transmission;
     private final List<PathLine> recordPaths = new ArrayList<>();
     private final List<Station> stations = new ArrayList<>();
+    private boolean cqDots = true, qsoDots = true;
     boolean showCQ = true, showQSX;
     ShowTipsMode tipsMode = ShowTipsMode.NEW;
 
@@ -137,14 +125,17 @@ final class TrackerMap implements MapOverlay {
     private final Paint[] squareFill = new Paint[3];
     private final Paint squareEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint decodeLine, myLine, historyLine, selectedLine;
-    private final Drawable megaphone, megaphoneWorked, megaphoneWorkedElsewhere;
+    private final PathFlowView flow;
+    private final HashSet<String> directions = new HashSet<>();
+    private final Paint marker = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int cqColor, qsoColor;
     // PSK Reporter spots: where we, or senders around us, are heard; positions cached by locator.
     private static final long SPOT_FADE_S = 15 * 60;
     private List<radio.yl3ask.ft8yl.spots.Spot> spots = new ArrayList<>();
     private final Map<String, double[]> locators = new java.util.HashMap<>();
     private final Paint spotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    TrackerMap(Context context, AzimuthalMapView view, FrameLayout popupLayer, MainViewModel mainViewModel) {
+    TrackerMap(Context context, AzimuthalMapView view, PathFlowView flow, FrameLayout popupLayer, MainViewModel mainViewModel) {
         this.context = context;
         this.view = view;
         this.popupLayer = popupLayer;
@@ -159,13 +150,13 @@ final class TrackerMap implements MapOverlay {
         squareEdge.setColor(0x26ffffff);
         squareEdge.setStyle(Paint.Style.STROKE);
         squareEdge.setStrokeWidth(0);
-        decodeLine = line(R.color.tracker_line_color, 1f, true, 0xa0);
-        myLine = line(R.color.tracker_in_my_line_color, 1.5f, true, 0xe0);
-        historyLine = line(R.color.tracker_history_line_color, 1f, false, 0xb0);
-        selectedLine = line(R.color.tracker_select_line_color, 2.5f, false, 0xff);
-        megaphone = icon(0);
-        megaphoneWorked = icon(context.getColor(R.color.tracker_cq_marker_is_qso_color));
-        megaphoneWorkedElsewhere = icon(context.getColor(R.color.tracker_cq_marker_other_is_qso_color));
+        decodeLine = line(R.color.tracker_line_color, 1f, 0x92);
+        myLine = line(R.color.tracker_in_my_line_color, 1.5f, 0xe0);
+        historyLine = line(R.color.tracker_history_line_color, 1f, 0xb0);
+        selectedLine = line(R.color.tracker_select_line_color, 2.5f, 0xff);
+        this.flow = flow;
+        cqColor = context.getColor(R.color.tracker_cq_dot);
+        qsoColor = context.getColor(R.color.tracker_qso_dot);
         view.setOverlay(this);
         view.setOnMapTapListener(this::onTap);
     }
@@ -174,19 +165,12 @@ final class TrackerMap implements MapOverlay {
         return (color & 0x00ffffff) | (alpha << 24);
     }
 
-    private Paint line(int color, float widthDp, boolean dashed, int alpha) {
+    private Paint line(int color, float widthDp, int alpha) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(withAlpha(context.getColor(color), alpha));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(widthDp * density);
-        if (dashed) paint.setPathEffect(new DashPathEffect(new float[]{DASH_DP * density, GAP_DP * density}, 0));
         return paint;
-    }
-
-    private Drawable icon(int tint) {
-        Drawable d = context.getDrawable(R.drawable.lucide_megaphone).mutate();
-        if (tint != 0) d.setColorFilter(tint, PorterDuff.Mode.SRC_ATOP);
-        return d;
     }
 
     // ---- what the tracker shows ----
@@ -197,7 +181,7 @@ final class TrackerMap implements MapOverlay {
         if (center != null) view.setCenter(center.latitude, center.longitude, grid.length() > 6 ? grid.substring(0, 6) : grid);
     }
 
-    /** A decoded message: its grid, the path between the stations and, for a CQ, a marker. */
+    /** A decoded message: its grid, the path between the stations and a sender dot. */
     public synchronized void addMessage(Ft8Message msg, DatabaseOpr db) {
         String grid = msg.getMaidenheadGrid(db);
         Square square = squareFor(grid);
@@ -205,19 +189,17 @@ final class TrackerMap implements MapOverlay {
             square.snippet = msg.getMessageText();
             square.subDescription = String.format(java.util.Locale.US, "%d dBm , %.1f ms", msg.snr, msg.time_sec);
         }
-        PathLine path = pathFor(msg, db);
-        if (path != null) keep(path);
-        if (msg.checkIsCQ()) addStation(grid, msg);
+        if (!msg.checkIsCQ()) {
+            PathLine path = pathFor(msg, db);
+            if (path != null) keep(path);
+        }
+        if (!GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom())) addStation(grid, msg);
         changed();
     }
 
-    /** Our own transmission: a path from our grid to the station called. */
-    public synchronized void addTransmission(Ft8Message msg, DatabaseOpr db) {
-        PathLine path = pathFor(msg, db);
-        if (path != null) {
-            keep(path);
-            changed();
-        }
+    public synchronized void setTransmission(Ft8Message msg, DatabaseOpr db) {
+        transmission = msg == null || msg.checkIsCQ() ? null : pathFor(msg, db);
+        changed();
     }
 
     /** Ours go to {@link #myPaths}, replacing the earlier path with the same station. */
@@ -257,17 +239,12 @@ final class TrackerMap implements MapOverlay {
         changed();
     }
 
-    /** Raises a grid's state; returns false if the grid was not on the map yet. */
-    public synchronized boolean markGrid(String grid, GridMode mode) {
-        Square square = squares.get(grid);
-        if (square == null) {
-            if (latLon(grid) != null) squares.put(grid, new Square(grid, mode));
-            changed();
-            return false;
-        }
+    /** Raises a grid's state, preserving worked and confirmed grids. */
+    public synchronized void markGrid(String grid, GridMode mode) {
+        Square square = squareFor(grid);
+        if (square == null) return;
         square.mode = higher(square.mode, mode);
         changed();
-        return true;
     }
 
     /** Brings a CQ station into view with its popup open. */
@@ -296,11 +273,10 @@ final class TrackerMap implements MapOverlay {
         return true;
     }
 
-    /** Removes the previous slot's paths and CQ markers when a new decode starts. */
+    /** Replace live activity without disturbing logged paths or an active transmission. */
     public synchronized void clearDecodes() {
         decodePaths.clear();
-        long oldest = System.currentTimeMillis() - MY_PATH_KEEP_MS;
-        myPaths.values().removeIf(p -> p.seenMillis < oldest);
+        myPaths.clear();
         stations.clear();
         hidePopups();
         changed();
@@ -328,15 +304,23 @@ final class TrackerMap implements MapOverlay {
                         && !GeneralVariables.checkQSLCallsign(p.msg.callsignFrom))) openPath(p);
             }
         }
-        if (showCQ) {
+        if (showCQ && cqDots) {
             for (Station s : stations) {
+                if (!s.msg.checkIsCQ()) continue;
                 if (all || ((s.msg.fromDxcc || s.msg.fromItu || s.msg.fromCq || s.msg.checkIsCQ())
                         && !GeneralVariables.checkQSLCallsign(s.msg.callsignFrom))) openStation(s);
             }
         }
     }
 
-    public void setShowCQ(boolean show) { showCQ = show; showPopups(); view.invalidate(); }
+    void setDots(boolean cq, boolean visible) {
+        if (cq) cqDots = visible;
+        else qsoDots = visible;
+        hidePopups();
+        view.invalidate();
+    }
+
+    public void setShowCQ(boolean show) { showCQ = show; showPopups(); }
     public void setShowQSX(boolean show) { showQSX = show; showPopups(); }
     public void setShowTipsMode(ShowTipsMode mode) { tipsMode = mode; showPopups(); }
     public void refresh() { view.postInvalidate(); }
@@ -367,11 +351,9 @@ final class TrackerMap implements MapOverlay {
 
     private Station addStation(String grid, Ft8Message msg) {
         double[] at = latLon(grid);
+        if (at == null && msg.fromLatLng != null) at = new double[]{msg.fromLatLng.latitude, msg.fromLatLng.longitude};
+        if (at == null) at = country(msg.getCallsignFrom());
         if (at == null) return null;
-        if (msg.fromCq || msg.fromItu || msg.fromDxcc) {
-            ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
-                    R.string.tracker_new_zone_found), msg.getMessageText()));
-        }
         Station station = new Station(msg, at[0], at[1]);
         stations.add(station);
         return station;
@@ -418,17 +400,24 @@ final class TrackerMap implements MapOverlay {
         hidePopups();
         float[] at = new float[2], prev = new float[2];
         float reach = 14 * density;
-        if (showCQ) {
-            for (Station s : stations) {
-                frame.toScreen(s.lat, s.lon, at);
-                if (Math.abs(x - at[0]) < reach && y > at[1] - 24 * density - reach / 2 && y < at[1] + reach / 2) {
-                    openStation(s);
-                    return;
-                }
+        Station nearest = null;
+        double best = reach;
+        for (Station s : stations) {
+            if (!(s.msg.checkIsCQ() ? cqDots : qsoDots)) continue;
+            frame.toScreen(s.lat, s.lon, at);
+            double distance = Math.hypot(x - at[0], y - at[1]);
+            if (distance <= best) {
+                best = distance;
+                nearest = s;
             }
+        }
+        if (nearest != null) {
+            openStation(nearest);
+            return;
         }
         List<PathLine> paths = new ArrayList<>(decodePaths);
         paths.addAll(myPaths.values());
+        if (transmission != null) paths.add(transmission);
         paths.addAll(recordPaths);
         for (PathLine p : paths) {
             double[][] points = Geodesy.greatCircle(p.from[0], p.from[1], p.to[0], p.to[1], 32);
@@ -471,7 +460,7 @@ final class TrackerMap implements MapOverlay {
                 String.format(java.util.Locale.US, "%d dBm , %.1f ms", s.msg.snr, s.msg.time_sec),
                 String.format("%s , %s", MaidenheadGrid.getDistStr(grid, GeneralVariables.getMyMaidenheadGrid()),
                         s.msg.fromWhere));
-        pin(v, s.lat, s.lon, 24 * density);
+        pin(v, s.lat, s.lon, 6 * density);
     }
 
     private void openPath(PathLine p) {
@@ -526,33 +515,25 @@ final class TrackerMap implements MapOverlay {
         List<Station> visible;
         synchronized (this) {
             if (dirty || builtFor != frame.projection) rebuild(frame.projection);
-            visible = showCQ ? new ArrayList<>(stations) : new ArrayList<>();
+            visible = new ArrayList<>(stations);
         }
         for (int i = 0; i < 3; i++) drawKm(canvas, frame, squareFills[i], squareFill[i]);
         drawKm(canvas, frame, squareEdges, squareEdge);
         drawKm(canvas, frame, historyLines, historyLine);
-        if (!decodeLines.isEmpty() || !myLines.isEmpty()) {
-            // Dashes run from the sender to the station called, as on the classic map.
-            float cycle = DASH_DP * density + GAP_DP * density;
-            float moved = (android.os.SystemClock.uptimeMillis() * DASH_SPEED_DP_S * density / 1000f) % cycle;
-            DashPathEffect dashes = new DashPathEffect(new float[]{DASH_DP * density, GAP_DP * density}, cycle - moved);
-            decodeLine.setPathEffect(dashes);
-            myLine.setPathEffect(dashes);
-            view.postInvalidateDelayed(ANIMATION_FRAME_MS); // only while dashed paths are drawn
-        }
+        flow.present(frame);
         drawKm(canvas, frame, decodeLines, decodeLine);
         drawKm(canvas, frame, myLines, myLine);
         drawKm(canvas, frame, selectedLines, selectedLine);
-        float[] at = new float[2];
-        int size = Math.round(22 * density);
-        for (Station s : visible) {
-            frame.toScreen(s.lat, s.lon, at);
-            Drawable d = GeneralVariables.checkQSLCallsign_OtherBand(s.msg.callsignFrom) ? megaphoneWorkedElsewhere
-                    : GeneralVariables.checkQSLCallsign(s.msg.callsignFrom) ? megaphoneWorked : megaphone;
-            d.setBounds(Math.round(at[0] - size / 2f), Math.round(at[1] - size), Math.round(at[0] + size / 2f), Math.round(at[1]));
-            d.draw(canvas);
-        }
         drawSpots(canvas, frame);
+        float[] at = new float[2];
+        for (Station s : visible) {
+            if (!(s.msg.checkIsCQ() ? cqDots : qsoDots)) continue;
+            frame.toScreen(s.lat, s.lon, at);
+            marker.setColor(0xff101820);
+            canvas.drawCircle(at[0], at[1], 5 * density, marker);
+            marker.setColor(s.msg.checkIsCQ() ? cqColor : qsoColor);
+            canvas.drawCircle(at[0], at[1], 3.8f * density, marker);
+        }
         for (Popup p : popups) place(p, frame); // keep popups on their points as the map moves
     }
 
@@ -610,6 +591,11 @@ final class TrackerMap implements MapOverlay {
                 target.close();
             }
         }
+        flow.reset();
+        directions.clear();
+        for (PathLine p : decodePaths) rememberDirection(p.msg);
+        for (PathLine p : myPaths.values()) rememberDirection(p.msg);
+        if (transmission != null) rememberDirection(transmission.msg);
         decodeLines.rewind();
         myLines.rewind();
         historyLines.rewind();
@@ -617,23 +603,43 @@ final class TrackerMap implements MapOverlay {
         for (PathLine p : recordPaths) addPath(projection, p, p.selected ? selectedLines : historyLines);
         for (PathLine p : decodePaths) addPath(projection, p, p.selected ? selectedLines : decodeLines);
         for (PathLine p : myPaths.values()) addPath(projection, p, p.selected ? selectedLines : myLines);
+        if (transmission != null) addPath(projection, transmission, myLines);
         builtFor = projection;
         dirty = false;
     }
 
-    private static void addPath(AzimuthalProjection projection, PathLine line, Path target) {
+    private void rememberDirection(Ft8Message msg) {
+        directions.add(msg.getCallsignFrom() + ">" + msg.getCallsignTo());
+    }
+
+    // Only the animation is inferred. Never create a decoded row, station or log entry.
+    private boolean inferReply(Ft8Message msg) {
+        if (msg.isTransmitRow || msg.extraInfo == null || (msg.i3 != 1 && msg.i3 != 2 && msg.i3 != 4)) return false;
+        String from = msg.getCallsignFrom(), to = msg.getCallsignTo();
+        if (from.isEmpty() || to.isEmpty() || from.equals(to) || from.contains("...") || to.contains("...")) return false;
+        if (!GeneralVariables.checkFun4_5(msg.extraInfo) && !msg.extraInfo.trim().matches("R[+-][0-9]{2}")) return false;
+        return directions.add(to + ">" + from);
+    }
+
+    private void addPath(AzimuthalProjection projection, PathLine line, Path target) {
         double degrees = Math.toDegrees(Geodesy.distanceKm(line.from[0], line.from[1], line.to[0], line.to[1])
                 / AzimuthalProjection.EARTH_RADIUS_KM);
         double[][] points = Geodesy.greatCircle(line.from[0], line.from[1], line.to[0], line.to[1],
                 Math.max(2, (int) Math.ceil(degrees / 2)));
         double[] km = new double[2];
+        float[] route = line.msg == null ? null : new float[points.length * 2];
         double prevX = 0, prevY = 0;
         for (int i = 0; i < points.length; i++) {
             projection.forward(points[i][0], points[i][1], km);
+            if (route != null) {
+                route[2 * i] = (float) km[0];
+                route[2 * i + 1] = (float) km[1];
+            }
             if (i == 0 || Math.hypot(km[0] - prevX, km[1] - prevY) > WRAP_KM) target.moveTo((float) km[0], (float) km[1]);
             else target.lineTo((float) km[0], (float) km[1]);
             prevX = km[0];
             prevY = km[1];
         }
+        if (route != null) flow.add(route, partner(line.msg) != null, line != transmission && inferReply(line.msg));
     }
 }

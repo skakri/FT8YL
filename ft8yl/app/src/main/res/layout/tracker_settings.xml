@@ -1,0 +1,22 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView style="@style/SettingsSection" android:text="@string/tracker_map_base" />
+    <RadioGroup android:id="@+id/baseMap" style="@style/SettingsChoices">
+        <RadioButton android:id="@+id/outlines" style="@style/SettingsChoice" android:text="@string/tracker_map_outlines" />
+        <RadioButton android:id="@+id/plain" style="@style/SettingsChoice" android:text="@string/tracker_map_plain" />
+    </RadioGroup>
+    <TextView style="@style/SettingsSection" android:text="@string/tracker_map_layers" />
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/dayNight" style="@style/SettingsSwitch" android:text="@string/tracker_map_day_night" />
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/muf" style="@style/SettingsSwitch" android:text="@string/tracker_map_muf" />
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/spots" style="@style/SettingsSwitch" android:text="@string/tracker_map_spots" />
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/infer" style="@style/SettingsSwitch" android:text="@string/tracker_map_infer_replies" />
+    <TextView style="@style/SettingsSection" android:text="@string/tracker_show_info_mode" />
+    <RadioGroup android:id="@+id/tips" style="@style/SettingsChoices">
+        <RadioButton android:id="@+id/allTips" style="@style/SettingsChoice" android:text="@string/tracker_tips_all" />
+        <RadioButton android:id="@+id/newTips" style="@style/SettingsChoice" android:text="@string/tracker_tips_new" />
+        <RadioButton android:id="@+id/noTips" style="@style/SettingsChoice" android:text="@string/tracker_tips_none" />
+    </RadioGroup>
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/cqTips" style="@style/SettingsSwitch" android:text="@string/tracker_map_cq_popups" />
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/pathTips" style="@style/SettingsSwitch" android:text="@string/tracker_map_path_popups" />
+</LinearLayout>
