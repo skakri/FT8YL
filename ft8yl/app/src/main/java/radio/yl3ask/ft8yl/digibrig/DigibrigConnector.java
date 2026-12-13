@@ -68,8 +68,27 @@ public final class DigibrigConnector extends BaseRigConnector {
         final long session;
         final long openedAt = android.os.SystemClock.uptimeMillis();
         volatile long lastPacketAt;
+        final PlayoutClock clock = new PlayoutClock();
 
         ReceiveStream(long session) { this.session = session; }
+    }
+
+    // Native playout can return many 10 ms frames after a stall. The fixed-rate
+    // executor can also replay missed ticks. Charge both to one sample clock.
+    static final class PlayoutClock {
+        private long nextMs = -1;
+
+        boolean due(long now) {
+            return nextMs < 0 || now + 4 >= nextMs;
+        }
+
+        void rendered(long now, int samples) {
+            long duration = samples * 1000L / 12000;
+            // Keep at most the native buffer's three seconds of catch-up debt.
+            // A network burst alone must never postpone the next regular tick.
+            long start = nextMs < 0 ? now : Math.max(nextMs, now - 3000);
+            nextMs = Math.min(now + 10, start + duration);
+        }
     }
 
     public boolean hasRecentAudio() {
@@ -197,7 +216,10 @@ public final class DigibrigConnector extends BaseRigConnector {
             long last = stream.lastPacketAt;
             if (android.os.SystemClock.uptimeMillis() - (last == 0 ? stream.openedAt : last) >= AUDIO_TIMEOUT_MS)
                 throw new IOException("No receive audio packets for 5 seconds");
+            long now = android.os.SystemClock.uptimeMillis();
+            if (!stream.clock.due(now)) return;
             float[] samples = DigibrigNative.renderAudio(session);
+            stream.clock.rendered(now, samples.length);
             // Keep decoder timing continuous without feeding it TX leakage.
             if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
                     && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive())

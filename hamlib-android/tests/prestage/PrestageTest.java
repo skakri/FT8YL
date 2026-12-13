@@ -31,7 +31,23 @@ public final class PrestageTest {
     }
     private static final HamlibCatSession.LeaseGate READY = action -> action.check();
     private interface IORunnable { void run() throws IOException; }
+    private static void testPlayoutClock() {
+        DigibrigConnector.PlayoutClock clock = new DigibrigConnector.PlayoutClock();
+        check(clock.due(1000), "first frame");
+        clock.rendered(1000, 120);
+        check(clock.due(1170), "stalled tick");
+        clock.rendered(1170, 17 * 120);
+        for (int i = 0; i < 16; i++) check(!clock.due(1170), "catch-up charged twice");
+        check(clock.due(1180), "next tick");
+        clock.rendered(1180, 120);
+        clock.rendered(1220, 120);
+        check(clock.due(1220), "single frame must leave outstanding ticks");
+        clock.rendered(1220, 3 * 120);
+        check(!clock.due(1220) && clock.due(1230), "partial catch-up");
+    }
+
     public static void main(String[] args) throws Exception {
+        testPlayoutClock();
         long rx = 7074000;
         HamlibCatSession cat = new HamlibCatSession(1, error -> { });
         DigibrigConnector connector = connected(1, cat);

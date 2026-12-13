@@ -38,6 +38,7 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             "uniform highp isampler2D rowTuning;",
             "uniform ivec3 viewTuning;",
             "uniform float spanHz;",
+            "uniform float columnScale;",
             "uniform float newestRow;",
             "uniform float visibleRows;",
             "uniform float scrollRows;",
@@ -53,7 +54,7 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             "    float dialDelta = float(viewTuning.x - captured.x) * 1000000.0 + float(viewTuning.y - captured.y);",
             "    float bin = (dialDelta / spanHz + screen.x * float(viewTuning.z)) * float(captured.z);",
             "    if (bin < 0.0 || bin > 1.0) return 0.0;",
-            "    float x = (bin * (size.x - 1.0) + 0.5) / size.x;",
+            "    float x = (bin - 0.5) * columnScale + 0.5;",
             "    return textureLod(history, vec2(x, (row + 0.5) / size.y), 0.0).r;",
             "}",
             "",
@@ -68,7 +69,7 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
             "    vec2 size = vec2(textureSize(history, 0));",
             "    float levelValue;",
             "    if (viewTuning.z == 0) {",
-            "        float x = (screen.x * (size.x - 1.0) + 0.5) / size.x;",
+            "        float x = (screen.x - 0.5) * columnScale + 0.5;",
             "        float y = (newestRow + sampleAge + 0.5) / size.y;",
             "        levelValue = texture(history, vec2(x, y)).r;",
             "    } else {",
@@ -195,6 +196,12 @@ final class WaterfallSurface extends GLSurfaceView implements GLSurfaceView.Rend
         uploadedFrame = 0;
         rowCount = 0;
         GLES30.glViewport(0, 0, width, height);
+        if (failed || width <= 0) return;
+        // Pixel centers already match texel centers after peak pooling. On wider
+        // screens align the first and last pixels with the FFT graph's endpoints.
+        int bins = SpectrumListener.DISPLAY_BINS;
+        float scale = width <= bins ? 1f : (bins - 1f) * width / (bins * (width - 1f));
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "columnScale"), scale);
     }
 
     @Override

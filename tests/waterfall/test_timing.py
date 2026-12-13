@@ -114,18 +114,49 @@ class Timing {
                     assert row.bins[0]==100;
                 }
                 GeneralVariables.ft8TransmitSignal.tx=true;
-                SystemClock.now+=2000;
-                await(listener,109);
+                SystemClock.now+=35000; // longer than the entire visible history
+                Thread.sleep(120); // allow at least two silence timer ticks without recorder callbacks
+                await(listener,9);
                 assert !listener.hasRecentFrame();
-                for(var row:listener.framesAfter(9)) assert row.bins[0]==0;
+                assert listener.framesAfter(9).isEmpty() : "scrolled during TX";
                 GeneralVariables.ft8TransmitSignal.tx=false;
-                for(int k=0;k<(ft4?5:16);k++) {
+                // The first complete hop after TX must update without waiting
+                // for the full FFT window. No pre-TX audio may survive.
+                SystemClock.now+=20;
+                recorder.listener.onGetDone(new float[240]);
+                await(listener,10);
+                assert listener.framesAfter(9).get(0).utc == center+35020 : "TX changed UTC";
+                assert listener.framesAfter(9).get(0).bins[0]==0;
+                for(int k=0;k<2;k++) {
                     SystemClock.now+=20;
                     recorder.listener.onGetDone(chunk);
                 }
-                for(int k=0;k<200 && !listener.hasRecentFrame();k++) Thread.sleep(5);
+                await(listener,12);
                 assert listener.hasRecentFrame();
-                assert Ft8DecodedMessage.calls==(ft4?10:6);
+                assert listener.framesAfter(11).get(0).bins[0]==100;
+                assert Ft8DecodedMessage.calls==(ft4?11:6);
+                // Simulate 160 ms of scheduler jitter followed by a burst of
+                // individual callbacks. All samples are present.
+                SystemClock.now+=160;
+                for(int k=0;k<8;k++) recorder.listener.onGetDone(chunk);
+                await(listener,20);
+                for(var row:listener.framesAfter(12)) assert row.bins[0]==100 : "false gap during catch-up";
+                // TX may also continue delivering callbacks. The very first
+                // non-silent RX hop must publish without waiting for a full window.
+                GeneralVariables.ft8TransmitSignal.tx=true;
+                SystemClock.now+=20;
+                recorder.listener.onGetDone(chunk);
+                Thread.sleep(100);
+                await(listener,20);
+                GeneralVariables.ft8TransmitSignal.tx=false;
+                SystemClock.now+=20;
+                recorder.listener.onGetDone(chunk);
+                await(listener,21);
+                assert listener.framesAfter(20).get(0).bins[0]==100 : "first RX hop lost";
+                SystemClock.now+=600;
+                for(int k=0;k<200 && listener.framesAfter(21).isEmpty();k++) Thread.sleep(5);
+                assert !listener.framesAfter(21).isEmpty();
+                for(var row:listener.framesAfter(21)) assert row.bins[0]==0 : "real gap hidden";
             } finally { listener.close(); }
             // Retune every 100 ms, faster than the FT8 window. Tag each
             // capture so a blended or mislabelled row cannot pass.

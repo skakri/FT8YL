@@ -96,7 +96,12 @@ public class SpectrumListener {
     private final int[] shortBins = new int[SHORT_SAMPLES + 1];
     private final ArrayBlockingQueue<float[]> windows = new ArrayBlockingQueue<>(12);
     private long sampleTime;
+    private long skewSince = -1;
+    private long resumedTxAt = -1;
     private long publishedTime;
+    // The display counts received time only. UTC timestamps still follow wall time.
+    private volatile long lastTxAt = -1;
+    private long skippedTxAt = -1;
     private final HamRecorder recorder;
     private final HamRecorder.VoiceDataMonitor monitor;
     private final BooleanSupplier receiveInput;
@@ -154,7 +159,11 @@ public class SpectrumListener {
         FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
         boolean transmitting = tx != null && tx.isTransmitAudioActive();
         long now = SystemClock.elapsedRealtime();
-        if (!transmitting && (!recorder.isRunning() || now - lastInputAt < WINDOW_MS)) return;
+        if (transmitting) {
+            lastTxAt = now;
+            return;
+        }
+        if (!recorder.isRunning() || now - Math.max(lastInputAt, lastTxAt) < WINDOW_MS) return;
         ReceiveSpectrum mode = GeneralVariables.receiveSpectrum;
         int slotDuration = slotDuration();
         long target = centerTime(now, windowLength(mode, slotDuration));
@@ -179,19 +188,36 @@ public class SpectrumListener {
             audio = new float[length];
             samplesBuffered = 0;
         }
-        // Recorder callbacks can deliver several hops in one burst. Advance by
-        // samples within a burst, resynchronizing on a real input interruption.
-        if (samplesBuffered == 0 || receiveContext != context || Math.abs(arrival - sampleTime - HOP_MS) > 100 || transmitting) {
+        if (transmitting || !receiveInput.getAsBoolean()) {
+            if (transmitting) lastTxAt = now;
+            samplesBuffered = 0;
+            return;
+        }
+
+        // A delayed callback can be followed by a burst of continuous PCM. Don't
+        // discard the entire overlapping FFT window for a transient timing error.
+        long txAt = lastTxAt;
+        boolean resume = txAt > resumedTxAt;
+        resumedTxAt = txAt;
+        long skew = Math.abs(arrival - sampleTime - HOP_MS);
+        if (skew <= 100) skewSince = -1;
+        else if (skewSince < 0) skewSince = now;
+        if (resume || samplesBuffered == 0 || receiveContext != context || skew >= WINDOW_MS
+                || (skewSince >= 0 && now - skewSince >= WINDOW_MS)) {
             sampleTime = arrival;
+            skewSince = -1;
             skipHop = false;
             receiveContext = context;
             samplesBuffered = 0;
+            if (resume) {
+                // TX is silent in display history. Prime the overlap with zeros so
+                // the first fresh RX hop can scroll without reusing pre-TX audio.
+                java.util.Arrays.fill(audio, 0f);
+                java.util.Arrays.fill(dialByHop, GeneralVariables.band);
+                samplesBuffered = audio.length - chunk.length;
+            }
         } else {
             sampleTime += HOP_MS;
-        }
-        if (transmitting || !receiveInput.getAsBoolean()) {
-            samplesBuffered = 0;
-            return;
         }
         lastInputAt = now;
         if (samplesBuffered == audio.length) {
@@ -248,7 +274,13 @@ public class SpectrumListener {
 
     private void addFrame(float[] window, long utc, long dial, ReceiveSpectrum mode, int slotDuration,
                           long capturedAt, long context, boolean halfRate) {
+        FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
+        if (tx != null && tx.isTransmitAudioActive()) {
+            lastTxAt = SystemClock.elapsedRealtime();
+            return;
+        }
         if (context != GeneralVariables.receiveContext.get() || (frameNumber > 0 && capturedAt <= publishedTime)) return;
+        if (lastTxAt >= 0 && capturedAt <= centerTime(lastTxAt, window.length)) return;
         if (context != noiseContext || noiseLength != window.length || capturedAt - publishedTime > WINDOW_MS) {
             noise = -200;
             noiseContext = context;
@@ -278,7 +310,17 @@ public class SpectrumListener {
                 earlyAnnotation = null;
                 frameNumber++; // mark discontinuity for the GPU and Canvas ring buffers
             }
-            // Recover dropped jobs, TX and disconnected periods on the next RX row.
+            // Skip the TX interval once, even if the recorder stopped delivering callbacks.
+            // Keep a genuine post-TX outage visible if RX never returned.
+            long txAt = lastTxAt;
+            if (txAt > skippedTxAt) {
+                long end = centerTime(txAt, windowLength(mode, slotDuration));
+                if (capturedAt > end) {
+                    skippedTxAt = txAt;
+                    publishedTime = capturedAt - end < WINDOW_MS ? capturedAt - HOP_MS : end;
+                }
+            }
+            // Recover dropped jobs and disconnected periods on the next RX row.
             long hops = history.isEmpty() ? 1 : Math.round((capturedAt - publishedTime) / (double) HOP_MS);
             for (long gap = Math.min(HISTORY_ROWS, hops) - 1; gap > 0; gap--) {
                 // Hold each FT8 spectrum for two display rows. Missing windows stay blank.
