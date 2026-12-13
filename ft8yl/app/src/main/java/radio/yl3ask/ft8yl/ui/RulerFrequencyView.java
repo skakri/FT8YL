@@ -148,8 +148,8 @@ public class RulerFrequencyView extends View {
 
     /**
      * While transmitting, a waterfall of the sent audio under the zones, newest symbol at the top,
-     * where it lands on the air: behind the transmit band when the TX dial is offset, otherwise
-     * behind the receive band. It shows only once the audio is on air.
+     * where it lands on the air: behind the transmit band when sent through split or Fake It,
+     * otherwise behind the receive band. It shows only once the audio is on air.
      */
     private void drawSentAudio(Canvas canvas, float pixelsPerHz, int half) {
         radio.yl3ask.ft8yl.spectrum.TxSpectrogram tx = radio.yl3ask.ft8yl.spectrum.TxSpectrogram.current();
@@ -159,7 +159,7 @@ public class RulerFrequencyView extends View {
         if (tx == null || !transmitting) return;
         long played = android.os.SystemClock.elapsedRealtime() - tx.startMs;
         int shown = (int) Math.min(tx.rows.length, played < 0 ? 0 : played / tx.symbolMs + 1);
-        int top = tx.dialOffsetHz != 0 ? half : 0;
+        int top = tx.split ? half : 0;
         for (int line = 0; line < half && line < shown; line++) {
             float[] row = tx.rows[shown - 1 - line];
             for (int bin = 0; bin < row.length; bin++) {

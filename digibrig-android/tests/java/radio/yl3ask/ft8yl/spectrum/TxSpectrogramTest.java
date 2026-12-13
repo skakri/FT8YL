@@ -16,9 +16,9 @@ public final class TxSpectrogramTest {
                     phase += 2 * Math.PI * hz / rate;
                 }
             }
-            TxSpectrogram tx = TxSpectrogram.compute(samples, rate, 1500, ft4, -1000, 0);
+            TxSpectrogram tx = TxSpectrogram.compute(samples, rate, 1500, ft4, -1000, true, 0);
             check(tx.rows.length == symbols.length, "one row per symbol");
-            check(tx.symbolMs == (ft4 ? 48 : 160) && tx.dialOffsetHz == -1000, "timing and offset kept");
+            check(tx.symbolMs == (ft4 ? 48 : 160) && tx.dialOffsetHz == -1000 && tx.split, "timing, offset and route kept");
             for (int s = 0; s < symbols.length; s++) {
                 float[] row = tx.rows[s];
                 int best = 0;

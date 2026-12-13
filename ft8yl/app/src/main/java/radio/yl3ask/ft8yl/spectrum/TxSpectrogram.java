@@ -23,11 +23,15 @@ public final class TxSpectrogram {
     public final float lowHz, stepHz;
     /** TX dial minus RX dial: where this audio lands on the receive axis. */
     public final long dialOffsetHz;
+    /** Sent through split or Fake It, even when the dial needed no offset for this tone. */
+    public final boolean split;
     /** Monotonic time of the first sample on air, and the symbol length. */
     public final long startMs, symbolMs;
 
-    private TxSpectrogram(float[][] rows, float lowHz, float stepHz, long dialOffsetHz, long startMs, long symbolMs) {
+    private TxSpectrogram(float[][] rows, float lowHz, float stepHz, long dialOffsetHz, boolean split,
+                          long startMs, long symbolMs) {
         this.rows = rows;
+        this.split = split;
         this.lowHz = lowHz;
         this.stepHz = stepHz;
         this.dialOffsetHz = dialOffsetHz;
@@ -40,12 +44,14 @@ public final class TxSpectrogram {
     public static void clear() { current = null; }
 
     /** Compute in the background, so the transmission is never delayed by it. */
-    public static void publish(float[] samples, int rate, float toneHz, boolean ft4, long dialOffsetHz, long startMs) {
+    public static void publish(float[] samples, int rate, float toneHz, boolean ft4, long dialOffsetHz,
+                               boolean split, long startMs) {
         current = null;
-        worker.execute(() -> current = compute(samples, rate, toneHz, ft4, dialOffsetHz, startMs));
+        worker.execute(() -> current = compute(samples, rate, toneHz, ft4, dialOffsetHz, split, startMs));
     }
 
-    static TxSpectrogram compute(float[] samples, int rate, float toneHz, boolean ft4, long dialOffsetHz, long startMs) {
+    static TxSpectrogram compute(float[] samples, int rate, float toneHz, boolean ft4, long dialOffsetHz,
+                                 boolean split, long startMs) {
         double spacing = ft4 ? 20.833 : 6.25, symbolSeconds = ft4 ? 0.048 : 0.16;
         int tones = ft4 ? 4 : 8;
         int length = (int) Math.round(symbolSeconds * rate);
@@ -79,6 +85,6 @@ public final class TxSpectrogram {
                 row[bin] = (float) Math.max(0, 1 + db / RANGE_DB);
             }
         }
-        return new TxSpectrogram(rows, low, step, dialOffsetHz, startMs, Math.round(symbolSeconds * 1000));
+        return new TxSpectrogram(rows, low, step, dialOffsetHz, split, startMs, Math.round(symbolSeconds * 1000));
     }
 }

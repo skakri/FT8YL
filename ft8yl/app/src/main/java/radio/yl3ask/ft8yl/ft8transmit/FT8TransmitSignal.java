@@ -86,6 +86,12 @@ public class FT8TransmitSignal {
 				&& !java.util.Objects.equals(target.callsign, toneSetFor);
 	}
 
+	/** Sent through the radio's split or Fake It's moved dial, rather than plain simplex. */
+	private static boolean usesSplit(radio.yl3ask.ft8yl.radio.RadioController.Plan plan) {
+		return plan != null && (plan.policy == radio.yl3ask.ft8yl.radio.RadioController.Policy.FAKE_IT
+				|| plan.state.split == radio.yl3ask.ft8yl.radio.RadioController.Split.ON);
+	}
+
 	private void useTxFrequency(float hz) {
 		currentTxFrequency = hz;
 		mutableTxFrequency.postValue(hz);
@@ -547,7 +553,7 @@ public class FT8TransmitSignal {
                 long onAir = android.os.SystemClock.elapsedRealtime()
                         + Math.round((double) utc / slotMs) * slotMs + GeneralVariables.transmitDelay - utc;
                 radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(samples, 48000, txTone, isFT4,
-                        txDial - plan.state.rxHz, onAir);
+                        txDial - plan.state.rxHz, usesSplit(plan), onAir);
                 onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, plan,
                         percent -> transmitPercent = percent);
                 lastTransmitFrequency = new TransmittedFrequency(sentTarget, Math.round(txDial + (double) txTone));
@@ -761,7 +767,7 @@ public class FT8TransmitSignal {
             try {
 				audioTrack.play();
 				radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(buffer, sampleRate, localTxTone, isFT4,
-						localPlan == null ? 0 : localPlan.txDialHz - localPlan.state.rxHz,
+						localPlan == null ? 0 : localPlan.txDialHz - localPlan.state.rxHz, usesSplit(localPlan),
 						android.os.SystemClock.elapsedRealtime());
 				audioTrack.setVolume(GeneralVariables.volumePercent);
 				// The marker is the only unkey; if the device vanishes mid-playback it never fires.
