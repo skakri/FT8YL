@@ -303,6 +303,12 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_selectVfo(
     int rc = rig_set_vfo(get_rig(handle), (vfo_t)vfo);
     if (rc != RIG_OK) fail(env, "rig_set_vfo", rc);
 }
+JNIEXPORT jboolean JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_directFrequency(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    const struct rig_state *state = rig_data_pointer(get_rig(handle), RIG_PTRX_STATE);
+    return state && (state->targetable_vfo & RIG_TARGETABLE_FREQ) ? JNI_TRUE : JNI_FALSE;
+}
 JNIEXPORT jint JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_splitCapabilities(
         JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;

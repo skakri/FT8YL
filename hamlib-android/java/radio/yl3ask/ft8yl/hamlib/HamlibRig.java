@@ -13,6 +13,28 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
     private long handle;
     private long splitTxVfo;
+    // Some A/B rigs acknowledge selection but cannot report the active VFO.
+    // Remember only selections made on this handle, never infer them from equal dial values.
+    private long selectedRx;
+    private boolean singleAddress;
+    private volatile boolean cachedPanel;
+    public boolean usesCachedTxDial() { return cachedPanel; }
+
+    private long receiveVfo() throws IOException {
+        long rig = checkedHandle();
+        long observed = HamlibNative.getVfo(rig);
+        singleAddress = observed == 0 && listVfos().length == 2;
+        cachedPanel = observed == 0 || !HamlibNative.directFrequency(rig);
+        return singleAddress ? selectedRx : observed;
+    }
+
+    private long opposite(long vfo) throws IOException {
+        long[] pair = listVfos();
+        if (pair.length == 2 && vfo == pair[0]) return pair[1];
+        if (pair.length == 2 && vfo == pair[1]) return pair[0];
+        throw new IOException("Unknown VFO pair");
+    }
+    private RadioController.State lastSplitRead;
     private final RadioController controller = new RadioController(this);
 
     public RadioController controller() { return controller; }
@@ -30,13 +52,56 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
 
     public synchronized void selectVfo(long vfo) throws IOException {
+        lastSplitRead = null;
+        selectedRx = 0;
         HamlibNative.selectVfo(checkedHandle(), vfo);
         long observed = HamlibNative.getVfo(checkedHandle());
         if (observed != 0 && observed != vfo) throw new IOException("Radio selected a different VFO");
+        selectedRx = vfo;
     }
 
     public synchronized void setSplit(boolean on, long txVfo) throws IOException {
+        lastSplitRead = null;
+        long rx = receiveVfo();
+        if (on && singleAddress) {
+            long wanted = opposite(txVfo);
+            if (rx != 0 && rx != wanted) throw new IOException("Select a different TX VFO");
+            if (rx == 0) selectVfo(wanted);
+        }
         HamlibNative.setSplit(checkedHandle(), on, txVfo);
+    }
+
+    /** Establish the saved pair once per handle. A zero TX VFO requests simplex. */
+    public synchronized void configureRoute(long rx, long tx) throws IOException {
+        RadioController.State current = readActivePanel();
+        if (current.split == RadioController.Split.UNKNOWN)
+            throw new IOException("Cannot verify split status");
+        long[] available = listVfos();
+        if ((rx != 0 && java.util.Arrays.stream(available).noneMatch(v -> v == rx))
+                || (tx != 0 && (rx == 0 || tx == rx || !canSetSplit()
+                || java.util.Arrays.stream(available).noneMatch(v -> v == tx))))
+            throw new IOException("Choose a valid VFO pair for this radio");
+        // The G90 has no selected-VFO query after opening the connection. Establish
+        // RX first, then inspect split again before deciding whether it needs a write.
+        if (singleAddress && current.rxVfo == 0 && rx != 0 && tx != 0) {
+            selectVfo(rx);
+            current = readActivePanel();
+        }
+        boolean changeRx = rx != 0 && current.rxVfo != rx;
+        boolean split = current.split == RadioController.Split.ON;
+        if (split && (changeRx || current.txVfo != tx || tx == 0)) {
+            if (!canSetSplit()) throw new IOException("Turn split off on the radio");
+            setSplit(false, current.rxVfo);
+            split = false;
+        }
+        if (changeRx) selectVfo(rx);
+        if (tx != 0 && !split) setSplit(true, tx);
+        RadioController.State confirmed = readActivePanel();
+        if ((rx != 0 && confirmed.rxVfo != rx)
+                || (tx == 0 ? confirmed.split != RadioController.Split.OFF
+                : confirmed.split != RadioController.Split.ON || confirmed.txVfo != tx))
+            throw new IOException("Radio did not confirm the requested VFO route");
+        controller.requireRoute(confirmed);
     }
 
     public synchronized String[] receiveModes() throws IOException {
@@ -120,17 +185,27 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
 
     @Override public synchronized RadioController.State read(boolean preparing) throws IOException {
-        return read(preparing, true);
+        return read(preparing, ReadScope.FULL);
     }
 
-    /** Read the frequencies and routing needed for a tune, without querying modulation. */
+    /** Read the route for a tune. Skip modulation queries when direct reads are available. */
     public synchronized RadioController.State readReceiveTuneRoute() throws IOException {
-        return read(false, false);
+        return read(false, ReadScope.TUNE);
     }
 
-    private RadioController.State read(boolean preparing, boolean includeModes) throws IOException {
+    /** Display only. On the G90 even reading the other dial can disable split and switch VFOs. */
+    public synchronized RadioController.State readActivePanel() throws IOException {
+        return read(false, ReadScope.ACTIVE_PANEL);
+    }
+
+    private enum ReadScope { FULL, TUNE, ACTIVE_PANEL }
+
+    private RadioController.State read(boolean preparing, ReadScope scope) throws IOException {
+        boolean includeModes = scope != ReadScope.TUNE;
+        RadioController.State cached = lastSplitRead;
+        lastSplitRead = null;
         long rig = checkedHandle();
-        long rxVfo = HamlibNative.getVfo(rig);
+        long rxVfo = receiveVfo();
         long rxHz = getFrequency();
         String rxMode = includeModes ? HamlibNative.getMode(rig, false) : "";
         int capabilities = HamlibNative.splitCapabilities(rig);
@@ -141,13 +216,32 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         if (!readSplit(preparing))
             return new RadioController.State(rxVfo, rxVfo, rxHz, rxHz, RadioController.Split.OFF, rxMode, "");
         long txVfo = splitTxVfo;
-        if (txVfo == 0) return new RadioController.State(rxVfo, 0, rxHz, 0, RadioController.Split.ON);
+        if (singleAddress && (rxVfo == 0 || txVfo != opposite(rxVfo))) {
+            if (preparing) throw new IOException("Select RX and TX VFOs again to establish split");
+            return new RadioController.State(rxVfo, 0, rxHz, 0, RadioController.Split.ON, rxMode, "");
+        }
+        // The pre-stage builds audio only. begin() always checks the real TX dial and mode
+        // before any write or PTT, including when the planned dial needs no adjustment.
+        if (preparing && singleAddress && cached != null && cached.rxVfo == rxVfo
+                && cached.txVfo == txVfo && cached.rxHz == rxHz && cached.rxMode.equals(rxMode)) {
+            lastSplitRead = cached;
+            return cached;
+        }
+        if ((scope == ReadScope.ACTIVE_PANEL && cachedPanel) || txVfo == 0) {
+            if (txVfo != 0 && cached != null && cached.rxVfo == rxVfo && cached.txVfo == txVfo)
+                lastSplitRead = cached;
+            return new RadioController.State(rxVfo, txVfo, rxHz,
+                    lastSplitRead == null ? 0 : lastSplitRead.txHz, RadioController.Split.ON, rxMode, "");
+        }
+        if (singleAddress) {
+            RadioController.State route = new RadioController.State(rxVfo, txVfo, rxHz, 0,
+                    RadioController.Split.ON, rxMode, "");
+            return visitOther(route, 0, 0, false, () -> {});
+        }
         long txHz;
         String txMode;
         try {
             txHz = getSplitFrequency();
-            // The G90's direct VFO mode query cannot reliably address the other VFO.
-            // Mode setup uses the verified single-VFO fallback on that class of rig.
             txMode = !includeModes || rxVfo == 0 ? "" : HamlibNative.getMode(rig, true);
         } catch (IOException error) {
             try { ensureSplit(rxHz, rxVfo, txVfo); }
@@ -155,10 +249,82 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             throw error;
         }
         ensureSplit(rxHz, rxVfo, txVfo);
-        return new RadioController.State(rxVfo, txVfo, rxHz, txHz, RadioController.Split.ON, rxMode, txMode);
+        lastSplitRead = new RadioController.State(rxVfo, txVfo, rxHz, txHz, RadioController.Split.ON, rxMode, txMode);
+        return lastSplitRead;
+    }
+
+    @Override public synchronized void writeSimplex(long hz) throws IOException {
+        setFrequency(hz);
+    }
+
+    @Override public synchronized boolean changeSplitDial(RadioController.State original,
+            long temporary, boolean restoring, Runnable markWrite) throws IOException {
+        if (!singleAddress) return false;
+        RadioController.State active = readActivePanel();
+        if (restoring && active.rxVfo == 0)
+            throw new IOException("Select the original RX VFO before restoring the TX dial");
+        if (!active.sameRoute(original) || active.rxHz != original.rxHz
+                || (!restoring && !active.rxMode.equals(original.rxMode))) {
+            if (restoring) return true;
+            throw new IOException("Receive route changed before transmit");
+        }
+        visitOther(original, restoring ? temporary : original.txHz,
+                restoring ? original.txHz : temporary, restoring, markWrite);
+        return true;
+    }
+
+    /** Read/check/write the other dial while it is explicitly selected. Hamlib's fallback
+     * for split writes can reselect RX before sending the frequency on A/B rigs. */
+    private RadioController.State visitOther(RadioController.State route, long expected, long target,
+            boolean restoring, Runnable markWrite) throws IOException {
+        long rig = checkedHandle();
+        if (!canSetSplit() || route.rxVfo == 0 || route.txVfo != opposite(route.rxVfo))
+            throw new IOException("Cannot restore this split route");
+        lastSplitRead = null;
+        long hz;
+        String mode;
+        IOException failure = null;
+        try {
+            // Leave split enabled. ensureSplit repairs only radios that drop it on VFO changes.
+            HamlibNative.selectVfo(rig, route.txVfo);
+            hz = getFrequency();
+            mode = HamlibNative.getMode(rig, false);
+            if (target > 0) {
+                if (hz != expected || (!restoring && !route.txMode.equals(mode))) {
+                    if (!restoring) throw new IOException("Transmit dial or mode changed");
+                } else {
+                    markWrite.run();
+                    setFrequency(target);
+                    hz = getFrequency();
+                    if (hz != target || !mode.equals(HamlibNative.getMode(rig, false)))
+                        throw new IOException("Transmit dial or mode did not match");
+                }
+            }
+        } catch (IOException error) {
+            failure = error;
+            throw error;
+        } finally {
+            try {
+                HamlibNative.selectVfo(rig, route.rxVfo);
+                ensureSplit(route.rxHz, route.rxVfo, route.txVfo);
+            } catch (IOException error) {
+                selectedRx = 0;
+                if (failure == null) throw error;
+                failure.addSuppressed(error);
+            }
+        }
+        if (!restoring && !route.rxMode.isEmpty() && !route.rxMode.equals(HamlibNative.getMode(rig, false)))
+            throw new IOException("Receive mode changed during split operation");
+        lastSplitRead = new RadioController.State(route.rxVfo, route.txVfo, route.rxHz, hz,
+                route.split, route.rxMode, mode);
+        return lastSplitRead;
     }
 
     @Override public synchronized void writeTx(RadioController.State route, long hz) throws IOException {
+        if (singleAddress) {
+            visitOther(route, route.txHz, hz, false, () -> {});
+            return;
+        }
         try {
             setSplitFrequency(hz);
         } catch (IOException error) {
@@ -181,7 +347,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         if (!readSplit(false)) throw new IOException("The radio turned split off; turn split back on at the radio");
     }
     private void ensureSplit(long rxHz, long rxVfo, long txVfo) throws IOException {
-        if (getFrequency() != rxHz || (rxVfo != 0 && HamlibNative.getVfo(checkedHandle()) != rxVfo))
+        if (getFrequency() != rxHz || (rxVfo != 0 && receiveVfo() != rxVfo))
             throw new IOException("Receive VFO changed during split operation");
         if (!readSplit(false)) HamlibNative.enableSplit(checkedHandle(), txVfo);
         else if (splitTxVfo != txVfo) throw new IOException("Radio transmit VFO changed");
@@ -247,6 +413,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
     public synchronized void setSplitFrequency(long hz) throws IOException {
         if (hz <= 0) throw new IllegalArgumentException("Invalid frequency");
+        lastSplitRead = null;
         HamlibNative.setSplitFrequency(checkedHandle(), hz);
     }
     synchronized byte[] capturePttOff() throws IOException {

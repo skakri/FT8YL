@@ -27,6 +27,7 @@ final class HamlibNative {
     static native long[] listVfos(long handle);
     static native String vfoName(long vfo);
     static native void selectVfo(long handle, long vfo) throws IOException;
+    static native boolean directFrequency(long handle);
     static native int splitCapabilities(long handle);
     static native void setSplit(long handle, boolean enabled, long txVfo) throws IOException;
     static native void enableSplit(long handle, long txVfo) throws IOException;

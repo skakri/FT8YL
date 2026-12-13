@@ -53,7 +53,7 @@ final class SpectrumVfoEditor {
         }
     };
     private boolean shown, touching, editing;
-    private AlertDialog dialog;
+    private android.app.Dialog dialog;
     private TextView rxDial, txDial, tuningHint;
     private MainViewModel.RadioPanelState selectedPanel;
     private boolean selectedTx;
@@ -120,8 +120,9 @@ final class SpectrumVfoEditor {
         MainViewModel.ReceiveControls controls = model.receiveControls.getValue();
         RadioController.State state = snapshot == null ? null : snapshot.radio;
         String rxLabel = state == null ? "" : receiveModeLabel(model.selectedReceiveMode(state.rxMode), state.rxMode);
-        boolean split = state != null && state.split == RadioController.Split.ON;
-        if (selectedPanel != null && (snapshot == null || !snapshot.sameRoute(selectedPanel) || (selectedTx && !split)))
+        boolean automatic = snapshot != null && snapshot.automaticDial();
+        boolean split = automatic || (state != null && state.split == RadioController.Split.ON);
+        if (selectedPanel != null && (snapshot == null || !snapshot.sameRoute(selectedPanel) || (selectedTx && (!split || automatic))))
             selectedPanel = null;
         long rx = state == null ? GeneralVariables.band : state.rxHz;
         long tx = split ? state.txHz : 0;
@@ -130,7 +131,7 @@ final class SpectrumVfoEditor {
         TextView selectedDial = selectedTx ? txDial : rxDial;
         boolean previewMatches = selectedPanel == null || selectedDial == null
                 || selectedDial.getText().toString().equals(DialFrequency.format(selectedTx ? tx : rx) + " MHz");
-        if (!force && previewMatches && shownMode.equals(rxLabel) && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
+        if (!force && (snapshot == null || lastPanel == null || snapshot.policy == lastPanel.policy) && previewMatches && shownMode.equals(rxLabel) && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
                 && (snapshot == lastPanel || snapshot != null && snapshot.sameSession(lastPanel))
                 && lastControls == controls && (state == lastState || (state != null && lastState != null
                 && state.sameState(lastState)))) return;
@@ -147,7 +148,22 @@ final class SpectrumVfoEditor {
         addPanelHeader();
         rxDial = addDial("RX", rx, snapshot, false, idle);
         if (split) addDivider();
-        txDial = split ? addDial("TX", tx, snapshot, true, idle && tx > 0) : null;
+        if (split && (automatic || tx <= 0)) {
+            TextView status = button(panel.getContext().getString(automatic ? R.string.radio_center
+                    : R.string.radio_setup), idle, () -> showDialog(new FreqDialog(panel.getContext(), model)));
+            LinearLayout row = new LinearLayout(panel.getContext());
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPaddingRelative(dp(12), 0, dp(12), 0);
+            TextView title = text();
+            title.setText("TX");
+            title.setTextColor(SECONDARY_TEXT);
+            title.setTextSize(12);
+            title.setMinimumWidth(dp(54));
+            row.addView(title);
+            row.addView(status);
+            panel.addView(row);
+            txDial = null;
+        } else txDial = split ? addDial("TX", tx, snapshot, true, idle) : null;
 
         tuningHint = text();
         tuningHint.setTextColor(SECONDARY_TEXT);
@@ -157,6 +173,8 @@ final class SpectrumVfoEditor {
         if (selectedPanel != null) displaySelectedDial(selectedTx ? tx : rx);
         else if (!connected) tuningHint.setText(R.string.spectrum_vfo_connect);
         else if (!idle) tuningHint.setText(R.string.spectrum_vfo_transmitting);
+        else if (state != null && state.split == RadioController.Split.ON && state.txVfo == 0)
+            tuningHint.setText(R.string.radio_route_hint);
         else if ((state == null && snapshot.nativeNetwork)
                 || (state != null && state.split == RadioController.Split.UNKNOWN)) {
             tuningHint.setText(R.string.spectrum_vfo_split_unknown);
@@ -187,6 +205,7 @@ final class SpectrumVfoEditor {
         RadioController.State state = snapshot == null ? null : snapshot.radio;
         long vfo = state == null ? 0 : tx && state.rxVfo != 0 ? state.txVfo : tx ? 0 : state.rxVfo;
         String mode = state == null ? "" : tx ? state.txMode : state.rxMode;
+        if (tx && hz > 0 && snapshot != null && snapshot.usesCachedTxDial()) mode = "Cached";
         LinearLayout identity = new LinearLayout(panel.getContext());
         identity.setOrientation(LinearLayout.VERTICAL);
         identity.setMinimumWidth(dp(46));
@@ -437,13 +456,14 @@ final class SpectrumVfoEditor {
         if (row.getChildCount() > 0) panel.addView(scrolling);
     }
 
-    private void showDialog(AlertDialog next) {
+    private void showDialog(android.app.Dialog next) {
         editing = true;
         resetTimeout();
         dialog = next;
         next.setOnDismissListener(d -> {
             dialog = null;
             editing = false;
+            render(true);
             resetTimeout();
         });
         next.show();

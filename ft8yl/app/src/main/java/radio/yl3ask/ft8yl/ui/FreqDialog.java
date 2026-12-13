@@ -1,29 +1,27 @@
 package radio.yl3ask.ft8yl.ui;
 
-import android.app.Dialog;
 import android.content.Context;
-import android.os.Bundle;
 import android.text.InputType;
-import android.widget.Button;
+import android.view.View;
 import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.OperationBand;
+import radio.yl3ask.ft8yl.databinding.RadioSettingsBinding;
 import radio.yl3ask.ft8yl.hamlib.HamlibRig;
 import radio.yl3ask.ft8yl.radio.RadioController;
 
 import java.util.ArrayList;
 import java.util.function.LongConsumer;
 
-public final class FreqDialog extends Dialog {
+public final class FreqDialog extends SettingsPanelDialog {
     private final MainViewModel model;
-    private LinearLayout controls;
-    private Observer<MainViewModel.RadioPanelState> observer;
+    private final Observer<MainViewModel.RadioPanelState> observer = this::render;
+    private final Observer<Boolean> txObserver = ignored -> render(modelPanel());
+    private androidx.lifecycle.LiveData<Boolean> transmitting;
     private final android.os.Handler refresh = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -33,117 +31,173 @@ public final class FreqDialog extends Dialog {
         }
     };
 
-    public FreqDialog(Context context, MainViewModel model) {
-        super(context);
-        this.model = model;
-    }
+    private final RadioSettingsBinding ui;
+    private final Observer<Float> offsetObserver = ignored -> render(modelPanel());
 
-    @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
-        setTitle("Radio");
-        ScrollView scroll = new ScrollView(getContext());
-        controls = new LinearLayout(getContext());
-        controls.setOrientation(LinearLayout.VERTICAL);
-        int padding = Math.round(16 * getContext().getResources().getDisplayMetrics().density);
-        controls.setPadding(padding, padding, padding, padding);
-        scroll.addView(controls);
-        setContentView(scroll);
+    private MainViewModel.RadioPanelState modelPanel() { return model.radioPanel.getValue(); }
+
+    public FreqDialog(Context context, MainViewModel model) {
+        super(context, R.string.settings_radio);
+        this.model = model;
+        ui = RadioSettingsBinding.inflate(getLayoutInflater());
+        setBody(ui.getRoot());
+        ui.presets.setOnClickListener(v -> showPresets());
+        ui.confirmSimplex.setOnClickListener(v -> new AlertDialog.Builder(getContext())
+                .setMessage("Confirm that split is off on the radio for this connection.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.radio_confirm, (dialog, which) -> model.confirmNetworkSimplex()).show());
+        ui.refreshTx.setOnClickListener(v -> model.refreshSplitDial());
     }
 
     @Override protected void onStart() {
         super.onStart();
-        observer = this::render;
-        render(model.radioPanel.getValue());
+        render(modelPanel());
         model.radioPanel.observeForever(observer);
+        GeneralVariables.mutableBaseFrequency.observeForever(offsetObserver);
+        if (model.ft8TransmitSignal != null) {
+            transmitting = model.ft8TransmitSignal.mutableIsTransmitting;
+            transmitting.observeForever(txObserver);
+        }
         model.refreshRadioPanel();
         refresh.postDelayed(poll, 2000);
-        getWindow().setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
     @Override protected void onStop() {
         refresh.removeCallbacks(poll);
+        if (transmitting != null) transmitting.removeObserver(txObserver);
         model.radioPanel.removeObserver(observer);
+        GeneralVariables.mutableBaseFrequency.removeObserver(offsetObserver);
         super.onStop();
     }
 
+    private void visible(View view, boolean show) {
+        view.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    private void enabled(View view, boolean enable) {
+        view.setEnabled(enable);
+        view.setAlpha(enable ? 1f : 0.5f);
+    }
+
+    private String text(int id) { return getContext().getString(id); }
+
     private void render(MainViewModel.RadioPanelState panel) {
-        controls.removeAllViews();
         RadioController.State state = panel == null ? null : panel.radio;
         boolean idle = !model.isTransmitAudioActive();
         long rx = state == null ? GeneralVariables.band : state.rxHz;
-        label("RX  " + (state == null ? "" : name(state.rxVfo)) + formatDial(rx)
-                + (state == null || state.rxMode.isEmpty() ? "" : "  " + state.rxMode));
-        button("RX dial", idle, () -> enterDial("RX dial (Hz)", rx, model::requestReceiveDial));
-        button("Frequency presets", idle, this::showPresets);
-        if (state == null) {
-            if (panel != null && panel.nativeNetwork) {
-                label("Split readback unavailable");
-                button("Confirm simplex", idle, () -> new AlertDialog.Builder(getContext())
-                        .setMessage("Confirm that split is off on the radio for this connection.")
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton("Confirm simplex", (dialog, which) -> model.confirmNetworkSimplex()).show());
-            }
-            return;
+        String mode = state == null ? "" : model.selectedReceiveMode(state.rxMode);
+        if ("PKTUSB".equals(mode)) mode = "USB-D";
+        if ("PKTLSB".equals(mode)) mode = "LSB-D";
+        ui.rxHeading.setText(text(R.string.radio_receive) + (mode.isEmpty() ? "" : ", " + mode));
+        ui.rxDial.setText(formatDial(rx));
+        enabled(ui.rxDial, idle);
+        enabled(ui.presets, idle);
+        ui.rxDial.setOnClickListener(v -> enterDial("RX dial (Hz)", rx, model::requestReceiveDial));
+        visible(ui.confirmSimplex, state == null && panel != null && panel.nativeNetwork);
+        enabled(ui.confirmSimplex, idle);
+        visible(ui.splitControls, state != null);
+        if (state == null) return;
+
+        boolean rig = state.split == RadioController.Split.ON;
+        boolean known = state.split != RadioController.Split.UNKNOWN;
+        boolean fake = !rig && known && panel.policy == RadioController.Policy.FAKE_IT;
+        boolean auto = panel.automaticDial();
+        boolean canRoute = panel.canSetSplit && panel.vfos.length >= 2;
+        boolean needsPair = rig && state.txVfo == 0;
+        boolean canDisable = idle && known && (!rig || panel.canSetSplit);
+        if (known) ui.split.check(rig ? R.id.hardware : fake ? R.id.fakeIt : R.id.simplex);
+        else ui.split.clearCheck();
+        enabled(ui.simplex, canDisable);
+        enabled(ui.fakeIt, canDisable);
+        enabled(ui.hardware, idle && known && canRoute);
+        ui.simplex.setOnClickListener(v -> {
+            render(panel);
+            model.requestSimplex(panel, false);
+        });
+        ui.fakeIt.setOnClickListener(v -> {
+            render(panel);
+            if (!fake) model.requestSimplex(panel, true);
+        });
+        ui.hardware.setOnClickListener(v -> {
+            render(panel);
+            if (!rig || needsPair) chooseRoute(panel, true);
+        });
+
+        visible(ui.route, rig ? canRoute : panel.vfos.length > 0);
+        enabled(ui.route, idle && known);
+        if (rig) ui.route.setText(state.rxVfo == 0 || needsPair
+                ? text(R.string.radio_choose_route) : pair(state.rxVfo, state.txVfo));
+        else ui.route.setText(state.rxVfo == 0 ? "Choose RX VFO" : "RX VFO  " + name(state.rxVfo));
+        ui.route.setOnClickListener(v -> chooseRoute(panel, rig));
+        visible(ui.routeHint, !known || needsPair || fake);
+        ui.routeHint.setText(!known ? R.string.radio_unknown : fake ? R.string.radio_fake_hint : R.string.radio_route_hint);
+
+        visible(ui.policyHeading, rig || fake);
+        ui.policyHeading.setText(fake ? R.string.radio_center : R.string.radio_tx_dial);
+        visible(ui.policy, rig);
+        ui.policy.check(auto ? R.id.center : R.id.fixed);
+        enabled(ui.fixed, idle);
+        enabled(ui.center, idle);
+        ui.fixed.setOnClickListener(v -> {
+            render(panel);
+            if (auto) model.setTxPolicy(panel, RadioController.Policy.FIXED_DIAL);
+        });
+        ui.center.setOnClickListener(v -> {
+            render(panel);
+            if (!auto) model.setTxPolicy(panel, RadioController.Policy.CENTER_TONE);
+        });
+
+        boolean fixed = rig && !auto && !needsPair;
+        boolean cached = panel.usesCachedTxDial();
+        visible(ui.txDial, fixed && state.txHz > 0);
+        enabled(ui.txDial, idle);
+        ui.txDial.setText(formatDial(state.txHz));
+        ui.txDial.setOnClickListener(v -> enterDial("TX dial (Hz)", state.txHz, model::requestTransmitDial));
+        visible(ui.refreshTx, fixed && cached);
+        enabled(ui.refreshTx, idle);
+        int offset = Math.round(GeneralVariables.getBaseFrequency());
+        long reference = auto ? rx : state.txHz;
+        visible(ui.txSummary, fixed && state.txHz > 0);
+        visible(ui.plannedRow, auto);
+        visible(ui.toneRow, auto);
+        if (auto) {
+            long planned = RadioController.centeredDial(rx, offset);
+            ui.planned.setText(formatDial(planned));
+            ui.tone.setText(getContext().getString(R.string.radio_hz, rx + offset - planned));
+        } else {
+            ui.txSummary.setText((cached ? text(R.string.radio_cached) + ", " : "") + text(R.string.radio_fixed_hint));
         }
-        label("Split  " + (state.split == RadioController.Split.UNKNOWN ? "Unavailable"
-                : state.split == RadioController.Split.ON ? "On" : "Off"));
-        if (state.split == RadioController.Split.ON) {
-            label("TX  " + name(state.rxVfo == 0 ? 0 : state.txVfo)
-                    + (state.txHz == 0 ? "Dial unavailable" : formatDial(state.txHz))
-                    + (state.txMode.isEmpty() ? "" : "  " + state.txMode));
-            if (state.rxVfo == 0) label("VFO labels unavailable");
-            boolean fixed = panel.policy == RadioController.Policy.FIXED_DIAL;
-            long reference = fixed ? state.txHz : state.rxHz;
-            label(fixed ? "Audio offset from TX dial" : "Audio offset from RX dial");
-            if (reference > 0) label("TX RF  " + formatDial(
-                    reference + Math.round(GeneralVariables.getBaseFrequency())));
-            button(fixed ? "TX policy  Fixed dial" : "TX policy  Center tone", idle,
-                    () -> new AlertDialog.Builder(getContext()).setTitle("TX policy")
-                            .setSingleChoiceItems(new String[] {"Fixed dial", "Center tone"}, fixed ? 0 : 1,
-                                    (dialog, which) -> {
-                                        model.setTxPolicy(RadioController.Policy.values()[which]);
-                                        dialog.dismiss();
-                                    }).show());
-            button("TX dial", idle && fixed && state.txHz > 0,
-                    () -> enterDial("TX dial (Hz)", state.txHz, model::requestTransmitDial));
-        }
-        button("Set USB mode", idle, model::configureRadioUsbMode);
-        if (panel.vfos.length > 0) button("Select RX VFO", idle,
-                () -> chooseVfo("RX VFO", panel.vfos, model::selectReceiveVfo));
-        if (panel.canSetSplit && state.split != RadioController.Split.UNKNOWN) {
-            if (state.split == RadioController.Split.ON) button("Turn split off", idle,
-                    () -> model.requestSplit(false, state.rxVfo));
-            long[] targets = java.util.Arrays.stream(panel.vfos).filter(vfo -> vfo != state.rxVfo).toArray();
-            if (targets.length > 0) button(state.split == RadioController.Split.ON ? "Select TX VFO" : "Turn split on",
-                    idle, () -> chooseVfo("TX VFO", targets, vfo -> model.requestSplit(true, vfo)));
-        }
+        visible(ui.rfRow, (auto || fixed) && reference > 0);
+        ui.rf.setText(formatDial(reference + offset));
     }
 
     private String formatDial(long hz) {
         return String.format(java.util.Locale.ROOT, "%d.%06d MHz", hz / 1000000, hz % 1000000);
     }
 
-    private String name(long vfo) { return vfo == 0 ? "" : HamlibRig.vfoName(vfo) + "  "; }
-
-    private void label(String text) {
-        TextView view = new TextView(getContext());
-        view.setText(text);
-        controls.addView(view);
+    private String name(long vfo) {
+        if (vfo == 0) return "—";
+        String name = HamlibRig.vfoName(vfo);
+        return "VFOA".equals(name) ? "A" : "VFOB".equals(name) ? "B" : name;
     }
 
-    private void button(String text, boolean enabled, Runnable action) {
-        Button view = new Button(getContext());
-        view.setText(text);
-        view.setEnabled(enabled);
-        view.setOnClickListener(v -> action.run());
-        controls.addView(view);
-    }
+    private String pair(long rx, long tx) { return "RX " + name(rx) + "   →   TX " + name(tx); }
 
-    private void chooseVfo(String title, long[] vfos, LongConsumer accept) {
-        String[] names = java.util.Arrays.stream(vfos).mapToObj(HamlibRig::vfoName).toArray(String[]::new);
-        new AlertDialog.Builder(getContext()).setTitle(title).setItems(names,
-                (dialog, index) -> accept.accept(vfos[index])).show();
+    private void chooseRoute(MainViewModel.RadioPanelState panel, boolean split) {
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<Runnable> actions = new ArrayList<>();
+        for (long rx : panel.vfos) {
+            if (!split) {
+                labels.add("RX " + name(rx));
+                actions.add(() -> model.requestVfoRoute(panel, rx, 0));
+            } else for (long tx : panel.vfos) {
+                if (rx == tx) continue;
+                labels.add(pair(rx, tx));
+                actions.add(() -> model.requestVfoRoute(panel, rx, tx));
+            }
+        }
+        new AlertDialog.Builder(getContext()).setTitle(R.string.radio_route)
+                .setItems(labels.toArray(new String[0]), (dialog, index) -> actions.get(index).run()).show();
     }
 
     private void enterDial(String title, long dial, LongConsumer accept) {

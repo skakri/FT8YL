@@ -9,23 +9,29 @@ ROOT = Path(__file__).resolve().parents[3]
 HAMLIB = ROOT / "hamlib-android/java/radio/yl3ask/ft8yl/hamlib"
 FAKE_NATIVE = """package radio.yl3ask.ft8yl.hamlib; import java.io.*;
 final class HamlibNative {
+ static boolean single, keepSplit;
+ static int splitWrites;
+ static int selected=1, switches;
+ static long[] dial={0,7074000,7074000};
+ static boolean directFrequency(long h){return !single;}
  static long hz=7074000; static boolean split=true, dropSplitOnWrite; static String mode="USB";
  static String[] listModels(){return new String[0];} static byte[] capturePttOff(long h)throws IOException{return new byte[0];}
  static void setDirectPtt(long h,boolean on)throws IOException{} static void pttReleasedExternally(long h){} static long openRig(int m,String e,int c,PrivateSerialBridge.SerialWriter w)throws IOException{return 1;}
  static void close(long h)throws IOException{} static void setUsbMode(long h,boolean d)throws IOException{}
- static long getFrequency(long h)throws IOException{return hz;} static void setFrequency(long h,long f)throws IOException{hz=f; if(dropSplitOnWrite)split=false;}
- static long getSplitInfo(long h,boolean r)throws IOException{return split?1:0;} // TX VFO field is 0: unreadable
+ static long getFrequency(long h)throws IOException{return single?dial[selected]:hz;} static void setFrequency(long h,long f)throws IOException{if(single) dial[selected]=f; else hz=f; if(dropSplitOnWrite)split=false;}
+ static long getSplitInfo(long h,boolean r)throws IOException{return split?(single?((3-selected)*2+1):1):0;} // TX VFO field is 0: unreadable
  static String getMode(long h,boolean s)throws IOException{return mode;} static String[] receiveModes(long h)throws IOException{return new String[]{"USB","PKTUSB","LSB"};}
  static void setReceiveMode(long h,String m)throws IOException{mode=m; if(dropSplitOnWrite)split=false;}
  static String[] agcOptions(long h)throws IOException{return new String[0];} static double receiveLevel(long h,boolean g)throws IOException{return 0;}
  static boolean canSetReceiveLevel(long h,boolean g)throws IOException{return false;} static void setReceiveLevel(long h,boolean g,double v)throws IOException{}
- static long getVfo(long h)throws IOException{return 1;} static long[] listVfos(long h)throws IOException{return new long[]{1,2};} static String vfoName(long v){return "VFO";}
- static void selectVfo(long h,long v)throws IOException{} static int splitCapabilities(long h)throws IOException{return 1;}
- static void setSplit(long h,boolean e,long v)throws IOException{} static void enableSplit(long h,long v)throws IOException{split=true;}
+ static long getVfo(long h)throws IOException{return single?0:1;} static long[] listVfos(long h)throws IOException{return new long[]{1,2};} static String vfoName(long v){return "VFO";}
+ static void selectVfo(long h,long v)throws IOException{selected=(int)v;switches++;if(!keepSplit)split=false;} static int splitCapabilities(long h)throws IOException{return single?3:1;}
+ static void setSplit(long h,boolean e,long v)throws IOException{splitWrites++;split=e;} static void enableSplit(long h,long v)throws IOException{split=true;}
  static int flushes; static void flushInput(long h){flushes++;}
  static long getSplitFrequency(long h)throws IOException{throw new IOException("unreadable");} static void setSplitFrequency(long h,long f)throws IOException{}
 }"""
-TEST = """import radio.yl3ask.ft8yl.hamlib.*; import java.io.IOException;
+TEST = """package radio.yl3ask.ft8yl.hamlib;
+import radio.yl3ask.ft8yl.radio.RadioController.Policy; import java.io.IOException;
 public class SplitUnknownTest {
  static void check(boolean b,String why)throws IOException{if(!b)throw new AssertionError(why);}
  public static void main(String[] a)throws Exception{
@@ -38,6 +44,55 @@ public class SplitUnknownTest {
   rig.getFrequency(); check(flushes.getInt(null)==0,"flushed without a router write");
   rig.discardInputBeforeNextCommand(); rig.getFrequency(); rig.getFrequency();
   check(flushes.getInt(null)==1,"router write must flush exactly once before the next command");
+  HamlibNative.single=true;
+  HamlibNative.split=true;
+  try {rig.controller().prepare(7074000,700,Policy.CENTER_TONE);throw new AssertionError("unselected VFO");}
+  catch(IOException expected){check(expected.getMessage().contains("Select"),expected.getMessage());}
+  for(int rx:new int[]{1,2}) {
+   int tx=3-rx;
+   rig.selectVfo(rx);
+   rig.setSplit(true,tx);
+   var state=rig.read(false);
+   check(state.rxVfo==rx && state.txVfo==tx,"equal dials must keep selected route");
+   int count=HamlibNative.switches;
+   for(int i=0;i<20;i++) check(rig.readActivePanel().txHz==7074000,"panel cache");
+   var plan=rig.controller().prepare(7074000,700,Policy.CENTER_TONE);
+   check(HamlibNative.switches==count,"polling and warm pre-stage should not switch VFOs");
+   try(var attempt=rig.controller().begin(plan)){
+    check(HamlibNative.switches==count+2 && HamlibNative.selected==rx && HamlibNative.split,"one TX visit");
+    check(HamlibNative.dial[rx]==7074000 && HamlibNative.dial[tx]==7073000,"only TX dial changed");
+   }
+   check(HamlibNative.switches==count+4 && HamlibNative.dial[tx]==7074000 && HamlibNative.selected==rx,"one restore visit");
+   var stale=rig.controller().prepare(7074000,700,Policy.CENTER_TONE);
+   HamlibNative.dial[tx]++;
+   try {rig.controller().begin(stale);throw new AssertionError("accepted changed TX");}
+   catch(IOException expected){check(HamlibNative.dial[tx]==7074001 && HamlibNative.selected==rx,"preserve changed TX");}
+   HamlibNative.dial[tx]--;
+   rig.setSplit(false,rx);
+   count=HamlibNative.switches;
+   rig.controller().transmit(rig.controller().prepare(7074000,700,Policy.FAKE_IT),
+       () -> check(HamlibNative.dial[rx]==7073000 && HamlibNative.dial[tx]==7074000,"Fake It active dial"));
+   check(HamlibNative.switches==count && HamlibNative.dial[rx]==7074000,"Fake It zero switches");
+  }
+  HamlibNative.keepSplit=true;
+  HamlibNative.split=false;
+  HamlibNative.selected=2;
+  HamlibRig connected=new HamlibRig(1,"/dev/fake",-1);
+  int writes=HamlibNative.splitWrites;
+  connected.configureRoute(1,2);
+  check(HamlibNative.selected==1 && HamlibNative.split,"apply saved split on reconnect");
+  connected.configureRoute(1,2);
+  connected.read(false);
+  var centered=connected.controller().prepare(7074000,700,Policy.CENTER_TONE);
+  connected.controller().transmit(centered, () -> check(HamlibNative.split,"split retained"));
+  check(HamlibNative.splitWrites==writes+1,"no split writes during validation, keying or restore");
+  HamlibNative.split=false;
+  try {connected.controller().prepare(7074000,700,Policy.CENTER_TONE);throw new AssertionError("silent fallback to simplex");}
+  catch(IOException expected){check(!HamlibNative.split,"no automatic split change in prepare");}
+  connected.configureRoute(2,1);
+  check(HamlibNative.selected==2 && HamlibNative.split,"reverse pair confirmed");
+  connected.configureRoute(2,0);
+  check(!HamlibNative.split,"explicit simplex");
   System.out.println("HamlibRig fake tests passed");
  }
 }"""
@@ -55,4 +110,4 @@ with tempfile.TemporaryDirectory(prefix="ft8yl-split-") as temp:
     sources += [temp / "radio/yl3ask/ft8yl/hamlib/PrivateSerialBridge.java",
                 HAMLIB / "HamlibRig.java", HAMLIB / "DirectCatPtt.java"]
     subprocess.run(["javac", "-d", str(temp / "classes"), *map(str, sources)], check=True)
-    subprocess.run(["java", "-cp", str(temp / "classes"), "SplitUnknownTest"], check=True)
+    subprocess.run(["java", "-cp", str(temp / "classes"), "radio.yl3ask.ft8yl.hamlib.SplitUnknownTest"], check=True)

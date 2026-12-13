@@ -20,6 +20,10 @@ public final class RadioControllerTest {
             if (failReads > 0) { failReads--; throw new IOException("No CAT reply after unkey"); }
             return state;
         }
+        @Override public void writeSimplex(long hz) {
+            writes++;
+            state = new State(state.rxVfo, state.rxVfo, hz, hz, Split.OFF, state.rxMode, state.rxMode);
+        }
         @Override public void writeTx(State route, long hz) throws IOException {
             writes++;
             state = new State(route.rxVfo, route.txVfo, route.rxHz, hz, route.split);
@@ -51,6 +55,22 @@ public final class RadioControllerTest {
         simplex = radio.prepare(RX, 700.25f, Policy.CENTER_TONE);
         check(simplex.rfHz == RX + 700.25, "simplex RF");
         radio.transmit(simplex, () -> check(rig.writes == 0, "simplex write"));
+
+        check(RadioController.centeredDial(RX, 1096) == 7073500, "automatic dial preview");
+        RadioController.Plan fake = radio.prepare(RX, 700.25f, Policy.FAKE_IT);
+        check(fake.rfHz == RX + 700.25 && fake.audioHz == 1700.25f, "Fake It RF preserved");
+        check(rig.state.rxHz == RX, "Fake It must not tune during preparation");
+        radio.transmit(fake, () -> check(rig.state.rxHz == RX - 1000 && rig.state.split == Split.OFF,
+                "Fake It uses the active dial"));
+        check(rig.state.rxHz == RX, "Fake It restore");
+        rejects(() -> radio.transmit(radio.prepare(RX, 2300, Policy.FAKE_IT), () -> {
+            throw new IOException("cancelled");
+        }));
+        check(rig.state.rxHz == RX, "Fake It restore on cancellation");
+        radio.transmit(radio.prepare(RX, 700, Policy.FAKE_IT), () -> rig.writeSimplex(RX + 123));
+        check(rig.state.rxHz == RX + 123, "Fake It preserves manual retune");
+        rig.state = new State(1, 2, RX, TX, Split.ON);
+        rejects(() -> radio.prepare(RX, 700, Policy.FAKE_IT));
 
         for (long rxVfo : new long[]{1, 2}) {
             long txVfo = 3 - rxVfo;
