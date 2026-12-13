@@ -28,6 +28,7 @@ public class RulerFrequencyView extends View {
     private int freq = 1000;
     private int spanHz = 3000;
     private final Paint zonePaint = new Paint();
+    private final Paint sentPaint = new Paint();
     private MainViewModel.RadioPanelState radioPanel;
 
     public void setSpanHz(int hz) {
@@ -120,6 +121,7 @@ public class RulerFrequencyView extends View {
         // Receive in the top half. Below it, the transmitter's zones on this axis, moved by the TX
         // dial's offset from the RX dial so the tone marker shows where the transmission lands.
         int half = getHeight() / 2;
+        drawSentAudio(canvas, pixelsPerHz, half);
         drawZones(canvas, pixelsPerHz, 0, half, 0, 0, 200, 2800, 3000);
         MainViewModel.RadioPanelState panel = radioPanel;
         long txOffset = panel == null ? 0 : panel.txDialOffsetHz(freq);
@@ -141,6 +143,42 @@ public class RulerFrequencyView extends View {
         zonePaint.setColor(Color.GREEN);
         zonePaint.setAlpha(70);
         canvas.drawRect(x(pixelsPerHz, safeStart + offsetHz), top, x(pixelsPerHz, safeEnd + offsetHz), bottom, zonePaint);
+    }
+
+    /**
+     * While transmitting, a waterfall of the sent audio under the zones, newest symbol at the top,
+     * where it lands on the air: behind the transmit band when the TX dial is offset, otherwise
+     * behind the receive band. It shows only once the audio is on air.
+     */
+    private void drawSentAudio(Canvas canvas, float pixelsPerHz, int half) {
+        radio.yl3ask.ft8yl.spectrum.TxSpectrogram tx = radio.yl3ask.ft8yl.spectrum.TxSpectrogram.current();
+        radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal signal = GeneralVariables.ft8TransmitSignal;
+        boolean transmitting = signal != null && signal.isTransmitAudioActive();
+        if (transmitting) postInvalidateDelayed(tx == null ? 100 : tx.symbolMs / 2);
+        if (tx == null || !transmitting) return;
+        long played = android.os.SystemClock.elapsedRealtime() - tx.startMs;
+        int shown = (int) Math.min(tx.rows.length, played < 0 ? 0 : played / tx.symbolMs + 1);
+        int top = tx.dialOffsetHz != 0 ? half : 0;
+        for (int line = 0; line < half && line < shown; line++) {
+            float[] row = tx.rows[shown - 1 - line];
+            for (int bin = 0; bin < row.length; bin++) {
+                float level = row[bin];
+                if (level < 0.05f) continue;
+                float hz = tx.lowHz + bin * tx.stepHz + tx.dialOffsetHz;
+                sentPaint.setColor(waterfallColor(level));
+                canvas.drawRect(pixelsPerHz * hz, top + line, pixelsPerHz * (hz + tx.stepHz), top + line + 1, sentPaint);
+            }
+        }
+    }
+
+    /** Dark blue through cyan to white, as on the waterfall. */
+    private static int waterfallColor(float level) {
+        if (level < 0.5f) {
+            float t = level * 2;
+            return Color.rgb(0, Math.round(255 * t), Math.round(128 + 127 * t));
+        }
+        float t = (level - 0.5f) * 2;
+        return Color.rgb(Math.round(255 * t), 255, 255);
     }
 
     private static float x(float pixelsPerHz, long hz) {

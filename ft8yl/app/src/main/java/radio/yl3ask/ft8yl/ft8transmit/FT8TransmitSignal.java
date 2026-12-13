@@ -520,6 +520,14 @@ public class FT8TransmitSignal {
                 }
                 if (!activated || !isTransmitting || Thread.currentThread().isInterrupted())
                     throw new java.io.IOException("Transmission cancelled");
+                // The audio goes on air at the transmit delay into the slot this TX is for; it can
+                // start up to 50 ms before that slot's boundary, or a little after it.
+                long slotMs = isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+                long utc = UtcTimer.getSystemTime();
+                long onAir = android.os.SystemClock.elapsedRealtime()
+                        + Math.round((double) utc / slotMs) * slotMs + GeneralVariables.transmitDelay - utc;
+                radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(samples, 48000, txTone, isFT4,
+                        txDial - plan.state.rxHz, onAir);
                 onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, plan,
                         percent -> transmitPercent = percent);
                 lastTransmitFrequency = new TransmittedFrequency(sentTarget, Math.round(txDial + (double) txTone));
@@ -732,6 +740,9 @@ public class FT8TransmitSignal {
         if (audioTrack != null && audioTrack.getState() == AudioTrack.STATE_INITIALIZED) {
             try {
 				audioTrack.play();
+				radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(buffer, sampleRate, localTxTone, isFT4,
+						localPlan == null ? 0 : localPlan.txDialHz - localPlan.state.rxHz,
+						android.os.SystemClock.elapsedRealtime());
 				audioTrack.setVolume(GeneralVariables.volumePercent);
 				// The marker is the only unkey; if the device vanishes mid-playback it never fires.
 				final AudioTrack playing = audioTrack;
@@ -778,11 +789,13 @@ public class FT8TransmitSignal {
     }
 
     private void finishDigibrigTransmission() {
+        radio.yl3ask.ft8yl.spectrum.TxSpectrogram.clear();
         isTransmitting = false;
         mutableIsTransmitting.postValue(false);
     }
 
     private void afterPlayAudio() {
+        radio.yl3ask.ft8yl.spectrum.TxSpectrogram.clear();
         if (onDoTransmitted != null) {
             onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
         }

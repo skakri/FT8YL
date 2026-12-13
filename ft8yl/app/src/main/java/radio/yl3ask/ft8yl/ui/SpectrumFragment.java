@@ -171,8 +171,10 @@ public class SpectrumFragment extends Fragment {
             updateOperatingControls();
         });
         GeneralVariables.mutableIsFT4.observe(getViewLifecycleOwner(), ft4 -> updateOperatingControls());
-        mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(),
-                active -> updateOperatingControls());
+        mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), active -> {
+            updateOperatingControls();
+            binding.rulerFrequencyView.invalidate(); // starts and ends its sent-audio waterfall
+        });
         mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> binding.columnarView.setTransmitText(
                 row == null || row.transmitDoneAt != 0 ? null : Math.round(row.freq_hz) + " Hz   " + row.getMessageText(true)));
 
