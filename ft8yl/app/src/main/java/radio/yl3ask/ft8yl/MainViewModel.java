@@ -1950,6 +1950,7 @@ public class MainViewModel extends AndroidViewModel {
         validatedRadio = null;
         connectedModel = null;
         mappedPhoneMode = null;
+        WifiLatencyLock.release();
         GeneralVariables.receiveSpectrum = ReceiveSpectrum.AUDIO;
         GeneralVariables.receiveContext.incrementAndGet();
         networkAudioGeneration.incrementAndGet(); // drop late audio from the old connector
@@ -2096,6 +2097,7 @@ public class MainViewModel extends AndroidViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(connector);
         LogExt.i(TAG, "Starting Digibrig session");
+        WifiLatencyLock.hold(application);
         connector.connect();
         return true;
     }
@@ -2115,6 +2117,7 @@ public class MainViewModel extends AndroidViewModel {
         }
 
         GeneralVariables.controlMode = ControlMode.CAT;//network control mode
+        WifiLatencyLock.hold(application);
         //ICOM and Xiegu X6100 currently share the same connector
         IComWifiConnector iComWifiConnector = new IComWifiConnector(GeneralVariables.controlMode
                 ,wifiRig);
@@ -2166,6 +2169,7 @@ public class MainViewModel extends AndroidViewModel {
             }
         }
         GeneralVariables.controlMode = ControlMode.CAT;//network control mode
+        WifiLatencyLock.hold(application);
         FlexConnector flexConnector = new FlexConnector(context, flexRadio, GeneralVariables.controlMode);
         flexConnector.setOnWaveDataReceived(new FlexConnector.OnWaveDataReceived() {
             @Override
