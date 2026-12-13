@@ -166,6 +166,7 @@ public class SpectrumFragment extends Fragment {
         });
         mainViewModel.listening.observe(getViewLifecycleOwner(), active -> updateOperatingControls());
         mainViewModel.radioPanel.observe(getViewLifecycleOwner(), radio -> {
+            binding.rulerFrequencyView.setRadioPanel(radio);
             updateWaterfallDial();
             updateOperatingControls();
         });

@@ -20,12 +20,15 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.MainViewModel;
 
 public class RulerFrequencyView extends View {
     private static final String TAG = "RulerFrequencyView";
     private int rulerWidth = getWidth();
     private int freq = 1000;
     private int spanHz = 3000;
+    private final Paint zonePaint = new Paint();
+    private MainViewModel.RadioPanelState radioPanel;
 
     public void setSpanHz(int hz) {
         if (spanHz == hz) return;
@@ -102,7 +105,7 @@ public class RulerFrequencyView extends View {
         canvas.drawRect(rect, paint);
 
         //Current frequency range marker, red block
-        if (radio.yl3ask.ft8yl.GeneralVariables.phoneMode) return;
+        if (GeneralVariables.phoneMode) return;
         Rect mark = new Rect();
         paint.setColor(0xffff0000);
         mark.top = 1;
@@ -114,60 +117,39 @@ public class RulerFrequencyView extends View {
 		
 		
 		
-		// === Semi-transparent green safe zone ===
-        Paint zonePaint = new Paint();
+        // Receive in the top half. Below it, the transmitter's zones on this axis, moved by the TX
+        // dial's offset from the RX dial so the tone marker shows where the transmission lands.
+        int half = getHeight() / 2;
+        drawZones(canvas, pixelsPerHz, 0, half, 0, 0, 200, 2800, 3000);
+        MainViewModel.RadioPanelState panel = radioPanel;
+        long txOffset = panel == null ? 0 : panel.txDialOffsetHz(freq);
+        drawZones(canvas, pixelsPerHz, half, getHeight(), txOffset, 1000, 1500, 2500, 2800);
+    }
+
+    /**
+     * Green from {@code safeStart} to {@code safeEnd} Hz of audio, yellow out to the caution edges,
+     * shifted by {@code offsetHz}. Receive: the SSB filter passes about 200-2800 Hz and rolls off
+     * beyond. Transmit: below 1500 Hz a tone's 2nd harmonic falls inside the passband and goes out
+     * on the air if the audio chain distorts; above about 2500 Hz the transmit filter rolls off.
+     */
+    private void drawZones(Canvas canvas, float pixelsPerHz, int top, int bottom, long offsetHz,
+                           int cautionStart, int safeStart, int safeEnd, int cautionEnd) {
+        zonePaint.setColor(Color.YELLOW);
+        zonePaint.setAlpha(45);
+        canvas.drawRect(x(pixelsPerHz, cautionStart + offsetHz), top, x(pixelsPerHz, safeStart + offsetHz), bottom, zonePaint);
+        canvas.drawRect(x(pixelsPerHz, safeEnd + offsetHz), top, x(pixelsPerHz, cautionEnd + offsetHz), bottom, zonePaint);
         zonePaint.setColor(Color.GREEN);
-        zonePaint.setAlpha(60);  // semi-transparent (0-255)
-        zonePaint.setStyle(Paint.Style.FILL);
+        zonePaint.setAlpha(70);
+        canvas.drawRect(x(pixelsPerHz, safeStart + offsetHz), top, x(pixelsPerHz, safeEnd + offsetHz), bottom, zonePaint);
+    }
 
-        boolean isFT4 = GeneralVariables.isFT4; // current mode
+    private static float x(float pixelsPerHz, long hz) {
+        return pixelsPerHz * hz;
+    }
 
-        //int safeStartHz   = isFT4 ? 1200 : 1000;
-        //int safeEndHz   = isFT4 ? 1800 : 2000;
-		
-		//int safeEndHz = isFT4 ? 400 : 200;
-        //int safeEndHz   = isFT4 ? 2200 : 2500;
-		
-		int safeStartHz = isFT4 ? 1200 : 1000;
-        int safeEndHz   = isFT4 ? 1800 : 2000;
-
-        int cautionStartHz = isFT4 ? 400 : 400;
-        int cautionEndHz   = isFT4 ? 2600 : 2600;
-		
-		
-		
-		
-		
-        // === Hz -> screen coordinates ===
-        int safeStartX = Math.round(pixelsPerHz * safeStartHz);
-        int safeEndX   = Math.round(pixelsPerHz * safeEndHz);
-        int cautionStartX = Math.round(pixelsPerHz * cautionStartHz);
-        int cautionEndX   = Math.round(pixelsPerHz * cautionEndHz);
-		
-		// === Yellow semi-transparent outer warning zones ===
-        Paint cautionPaint = new Paint();
-        cautionPaint.setColor(Color.YELLOW);
-        cautionPaint.setAlpha(45);
-        cautionPaint.setStyle(Paint.Style.FILL);
-
-        // Left zone
-        Rect leftCaution = new Rect(cautionStartX, 0, safeStartX, getHeight());
-        canvas.drawRect(leftCaution, cautionPaint);
-        // Right zone
-        Rect rightCaution = new Rect(safeEndX, 0, cautionEndX, getHeight());
-        canvas.drawRect(rightCaution, cautionPaint);
-
-        // === Green safe zone in the middle ===
-        Paint safePaint = new Paint();
-        safePaint.setColor(Color.GREEN);
-        safePaint.setAlpha(70);
-        safePaint.setStyle(Paint.Style.FILL);
-        Rect safeZone = new Rect(safeStartX, 0, safeEndX, getHeight());
-        canvas.drawRect(safeZone, safePaint);
-		
-		
-		
-
+    public void setRadioPanel(MainViewModel.RadioPanelState panel) {
+        radioPanel = panel;
+        invalidate();
     }
 
     public void setFreq(int freq) {

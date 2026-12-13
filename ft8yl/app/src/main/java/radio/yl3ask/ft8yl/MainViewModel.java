@@ -1381,6 +1381,14 @@ public class MainViewModel extends AndroidViewModel {
 
         public boolean usesCachedTxDial() { return backend != null && backend.usesCachedTxDial(); }
 
+        /** The TX dial minus the RX dial for this tone: 0 in simplex or when the TX dial is unknown. */
+        public long txDialOffsetHz(float toneHz) {
+            if (radio == null || radio.rxHz <= 0) return 0;
+            if (automaticDial()) return RadioController.centeredDial(radio.rxHz, toneHz) - radio.rxHz;
+            if (radio.split == RadioController.Split.ON && radio.txHz > 0) return radio.txHz - radio.rxHz;
+            return 0;
+        }
+
         public boolean hasRadio() { return owner != null && owner.isConnected(); }
 
         public boolean sameSession(RadioPanelState other) {
