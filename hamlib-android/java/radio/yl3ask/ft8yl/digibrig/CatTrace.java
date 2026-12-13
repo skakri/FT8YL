@@ -4,13 +4,15 @@ import java.util.Arrays;
 
 /** A bounded snapshot of recent raw serial chunks, never QUIC or pairing data. */
 public final class CatTrace {
-    private static final int CAPACITY = 32; // a split mode change with echoes runs to about 20 chunks
+    private static final int CAPACITY = 64; // a pre-key check with echoes and one retry runs to about 40 chunks
+    private static final long SHOWN_GAP_NANOS = 50_000_000; // normal exchanges are faster; show only stalls
     private static final int MAX_CHUNK_BYTES = 48;
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private static final class Chunk {
         final boolean outbound;
         final int length;
         final byte[] prefix;
+        final long atNanos = System.nanoTime();
         Chunk(boolean outbound, byte[] bytes) {
             this.outbound = outbound;
             length = bytes.length;
@@ -43,6 +45,10 @@ public final class CatTrace {
             }
             if (chunk.length > chunk.prefix.length)
                 text.append("... (").append(chunk.length).append(" bytes)");
+            if (i != 0) {
+                long gap = chunk.atNanos - chunks[(first + i - 1) % CAPACITY].atNanos;
+                if (gap >= SHOWN_GAP_NANOS) text.append(" (+").append(gap / 1_000_000).append(" ms)");
+            }
         }
         return text.toString();
     }

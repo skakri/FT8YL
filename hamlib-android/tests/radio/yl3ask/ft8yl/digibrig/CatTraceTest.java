@@ -13,16 +13,21 @@ public final class CatTraceTest {
         reusable[0] = 0;
         trace.record(false, new byte[]{(byte) 0xff});
         if (!trace.snapshot().equals("TX fe02\nRX ff")) throw new AssertionError(trace.snapshot());
-        for (int i = 0; i < 40; i++) trace.record(false, new byte[]{(byte) i});
+        for (int i = 0; i < 80; i++) trace.record(false, new byte[]{(byte) i});
         String[] chunks = trace.snapshot().split("\n");
-        if (chunks.length != 32 || !chunks[0].equals("RX 08") || !chunks[31].equals("RX 27"))
+        if (chunks.length != 64 || !chunks[0].equals("RX 10") || !chunks[63].equals("RX 4f"))
             throw new AssertionError(trace.snapshot());
+        Thread.sleep(80);
+        trace.record(true, new byte[]{0x26});
+        chunks = trace.snapshot().split("\n");
+        String stalled = chunks[chunks.length - 1];
+        if (!stalled.startsWith("TX 26 (+") || !stalled.endsWith(" ms)")) throw new AssertionError("stall not shown: " + stalled);
         trace.record(true, new byte[1_000_000]);
         chunks = trace.snapshot().split("\n");
         String last = chunks[chunks.length - 1];
         if (!last.startsWith("TX ") || !last.endsWith("... (1000000 bytes)") || last.length() > 125)
             throw new AssertionError("long serial chunk was not bounded");
-        if (trace.snapshot().length() > 2300) throw new AssertionError("snapshot exceeded bound");
+        if (trace.snapshot().length() > 4600) throw new AssertionError("snapshot exceeded bound");
         AtomicReference<Throwable> error = new AtomicReference<>();
         Thread writer = new Thread(() -> {
             try { for (int i = 0; i < 2000; i++) trace.record((i & 1) == 0, new byte[]{(byte) i}); }

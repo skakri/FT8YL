@@ -361,7 +361,9 @@ public final class DigibrigConnector extends BaseRigConnector {
             }
             return plan;
         } finally {
-            android.util.Log.i("Digibrig", "Hamlib TX preparation took " + (android.os.SystemClock.elapsedRealtime() - start) + " ms");
+            long prepareMs = android.os.SystemClock.elapsedRealtime() - start;
+            android.util.Log.i("Digibrig", "Hamlib TX preparation took " + prepareMs + " ms");
+            if (prepareMs > 500) logModeFailureCatTrace();
         }
     }
 
@@ -423,8 +425,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                         // Only a dial we wrote and could not put back is ours to restore later.
                         try { attempt = rig.controller().begin(prepared.plan); }
                         catch (RadioController.DialUncertainException uncertain) { unrestored = uncertain.plan; throw uncertain; }
-                        android.util.Log.i("Digibrig", "Hamlib TX verification took "
-                                + (android.os.SystemClock.elapsedRealtime() - verifyStart) + " ms");
+                        long verifyMs = android.os.SystemClock.elapsedRealtime() - verifyStart;
+                        android.util.Log.i("Digibrig", "Hamlib TX verification took " + verifyMs + " ms");
+                        // A normal check is a few CAT exchanges, about 100-200 ms.
+                        if (verifyMs > 500) logModeFailureCatTrace();
                         long wait = TxSlotTiming.waitBeforeKey(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot,
                                 radio.yl3ask.ft8yl.GeneralVariables.transmitDelay, pttDelayMillis);
                         if (wait > 1900) throw new IOException("Configured transmit delay is too long for this slot");
