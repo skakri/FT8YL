@@ -69,6 +69,7 @@ import radio.yl3ask.ft8yl.log.OnShareLogEvents;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.FreqDialog;
+import radio.yl3ask.ft8yl.ui.OperatingSettings;
 import radio.yl3ask.ft8yl.ui.SetVolumeDialog;
 import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 
@@ -924,6 +925,12 @@ public class MainActivity extends AppCompatActivity {
                         startActivity(intent);
                     }
                 });
+        // FT8/FT4 operating settings, last like the map's settings button. Phone mode has none.
+        FloatViewButton operating = floatView.addButton(R.id.float_operating, "float_operating",
+                R.drawable.lucide_settings, v -> OperatingSettings.open(this, mainViewModel));
+        operating.setContentDescription(getString(R.string.settings_operating));
+        mainViewModel.phoneMode.observe(this, phone ->
+                operating.setVisibility(Boolean.TRUE.equals(phone) ? View.GONE : View.VISIBLE));
 
 		floatView.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
 		// init buttons (once)

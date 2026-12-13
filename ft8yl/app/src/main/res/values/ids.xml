@@ -378,6 +378,7 @@
     <id name="flex_radio" />
     <id name="flip" />
     <id name="float_freq" />
+    <id name="float_operating" />
     <id name="float_nav" />
     <id name="floating" />
     <id name="followCQSwitch" />

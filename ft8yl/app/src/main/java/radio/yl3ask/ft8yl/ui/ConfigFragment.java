@@ -12,11 +12,8 @@ package radio.yl3ask.ft8yl.ui;
  * @date 2025/8/16 BV6LC added FREE/TEXT/SWR alert help
  */
 
-import android.Manifest;
 import com.google.android.material.tabs.TabLayout;
 import radio.yl3ask.ft8yl.digibrig.HamlibModels;
-import android.content.pm.PackageManager;
-import androidx.core.app.ActivityCompat;
 
 
 import android.annotation.SuppressLint;
@@ -51,18 +48,14 @@ import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.ControlMode;
-import radio.yl3ask.ft8yl.database.OperationBand;
 import radio.yl3ask.ft8yl.database.RigNameList;
 import radio.yl3ask.ft8yl.databinding.FragmentConfigBinding;
-import radio.yl3ask.ft8yl.ft8signal.FT8Package;
 import radio.yl3ask.ft8yl.log.ThirdPartyService;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.rigs.InstructionSet;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 
-import android.content.res.ColorStateList;
 
-import java.io.IOException;
 
 import android.content.Context; // BV6LC
 import android.location.Location; // BV6LC
@@ -77,7 +70,6 @@ import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import radio.yl3ask.ft8yl.LogExt;
 
 
-import android.widget.RadioGroup;
 import android.widget.RadioButton;
 import androidx.appcompat.app.AppCompatDelegate;
 
@@ -96,23 +88,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private MainViewModel mainViewModel;
     private FragmentConfigBinding binding;
     private RadioButton digibrigRadioButton;
-    private BandsSpinnerAdapter bandsSpinnerAdapter;
-    private int displayedBandIndex = -1;
     private BauRateSpinnerAdapter bauRateSpinnerAdapter;
     private SerialDataBitsSpinnerAdapter dataBitsSpinnerAdapter;
     private SerialParityBitsSpinnerAdapter parityBitsSpinnerAdapter;
     private SerialStopBitsSpinnerAdapter stopBitsSpinnerAdapter;
 	private GpsSpinnerAdapter gpsSpinnerAdapter;
-	private CqOrderSpinnerAdapter cqOrderSpinnerAdapter;
-	private CqFilterSpinnerAdapter cqFilterSpinnerAdapter;
-	private DecodeModeSpinnerAdapter decodeModeSpinnerAdapter;
-	private FT4FT8ModeSpinnerAdapter ft4ft8ModeSpinnerAdapter;
 	        
 	
     private RigNameSpinnerAdapter rigNameSpinnerAdapter;
-    private LaunchSupervisionSpinnerAdapter launchSupervisionSpinnerAdapter;
-    private PttDelaySpinnerAdapter pttDelaySpinnerAdapter;
-    private NoReplyLimitSpinnerAdapter noReplyLimitSpinnerAdapter;
 	
 	
 	private boolean isUiReady = false;
@@ -157,19 +140,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	
 		});
 		
-		GeneralVariables.mutableBandChange.observe(getViewLifecycleOwner(), new Observer<Integer>() {
-            @Override
-            public void onChanged(Integer integer) {
-                // Ignore stale posted values after a newer CAT frequency update.
-                if (integer == null || integer != GeneralVariables.bandListIndex || binding == null) return;
-                if (integer >= 0 && bandsSpinnerAdapter != null && integer < bandsSpinnerAdapter.getCount()) {
-                    displayedBandIndex = integer;
-                    bandsSpinnerAdapter.notifyDataSetChanged();
-                    binding.operationBandSpinner.setSelection(integer);
-                }
-				
-            }
-        });
 
 				// Observe Connect Mode changes
 				
@@ -238,48 +208,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					
 				}
 				GeneralVariables.myCallsign = (editable.toString().toUpperCase().trim());
-			}
-		};
-		
-		//Transmit frequency
-		private final TextWatcher onFreqEditorChanged = new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-				setfreq(editable.toString());
-			}
-		};
-		
-		//Transmit delay
-		private final TextWatcher onTransDelayEditorChanged = new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-				int transDelay = 1000;
-				if (editable.toString().matches("^\\d{1,4}$")) {
-					transDelay = Integer.parseInt(editable.toString());
-				}
-				GeneralVariables.transmitDelay = transDelay;
-				
-				writeConfig("transDelay", Integer.toString(transDelay));
 			}
 		};
 
@@ -356,24 +284,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		};
 
-		//Excluded callsign prefixes
-		private final TextWatcher onExcludedCallsigns=new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-				GeneralVariables.addExcludedCallsigns(editable.toString());
-				writeConfig("excludedCallsigns", GeneralVariables.getExcludeCallsigns());
-			}
-		};
 
 		//Modifier
 		private final TextWatcher onModifierEditorChanged = new TextWatcher() {
@@ -426,47 +336,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				}
 			}
 		};
-		
-		// SOTAMAT
-		private final TextWatcher onSotamatEditorChanged = new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-				writeConfig("sotamat", editable.toString().toUpperCase().trim());
-				GeneralVariables.sotamat =  editable.toString().toUpperCase().trim();
-			}
-		};
-
-
-		@SuppressLint("DefaultLocale")
-		private void setfreq(String sFreq) {
-			float freq;
-			try {
-				freq = Float.parseFloat(sFreq);
-				if (freq < 100) {
-					freq = 100;
-				}
-				if (freq > 2900) {
-					freq = 2900;
-				}
-			} catch (Exception e
-			) {
-				freq = 1000;
-			}
-
-
-			writeConfig("freq", String.format("%.0f", freq));
-			GeneralVariables.setBaseFrequency(freq);
-		}
 
     @SuppressLint("SetTextI18n")
     @Override
@@ -478,12 +347,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
         //Time offset
         setUtcTimeOffsetSpinner();
-
-        //PTT delay
-        setPttDelaySpinner();
-
-        //Operating band
-        setBandsSpinner();
 
         //Baud rate list
         setBauRateSpinner();
@@ -501,24 +364,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         setGpsSpinner();
 		
 		// QRZ upload option
-		
-		// CQ order option
-		setCqOrderSpinner();
-		
-		// CQ filter option
-		setCqFilterSpinner();
-		setClearHiddenButton();
-		
-		// FT4/FT8 decode mode
-		setFT4FT8ModeSpinner();
-		
-		// Decode mode
-		setDecodeModeSpinner();
 
         //Radio model and parameter list
         setRigNameSpinner();
 
-        //Decode mode
 
         //Audio output bit depth
         setAudioOutputBitsMode();
@@ -526,8 +375,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         // Audio output sample rate
         setAudioOutputRateMode();
 
-        // Message list mode
-        setMessageMode();
         setDistanceUnit();
         binding.vibrate73Switch.setChecked(GeneralVariables.vibrateOn73);
         binding.vibrate73Switch.setOnCheckedChangeListener((button, checked) -> {
@@ -544,14 +391,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         //Connection type
         setConnectMode();
 
-        //Launch supervision list
-        setLaunchSupervision();
 
         //Help dialogs
         setHelpDialog();
 
-        //No-reply count limit
-        setNoReplyLimitSpinner();
 
         //OnItemSelected handlers for the spinners
         setSpinnerOnItemSelected();
@@ -610,24 +453,11 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.modifierEdit.setText(GeneralVariables.toModifier);
         binding.modifierEdit.addTextChangedListener(onModifierEditorChanged);
 
-        //Transmit frequency
-        binding.inputFreqEditor.removeTextChangedListener(onFreqEditorChanged);
-        binding.inputFreqEditor.setText(GeneralVariables.getBaseFrequencyStr());
-        binding.inputFreqEditor.addTextChangedListener(onFreqEditorChanged);
 
         //CI-V address
         binding.civAddressEdit.removeTextChangedListener(onCIVAddressEditorChanged);
         binding.civAddressEdit.setText(GeneralVariables.getCivAddressStr());
         binding.civAddressEdit.addTextChangedListener(onCIVAddressEditorChanged);
-
-        //Transmit delay
-        binding.inputTransDelayEdit.removeTextChangedListener(onTransDelayEditorChanged);
-        binding.inputTransDelayEdit.setText(GeneralVariables.getTransmitDelayStr());
-        binding.inputTransDelayEdit.addTextChangedListener(onTransDelayEditorChanged);
-
-        binding.excludedCallsignEdit.removeTextChangedListener(onExcludedCallsigns);
-        binding.excludedCallsignEdit.setText(GeneralVariables.getExcludeCallsigns());
-        binding.excludedCallsignEdit.addTextChangedListener(onExcludedCallsigns);
 
         // Wavelog
         binding.wavelogUrlEdit.removeTextChangedListener(onWavelogUrlChanged);
@@ -679,13 +509,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.inputAntennaEdit.removeTextChangedListener(onAntennaEditorChanged);
         binding.inputAntennaEdit.setText(GeneralVariables.antenna);
         binding.inputAntennaEdit.addTextChangedListener(onAntennaEditorChanged);
-		
-		
-		// SOTAmat settings
-        binding.inputSotaMatEdit.removeTextChangedListener(onSotamatEditorChanged);
-		binding.inputSotaMatEdit.setText(GeneralVariables.sotamat);
-        binding.inputSotaMatEdit.addTextChangedListener(onSotamatEditorChanged);
-		
+
 		// SWR/ALC Alert
 		binding.swrAlcAlertSwitch.setOnCheckedChangeListener(null);
         binding.swrAlcAlertSwitch.setChecked(GeneralVariables.enableswrAlcAlert); // SWR/Alc
@@ -706,28 +530,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			}
 		});
 
-        //Same-frequency transmit switch
-        binding.synFrequencySwitch.setOnCheckedChangeListener(null);
-        binding.synFrequencySwitch.setChecked(GeneralVariables.synFrequency);
-        binding.inputFreqEditor.setEnabled(!GeneralVariables.synFrequency);
-
-        binding.synFrequencySwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                if (binding.synFrequencySwitch.isChecked()) {
-                    mainViewModel.databaseOpr.writeConfig("synFreq", "1", null);
-                } else {
-                    mainViewModel.databaseOpr.writeConfig("synFreq", "0", null);
-                    setfreq(binding.inputFreqEditor.getText().toString());
-                }
-                GeneralVariables.synFrequency = binding.synFrequencySwitch.isChecked();
-
-                binding.inputFreqEditor.setEnabled(!binding.synFrequencySwitch.isChecked());
-            }
-        });
-
-        //PTT delay
-        binding.pttDelayOffsetSpinner.setSelection(GeneralVariables.pttDelay / 10);
         //Radio model
         binding.rigNameSpinner.setSelection(GeneralVariables.modelNo);
 
@@ -743,11 +545,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         //Baud rate
         binding.baudRateSpinner.setSelection(bauRateSpinnerAdapter.getPosition(
                 GeneralVariables.baudRate));
-        //Launch supervision
-        binding.launchSupervisionSpinner.setSelection(launchSupervisionSpinnerAdapter
-                .getPosition(GeneralVariables.launchSupervision)+1);
-        //No-reply limit
-        binding.noResponseCountSpinner.setSelection(GeneralVariables.noReplyLimit);
 
         binding.enableWavelogSwitch.setOnCheckedChangeListener(null);
         binding.enableWavelogSwitch.setChecked(GeneralVariables.enableWavelog);
@@ -788,28 +585,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 }
             }
         });
-		
-
-        //Auto-follow CQ
-		
-        binding.followCQSwitch.setOnCheckedChangeListener(null);
-        binding.followCQSwitch.setChecked(GeneralVariables.autoFollowCQ);
-
-        binding.followCQSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                GeneralVariables.autoFollowCQ = binding.followCQSwitch.isChecked();
-                if (binding.followCQSwitch.isChecked()) {
-                    mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", "1", null);
-                } else {
-                    mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", "0", null);
-                }
-
-            }
-        });
-
-        //Auto-call followed callsigns
-		
 
         //Save SWL option
         binding.saveSWLSwitch.setOnCheckedChangeListener(null);
@@ -896,20 +671,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				// binding is nulled once the Fragment view is destroyed; check first
 				if (binding == null) return;
 
-					binding.pttDelayOffsetSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-						@Override
-						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-							GeneralVariables.pttDelay = i * 10;
-							writeConfig("pttDelay", String.valueOf(GeneralVariables.pttDelay));
-						}
-
-						@Override
-						public void onNothingSelected(AdapterView<?> adapterView) {
-
-						}
-					});
-
-
 					// Select radio
 					binding.rigNameSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
@@ -949,33 +710,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 						}
 					});
 
-
-					binding.launchSupervisionSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-						@Override
-						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-							GeneralVariables.launchSupervision = LaunchSupervisionSpinnerAdapter.getTimeOut(i);
-							writeConfig("launchSupervision", String.valueOf(GeneralVariables.launchSupervision));
-						}
-
-						@Override
-						public void onNothingSelected(AdapterView<?> adapterView) {
-
-						}
-					});
-
-
-					binding.noResponseCountSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-						@Override
-						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-							GeneralVariables.noReplyLimit = i;
-							writeConfig("noReplyLimit", String.valueOf(GeneralVariables.noReplyLimit));
-						}
-
-						@Override
-						public void onNothingSelected(AdapterView<?> adapterView) {
-
-						}
-					});
 					//Serial data bits
 					binding.dataBitsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
@@ -1035,19 +769,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 bauRateSpinnerAdapter.getPosition(rigName.bauRate));
     }
 
-
-    private void setFt4Mode(boolean ft4) {
-        boolean changed = GeneralVariables.isFT4 != ft4;
-        if (changed && mainViewModel.ft8TransmitSignal != null)
-            mainViewModel.ft8TransmitSignal.setActivated(false);
-        GeneralVariables.setIsFT4(ft4);
-        if (changed && mainViewModel.ft8SignalListener != null
-                && mainViewModel.ft8TransmitSignal != null) {
-            mainViewModel.ft8SignalListener.restartTimer();
-            mainViewModel.ft8TransmitSignal.restartTimer();
-        }
-    }
-
     /**
      * Set up the UTC offset spinner
      */
@@ -1075,151 +796,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-    }
-	/* CQ order option
-	*/
-	private void setCqOrderSpinner(){
-		cqOrderSpinnerAdapter = new CqOrderSpinnerAdapter(requireContext());
-		binding.cqOrderOptSpinner.setAdapter(cqOrderSpinnerAdapter);
-		
-		
-		
-		// OnItemSelectedListener saves the selected value
-		binding.cqOrderOptSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-			@Override
-			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// Save the chosen option
-				if (cqOrderSpinnerAdapter.getValue(position) == GeneralVariables.autoFollowCQOrder) return;
-				writeConfig("cqOrderOpt", String.valueOf(cqOrderSpinnerAdapter.getValue(position)));
-				GeneralVariables.autoFollowCQOrder = cqOrderSpinnerAdapter.getValue(position);
-			}
-
-			@Override
-			public void onNothingSelected(AdapterView<?> parent) {
-				// Default option, Today
-				writeConfig("cqOrderOpt", "0");
-				GeneralVariables.autoFollowCQOrder = 0;
-			}
-		});
-
-		// Select based on the saved setting
-		//int savedOpt = GeneralVariables.autoFollowCQOrder; // assume this holds the setting
-		
-		int currentOpt = GeneralVariables.autoFollowCQOrder;
-		int position = cqOrderSpinnerAdapter.getPosition(currentOpt);
-		binding.cqOrderOptSpinner.setSelection(position);
-	}
-
-	/* QSO filter option
-	*/
-	/** Stations hidden with a swipe stay out of auto-calling for the Exclude QSOs window; this clears them. */
-	private void setClearHiddenButton() {
-		GeneralVariables.mutableHiddenCount.observe(getViewLifecycleOwner(), count -> {
-			if (binding == null) return;
-			binding.clearHiddenButton.setText(getString(R.string.clear_hidden_stations, count == null ? 0 : count));
-			binding.clearHiddenButton.setEnabled(count != null && count > 0);
-		});
-		binding.clearHiddenButton.setOnClickListener(v -> GeneralVariables.clearHiddenCallsigns());
-	}
-
-	private void setCqFilterSpinner(){
-		cqFilterSpinnerAdapter = new CqFilterSpinnerAdapter(requireContext());
-		
-		binding.cqFilterOptSpinner.setAdapter(cqFilterSpinnerAdapter);
-		
-		
-		
-		// OnItemSelectedListener saves the selected value
-		binding.cqFilterOptSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-			@Override
-			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// Save the chosen option
-				if (cqFilterSpinnerAdapter.getValue(position) == GeneralVariables.qsoFilterOpt) return;
-				// Store the option number: reading it back parses an int, not the label.
-				writeConfig("qsoFilterOpt", String.valueOf(cqFilterSpinnerAdapter.getValue(position)));
-				GeneralVariables.qsoFilterOpt=cqFilterSpinnerAdapter.getValue(position);
-				mainViewModel.databaseOpr.getAllQSLCallsigns();//load worked callsigns
-			}
-
-			@Override
-			public void onNothingSelected(AdapterView<?> parent) {
-				// Default option, Today
-				writeConfig("qsoFilterOpt", "0");
-				GeneralVariables.qsoFilterOpt=0;
-				mainViewModel.databaseOpr.getAllQSLCallsigns();//load worked callsigns
-			}
-		});
-
-		// Select based on the saved setting
-		//int savedOpt = GeneralVariables.autoFollowCQOrder; // assume this holds the setting
-		
-		// Default option from GeneralVariables.qsoFilterOpt
-		int currentOpt = GeneralVariables.qsoFilterOpt;
-		int position = cqFilterSpinnerAdapter.getPosition(currentOpt);
-		binding.cqFilterOptSpinner.setSelection(position);
-		
-		
-	}
-	
-	/* DeCodeMode option
-	*/
-	private void setDecodeModeSpinner(){
-		decodeModeSpinnerAdapter = new DecodeModeSpinnerAdapter(requireContext());
-		
-		binding.decodeModeSpinner.setAdapter(decodeModeSpinnerAdapter);
-		
-		
-		
-		// OnItemSelectedListener saves the selected value
-		binding.decodeModeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-			@Override
-			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// Save the setting for the selected item
-				String selectedOpt = parent.getItemAtPosition(position).toString();
-				
-				// Save the specific setting by position or value
-				if (decodeModeSpinnerAdapter.getValue(position) == GeneralVariables.deepDecodeMode) return;
-				writeConfig("deepMode", selectedOpt);
-				GeneralVariables.deepDecodeMode=decodeModeSpinnerAdapter.getValue(position);
-			}
-
-			@Override
-			public void onNothingSelected(AdapterView<?> parent) {
-				// Default option, Today
-				writeConfig("deepMode", "1");
-				GeneralVariables.deepDecodeMode=1;
-			}
-		});
-
-		// Select based on the saved setting
-		int currentOpt = GeneralVariables.deepDecodeMode;
-		int position = decodeModeSpinnerAdapter.getPosition(currentOpt);
-		binding.decodeModeSpinner.setSelection(position);
-		
-		
-	}
-
-	/* FT4FT8Mode option
-	*/
-    private void setFT4FT8ModeSpinner() {
-        ft4ft8ModeSpinnerAdapter = new FT4FT8ModeSpinnerAdapter(requireContext());
-        binding.ft4ft8ModeSpinner.setAdapter(ft4ft8ModeSpinnerAdapter);
-        binding.ft4ft8ModeSpinner.setSelection(ft4ft8ModeSpinnerAdapter.getPosition(GeneralVariables.isFT4 ? 0 : 1));
-        binding.ft4ft8ModeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                boolean ft4 = position == 0;
-                if (ft4 == GeneralVariables.isFT4) return;
-
-                writeConfig("ft4ft8Mode", ft4 ? "0" : "1");
-                setFt4Mode(ft4);
-                OperationBand.clearInstance();
-                OperationBand.getInstance(requireContext(), ft4);
-                setBandsSpinner();
-            }
-
-            @Override public void onNothingSelected(AdapterView<?> parent) { }
-        });
     }
 
 	/**
@@ -1313,33 +889,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
     }
 
-    /**
-     * Set up the operating band spinner
-     */
-    private void setBandsSpinner() {
-        binding.operationBandSpinner.setOnItemSelectedListener(null);
-        int current = OperationBand.getIndexByFreq(GeneralVariables.band, GeneralVariables.isFT4, true);
-        GeneralVariables.bandListIndex = current;
-        displayedBandIndex = current;
-        BandsSpinnerAdapter adapter = new BandsSpinnerAdapter(requireContext());
-        bandsSpinnerAdapter = adapter;
-        binding.operationBandSpinner.setAdapter(adapter);
-        binding.operationBandSpinner.setSelection(current);
-        binding.operationBandSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> adapterView, View view, int index, long id) {
-                if (bandsSpinnerAdapter != adapter || index < 0 || index >= adapter.getCount()
-                        || index == displayedBandIndex || index == GeneralVariables.bandListIndex) return;
-                long frequency = OperationBand.getBandFreq(index);
-                displayedBandIndex = index;
-                if (frequency == GeneralVariables.band) return;
-
-                mainViewModel.requestReceiveDial(frequency);
-            }
-
-            @Override public void onNothingSelected(AdapterView<?> adapterView) { }
-        });
-        GeneralVariables.mutableBandChange.postValue(current);
-    }
 
     /**
      * Set up the baud rate list
@@ -1370,22 +919,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setStopBitsSpinner(){
         stopBitsSpinnerAdapter = new SerialStopBitsSpinnerAdapter(requireContext());
         binding.stopBitsSpinner.setAdapter(stopBitsSpinnerAdapter);
-    }
-
-    /**
-     * Set up the no-reply count limit
-     */
-    private void setNoReplyLimitSpinner() {
-        noReplyLimitSpinnerAdapter = new NoReplyLimitSpinnerAdapter(requireContext());
-        binding.noResponseCountSpinner.setAdapter(noReplyLimitSpinnerAdapter);
-    }
-
-    /**
-     * Set up the launch supervision list
-     */
-    private void setLaunchSupervision() {
-        launchSupervisionSpinnerAdapter = new LaunchSupervisionSpinnerAdapter(requireContext());
-        binding.launchSupervisionSpinner.setAdapter(launchSupervisionSpinnerAdapter);
     }
 
     /**
@@ -1455,22 +988,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.g90AccCompatibility.setVisibility(g90 ? View.VISIBLE : View.GONE);
     }
 
-    /**
-     * Set PTT delay
-     */
-    private void setPttDelaySpinner() {
-        pttDelaySpinnerAdapter = new PttDelaySpinnerAdapter(requireContext());
-        binding.pttDelayOffsetSpinner.setAdapter(pttDelaySpinnerAdapter);
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                pttDelaySpinnerAdapter.notifyDataSetChanged();
-                binding.pttDelayOffsetSpinner.setSelection(GeneralVariables.pttDelay / 10);
-            }
-        });
-
-
-    }
 
     /**
      * Set audio output bit depth
@@ -1541,31 +1058,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.distanceMilesRadioButton.setOnClickListener(listener);
     }
 
-    private void setMessageMode() {
-        binding.messageModeRadioGroup.clearCheck();
-        if (GeneralVariables.simpleCallItemMode){
-            binding.msgSimpleRadioButton.setChecked(true);
-        }else {
-            binding.msgStandardRadioButton.setChecked(true);
-        }
-
-        View.OnClickListener listener = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                int buttonId = binding.messageModeRadioGroup.getCheckedRadioButtonId();
-                GeneralVariables.simpleCallItemMode=
-                        binding.messageModeRadioGroup.getCheckedRadioButtonId()
-                                ==binding.msgSimpleRadioButton.getId();
-
-                writeConfig("msgMode", GeneralVariables.simpleCallItemMode?"1":"0");
-            }
-        };
-
-        binding.msgStandardRadioButton.setOnClickListener(listener);
-        binding.msgSimpleRadioButton.setOnClickListener(listener);
-    }
-	
-	
 	/**
      * Set dark mode
      */
@@ -1883,39 +1375,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //Transmit frequency help
-        binding.frequencyImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.frequency_help)
-                            , true).show();
-            }
-        });
-        //Transmit delay help
-        binding.transDelayImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.transDelay_help)
-                            , true).show();
-            }
-        });
         //Time offset help
         binding.timeOffsetImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                     new HelpDialog(requireContext(), requireActivity()
                             , GeneralVariables.getStringFromResource(R.string.timeoffset_help)
-                            , true).show();
-            }
-        });
-        //PTT delay help
-        binding.pttDelayImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.pttdelay_help)
                             , true).show();
             }
         });
@@ -1929,15 +1394,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //List display mode
-        binding.messageModeeHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                new HelpDialog(requireContext(),requireActivity()
-                        ,GeneralVariables.getStringFromResource(R.string.message_mode_help)
-                        ,true).show();
-            }
-        });
 
         //ABOUT
         binding.aboutButton.setOnClickListener(new View.OnClickListener() {
@@ -1966,15 +1422,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });
 		
 		
-        //Operating band (help icon)
-        binding.operationHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.operationBand_help)
-                            , true).show();
-            }
-        });
         //Operating mode
         binding.controlModeHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -2002,57 +1449,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                             , true).show();
             }
         });
-        //Launch supervision
-        binding.launchSupervisionImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.launch_supervision_help)
-                            , true).show();
-            }
-        });
-        //No-reply count
-        binding.noResponseCountButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.no_response_help)
-                            , true).show();
-            }
-        });
-        //Auto call
-        binding.autoFollowCountButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.auto_follow_help)
-                            , true).show();
-            }
-        });
-		//Manually entered followed callsigns help
-        binding.addFollowCallImageHlpButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.add_follow_help)
-                            , true).show();
-            }
-        });
         //Connection mode
         binding.connectModeHelpImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                     new HelpDialog(requireContext(), requireActivity()
                             , GeneralVariables.getStringFromResource(R.string.connectMode_help)
-                            , true).show();
-            }
-        });
-        //Exclusion options
-        binding.excludedHelpButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.excludeCallsign_help)
                             , true).show();
             }
         });
@@ -2067,15 +1469,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-        //Decode mode
-        binding.decodeModeHelpButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                new HelpDialog(requireContext(),requireActivity()
-                        ,GeneralVariables.getStringFromResource(R.string.deep_mode_help)
-                        ,true).show();
-            }
-        });
 
         //Audio output help
         binding.audioOutputImageButton.setOnClickListener(new View.OnClickListener() {
@@ -2087,15 +1480,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 		
-		//FREE TEXTHelp
-        binding.sotaMatHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.sota_mat_help)
-                            , true).show();
-            }
-        });
 
 		// QRZ TEST
         binding.testQrzButton.setOnClickListener(new View.OnClickListener() {
@@ -2199,21 +1583,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             }
         });
 
-		// BV6LC: add a followed callsign by hand
-		binding.addFollowCallButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-				String callsign = binding.addFollowCallEdit.getText().toString().trim().toUpperCase();
-				if (!callsign.isEmpty()) {
-					// Updates the in-memory list and does an async INSERT OR IGNORE.
-					mainViewModel.addFollowCallsign(callsign);
-					ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.added_followcallsign),callsign));
-					binding.addFollowCallEdit.setText("");
-				}
-
-
-            }
-        });
 
         // Prefer GPS
 		binding.synTImeButton.setOnClickListener(
@@ -2252,7 +1621,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         TabLayout tabs = binding.settingsTabs;
         android.widget.ScrollView scroll = binding.scrollView3;
         android.widget.TextView[] headings = {binding.sectionStation, binding.sectionRadio,
-                binding.sectionOperating, binding.sectionLogging, binding.sectionApp};
+                binding.sectionLogging, binding.sectionApp};
         for (android.widget.TextView heading : headings) {
             tabs.addTab(tabs.newTab().setText(heading.getText()));
         }
@@ -2299,10 +1668,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		super.onDestroyView();
 		
 		// 1) Unbind all Spinners from their adapters and null the adapter references
-        binding.operationBandSpinner.setOnItemSelectedListener(null);
-        binding.ft4ft8ModeSpinner.setOnItemSelectedListener(null);
-		binding.operationBandSpinner.setAdapter(null);
-		bandsSpinnerAdapter = null;
 		
 		binding.baudRateSpinner.setAdapter(null);
         bauRateSpinnerAdapter = null;
@@ -2323,34 +1688,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.UploadQrzOptSpinner.setOnItemSelectedListener(null);
         binding.UploadQrzOptSpinner.setAdapter(null);
 
-        binding.cqOrderOptSpinner.setOnItemSelectedListener(null);
-        binding.cqOrderOptSpinner.setAdapter(null);
-        cqOrderSpinnerAdapter = null;
-		
-		binding.cqFilterOptSpinner.setOnItemSelectedListener(null);
-		binding.cqFilterOptSpinner.setAdapter(null);
-        cqFilterSpinnerAdapter = null;
-		
-		
-		binding.decodeModeSpinner.setOnItemSelectedListener(null);
-		binding.decodeModeSpinner.setAdapter(null);
-		decodeModeSpinnerAdapter = null;
-		
-		binding.ft4ft8ModeSpinner.setAdapter(null);
-		ft4ft8ModeSpinnerAdapter = null;
-		
-
         binding.rigNameSpinner.setAdapter(null);
         rigNameSpinnerAdapter = null;
-
-        binding.launchSupervisionSpinner.setAdapter(null);
-        launchSupervisionSpinnerAdapter = null;
-
-        binding.pttDelayOffsetSpinner.setAdapter(null);
-        pttDelaySpinnerAdapter = null;
-
-        binding.noResponseCountSpinner.setAdapter(null);
-        noReplyLimitSpinnerAdapter = null;
 
 		// 2) Remove the LocationListener if registered
         //}

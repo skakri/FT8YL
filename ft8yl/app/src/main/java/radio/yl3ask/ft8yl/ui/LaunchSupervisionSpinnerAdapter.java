@@ -69,14 +69,10 @@ public class LaunchSupervisionSpinnerAdapter extends BaseAdapter {
         return view;
     }
 
+    /** The inverse of {@link #getTimeOut}: 0 is off, then 5, 15, 25 ... 95 minutes. */
     public int getPosition(int timeOut){
-        if (timeOut==0){
-            return 0;
-        }else if (timeOut<5*60*1000) {
-            return 1;
-        }else {
-            return ((timeOut-5*60*1000)/60/1000/10);
-        }
-
+        if (timeOut <= 0) return 0;
+        int minutes = timeOut / 60 / 1000;
+        return Math.min(timeOutList.size() - 1, Math.max(1, (minutes + 5) / 10));
     }
 }
