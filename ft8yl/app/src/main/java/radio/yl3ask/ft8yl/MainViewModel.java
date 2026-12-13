@@ -1231,6 +1231,14 @@ public class MainViewModel extends AndroidViewModel {
             mutableIsDecoding.postValue(false);
         } else {
             stopListening();
+            if (ft4 != GeneralVariables.isFT4) {
+                databaseOpr.writeConfig("ft4ft8Mode", ft4 ? "0" : "1", null);
+                // FT4 has its own dial frequencies.
+                OperationBand.clearInstance();
+                operationBand = OperationBand.getInstance(application, ft4);
+                GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(GeneralVariables.band, ft4, true);
+                GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
+            }
             GeneralVariables.setIsFT4(ft4);
             if (ft8SignalListener.isListening()) ft8SignalListener.restartTimer();
             else ft8SignalListener.startListen();
