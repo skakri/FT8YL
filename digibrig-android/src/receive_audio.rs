@@ -3,6 +3,8 @@
 
 use std::f64::consts::PI;
 
+use digirig_bridge::{FRAME_SAMPLES, playout::Playout};
+
 const TAPS: usize = 127;
 const RATIO: usize = 4;
 const CUTOFF_HZ: f64 = 4_800.0;
@@ -63,6 +65,25 @@ impl Decimator {
     }
 }
 
+/// Render one 10 ms frame and append it at 12 kHz, unless the playout is refilling its cushion.
+///
+/// A missing frame is silence in its place, which keeps the timeline. After one, the playout also
+/// plays silence while it refills to its target depth (20-120 ms), and that silence replaces no
+/// frame: passing it on delayed everything after it, up to nearly a whole FT8 symbol, and nothing
+/// in the rest of the slot decoded. Dropping it pauses delivery instead, so every sample stays at
+/// its place in radio time. With clock recovery a frame boundary can fall inside the dropped
+/// block, an error of at most one frame (10 ms) per refill. Returns false for a refill.
+pub fn render_frame(playout: &mut Playout, decimator: &mut Decimator, output: &mut Vec<f32>) -> bool {
+    let mut samples = [0_i16; FRAME_SAMPLES];
+    let refills = playout.stats().rebuffering;
+    playout.render(&mut samples);
+    if playout.stats().rebuffering != refills {
+        return false;
+    }
+    decimator.process(&samples, output);
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::Decimator;
@@ -97,5 +118,36 @@ mod tests {
             filter.process(part, &mut chunked);
         }
         assert_eq!(whole, chunked);
+    }
+
+    #[test]
+    fn refill_silence_is_dropped_but_a_missing_frame_keeps_its_place() {
+        use digirig_bridge::{FRAME_SAMPLES, PCM_BYTES, playout::Playout};
+        let mut playout = Playout::with_capacity(false, 300);
+        let mut decimator = Decimator::default();
+        let mut output = Vec::new();
+        let frame = [0x10_u8; PCM_BYTES];
+        for sequence in 0..10 {
+            playout.push(sequence, &frame);
+        }
+        let mut refills = 0;
+        let mut render = |playout: &mut Playout, output: &mut Vec<f32>| {
+            refills += usize::from(!super::render_frame(playout, &mut decimator, output));
+        };
+        // Play frames 0-9 until the buffer runs dry. Frame 10 is lost and plays as silence.
+        for _ in 0..11 {
+            render(&mut playout, &mut output);
+        }
+        // Later frames arrive one per tick, as on the air, while the playout refills.
+        for sequence in 11..40 {
+            playout.push(sequence, &frame);
+            render(&mut playout, &mut output);
+        }
+        while playout.buffered_frames() > 0 {
+            render(&mut playout, &mut output);
+        }
+        assert!(refills > 0, "the lost frame should have caused a refill");
+        // 39 received frames and the lost one: exactly one frame per sequence number.
+        assert_eq!(output.len(), 40 * FRAME_SAMPLES / 4);
     }
 }

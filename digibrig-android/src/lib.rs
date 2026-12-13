@@ -539,7 +539,8 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAud
 }
 
 /// Receive playout totals for diagnostics: missing frames (played as silence), late frames
-/// (dropped) and resyncs (the backlog dropped, which shifts the audio timeline).
+/// (dropped), resyncs (the backlog dropped, which shifts the audio timeline) and refill frames
+/// (silence while the buffer rebuilds its depth, left out of the receive audio).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_receiveStats(
     env: EnvUnowned<'_>,
@@ -549,7 +550,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_receiveSt
     jni_call(env, |env| -> Result<jlongArray> {
         let client = client(id)?;
         let stats = lock(&client.playout, "playout")?.stats();
-        let totals = [stats.missing, stats.late, stats.resyncs]
+        let totals = [stats.missing, stats.late, stats.resyncs, stats.rebuffering]
             .map(|total| jlong::try_from(total).unwrap_or(jlong::MAX));
         let array = env.new_long_array(totals.len())?;
         array.set_region(env, 0, &totals)?;
@@ -568,7 +569,6 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
         let client = client(id)?;
         let mut playout = lock(&client.playout, "playout")?;
         let mut decimator = lock(&client.decimator, "audio filter")?;
-        let mut samples = [0_i16; protocol::FRAME_SAMPLES];
         let backlog = playout
             .buffered_frames()
             .saturating_sub(playout.target_frames() + 2);
@@ -579,8 +579,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
         // until the 0.1% clock correction slowly drains it.
         let mut frames = 0;
         loop {
-            playout.render(&mut samples);
-            decimator.process(&samples, &mut output);
+            receive_audio::render_frame(&mut playout, &mut decimator, &mut output);
             frames += 1;
             if frames >= CATCH_UP_FRAMES || playout.buffered_frames() <= playout.target_frames() + 2
             {

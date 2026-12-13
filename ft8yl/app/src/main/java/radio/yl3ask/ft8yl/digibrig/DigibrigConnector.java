@@ -210,18 +210,20 @@ public final class DigibrigConnector extends BaseRigConnector {
         }
     }
 
-    // A resync drops the backlog, so every slot it lands in decodes nothing; missing frames are
-    // silence. Check once a second and log only seconds with a resync or 100 ms of loss.
+    // A resync drops the backlog and shifts the timeline, so the slot decodes nothing. A missing
+    // frame is silence in its place, and the refill after it pauses delivery. Check once a second.
     private void logReceiveLoss(ReceiveStream stream, long now) throws IOException {
         stream.statsDueAt = now + 1000;
         long[] stats = DigibrigNative.receiveStats(stream.session);
         long[] last = stream.lastStats;
         stream.lastStats = stats;
         if (last == null) return;
-        long missing = stats[0] - last[0], late = stats[1] - last[1], resyncs = stats[2] - last[2];
-        if (resyncs > 0 || missing >= 10 || late >= 10)
+        long missing = stats[0] - last[0], late = stats[1] - last[1], resyncs = stats[2] - last[2],
+                refills = stats[3] - last[3];
+        if (resyncs > 0 || missing > 0 || late > 0)
             android.util.Log.w(TAG, "Receive audio in the last second: " + missing + " frames missing (silence), "
-                    + late + " late (dropped), " + resyncs + " resyncs (backlog dropped, timeline shifted)");
+                    + late + " late (dropped), " + refills + " refill frames (skipped), "
+                    + resyncs + " resyncs (backlog dropped, timeline shifted)");
     }
 
     private void renderAudio(long session) {
@@ -237,6 +239,7 @@ public final class DigibrigConnector extends BaseRigConnector {
             float[] samples = DigibrigNative.renderAudio(session);
             stream.clock.rendered(now, samples.length);
             if (now >= stream.statsDueAt) logReceiveLoss(stream, now);
+            if (samples.length == 0) return; // the buffer is refilling; nothing to deliver
             // Keep decoder timing continuous without feeding it TX leakage.
             if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
                     && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive())
