@@ -78,6 +78,14 @@ public class FT8TransmitSignal {
 	/** The tone actually used: the base frequency, or the other station's when following it. */
 	public final MutableLiveData<Float> mutableTxFrequency = new MutableLiveData<>();
 
+	/** The station being worked when the operator last set the tone; its frequency is not followed. */
+	private volatile String toneSetFor;
+
+	private boolean followsStation(TransmitCallsign target) {
+		return GeneralVariables.synFrequency && target != null && target.frequency > 0
+				&& !java.util.Objects.equals(target.callsign, toneSetFor);
+	}
+
 	private void useTxFrequency(float hz) {
 		currentTxFrequency = hz;
 		mutableTxFrequency.postValue(hz);
@@ -345,6 +353,11 @@ public class FT8TransmitSignal {
 
     @SuppressLint("DefaultLocale")
     public void setBaseFrequency(float freq) {
+        // The operator's choice applies now, and wins over following the current station.
+        TransmitCallsign target = toCallsign;
+        toneSetFor = target == null ? null : target.callsign;
+        useTxFrequency(freq);
+        prestageDigibrig();
         GeneralVariables.setBaseFrequency(freq);
         //write to the data
         databaseOpr.writeConfig("freq", String.format("%.0f", freq), null);
@@ -1170,8 +1183,7 @@ public class FT8TransmitSignal {
 					
 					// 🔁 follow frequency: if the station is the current QSO partner, follow even if it is calling CQ
 					if (
-						GeneralVariables.synFrequency
-						&& toCallsign != null
+						followsStation(toCallsign)
 						&& fromCallsign.equals(toCallsign.callsign)
 						&& msg.freq_hz > 0
 					) {
@@ -1547,36 +1559,11 @@ public class FT8TransmitSignal {
 		sequential=seq;
 		
 		
-		// update toCallsign and notify the UI
-		if (toCallsign == null) {
-			toCallsign = new TransmitCallsign(
-					GenerateFT8.checkI3ByCallsign(GeneralVariables.myCallsign),
-					0,
-					callSign,
-					GeneralVariables.getBaseFrequency(),
-					seq,
-					snr
-			);
-		} else {
-			float txFreq;
-			// same-frequency call -> use the other station's audio frequency
-			if (GeneralVariables.synFrequency && otherFreqHz > 0) {
-				txFreq = otherFreqHz;
-				toCallsign.frequency= otherFreqHz;
-			} else {
-				txFreq = GeneralVariables.getBaseFrequency();
-			}
-			
-			toCallsign = new TransmitCallsign(
-					GenerateFT8.checkI3ByCallsign(GeneralVariables.myCallsign),
-					0,
-					callSign,
-					//GeneralVariables.getBaseFrequency(),
-					txFreq,
-					seq,
-					snr
-			);		
-		}
+		// With TX=RX on, reply on the other station's frequency, including the first call.
+		float txFreq = GeneralVariables.synFrequency && otherFreqHz > 0
+				? otherFreqHz : GeneralVariables.getBaseFrequency();
+		toCallsign = new TransmitCallsign(GenerateFT8.checkI3ByCallsign(GeneralVariables.myCallsign),
+				0, callSign, txFreq, seq, snr);
 		mutableToCallsign.postValue(toCallsign);
 		mutableSequential.postValue(sequential);
 		
@@ -1894,7 +1881,7 @@ public class FT8TransmitSignal {
 		if (toCallsign == null || "CQ".equalsIgnoreCase(toCallsign.callsign)) {
 			useTxFrequency(GeneralVariables.getBaseFrequency());
 		} else {
-			if (GeneralVariables.synFrequency && toCallsign.frequency > 0) {
+			if (followsStation(toCallsign)) {
 				useTxFrequency(toCallsign.frequency);
 			} else {
 				useTxFrequency(GeneralVariables.getBaseFrequency());

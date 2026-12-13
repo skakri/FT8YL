@@ -42,6 +42,7 @@ public final class QsoSequencerTest {
         followedStationEndingAnotherQsoGetsAFreshCall();
         priorityChangedAfterStartTakesEffect();
         localKeyIsCheckedAgainstItsSlot();
+        draggedToneWinsUntilTheNextStation();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -97,6 +98,29 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "73", -8));
         expect(6, "CQ", "CQ YL3ASK KO26");
         check(logged.size() == 1, "73 after RR73 logged again");
+    }
+
+    /**
+     * With TX=RX on, a reply follows the station's frequency until the operator sets the tone;
+     * that choice holds for the rest of the QSO, and the next station is followed again.
+     */
+    private static void draggedToneWinsUntilTheNextStation() throws Exception {
+        fresh();
+        GeneralVariables.synFrequency = true;
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        check(txTone() == 1200, "the reply should start on the station's frequency, got " + txTone());
+        parse(rx(ME, DX, "-10", -7));
+        check(txTone() == 1500, "the reply should follow the station, got " + txTone());
+        signal.setBaseFrequency(1800);
+        check(txTone() == 1800, "the dragged tone was not used, got " + txTone());
+        parse(rx(ME, DX, "RR73", -8));
+        check(txTone() == 1800, "following the station overrode the dragged tone, got " + txTone());
+        signal.callToCallSign("OH2XYZ", 0, true, -5, 900);
+        check(txTone() == 900, "the next station should be followed again, got " + txTone());
+    }
+
+    private static float txTone() throws Exception {
+        return (Float) field("currentTxFrequency");
     }
 
     /** RRR is treated exactly like RR73. */
