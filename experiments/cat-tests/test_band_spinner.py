@@ -58,7 +58,6 @@ class BandSpinnerTest {
     }
     static class Binding { Spinner operationBandSpinner = new Spinner(); }
     static class BandsSpinnerAdapter {
-        BandsSpinnerAdapter(Object context) { }
         int getCount() { return OperationBand.bandList.size(); }
         void notifyDataSetChanged() { }
     }
