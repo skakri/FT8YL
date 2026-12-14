@@ -26,7 +26,7 @@ import radio.yl3ask.ft8yl.LogExt;
 
 import radio.yl3ask.ft8yl.rigs.common.SWRConverter;
 
-public class IcomRig extends BaseRig {
+public class IcomRig extends CivRig {
     @Override public boolean tuneNetworkReceive(long hz) {
         if (!isConnected()) return false;
         sendCivData(IcomRigConstant.setOperationFrequency(ctrAddress, getCivAddress(), hz));
@@ -36,8 +36,6 @@ public class IcomRig extends BaseRig {
 
     private static final String TAG = "IcomRig";
 
-    private final int ctrAddress = 0xE0;//Receive address, default 0xE0; radio replies may also use 0x00
-    private byte[] dataBuffer = new byte[0];//Data buffer
     private int alc = 0;
     private int swr = 0;
     private boolean alcMaxAlert = false;
@@ -140,89 +138,22 @@ public class IcomRig extends BaseRig {
         }
     }
 
-    /**
-     * Find the position of the command end; -1 if not found.
-     *
-     * @param data data
-     * @return position
-     */
-    private int getCommandEnd(byte[] data) {
-        for (int i = 0; i < data.length; i++) {
-            if (data[i] == (byte) 0xFD) {
-                return i;
-            }
-        }
-        return -1;
+    @Override protected int networkAudioSampleRate() { return 12000; }
+
+    @Override protected void traceFrame(byte[] frame) {
+        SSE_receiveData(TAG, byteToStr(frame));
     }
 
-    /**
-     * Find the command header; -1 if not found, otherwise the position of the first FE of FE FE
-     *
-     * @param data data
-     * @return position
-     */
-    private int getCommandHead(byte[] data) {
-        if (data.length < 2) return -1;
-        for (int i = 0; i < data.length - 1; i++) {
-            if (data[i] == (byte) 0xFE && data[i + 1] == (byte) 0xFE) {
-                return i;
-            }
+    @Override protected void meter(int type, byte[] payload) {
+        int value = IcomRigConstant.twoByteBcdToInt(payload);
+        if (type == IcomRigConstant.CMD_READ_METER_ALC) alc = value;
+        if (type == IcomRigConstant.CMD_READ_METER_SWR) {
+            swr = value;
+            swrFloat = swrConv.convert(swr);
+            SSE_readSwr(TAG, swrFloat);
+            GeneralVariables.setSwl(swrFloat);
         }
-        return -1;
-    }
-
-    @Override
-    protected int networkAudioSampleRate() {
-        return 12000; // Icom network audio
-    }
-
-    private void analysisCommand(byte[] data) {
-        int headIndex = getCommandHead(data);
-        if (headIndex == -1) {//No command header
-            return;
-        }
-        IcomCommand icomCommand;
-        if (headIndex == 0) {
-            icomCommand = IcomCommand.getCommand(ctrAddress, getCivAddress(), data);
-        } else {
-            byte[] temp = new byte[data.length - headIndex];
-            System.arraycopy(data, headIndex, temp, 0, temp.length);
-            icomCommand = IcomCommand.getCommand(ctrAddress, getCivAddress(), temp);
-        }
-        if (icomCommand == null) {
-            return;
-        }
-
-        //Currently only react to frequency and mode messages
-        switch (icomCommand.getCommandID()) {
-
-            case IcomRigConstant.CMD_SEND_FREQUENCY_DATA://Frequency data
-            case IcomRigConstant.CMD_READ_OPERATING_FREQUENCY:
-                //Get frequency
-                //ToastMessage.show(byteToStr(icomCommand.getData(false)));
-                long hz = icomCommand.getFrequency(false);
-                if (hz > 0) setFreq(hz);
-                break;
-            case IcomRigConstant.CMD_SEND_MODE_DATA://Mode data
-            case IcomRigConstant.CMD_READ_OPERATING_MODE:
-                break;
-            case IcomRigConstant.CMD_READ_METER://Read meter//Only implemented for network mode, may be added for serial later
-                if (icomCommand.getSubCommand() == IcomRigConstant.CMD_READ_METER_ALC) {
-                    alc = IcomRigConstant.twoByteBcdToInt(icomCommand.getData(true));
-                }
-                if (icomCommand.getSubCommand() == IcomRigConstant.CMD_READ_METER_SWR) {
-                    swr = IcomRigConstant.twoByteBcdToInt(icomCommand.getData(true));
-					swrFloat = swrConv.convert(swr);
-					
-					SSE_readSwr(TAG, swrFloat);
-					GeneralVariables.setSwl(swrFloat);
-                }
-                showAlert();//Check whether meter values are in the alert range
-                break;
-            case IcomRigConstant.CMD_CONNECTORS:
-                break;
-
-        }
+        showAlert();
     }
 
     private void showAlert() {
@@ -243,41 +174,6 @@ public class IcomRig extends BaseRig {
         } else {
             alcMaxAlert = false;
         }
-
-    }
-
-    @Override
-    public void onReceiveData(byte[] data) {
-        //ToastMessage.show(byteToStr(data));
-
-        int commandEnd = getCommandEnd(data);
-        if (commandEnd <= -1) {//No command end
-            byte[] temp = new byte[dataBuffer.length + data.length];
-            System.arraycopy(dataBuffer, 0, temp, 0, dataBuffer.length);
-            System.arraycopy(data, 0, temp, dataBuffer.length, data.length);
-            dataBuffer = temp;
-        } else {
-            byte[] temp = new byte[dataBuffer.length + commandEnd + 1];
-            System.arraycopy(dataBuffer, 0, temp, 0, dataBuffer.length);
-            dataBuffer = temp;
-            System.arraycopy(data, 0, dataBuffer, dataBuffer.length - commandEnd - 1, commandEnd + 1);
-        }
-		
-		SSE_receiveData(TAG, byteToStr(dataBuffer)); // received reply
-		
-		
-        if (commandEnd != -1) {
-            analysisCommand(dataBuffer);
-        }
-        dataBuffer = new byte[0];//Clear the buffer
-        if (commandEnd <= -1 || commandEnd < data.length) {
-            byte[] temp = new byte[data.length - commandEnd + 1];
-            for (int i = 0; i < data.length - commandEnd - 1; i++) {
-                temp[i] = data[commandEnd + i + 1];
-            }
-            dataBuffer = temp;
-        }
-
 
     }
 

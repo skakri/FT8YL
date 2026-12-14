@@ -10,6 +10,13 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 
+import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.R;
+import radio.yl3ask.ft8yl.icom.IcomUdpBase.IcomUdpStyle;
+import radio.yl3ask.ft8yl.ui.ToastMessage;
+
+import java.io.IOException;
+
 public abstract class WifiRig {
     public interface OnDataEvents {
         void onReceivedCivData(byte[] data);
@@ -18,12 +25,12 @@ public abstract class WifiRig {
     }
 
     public ControlUdp controlUdp;
-    public AudioTrack audioTrack = null;
+    public volatile AudioTrack audioTrack = null;
     public final String ip;
     public final int port;
     public final String userName;
     public final String password;
-    public boolean opened = false;
+    public volatile boolean opened = false;
     public boolean isPttOn = false;
 
     public OnDataEvents onDataEvents;
@@ -37,20 +44,92 @@ public abstract class WifiRig {
     }
 
 
-    public abstract void start();
+    protected abstract AudioUdp createAudioUdp();
 
-    public abstract void setPttOn(boolean on);
+    public synchronized void start() {
+        if (opened) return;
+        opened=true;
+        openAudio();//Open audio
+        controlUdp = new ControlUdp(userName, password, ip, port);
+        controlUdp.openChannels(createAudioUdp());
 
-    public abstract void sendCivData(byte[] data);
+        //Set up events: handle radio state and receive audio data from the radio
+        controlUdp.setOnStreamEvents(new IcomUdpBase.OnStreamEvents() {
+            @Override
+            public void OnReceivedIAmHere(byte[] data) {
 
-    public abstract void sendWaveData(float[] data);
+            }
+
+            @Override
+            public void OnReceivedCivData(byte[] data) {
+                if (onDataEvents!=null){
+                    onDataEvents.onReceivedCivData(data);
+                }
+            }
+
+            @Override
+            public void OnReceivedAudioData(byte[] audioData) {
+                if (onDataEvents!=null){
+                    onDataEvents.onReceivedWaveData(audioData);
+                }
+                AudioTrack track = audioTrack;
+                if (track != null) track.write(audioData, 0, audioData.length, AudioTrack.WRITE_NON_BLOCKING);
+            }
+
+            @Override
+            public void OnUdpSendIOException(IcomUdpStyle style,IOException e) {
+                ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
+                        R.string.network_exception),IcomUdpBase.getUdpStyle(style),e.getMessage()));
+                close();
+            }
+
+            @Override
+            public void OnLoginResponse(boolean authIsOK) {
+                if (authIsOK){
+                    ToastMessage.show(GeneralVariables.getStringFromResource(R.string.login_succeed));
+                }else {
+                    ToastMessage.show(GeneralVariables.getStringFromResource(R.string.loging_failed));
+                    close();
+                }
+            }
+
+        });
+        controlUdp.openStream();//Open the port
+        controlUdp.startAreYouThereTimer();//Start connecting to the radio
+    }
+
+    public synchronized void setPttOn(boolean on) {
+        if (on && !opened) return;
+        isPttOn=on;
+        controlUdp.civUdp.sendPttAction(on);
+        controlUdp.audioUdp.isPttOn=on;
+    }
+
+    public void sendCivData(byte[] data){
+        controlUdp.sendCivData(data);
+    }
+
+    public void sendWaveData(float[] data){//Send audio data to the radio
+        controlUdp.sendWaveData(data);
+    }
 
     /**
      * Close all connections and audio
      */
-    public abstract void close();
-
-
+    public synchronized void close() {
+        if (!opened) return;
+        // A failed send can re-enter close() synchronously.
+        opened = false;
+        if (isPttOn) {
+            try { setPttOn(false); } catch (RuntimeException ignored) { }
+            isPttOn = false;
+        }
+        try {
+            if (controlUdp != null) controlUdp.closeAll();
+        } finally {
+            closeAudio();
+        }
+    }
     /**
      * Open audio in stream mode; play data as the audio stream arrives
      */
@@ -77,8 +156,9 @@ public abstract class WifiRig {
      */
     public void closeAudio() {
         if (audioTrack != null) {
-            audioTrack.stop();
+            AudioTrack track = audioTrack;
             audioTrack = null;
+            try { track.stop(); } finally { track.release(); }
         }
     }
 

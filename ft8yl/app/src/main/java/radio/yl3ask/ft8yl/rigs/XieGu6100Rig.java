@@ -20,7 +20,7 @@ import radio.yl3ask.ft8yl.ui.ToastMessage;
 import java.util.Timer;
 import java.util.TimerTask;
 
-public class XieGu6100Rig extends BaseRig {
+public class XieGu6100Rig extends CivRig {
     @Override public boolean tuneNetworkReceive(long hz) {
         if (!isConnected()) return false;
         getConnector().sendData(IcomRigConstant.setOperationFrequency(ctrAddress, getCivAddress(), hz));
@@ -30,8 +30,6 @@ public class XieGu6100Rig extends BaseRig {
 
     private static final String TAG = "x6100Rig";
 
-    private final int ctrAddress = 0xE0;//Receive address, default 0xE0; radio replies may also use 0x00
-    private byte[] dataBuffer = new byte[0];//Data buffer
     private int swr = 0;
 	private int alc = 0;
 	private boolean alcMaxAlert = false;
@@ -115,90 +113,20 @@ public class XieGu6100Rig extends BaseRig {
         }
     }
 
-    /**
-     * Find the position of the command end; -1 if not found.
-     *
-     * @param data data
-     * @return position
-     */
-    private int getCommandEnd(byte[] data) {
-        for (int i = 0; i < data.length; i++) {
-            if (data[i] == (byte) 0xFD) {
-                return i;
-            }
-        }
-        return -1;
+    // Firmware 1.1.7 replies from 0xA4 even with the radio configured for 0x70.
+    @Override protected boolean acceptsSource(int address) { return true; }
+
+    @Override protected boolean acceptsFrequency(long hz) {
+        return hz >= 500000 && hz <= 250000000;
     }
 
-    /**
-     * Find the command header; -1 if not found, otherwise the position of the first FE of FE FE
-     *
-     * @param data data
-     * @return position
-     */
-    private int getCommandHead(byte[] data) {
-        if (data.length < 2) return -1;
-        for (int i = 0; i < data.length - 1; i++) {
-            if (data[i] == (byte) 0xFE && data[i + 1] == (byte) 0xFE) {
-                return i;
-            }
-        }
-        return -1;
+    @Override protected void meter(int type, byte[] payload) {
+        int value = IcomRigConstant.twoByteBcdToIntBigEnd(payload);
+        if (value == 255) return;
+        if (type == IcomRigConstant.CMD_READ_METER_SWR) swr = value;
+        if (type == IcomRigConstant.CMD_READ_METER_ALC) alc = value;
+        showAlert();
     }
-
-    private void analysisCommand(byte[] data) {
-        int headIndex = getCommandHead(data);
-        if (headIndex == -1) {//No command header
-            return;
-        }
-        XieGu6100Command xieGu6100Command;
-        if (headIndex == 0) {
-            xieGu6100Command = XieGu6100Command.getCommand(ctrAddress, getCivAddress(), data);
-        } else {
-            byte[] temp = new byte[data.length - headIndex];
-            System.arraycopy(data, headIndex, temp, 0, temp.length);
-            xieGu6100Command = XieGu6100Command.getCommand(ctrAddress, getCivAddress(), temp);
-        }
-        if (xieGu6100Command == null) {
-            return;
-        }
-
-        //Currently only react to frequency and mode messages
-        switch (xieGu6100Command.getCommandID()) {
-            case IcomRigConstant.CMD_SEND_FREQUENCY_DATA://Frequency data
-            case IcomRigConstant.CMD_READ_OPERATING_FREQUENCY:
-                //Get frequency
-                long freqTemp = xieGu6100Command.getFrequency(false);
-                if (freqTemp >= 500000 && freqTemp <= 250000000) {//Xiegu frequency range
-                    setFreq(freqTemp);
-                }
-                break;
-            case IcomRigConstant.CMD_SEND_MODE_DATA://Mode data
-            case IcomRigConstant.CMD_READ_OPERATING_MODE:
-                break;
-            case IcomRigConstant.CMD_READ_METER://Read meter//Only implemented for network mode, may be added for serial later
-                if (xieGu6100Command.getSubCommand() == IcomRigConstant.CMD_READ_METER_SWR) {
-                    //Xiegu uses little-endian
-                    int temp=IcomRigConstant.twoByteBcdToIntBigEnd(xieGu6100Command.getData(true));
-                    if (temp!=255) {
-                        swr = temp;//
-                    }
-                }
-				
-				if (xieGu6100Command.getSubCommand() == IcomRigConstant.CMD_READ_METER_ALC) {
-                    //Xiegu uses little-endian
-                    int temp = IcomRigConstant.twoByteBcdToIntBigEnd(xieGu6100Command.getData(true));
-                    if (temp != 255) {
-                        alc = temp;//
-                    }
-                }
-				
-                showAlert();//Check whether meter values are in the alert range
-
-                break;
-        }
-    }
-
 
     private void showAlert() {
 		
@@ -241,35 +169,6 @@ public class XieGu6100Rig extends BaseRig {
     }
 
 
-
-    @Override
-    public void onReceiveData(byte[] data) {
-        int commandEnd = getCommandEnd(data);
-        if (commandEnd <= -1) {//No command end
-            byte[] temp = new byte[dataBuffer.length + data.length];
-            System.arraycopy(dataBuffer, 0, temp, 0, dataBuffer.length);
-            System.arraycopy(data, 0, temp, dataBuffer.length, data.length);
-            dataBuffer = temp;
-        } else {
-            byte[] temp = new byte[dataBuffer.length + commandEnd + 1];
-            System.arraycopy(dataBuffer, 0, temp, 0, dataBuffer.length);
-            dataBuffer = temp;
-            System.arraycopy(data, 0, dataBuffer, dataBuffer.length - commandEnd - 1, commandEnd + 1);
-        }
-        if (commandEnd != -1) {
-            analysisCommand(dataBuffer);
-        }
-        dataBuffer = new byte[0];//Clear the buffer
-        if (commandEnd <= -1 || commandEnd < data.length) {
-            byte[] temp = new byte[data.length - commandEnd + 1];
-            for (int i = 0; i < data.length - commandEnd - 1; i++) {
-                temp[i] = data[commandEnd + i + 1];
-            }
-            dataBuffer = temp;
-        }
-
-
-    }
 
     @Override
     public void sendWaveData(Ft8Message message) {//Send audio data to the radio, for network mode

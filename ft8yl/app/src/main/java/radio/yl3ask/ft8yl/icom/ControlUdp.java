@@ -89,15 +89,39 @@ public class ControlUdp extends IcomUdpBase {
     }
 
 
+    void openChannels(AudioUdp audio) {
+        civUdp = new IcomCivUdp();
+        audioUdp = audio;
+        civUdp.rigIp = audioUdp.rigIp = rigIp;
+        civUdp.openStream();
+        audioUdp.openStream();
+    }
+
     /**
      * Handle the connInfo (0x90) packet from the radio. The radio sends 0x90 twice: first busy=0, then busy=1.
      * Take the macAddress and radio name from the 0x90 packet
-     * Left to IcomControlUdp and XieGuControlUdp
+     *
      * @param data 0x90 packet
      */
     public void onReceiveConnInfoPacket(byte[] data) {
-    }
+        rigMacAddress = IComPacketTypes.ConnInfoPacket.getMacAddress(data);
+        rigIsBusy = IComPacketTypes.ConnInfoPacket.getBusy(data);
+        rigName = IComPacketTypes.ConnInfoPacket.getRigName(data);
 
+        if (!rigIsBusy) {//First 0x90 packet received, must reply with a 0x90 packet
+            sendTrackedPacket(
+                    IComPacketTypes.ConnInfoPacket.connInfoPacketData(data, (short) 0
+                            , localId, remoteId
+                            , (byte) 0x01, (byte) 0x03, innerSeq, localToken, rigToken
+                            , rigName, userName
+                            , IComPacketTypes.AUDIO_SAMPLE_RATE//RX 12000 sample rate
+                            , IComPacketTypes.AUDIO_SAMPLE_RATE//TX 12000 sample rate
+                            , civUdp.localPort, audioUdp.localPort
+                            , IComPacketTypes.XIEGU_TX_BUFFER_SIZE));//0x96 is the buffer length wfView commonly uses
+                            //, IComPacketTypes.TX_BUFFER_SIZE));//0xf0 is the buffer length used in earlier tests
+            innerSeq++;
+        }
+    }
 
     /**
      * Handle the radio's login reply packet
