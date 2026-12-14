@@ -35,3 +35,18 @@ lease to be acknowledged. It then refreshes the lease every 200 ms. If the app
 crashes or the network drops, the router sends the unkey command itself once
 the 2 s lease deadline passes. See the CAT PTT watchdog section of the
 `digibrig-bridge` README in the Digibrig repository.
+
+### TX loss experiment
+
+Run `cargo test --locked --test tx_loss -- --ignored --nocapture` in this
+directory. The test uses only loopback sockets and an ephemeral certificate.
+It sends 1,264 synthetic 10 ms frames at up to twice playback speed with a
+two-second lead cap. A local relay adds 25 ms each way and drops ten consecutive
+large client UDP packets starting at the indicated packet number.
+
+The output separates missing frames from frames delivered after nominal playback
+deadlines with 40, 80, 120 and 160 ms of startup margin. Each margin uses the
+same arrival trace. Results depend on host scheduling. The reliable stream uses
+full-size incompressible frames for this comparison. Production audio can be
+compressed, so a stream implementation would need explicit framing. The test
+does not model the sound card, adaptive playout, cancellation or radio timing.
