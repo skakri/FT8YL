@@ -44,12 +44,19 @@ public class RadioSessionTest {
         return current.get();
     }
 
-    @Test public void backgroundRotationAndServiceStop() {
+    @Test public void backgroundRotationAndServiceStop() throws ReflectiveOperationException {
         Intent launch = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         app.startActivity(launch);
         MainActivity first = resumed(null);
         await("Session startup", () -> app.session != null && Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
         RadioSession original = app.session;
+        // A timer restart invalidates in-flight decodes even if the listener object survives.
+        java.lang.reflect.Field field = original.model.ft8SignalListener.getClass()
+                .getDeclaredField("timerGeneration");
+        field.setAccessible(true);
+        java.util.concurrent.atomic.AtomicLong generation =
+                (java.util.concurrent.atomic.AtomicLong) field.get(original.model.ft8SignalListener);
+        long beforeRotation = generation.get();
         runner.runOnMainSync(() -> {
             MainViewModel model = original.model;
             assertNotNull(model.ft8TransmitSignal);
@@ -70,6 +77,7 @@ public class RadioSessionTest {
         MainActivity second = resumed(first);
         runner.runOnMainSync(() -> {
             assertSame(original.model, RadioSession.model(second));
+            assertEquals("Rotation reset capture", beforeRotation, generation.get());
             second.moveTaskToBack(true);
         });
         await("Background", () -> second.getLifecycle().getCurrentState() == Lifecycle.State.CREATED);

@@ -160,7 +160,6 @@ public class MainActivity extends AppCompatActivity {
 
 	private boolean audioPermissionGranted = false;
 	private boolean mainProgramStarted = false;
-	private boolean ft8ObserversBound = false;
 	
 	
 	// ignore the first callback
@@ -768,7 +767,11 @@ public class MainActivity extends AppCompatActivity {
         mainViewModel.listening.observe(this, active -> updatePhoneStopAction());
 		
 		
-		observeCoreInitialized();   // correct place (ViewModel exists)
+		mainViewModel.coreInitialized.observe(this, ready -> {
+            if (Boolean.TRUE.equals(ready) && mainViewModel.consumeStationSetupRequest()) {
+                openTab(R.id.menu_nav_config);
+            }
+        });
     }
 
     // initUiObservers(); Remark:
@@ -1401,44 +1404,6 @@ public class MainActivity extends AppCompatActivity {
 		}
 	};
 
-	private void bindFt8SignalObservers() {
-		if (ft8ObserversBound) return;
-		ft8ObserversBound = true;
-
-		// FT8 decoded message list
-		mainViewModel.mutableFt8MessageList.observe(this, messages -> {
-			// TODO: update RecyclerView / ListView
-			// e.g.:
-		});
-
-		// decoding in progress
-		mainViewModel.mutableIsDecoding.observe(this, isDecoding -> {
-			// TODO: update UI decoding state
-			// e.g. show / hide decoding icon
-		});
-
-		// UTC seconds (ticker / clock)
-		mainViewModel.timerSec.observe(this, utc -> {
-			// TODO: update UTC time display
-		});
-	}
-
-	private void observeCoreInitialized() {
-		mainViewModel.coreInitialized.observe(this, ready -> {
-			if (Boolean.TRUE.equals(ready)) {
-				LogExt.d("BOOT", "coreInitialized observed → bind FT8 observers again");
-				bindFt8SignalObservers();
-                if (mainViewModel.consumeStationSetupRequest()) openTab(R.id.menu_nav_config);
-				
-				// Only now is it safe to start the timers
-				mainViewModel.ft8SignalListener.restartTimer();
-				mainViewModel.ft8TransmitSignal.restartTimer();
-				
-			}
-		});
-	}
-
-	
 	private boolean isAtRootDestination() {
 		if (navController == null) return true;
 

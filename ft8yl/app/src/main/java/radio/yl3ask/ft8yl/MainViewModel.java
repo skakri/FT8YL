@@ -795,8 +795,6 @@ public class MainViewModel extends AndroidViewModel {
             else LogExt.d(TAG, "No receive audio; slot not captured");
         });
 
-        ft8SignalListener.startListen(); 
-
         //spectrum listener
         spectrumListener = new SpectrumListener(hamRecorder, this::hasReceiveInput);
 
@@ -990,7 +988,9 @@ public class MainViewModel extends AndroidViewModel {
             LogExt.e(TAG, "http server error:" + e.getMessage());
         }
 		
-		GeneralVariables.ft8TransmitSignal =ft8TransmitSignal;
+        // A capture at the slot boundary reads transmit state immediately.
+        GeneralVariables.ft8TransmitSignal = ft8TransmitSignal;
+        ft8SignalListener.startListen();
 		
 		
         if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
