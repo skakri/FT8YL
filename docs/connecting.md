@@ -23,6 +23,26 @@ Transmit uses CAT PTT under the router's watchdog lease. If the phone, the app o
 network fails while transmitting, the router releases PTT within about two seconds.
 Receive audio is 48 kHz from the router's sound card; the phone's microphone is not used.
 
+### Digibrig away from home
+
+Pair on a trusted network first. With a VPN that routes to your home LAN, enter
+the router's LAN address and UDP port manually, for example `192.168.1.158:7443`.
+Local discovery may be unavailable across the VPN. Leave both file pickers empty
+to reuse the saved certificate and token. FT8YL saves the last successful address,
+so you can switch back by entering the LAN address again.
+
+For direct access over IPv4, FT8YL currently needs a numeric IP address and port.
+The gateway must have a reachable public address and a UDP forward to the
+Digibrig router's reserved LAN address on port 7443. The router's own firewall
+must also allow the remote source. Keep management ports and discovery private.
+Restrict sources where possible and keep the VPN available as a fallback.
+The bridge handles one session at a time, including authentication, so public
+traffic can delay reconnects even when credentials remain private.
+
+Test from a separate network with the VPN off, then verify the LAN and VPN paths
+still work. To roll back, disable the gateway forward first and remove only the
+additional remote firewall rule.
+
 ## USB serial (CAT)
 
 Connect the radio's CAT port or USB with a USB OTG adapter, and grant access when
