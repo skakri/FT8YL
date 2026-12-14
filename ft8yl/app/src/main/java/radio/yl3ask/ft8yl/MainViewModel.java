@@ -96,29 +96,17 @@ import androidx.annotation.NonNull;
 
 import java.util.function.Consumer;
 
-import android.location.Location;
-import android.location.LocationListener;
-import android.os.Bundle;
 import android.content.Context;
 import androidx.core.app.ActivityCompat;
 import android.content.pm.PackageManager;
-import android.location.LocationManager;
-import java.util.Date;
-import java.text.SimpleDateFormat;
 import java.util.Locale;
 
 import android.app.Activity;
 
 import android.os.Looper;
 
-import android.os.SystemClock;
 import android.os.Build;
 
-import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
-import radio.yl3ask.ft8yl.timer.GprmcUdpReceiver;
-import radio.yl3ask.ft8yl.maidenhead.LatLng;
-import java.net.DatagramSocket;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 //public class MainViewModel extends ViewModel {
 //public class MainViewModel extends AndroidViewModel {	
@@ -2511,16 +2499,11 @@ public class MainViewModel extends AndroidViewModel {
             return;
         }
 
-        //set USB first, then the frequency
-        //baseRig.setUsbModeToRig();//set USB
-
-        //send the second command after 1 s to keep the Xiegu X6100 from disconnecting
-        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-            @Override
-            public void run() {
-
-                baseRig.setTimeToRig(timeStr);//set the rig clock
-                //baseRig.setFreqToRig();
+        BaseRig owner = baseRig;
+        // A delayed clock write belongs only to the session that requested it.
+        handler.postDelayed(() -> {
+            if (!cleared && owner != null && owner == baseRig && owner.isConnected()) {
+                owner.setTimeToRig(timeStr);
             }
         }, 800);
     }
@@ -2560,6 +2543,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	protected void onCleared() {
         cleared = true;
+        timeSync.close();
         radioCommands.shutdownNow();
         super.onCleared();
         if (ft8TransmitSignal != null) {
@@ -2598,174 +2582,17 @@ public class MainViewModel extends AndroidViewModel {
 
 	}
 	
-	public void syncTimeWithGpsOrNetwork(Context context, Activity activity, Runnable onSuccess, Consumer<String> onError) {
-		// check location permission
-		if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-				!= PackageManager.PERMISSION_GRANTED) {
-			ActivityCompat.requestPermissions(activity, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
-		}
+    private final TimeSync timeSync = new TimeSync(this::restartAllTimersIfNeeded,
+            this::notifyUtcOffsetUpdated, this::setRigTime, grid -> {
+                GeneralVariables.setMyMaidenheadGrid(grid);
+                databaseOpr.writeConfig("grid", grid, null);
+            });
 
-		LocationManager locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
-		boolean gpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
+    public void syncTimeWithGpsOrNetwork(Context context, Activity activity,
+                                         Runnable onSuccess, Consumer<String> onError) {
+        if (!cleared) timeSync.start(context, activity, onSuccess, onError);
+    }
 
-		AtomicBoolean finished = new AtomicBoolean(false);
-		DatagramSocket[] udpSocketRef = { null };
-		LocationListener[] gpsListenerRef = { null };
-
-		// -- NTP fallback: runs on GPS timeout or when both fail --
-		final Runnable fallbackToNtp = () -> {
-			if (!finished.compareAndSet(false, true)) return;
-			DatagramSocket s = udpSocketRef[0];
-			if (s != null && !s.isClosed()) s.close();
-			ToastMessage.show("GPS Timeout.." + GeneralVariables.getStringFromResource(R.string.using_network_time_sync));
-			final int offsetBefore = UtcTimer.total_delay;
-			UtcTimer.syncTime(new UtcTimer.AfterSyncTime() {
-				@Override
-				public void doAfterSyncTimer(int secTime) {
-					// Restart only when this sync moved the clock, not on every sync of an offset phone.
-					restartAllTimersIfNeeded(secTime - offsetBefore);
-					showTimeSyncToast(secTime);
-					setRigTime(UtcTimer.getGPSTimeStr());
-					onSuccess.run();
-				}
-				@Override
-				public void syncFailed(IOException e) {
-					ToastMessage.show(e.getMessage());
-					onError.accept(e.getMessage());
-				}
-			});
-		};
-
-		ToastMessage.show(GeneralVariables.getStringFromResource(R.string.using_gps_time_sync));
-
-		// 1) UDP GPRMC: always a 3 s timeout, racing Android GPS
-		udpSocketRef[0] = GprmcUdpReceiver.receiveOnce(10100, 3000, new GprmcUdpReceiver.Callback() {
-			@Override
-			public void onSuccess(long gpsTimeMs, double lat, double lng) {
-				if (!finished.compareAndSet(false, true)) return;
-				handler.removeCallbacks(fallbackToNtp);
-				// cancel Android GPS (must be on the main thread)
-				new Handler(Looper.getMainLooper()).post(() -> {
-					LocationListener gpsListener = gpsListenerRef[0];
-					if (gpsListener != null) locationManager.removeUpdates(gpsListener);
-				});
-				int trueDelay = (int)(gpsTimeMs - System.currentTimeMillis());
-				SimpleDateFormat sdf = new SimpleDateFormat("HH:mm:ss");
-				ToastMessage.show("GPRMC UTC Time: " + sdf.format(new Date(gpsTimeMs)));
-				applyGpsSyncResult(trueDelay, lat, lng, onSuccess);
-			}
-
-			@Override
-			public void onFailed(String reason) {
-				if ("Cancelled".equals(reason)) return; // cancelled by GPS, normal exit
-				// without GPS, a UDP failure goes straight to NTP; with GPS, the GPS handler timeout decides
-				if (!gpsEnabled) fallbackToNtp.run();
-			}
-		});
-
-		// 2) Android GPS: starts alongside UDP, only when GPS is available
-		if (gpsEnabled) {
-			LocationListener listener = new LocationListener() {
-				@Override
-				public void onLocationChanged(@NonNull Location location) {
-					long gpsTime1 = getAccurateGpsUtcTime(location);
-					if (gpsTime1 <= 0) { fallbackToNtp.run(); return; }
-					if (!finished.compareAndSet(false, true)) return;
-					handler.removeCallbacks(fallbackToNtp);
-					locationManager.removeUpdates(this);
-					// cancel the UDP socket
-					DatagramSocket s = udpSocketRef[0];
-					if (s != null && !s.isClosed()) s.close();
-
-					int trueDelay = (int)(gpsTime1 - System.currentTimeMillis());
-					double lat = location.getLatitude();
-					double lng = location.getLongitude();
-
-					// show the GPS time toast (original format)
-					SimpleDateFormat sdf    = new SimpleDateFormat("HH:mm:ss");
-					SimpleDateFormat sdfQmx = new SimpleDateFormat("HHmmss");
-					Date date = new Date(location.getTime());
-					ToastMessage.show("GPS UTC Time: " + sdf.format(date));
-					setRigTime(sdfQmx.format(date));
-
-					applyGpsSyncResult(trueDelay, lat, lng, onSuccess);
-				}
-
-				@Override
-				public void onStatusChanged(String provider, int status, Bundle extras) {
-					// deprecated since Android 8; kept to avoid AbstractMethodError
-				}
-			};
-			gpsListenerRef[0] = listener;
-			locationManager.requestSingleUpdate(LocationManager.GPS_PROVIDER, listener, Looper.getMainLooper());
-			handler.postDelayed(fallbackToNtp, 10_000);
-		}
-	}
-
-	/**
-	 * Apply a GPS/GPRMC time sync result: update UtcTimer and the grid, show the offset toast.
-	 * Callable from any thread (toast/LiveData are thread-safe).
-	 */
-	private void applyGpsSyncResult(int trueDelay, double lat, double lng, Runnable onSuccess) {
-		UtcTimer.setTotalDelay(trueDelay);
-		int slotMs = GeneralVariables.isFT4
-				? FT8Common.FT4_SLOT_TIME_MILLISECOND
-				: FT8Common.FT8_SLOT_TIME_MILLISECOND;
-		UtcTimer.ChgsyncTime(trueDelay % slotMs);
-
-		// update the grid if the position is valid
-		if (lat != 0.0 || lng != 0.0) {
-			String grid = MaidenheadGrid.getGridSquare(new LatLng(lat, lng));
-			if (!grid.isEmpty()) {
-				GeneralVariables.setMyMaidenheadGrid(grid);
-				databaseOpr.writeConfig("grid", grid, null);
-			}
-		}
-
-		showTimeSyncToast(trueDelay);
-		onSuccess.run();
-	}
-
-	/** Show the time sync offset toast (fast / slow / accurate) */
-	private void showTimeSyncToast(int offsetMs) {
-		if (offsetMs > 100) {
-			ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.utc_time_sync_delay_slow), offsetMs));
-			notifyUtcOffsetUpdated(offsetMs);
-		} else if (offsetMs < -100) {
-			ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.utc_time_sync_delay_faster), -offsetMs));
-			notifyUtcOffsetUpdated(offsetMs);
-		} else {
-			ToastMessage.show(GeneralVariables.getStringFromResource(R.string.config_clock_is_accurate));
-		}
-	}
-
-	
-	
-	/**
-	 * Estimate the precise current UTC time from the GPS fix plus the monotonic clock,
-	 * good enough for FT8 / FT4 slot alignment
-	 *
-	 * @return UTC millis, or -1 if unavailable
-	 */
-	public static long getAccurateGpsUtcTime(Location location) {
-		if (location == null) return -1;
-
-		// elapsedRealtimeNanos needs API 17+
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR1) {
-			return -1;
-		}
-
-	    long gpsFixUtcMillis = location.getTime(); // true GPS UTC
-		long gpsFixElapsedNanos = location.getElapsedRealtimeNanos();
-		long nowElapsedNanos = SystemClock.elapsedRealtimeNanos();
-
-		long deltaMillis =
-				(nowElapsedNanos - gpsFixElapsedNanos) / 1_000_000L;
-
-		return gpsFixUtcMillis + deltaMillis;
-	}
-	
-	
 	public void restartAllTimersIfNeeded(int offsetMs) {
 		// threshold so small jitter doesn't keep restarting
 		if (Math.abs(offsetMs) < 200) {

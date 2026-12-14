@@ -12,7 +12,6 @@ package radio.yl3ask.ft8yl.ui;
  * @date 2025/8/16 BV6LC added FREE/TEXT/SWR alert help
  */
 
-import com.google.android.material.tabs.TabLayout;
 import radio.yl3ask.ft8yl.digibrig.HamlibModels;
 
 
@@ -393,13 +392,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 
         //Help dialogs
-        setHelpDialog();
+        bindActions();
 
 
         //OnItemSelected handlers for the spinners
         setSpinnerOnItemSelected();
 
-        setupSectionTabs(savedInstanceState);
+        SettingsSections.bind(binding, savedInstanceState);
         binding.keepScreenOnSwitch.setChecked(ScreenAwake.enabled(requireContext()));
         binding.keepScreenOnSwitch.setOnCheckedChangeListener((button, checked) ->
                 ScreenAwake.set(requireActivity(), checked));
@@ -1356,55 +1355,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         mainViewModel.databaseOpr.writeConfig(KeyName, Value, null);
     }
 
-    private void setHelpDialog() {
-        //Callsign help
-        binding.callsignHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.callsign_help)
-                            , true).show();
-            }
-        });
-        //Maidenhead grid help
-        binding.maidenGridImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.maidenhead_help)
-                            , true).show();
-            }
-        });
-        //Time offset help
-        binding.timeOffsetImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.timeoffset_help)
-                            , true).show();
-            }
-        });
-        //Serial parameters help
-        binding.serialHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                new HelpDialog(requireContext(), requireActivity()
-                        , GeneralVariables.getStringFromResource(R.string.serial_setting_help)
-                        , true).show();
-            }
-        });
-
-
-        //ABOUT
-        binding.aboutButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                new HelpDialog(requireContext(), requireActivity(), "readme.txt", true).show();
-            }
-        });
-		
-		
-		//Debug
+    private void bindActions() {
+        SettingsHelp.bind(requireActivity(), binding);
         binding.debugButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1420,68 +1372,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
             }
         });
-		
-		
-        //Operating mode
-        binding.controlModeHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.controlMode_help)
-                            , true).show();
-            }
-        });
-        //CI-V address and baud rate help
-        binding.baudRateHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.civ_help)
-                            , true).show();
-            }
-        });
-        //Radio model list
-        binding.rigNameHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.rig_model_help)
-                            , true).show();
-            }
-        });
-        //Connection mode
-        binding.connectModeHelpImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.connectMode_help)
-                            , true).show();
-            }
-        });
 
-		//SWL help
-        binding.swlHelpButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.swlMode_help)
-                            , true).show();
-            }
-        });
-
-
-        //Audio output help
-        binding.audioOutputImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.audio_output_help)
-                            , true).show();
-            }
-        });
-		
-
-		// QRZ TEST
+        // QRZ TEST
         binding.testQrzButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1519,17 +1411,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				() -> GeneralVariables.qrzUploadOpt, option -> GeneralVariables.qrzUploadOpt = option);
 		bindBulkUpload(binding.uploadWavelogButton, binding.uploadWavelogOptSpinner, "wavelog", "wavelogUploadOpt",
 				() -> GeneralVariables.wavelogUploadOpt, option -> GeneralVariables.wavelogUploadOpt = option);
-		
-		
-        //Clear cache
-        binding.clearCacheHelpButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , GeneralVariables.getStringFromResource(R.string.clear_cache_data_help)
-                            , true).show();
-            }
-        });
+
         binding.clearFollowButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -1603,64 +1485,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     // Restore the top card, since labels and radio choices wrap differently after rotation.
     @Override public void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
-        if (binding == null) return;
-        int y = binding.scrollView3.getScrollY();
-        ViewGroup form = binding.scrollLinearLayout;
-        for (int i = 0; i < form.getChildCount(); i++) {
-            View card = form.getChildAt(i);
-            if (card.getVisibility() == View.VISIBLE && card.getBottom() > y) {
-                state.putInt("settingsCard", card.getId());
-                state.putInt("settingsOffset", y - card.getTop());
-                break;
-            }
-        }
-    }
-
-    /** Keep one scrollable form so moving between sections never recreates radio controls. */
-    private void setupSectionTabs(@Nullable Bundle state) {
-        TabLayout tabs = binding.settingsTabs;
-        android.widget.ScrollView scroll = binding.scrollView3;
-        android.widget.TextView[] headings = {binding.sectionStation, binding.sectionRadio,
-                binding.sectionLogging, binding.sectionApp};
-        for (android.widget.TextView heading : headings) {
-            tabs.addTab(tabs.newTab().setText(heading.getText()));
-        }
-        class Sections implements TabLayout.OnTabSelectedListener, View.OnScrollChangeListener {
-            private boolean followingScroll;
-
-            private void jump(TabLayout.Tab tab) {
-                if (followingScroll) return;
-                scroll.clearFocus();
-                scroll.scrollTo(0, headings[tab.getPosition()].getTop());
-            }
-
-            @Override public void onTabSelected(TabLayout.Tab tab) { jump(tab); }
-            @Override public void onTabReselected(TabLayout.Tab tab) { jump(tab); }
-            @Override public void onTabUnselected(TabLayout.Tab tab) {}
-
-            @Override public void onScrollChange(View view, int x, int y, int oldX, int oldY) {
-                int section = 0;
-                while (section + 1 < headings.length && headings[section + 1].getTop() <= y) section++;
-                if (!view.canScrollVertically(1)) section = headings.length - 1;
-                if (section == tabs.getSelectedTabPosition()) return;
-                followingScroll = true;
-                tabs.selectTab(tabs.getTabAt(section));
-                followingScroll = false;
-            }
-        }
-        Sections sections = new Sections();
-        scroll.setOnScrollChangeListener(sections);
-        tabs.addOnTabSelectedListener(sections);
-        int anchor = state == null ? View.NO_ID : state.getInt("settingsCard", View.NO_ID);
-        int offset = state == null ? 0 : state.getInt("settingsOffset");
-        androidx.core.view.OneShotPreDrawListener.add(scroll, () -> {
-            View card = anchor == View.NO_ID ? null : scroll.findViewById(anchor);
-            if (card != null && card.getVisibility() == View.VISIBLE) {
-                scroll.scrollTo(0, card.getTop() + Math.min(offset, card.getHeight() - 1));
-            }
-            sections.onScrollChange(scroll, 0, scroll.getScrollY(), 0, 0);
-            tabs.setScrollPosition(tabs.getSelectedTabPosition(), 0f, true);
-        });
+        SettingsSections.save(binding, state);
     }
 
 	@Override
@@ -1691,14 +1516,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.rigNameSpinner.setAdapter(null);
         rigNameSpinnerAdapter = null;
 
-		// 2) Remove the LocationListener if registered
-        //}
-		
-		// 3) Remove the ScrollView listener
-        binding.scrollView3.setOnScrollChangeListener(null);
-		
-        binding.settingsTabs.clearOnTabSelectedListeners();
-		// 4) Release binding last
+        SettingsSections.detach(binding);
         digibrigRadioButton = null;
 		binding = null; // release view memory to prevent leaks
 	}

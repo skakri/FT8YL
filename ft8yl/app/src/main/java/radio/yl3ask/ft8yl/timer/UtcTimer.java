@@ -203,7 +203,7 @@ public class UtcTimer {
     /**
      * Sync time against Microsoft's time server
      */
-   public static void syncTime(AfterSyncTime afterSyncTime) {
+   public static void fetchNetworkOffset(AfterSyncTime afterSyncTime) {
 		ntpThreadPool.execute(new Runnable() {
 			@Override
 			public void run() {
@@ -216,14 +216,6 @@ public class UtcTimer {
 					timeInfo = timeClient.getTime(inetAddress);
 					long serverTime = timeInfo.getMessage().getTransmitTimeStamp().getTime();
 					int trueDelay = (int) ((serverTime - System.currentTimeMillis()));
-
-					UtcTimer.total_delay = trueDelay;
-					
-					int slotDurationMs = GeneralVariables.isFT4
-					? FT8Common.FT4_SLOT_TIME_MILLISECOND
-					: FT8Common.FT8_SLOT_TIME_MILLISECOND;
-					
-					UtcTimer.delay = trueDelay % slotDurationMs;
 
 					long localTime = System.currentTimeMillis();
 					String serverTimeStr = fmt(sdf_HH_mm_ss, new Date(serverTime));
