@@ -450,6 +450,9 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_stopCatPt
                 }
             }
         }
+        if let Ok(mut audio) = client.audio_send.try_lock() {
+            audio.finish_inactive();
+        }
         if let Err(error) = wait_ptt_ack(&client, false) {
             client.close(b"CAT PTT release acknowledgment missing");
             return Err(error);
@@ -519,7 +522,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendAudio
         let mut frame = [0_i8; protocol::PCM_BYTES];
         pcm.get_region(env, 0, &mut frame)?;
         let mut send = lock(&client.audio_send, "audio sender")?;
-        send.send(&frame.map(|byte| byte as u8))
+        client.runtime.block_on(send.send(&frame.map(|byte| byte as u8)))
     })
 }
 

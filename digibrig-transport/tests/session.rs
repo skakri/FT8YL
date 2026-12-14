@@ -72,8 +72,8 @@ async fn transfers_cat_and_audio_with_a_pinned_local_server() {
         client.control_receive.read().await.unwrap(),
         Control::Serial { bytes: vec![4, 5] }
     );
-    assert!(client.audio_send.send(&[0; 2]).is_err());
-    client.audio_send.send(&[17; protocol::PCM_BYTES]).unwrap();
+    assert!(client.audio_send.send(&[0; 2]).await.is_err());
+    client.audio_send.send(&[17; protocol::PCM_BYTES]).await.unwrap();
     assert_eq!(
         time::timeout(Duration::from_secs(2), client.audio_receive.receive())
             .await

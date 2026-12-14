@@ -374,9 +374,11 @@ name = "ft8yl-digibrig-transport"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "ciborium",
  "digirig_bridge",
  "quinn",
  "rcgen",
+ "serde",
  "tokio",
 ]
 

@@ -14,6 +14,8 @@ successful authentication the app encrypts the pairing using Android Keystore
 and stores it in private non-backed-up app storage. Later app launches reconnect
 to the saved address. Changing the router's IP may require pairing again.
 
+When the router confirms `reliable_tx`, each transmission uses a separate
+QUIC stream with a 300 ms write timeout. Older peers keep TX datagrams.
 Receive audio uses 48 kHz mono PCM over QUIC datagrams, adaptive buffering,
 clock recovery, and a low-pass conversion to the decoder's 12 kHz sample rate.
 The Digibrig path does not use the phone microphone, automatic gain, echo
@@ -46,7 +48,7 @@ large client UDP packets starting at the indicated packet number.
 
 The output separates missing frames from frames delivered after nominal playback
 deadlines with 40, 80, 120 and 160 ms of startup margin. Each margin uses the
-same arrival trace. Results depend on host scheduling. The reliable stream uses
-full-size incompressible frames for this comparison. Production audio can be
-compressed, so a stream implementation would need explicit framing. The test
+same arrival trace. Results depend on host scheduling. The test uses the Android transport sender, including its length prefix for
+variable-size compressed packets. A separate test checks compressed frames,
+subsequent transmissions and reconnects. The loss simulation
 does not model the sound card, adaptive playout, cancellation or radio timing.

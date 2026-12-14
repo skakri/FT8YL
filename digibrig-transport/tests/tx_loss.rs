@@ -1,8 +1,10 @@
 //! Loopback only. Compare the same PCM framing under deterministic UDP loss.
 //! No serial control, hardware, pairing files or external addresses.
+use ciborium::cbor;
 use digirig_bridge::{self as protocol, PCM_BYTES, transport};
 use quinn::rustls::pki_types::PrivatePkcs8KeyDer;
 use std::{collections::VecDeque, net::SocketAddr, time::Duration};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::{
     net::UdpSocket,
     time::{Instant, sleep_until, timeout},
@@ -17,10 +19,11 @@ const FRAME: Duration = Duration::from_millis(10);
 async fn relay(
     socket: UdpSocket,
     server: SocketAddr,
-    client: SocketAddr,
+
     mut start: tokio::sync::oneshot::Receiver<()>,
     drop_at: usize,
 ) {
+    let mut client = None;
     let mut queue = VecDeque::new();
     let mut buf = [0; 65536];
     let mut armed = false;
@@ -39,8 +42,8 @@ async fn relay(
             }
             result = socket.recv_from(&mut buf) => {
                 let (size, from) = result.unwrap();
-                let dest = if from == server { client } else {
-                    assert_eq!(from, client);
+                let dest = if from == server { client.unwrap() } else {
+                    assert_eq!(from, *client.get_or_insert(from));
                     if armed && size > 800 {
                         index += 1;
                         if (drop_at..drop_at+10).contains(&index) { continue; }
@@ -70,47 +73,25 @@ async fn trial(reliable: bool, drop_at: usize) {
     let key = PrivatePkcs8KeyDer::from(identity.signing_key.serialize_der());
     let local = "127.0.0.1:0".parse().unwrap();
     let server = transport::server_endpoint(local, cert.clone(), key.into()).unwrap();
-    let client = transport::client_endpoint(local, cert).unwrap();
+
     let socket = UdpSocket::bind(local).await.unwrap();
     let proxy = socket.local_addr().unwrap();
     let (arm, start) = tokio::sync::oneshot::channel();
-    let relay = tokio::spawn(relay(
-        socket,
-        server.local_addr().unwrap(),
-        client.local_addr().unwrap(),
-        start,
-        drop_at,
-    ));
-    let (tx, rx) = tokio::join!(client.connect(proxy, "digibrig").unwrap(), async {
-        server.accept().await.unwrap().await
-    });
-    let (tx, rx) = (tx.unwrap(), rx.unwrap());
-    let mut stream = if reliable {
-        Some(tx.open_bi().await.unwrap().0)
-    } else {
-        None
-    };
+    let relay = tokio::spawn(relay(socket, server.local_addr().unwrap(), start, drop_at));
+    let (mut client, rx) = connect(&server, proxy, cert, reliable).await;
+    client.control_send.arm_teardown().await.unwrap();
     arm.send(()).unwrap();
     let start = Instant::now();
     let send = async {
         for i in 0..FRAMES {
             let at = (5 * i).max((10 * i).saturating_sub(2000));
             sleep_until(start + Duration::from_millis(at as u64)).await;
-            let packet = protocol::encode_audio(i as u32, &samples(i as u32)).unwrap();
-            assert_eq!(packet.len(), PCM_BYTES + protocol::AUDIO_HEADER_BYTES);
-            if let Some(out) = &mut stream {
-                out.write_all(&packet).await.unwrap();
-            } else {
-                tx.send_datagram(packet.into()).unwrap();
-            }
-        }
-        if let Some(out) = &mut stream {
-            out.finish().unwrap();
+            client.audio_send.send(&samples(i as u32)).await.unwrap();
         }
     };
     let receive = async {
         let mut input = if reliable {
-            Some(rx.accept_bi().await.unwrap().1)
+            Some(open_audio(&rx, 1).await)
         } else {
             None
         };
@@ -118,6 +99,8 @@ async fn trial(reliable: bool, drop_at: usize) {
         let mut buf = [0; PCM_BYTES + protocol::AUDIO_HEADER_BYTES];
         loop {
             if let Some(reader) = &mut input {
+                let size = reader.read_u16().await.unwrap() as usize;
+                assert_eq!(size, buf.len());
                 reader.read_exact(&mut buf).await.unwrap();
             } else {
                 buf.copy_from_slice(&rx.read_datagram().await.unwrap());
@@ -155,6 +138,14 @@ async fn trial(reliable: bool, drop_at: usize) {
     );
     if reliable {
         assert_eq!(missing, 0);
+        let playback = arrivals[23].unwrap();
+        let underruns = arrivals
+            .iter()
+            .enumerate()
+            .filter(|(i, time)| time.unwrap() > playback + FRAME * *i as u32)
+            .count();
+        println!("TX01 drop_at={drop_at} startup={playback:?} underruns={underruns}");
+        assert_eq!(underruns, 0);
     } else {
         assert!(missing > 0);
     }
@@ -171,6 +162,101 @@ async fn compare_tx_delivery() {
             trial(true, 20),
             trial(false, 4)
         );
+    })
+    .await
+    .unwrap();
+}
+
+async fn connect(
+    server: &quinn::Endpoint,
+    addr: SocketAddr,
+    cert: quinn::rustls::pki_types::CertificateDer<'static>,
+    reliable: bool,
+) -> (ft8yl_digibrig_transport::Session, quinn::Connection) {
+    const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+    let router = async {
+        let conn = server.accept().await.unwrap().await.unwrap();
+        let mut hello = transport::authenticate_server_with_capabilities(&conn, TOKEN)
+            .await
+            .unwrap();
+        assert!(hello.tx_lead);
+        if reliable {
+            conn.set_max_concurrent_uni_streams(1_u8.into());
+        }
+        let mut data = Vec::new();
+        ciborium::into_writer(
+            &cbor!({
+                "type"=>"ready","version"=>protocol::PROTOCOL_VERSION,
+                "teardown_watchdog"=>true,"tx_lead_ms"=>2000,"reliable_tx"=>reliable
+            })
+            .unwrap(),
+            &mut data,
+        )
+        .unwrap();
+        hello
+            .send
+            .write_all(&protocol::CONTROL_MAGIC)
+            .await
+            .unwrap();
+        hello
+            .send
+            .write_u8(protocol::CONTROL_VERSION)
+            .await
+            .unwrap();
+        hello.send.write_u32(data.len() as u32).await.unwrap();
+        hello.send.write_all(&data).await.unwrap();
+        tokio::spawn(
+            async move { while protocol::read_control(&mut hello.receive).await.is_ok() {} },
+        );
+        conn
+    };
+    let (client, conn) = tokio::join!(
+        ft8yl_digibrig_transport::Session::connect(addr, cert, TOKEN),
+        router
+    );
+    (client.unwrap(), conn)
+}
+
+async fn open_audio(rx: &quinn::Connection, epoch: u64) -> quinn::RecvStream {
+    let mut stream = rx.accept_uni().await.unwrap();
+    let mut magic = [0; 4];
+    stream.read_exact(&mut magic).await.unwrap();
+    assert_eq!(&magic, b"TX01");
+    assert_eq!(stream.read_u64().await.unwrap(), epoch);
+    stream
+}
+
+#[tokio::test]
+async fn reliable_streams_are_scoped_to_one_transmission() {
+    timeout(Duration::from_secs(5), async {
+        let identity = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
+        let cert = identity.cert.der().clone();
+        let key = PrivatePkcs8KeyDer::from(identity.signing_key.serialize_der());
+        let server =
+            transport::server_endpoint("127.0.0.1:0".parse().unwrap(), cert.clone(), key.into())
+                .unwrap();
+        for _ in 0..2 {
+            let (mut client, rx) =
+                connect(&server, server.local_addr().unwrap(), cert.clone(), true).await;
+            let pcm = [9; PCM_BYTES];
+            for epoch in [1, 3] {
+                assert!(client.audio_send.send(&pcm).await.is_err());
+                client.control_send.arm_teardown().await.unwrap();
+                client.audio_send.send(&pcm).await.unwrap();
+                let mut stream = open_audio(&rx, epoch).await;
+                let len = stream.read_u16().await.unwrap() as usize;
+                assert!(len < PCM_BYTES);
+                let mut data = vec![0; len];
+                stream.read_exact(&mut data).await.unwrap();
+                assert_eq!(protocol::decode_audio(&data), Some((0, pcm)));
+                client.control_send.run_teardown().await.unwrap();
+                drop(stream);
+                if epoch == 1 {
+                    client.audio_send.finish_inactive();
+                }
+            }
+            client.close();
+        }
     })
     .await
     .unwrap();

@@ -1,12 +1,14 @@
 //! Authenticated Digibrig transport. Audio is 48 kHz mono S16LE in 10 ms frames.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::atomic::Ordering;
 
 use anyhow::{Context, Result, bail};
 use digirig_bridge::{self as protocol, Control};
 use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::time;
 
+mod handshake;
 // Generated snapshot of digirig_bridge::wire. Update with scripts/sync-digibrig-wire.sh.
 pub mod wire;
 
@@ -66,27 +68,26 @@ impl Session {
         let connection = time::timeout(wire::CONNECTION_TIMEOUT, connecting)
             .await
             .context("QUIC connection timed out")??;
-        // Ask to send TX audio ahead of air time; older routers ignore it and answer 0.
-        let handshake =
-            protocol::transport::authenticate_client_with_options(&connection, token, true).await?;
-        let cat_ptt_watchdog = handshake.cat_ptt_watchdog;
-        let teardown_watchdog = handshake.teardown_watchdog;
-        let tx_lead_ms = handshake.tx_lead_ms;
-        let send = handshake.send;
-        let receive = handshake.receive;
+        let (send, receive, ready) = handshake::authenticate(&connection, token).await?;
+        let epoch = ready
+            .reliable_tx
+            .then(|| std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)));
         Ok(Self {
             _endpoint: endpoint,
             connection: connection.clone(),
             control_send: ControlSender {
                 stream: send,
-                cat_ptt_watchdog,
-                teardown_watchdog,
-                tx_lead_ms,
+                cat_ptt_watchdog: ready.cat_ptt_watchdog,
+                teardown_watchdog: ready.teardown_watchdog,
+                tx_lead_ms: ready.tx_lead_ms,
+                epoch: epoch.clone(),
             },
             control_receive: ControlReceiver(receive),
             audio_send: AudioSender {
                 connection: connection.clone(),
                 sequence: 0,
+                epoch,
+                stream: None,
             },
             audio_receive: AudioReceiver(connection.clone()),
         })
@@ -110,7 +111,12 @@ impl Session {
     }
 }
 
+// Both ends advance once per arm and release. An odd value identifies an
+// active window. A control write failure invalidates the entire connection.
+type Epoch = std::sync::Arc<std::sync::atomic::AtomicU64>;
+
 pub struct ControlSender {
+    epoch: Option<Epoch>,
     stream: quinn::SendStream,
     cat_ptt_watchdog: bool,
     teardown_watchdog: bool,
@@ -118,6 +124,8 @@ pub struct ControlSender {
 }
 pub struct ControlReceiver(quinn::RecvStream);
 pub struct AudioSender {
+    epoch: Option<Epoch>,
+    stream: Option<(u64, quinn::SendStream)>,
     connection: quinn::Connection,
     sequence: u32,
 }
@@ -200,7 +208,13 @@ impl ControlSender {
         if !self.teardown_watchdog {
             bail!("router does not support teardown watchdog");
         }
+        if let Some(epoch) = &self.epoch {
+            anyhow::ensure!(epoch.load(Ordering::Acquire) % 2 == 0, "TX already active");
+        }
         protocol::write_control(&mut self.stream, &Control::TeardownArm).await?;
+        if let Some(epoch) = &self.epoch {
+            epoch.fetch_add(1, Ordering::Release);
+        }
         Ok(())
     }
 
@@ -216,17 +230,76 @@ impl ControlSender {
         if !self.teardown_watchdog {
             bail!("router does not support teardown watchdog");
         }
+        if let Some(epoch) = &self.epoch {
+            anyhow::ensure!(epoch.load(Ordering::Acquire) % 2 == 1, "TX inactive");
+            epoch.fetch_add(1, Ordering::Release);
+        }
         protocol::write_control(&mut self.stream, &Control::TeardownRun).await?;
         Ok(())
     }
 }
 
 impl AudioSender {
-    pub fn send(&mut self, pcm: &[u8]) -> Result<()> {
+    /// Release QUIC stream credit promptly. Never wait for an audio write
+    /// on the control path. The next send also discards a stale stream.
+    pub fn finish_inactive(&mut self) {
+        if let Some((id, _)) = &self.stream {
+            if self
+                .epoch
+                .as_ref()
+                .is_some_and(|epoch| epoch.load(Ordering::Acquire) != *id)
+            {
+                self.stream.take();
+            }
+        }
+    }
+
+    pub async fn send(&mut self, pcm: &[u8]) -> Result<()> {
+        anyhow::ensure!(
+            pcm.len() == protocol::PCM_BYTES,
+            "expected one 10 ms PCM frame"
+        );
+        if let Some(epoch) = &self.epoch {
+            let current = epoch.load(Ordering::Acquire);
+            anyhow::ensure!(current % 2 == 1, "no active TX window");
+            // Discard a partial write on timeout. Never resume its framing or
+            // switch to datagrams in the middle of a transmission.
+            let result = time::timeout(
+                std::time::Duration::from_millis(300),
+                self.write_stream(current, pcm),
+            )
+            .await;
+            if !matches!(result, Ok(Ok(()))) {
+                if let Some((_, mut out)) = self.stream.take() {
+                    let _ = out.reset(1u32.into());
+                }
+            }
+            return result?;
+        }
         let packet =
             protocol::encode_audio(self.sequence, pcm).context("expected one 10 ms PCM frame")?;
         self.connection.send_datagram(packet.into())?;
         self.sequence = self.sequence.wrapping_add(1);
+        Ok(())
+    }
+
+    async fn write_stream(&mut self, current: u64, pcm: &[u8]) -> Result<()> {
+        if self.stream.as_ref().map(|(id, _)| *id) != Some(current) {
+            self.stream.take();
+            let mut out = self.connection.open_uni().await?;
+            out.set_priority(-1)?; // Control stays ahead of audio.
+            let mut header = [0; 12];
+            header[..4].copy_from_slice(&wire::TX_STREAM);
+            header[4..].copy_from_slice(&current.to_be_bytes());
+            out.write_all(&header).await?;
+            self.stream = Some((current, out));
+            self.sequence = 0;
+        }
+        let packet = protocol::encode_audio(self.sequence, pcm).context("invalid PCM")?;
+        let (_, out) = self.stream.as_mut().context("missing TX stream")?;
+        out.write_all(&(packet.len() as u16).to_be_bytes()).await?;
+        out.write_all(&packet).await?;
+        self.sequence += 1;
         Ok(())
     }
 }
