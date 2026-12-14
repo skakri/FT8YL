@@ -88,11 +88,11 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private MainViewModel mainViewModel;
     private FragmentConfigBinding binding;
     private RadioButton digibrigRadioButton;
-    private BauRateSpinnerAdapter bauRateSpinnerAdapter;
-    private SerialDataBitsSpinnerAdapter dataBitsSpinnerAdapter;
-    private SerialParityBitsSpinnerAdapter parityBitsSpinnerAdapter;
-    private SerialStopBitsSpinnerAdapter stopBitsSpinnerAdapter;
-	private GpsSpinnerAdapter gpsSpinnerAdapter;
+    private IntChoiceAdapter bauRateSpinnerAdapter;
+    private IntChoiceAdapter dataBitsSpinnerAdapter;
+    private IntChoiceAdapter parityBitsSpinnerAdapter;
+    private IntChoiceAdapter stopBitsSpinnerAdapter;
+	private IntChoiceAdapter gpsSpinnerAdapter;
 	        
 	
     private RigNameSpinnerAdapter rigNameSpinnerAdapter;
@@ -774,7 +774,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      */
     private void setUtcTimeOffsetSpinner() {
 		
-        UtcOffsetSpinnerAdapter adapter = new UtcOffsetSpinnerAdapter(requireContext());
+        IntChoiceAdapter adapter = IntChoiceAdapter.utcOffsets(requireContext());
 
         requireActivity().runOnUiThread(new Runnable() {
             @Override
@@ -805,7 +805,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	 */
 	private void bindBulkUpload(Button button, Spinner period, String service, String configKey,
 			java.util.function.IntSupplier saved, java.util.function.IntConsumer save) {
-		period.setAdapter(new UploadQrzSpinnerAdapter(requireContext()));
+		period.setAdapter(IntChoiceAdapter.labels("Today", "ThisMonth", "ThisYear", "All"));
 		period.setSelection(saved.getAsInt());
 		period.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
@@ -837,7 +837,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      */
     private void setGpsSpinner(){
 		
-        gpsSpinnerAdapter = new GpsSpinnerAdapter(requireContext());
+        gpsSpinnerAdapter = IntChoiceAdapter.labels("Low", "Medium", "High", "Ultra High");
 		
 		
         binding.precisionSpinner.setAdapter(gpsSpinnerAdapter);
@@ -894,7 +894,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * Set up the baud rate list
      */
     private void setBauRateSpinner() {
-        bauRateSpinnerAdapter = new BauRateSpinnerAdapter(requireContext());
+        bauRateSpinnerAdapter = IntChoiceAdapter.baudRates();
         binding.baudRateSpinner.setAdapter(bauRateSpinnerAdapter);
     }
 
@@ -902,7 +902,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * Set up the data bits list
      */
     private void setDataBitsSpinner(){
-        dataBitsSpinnerAdapter = new SerialDataBitsSpinnerAdapter(requireContext());
+        dataBitsSpinnerAdapter = IntChoiceAdapter.dataBits();
         binding.dataBitsSpinner.setAdapter(dataBitsSpinnerAdapter);
     }
 
@@ -910,14 +910,14 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * Set up the parity list
      */
     private void setParityBitsSpinner(){
-        parityBitsSpinnerAdapter = new SerialParityBitsSpinnerAdapter(requireContext());
+        parityBitsSpinnerAdapter = IntChoiceAdapter.parity(requireContext());
         binding.parityBitsSpinner.setAdapter(parityBitsSpinnerAdapter);
     }
     /**
      * Set up the stop bits list
      */
     private void setStopBitsSpinner(){
-        stopBitsSpinnerAdapter = new SerialStopBitsSpinnerAdapter(requireContext());
+        stopBitsSpinnerAdapter = IntChoiceAdapter.stopBits();
         binding.stopBitsSpinner.setAdapter(stopBitsSpinnerAdapter);
     }
 

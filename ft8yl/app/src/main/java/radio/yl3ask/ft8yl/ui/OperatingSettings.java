@@ -94,7 +94,7 @@ public final class OperatingSettings {
         int current = OperationBand.getIndexByFreq(GeneralVariables.band, GeneralVariables.isFT4, true);
         GeneralVariables.bandListIndex = current;
         shownBand = current;
-        BandsSpinnerAdapter adapter = new BandsSpinnerAdapter(activity);
+        BandsSpinnerAdapter adapter = new BandsSpinnerAdapter();
         bands = adapter;
         ui.operationBandSpinner.setAdapter(adapter);
         ui.operationBandSpinner.setSelection(current);
@@ -118,7 +118,7 @@ public final class OperatingSettings {
     }
 
     private void bindMode() {
-        ui.ft4ft8ModeSpinner.setAdapter(new FT4FT8ModeSpinnerAdapter(activity));
+        ui.ft4ft8ModeSpinner.setAdapter(IntChoiceAdapter.resource(activity, R.array.ft4ft8_mode_str_array));
         ui.ft4ft8ModeSpinner.setSelection(GeneralVariables.isFT4 ? 0 : 1);
         ui.ft4ft8ModeSpinner.setOnItemSelectedListener(selected(position -> {
             boolean ft4 = position == 0;
@@ -139,7 +139,7 @@ public final class OperatingSettings {
     }
 
     private void bindDecoding() {
-        DecodeModeSpinnerAdapter depth = new DecodeModeSpinnerAdapter(activity);
+        IntChoiceAdapter depth = IntChoiceAdapter.resource(activity, R.array.decode_mode_str_array);
         choice(ui.decodeModeSpinner, depth, depth.getPosition(GeneralVariables.deepDecodeMode),
                 depth::getValue, () -> GeneralVariables.deepDecodeMode,
                 value -> GeneralVariables.deepDecodeMode = value, "deepMode");
@@ -166,14 +166,14 @@ public final class OperatingSettings {
         }));
 
         // 0-190 ms in 10 ms steps.
-        choice(ui.pttDelayOffsetSpinner, new PttDelaySpinnerAdapter(activity), GeneralVariables.pttDelay / 10,
+        choice(ui.pttDelayOffsetSpinner, IntChoiceAdapter.delays(activity), GeneralVariables.pttDelay / 10,
                 index -> index * 10, () -> GeneralVariables.pttDelay,
                 value -> GeneralVariables.pttDelay = value, "pttDelay");
-        LaunchSupervisionSpinnerAdapter supervision = new LaunchSupervisionSpinnerAdapter(activity);
-        choice(ui.launchSupervisionSpinner, supervision, supervision.getPosition(GeneralVariables.launchSupervision),
-                LaunchSupervisionSpinnerAdapter::getTimeOut, () -> GeneralVariables.launchSupervision,
+        IntChoiceAdapter supervision = IntChoiceAdapter.supervision(activity);
+        choice(ui.launchSupervisionSpinner, supervision, IntChoiceAdapter.supervisionPosition(GeneralVariables.launchSupervision),
+                supervision::getValue, () -> GeneralVariables.launchSupervision,
                 value -> GeneralVariables.launchSupervision = value, "launchSupervision");
-        choice(ui.noResponseCountSpinner, new NoReplyLimitSpinnerAdapter(activity), GeneralVariables.noReplyLimit,
+        choice(ui.noResponseCountSpinner, IntChoiceAdapter.replyLimits(activity), GeneralVariables.noReplyLimit,
                 index -> index, () -> GeneralVariables.noReplyLimit,
                 value -> GeneralVariables.noReplyLimit = value, "noReplyLimit");
     }
@@ -196,11 +196,11 @@ public final class OperatingSettings {
             GeneralVariables.autoFollowCQ = follow;
             save("callingAutoFollowCQ", follow ? "1" : "0");
         });
-        CqOrderSpinnerAdapter order = new CqOrderSpinnerAdapter(activity);
+        IntChoiceAdapter order = IntChoiceAdapter.resource(activity, R.array.cq_order_opt_str_array);
         choice(ui.cqOrderOptSpinner, order, order.getPosition(GeneralVariables.autoFollowCQOrder),
                 order::getValue, () -> GeneralVariables.autoFollowCQOrder,
                 value -> GeneralVariables.autoFollowCQOrder = value, "cqOrderOpt");
-        CqFilterSpinnerAdapter filter = new CqFilterSpinnerAdapter(activity);
+        IntChoiceAdapter filter = IntChoiceAdapter.resource(activity, R.array.cq_filter_opt_str_array);
         choice(ui.cqFilterOptSpinner, filter, filter.getPosition(GeneralVariables.qsoFilterOpt),
                 filter::getValue, () -> GeneralVariables.qsoFilterOpt,
                 value -> GeneralVariables.qsoFilterOpt = value, "qsoFilterOpt");
