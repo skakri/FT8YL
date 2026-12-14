@@ -17,6 +17,7 @@ import radio.yl3ask.ft8yl.databinding.TrackerSettingsBinding;
 import radio.yl3ask.ft8yl.map.OutlineSource;
 import radio.yl3ask.ft8yl.map.PlainSource;
 import android.graphics.Canvas;
+import radio.yl3ask.ft8yl.ui.SwipeActionRenderer;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -793,33 +794,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     icon = callIcon;
                 }
                 View itemView = viewHolder.itemView;
-                int iconMargin = (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-                int iconLeft, iconRight, iconTop, iconBottom;
-                int backTop, backBottom, backLeft, backRight;
-                backTop = itemView.getTop();
-                backBottom = itemView.getBottom();
-                iconTop = itemView.getTop() + (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-                iconBottom = iconTop + icon.getIntrinsicHeight();
-                if (dX > 0) {
-                    backLeft = itemView.getLeft();
-                    backRight = itemView.getLeft() + (int) dX;
-                    background.setBounds(backLeft, backTop, backRight, backBottom);
-                    iconLeft = itemView.getLeft() + iconMargin;
-                    iconRight = iconLeft + icon.getIntrinsicWidth();
-                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-                } else if (dX < 0) {
-                    backRight = itemView.getRight();
-                    backLeft = itemView.getRight() + (int) dX;
-                    background.setBounds(backLeft, backTop, backRight, backBottom);
-                    iconRight = itemView.getRight() - iconMargin;
-                    iconLeft = iconRight - icon.getIntrinsicWidth();
-                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-                } else {
-                    background.setBounds(0, 0, 0, 0);
-                    icon.setBounds(0, 0, 0, 0);
-                }
-                background.draw(c);
-                icon.draw(c);
+                SwipeActionRenderer.draw(c, itemView, dX, background, icon);
 
             }
         }).attachToRecyclerView(binding.callMessagesRecyclerView);

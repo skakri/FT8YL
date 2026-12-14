@@ -6,22 +6,18 @@ package radio.yl3ask.ft8yl.ui;
  */
 
 import android.annotation.SuppressLint;
-import android.app.Dialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.os.Bundle;
-import android.os.Handler;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.constraintlayout.widget.ConstraintLayout;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -31,7 +27,7 @@ import radio.yl3ask.ft8yl.bluetooth.BluetoothConstants;
 
 import java.util.ArrayList;
 
-public class SelectBluetoothDialog extends Dialog {
+public class SelectBluetoothDialog extends DeviceSelectionDialog {
     class BluetoothDeviceInfo {
         BluetoothDevice device;
         boolean isSPP;
@@ -94,63 +90,12 @@ public class SelectBluetoothDialog extends Dialog {
         devicesRecyclerView = (RecyclerView) findViewById(R.id.bluetoothListRecyclerView);
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
         blueToothListAdapter = new BluetoothDevicesAdapter();
-        devicesRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
         devicesRecyclerView.setAdapter(blueToothListAdapter);
         upImage=(ImageView) findViewById(R.id.bluetoothScrollUpImageView);
         downImage=(ImageView)findViewById(R.id.bluetoothScrollDownImageView);
         getBluetoothDevice();
 
-        //Show scroll arrows
-        new Handler().postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                setScrollImageVisible();
-            }
-        }, 1000);
-        devicesRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                super.onScrolled(recyclerView, dx, dy);
-                setScrollImageVisible();
-            }
-        });
-
-    }
-
-    @Override
-    public void show() {
-        super.show();
-        WindowManager.LayoutParams params = getWindow().getAttributes();
-        //Dialog size: 60% of the screen
-        int height = getWindow().getWindowManager().getDefaultDisplay().getHeight();
-        int width = getWindow().getWindowManager().getDefaultDisplay().getWidth();
-//        params.height = (int) (height * 0.6);
-        if (width > height) {
-            params.width = (int) (width * 0.6);
-            params.height = (int) (height * 0.6);
-        } else {
-            params.width = (int) (width * 0.8);
-            params.height = (int) (height * 0.5);
-        }
-        getWindow().setAttributes(params);
-
-    }
-    /**
-     * Set the up/down scroll icons
-     */
-    private void setScrollImageVisible() {
-
-        if (devicesRecyclerView.canScrollVertically(1)) {
-            upImage.setVisibility(View.VISIBLE);
-        } else {
-            upImage.setVisibility(View.GONE);
-        }
-
-        if (devicesRecyclerView.canScrollVertically(-1)) {
-            downImage.setVisibility(View.VISIBLE);
-        } else {
-            downImage.setVisibility(View.GONE);
-        }
+        configureList(devicesRecyclerView, upImage, downImage);
     }
 
     class BluetoothDevicesAdapter extends RecyclerView.Adapter<BluetoothDevicesAdapter.BluetoothHolder> {

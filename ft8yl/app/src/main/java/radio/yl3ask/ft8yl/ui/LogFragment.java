@@ -525,33 +525,7 @@ public class LogFragment extends Fragment {
                     icon = qslIcon;
                 }
 
-                int iconMargin = (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-                int iconLeft, iconRight, iconTop, iconBottom;
-                int backTop, backBottom, backLeft, backRight;
-                backTop = itemView.getTop();
-                backBottom = itemView.getBottom();
-                iconTop = itemView.getTop() + (itemView.getHeight() - icon.getIntrinsicHeight()) / 2;
-                iconBottom = iconTop + icon.getIntrinsicHeight();
-                if (dX > 0) {
-                    backLeft = itemView.getLeft();
-                    backRight = itemView.getLeft() + (int) dX;
-                    background.setBounds(backLeft, backTop, backRight, backBottom);
-                    iconLeft = itemView.getLeft() + iconMargin;
-                    iconRight = iconLeft + icon.getIntrinsicWidth();
-                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-                } else if (dX < 0) {
-                    backRight = itemView.getRight();
-                    backLeft = itemView.getRight() + (int) dX;
-                    background.setBounds(backLeft, backTop, backRight, backBottom);
-                    iconRight = itemView.getRight() - iconMargin;
-                    iconLeft = iconRight - icon.getIntrinsicWidth();
-                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
-                } else {
-                    background.setBounds(0, 0, 0, 0);
-                    icon.setBounds(0, 0, 0, 0);
-                }
-                background.draw(c);
-                icon.draw(c);
+                SwipeActionRenderer.draw(c, itemView, dX, background, icon);
 
             }
         }).attachToRecyclerView(binding.logRecyclerView);

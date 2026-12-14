@@ -21,34 +21,23 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.SocketException;
-import java.util.ArrayList;
-import java.util.Timer;
-import java.util.TimerTask;
 
 
 
 
-public class XieguRadioFactory {
+public class XieguRadioFactory extends radio.yl3ask.ft8yl.RadioDiscovery<X6100Radio> {
     private static final String TAG="XieguRadioFactory";
     private static final int XIEGU_DISCOVERY_PORT =7001;
     private static XieguRadioFactory instance=null;
     private final RadioUdpClient broadcastClient ;
-    private OnXieguRadioEvents onXieguRadioEvents;
-
-    private Timer refreshTimer=null;
-    private TimerTask refreshTask=null;
-
-    public ArrayList<X6100Radio> xieguRadios=new ArrayList<>();
-
     /**
      * Get the radio list instance
      * @return radio list instance
      */
-    public static XieguRadioFactory getInstance(){
+    public static synchronized XieguRadioFactory getInstance(){
         if (instance==null){
             instance= new XieguRadioFactory();
         }
-        instance.xieguRadios.clear();
         return instance;
     }
 
@@ -81,28 +70,6 @@ public class XieguRadioFactory {
     }
 
 
-    public void startRefreshTimer(){
-        if (refreshTimer==null) {
-            refreshTask=new TimerTask() {
-                @Override
-                public void run() {
-                    Log.e(TAG, "run: checking for offline radios" );
-                    checkOffLineRadios();
-                }
-            };
-            refreshTimer=new Timer();
-            refreshTimer.schedule(refreshTask, 1000, 1000);//Check whether listed radios are online (every second)
-        }
-    }
-    public void cancelRefreshTimer(){
-        if (refreshTimer!=null){
-            refreshTimer.cancel();
-            refreshTimer=null;
-            refreshTask.cancel();
-            refreshTask=null;
-        }
-    }
-
     /**
      * Find the radio MAC address in the data
      * @param s data
@@ -118,69 +85,11 @@ public class XieguRadioFactory {
         return "";
     }
 
-    /**
-     * Look up a radio with the given MAC in the radio list
-     * @param mac MAC address
-     * @return radio instance
-     */
-    public X6100Radio checkXieguRadioByMac(String mac){
-        for (X6100Radio radio:xieguRadios) {
-            if (radio.isEqual(mac)){
-                return radio;
-            }
-        }
-        return null;
-    }
-
     private synchronized void updateXieguRadioList(String s,String ip){
        String mac =  getMacAddress(s);
        if (mac.equals("")) {return;}
-        X6100Radio radio=checkXieguRadioByMac(mac);
-        if (radio!=null){
-            radio.updateLastSeen();
-        }else {
-            radio=new X6100Radio(s,ip);
-            if (onXieguRadioEvents!=null){
-                onXieguRadioEvents.onXieguRadioAdded(radio);
-            }
-            xieguRadios.add(radio);
-        }
+        discover(radio -> radio.isEqual(mac), () -> new X6100Radio(s,ip), X6100Radio::updateLastSeen);
     }
 
-    /**
-     * Check whether a radio went offline; if so, fire the offline event
-     */
-    private void checkOffLineRadios(){
-        for (X6100Radio radio:xieguRadios) {
-            if (radio.isInvalidNow()){
-               if (onXieguRadioEvents!=null){
-                   onXieguRadioEvents.onXieguRadioInvalid(radio);
-               }
-            }
-        }
-    }
-
-    //***********Getter****************
-    public RadioUdpClient getBroadcastClient() {
-        return broadcastClient;
-    }
-
-    public OnXieguRadioEvents getOnFlexRadioEvents() {
-        return onXieguRadioEvents;
-    }
-
-    public void setOnXieguRadioEvents(OnXieguRadioEvents onXieguRadioEvents) {
-        this.onXieguRadioEvents = onXieguRadioEvents;
-    }
-    //*********************************
-
-
-    /**
-     * Radio list change interface
-     */
-    public static interface OnXieguRadioEvents{
-        void onXieguRadioAdded(X6100Radio flexRadio);
-        void onXieguRadioInvalid(X6100Radio flexRadio);
-    }
-
+    public RadioUdpClient getBroadcastClient() { return broadcastClient; }
 }

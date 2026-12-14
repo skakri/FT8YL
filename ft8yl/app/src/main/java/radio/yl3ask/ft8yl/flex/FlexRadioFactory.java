@@ -5,9 +5,6 @@ import android.util.Log;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.SocketException;
-import java.util.ArrayList;
-import java.util.Timer;
-import java.util.TimerTask;
 
 // Enum for the VITA discovery message parser
 //enum VitaTokens {
@@ -30,23 +27,16 @@ import java.util.TimerTask;
  * @author BGY70Z
  * @date 2023-03-20
  */
-public class FlexRadioFactory {
+public class FlexRadioFactory extends radio.yl3ask.ft8yl.RadioDiscovery<FlexRadio> {
     private static final String TAG="FlexRadioFactory";
     private static final int FLEX_DISCOVERY_PORT =4992;
     private static FlexRadioFactory instance=null;
     private final RadioUdpClient broadcastClient ;
-    private OnFlexRadioEvents onFlexRadioEvents;
-
-    private Timer refreshTimer=null;
-    private TimerTask refreshTask=null;
-
-    public ArrayList<FlexRadio> flexRadios=new ArrayList<>();
-
     /**
      * Get the radio list instance
      * @return radio list instance
      */
-    public static FlexRadioFactory getInstance(){
+    public static synchronized FlexRadioFactory getInstance(){
         if (instance==null){
             instance= new FlexRadioFactory();
         }
@@ -80,28 +70,6 @@ public class FlexRadioFactory {
     }
 
 
-    public void startRefreshTimer(){
-        if (refreshTimer==null) {
-            refreshTask=new TimerTask() {
-                @Override
-                public void run() {
-                    Log.e(TAG, "run: checking for offline radios" );
-                    checkOffLineRadios();
-                }
-            };
-            refreshTimer=new Timer();
-            refreshTimer.schedule(refreshTask, 1000, 1000);//Check whether listed radios are online (every second)
-        }
-    }
-    public void cancelRefreshTimer(){
-        if (refreshTimer!=null){
-            refreshTimer.cancel();
-            refreshTimer=null;
-            refreshTask.cancel();
-            refreshTask=null;
-        }
-    }
-
     /**
      * Find the radio serial number in the data
      * @param s data
@@ -117,69 +85,11 @@ public class FlexRadioFactory {
         return "";
     }
 
-    /**
-     * Look up a radio with the given serial number in the radio list
-     * @param serial serial number
-     * @return radio instance
-     */
-    public FlexRadio checkFlexRadioBySerial(String serial){
-        for (FlexRadio radio:flexRadios) {
-            if (radio.isEqual(serial)){
-                return radio;
-            }
-        }
-        return null;
-    }
-
     private synchronized void updateFlexRadioList(String s){
         String serial=getSerialNum(s);
         if (serial.equals("")){return;}
-        FlexRadio radio=checkFlexRadioBySerial(serial);
-        if (radio!=null){
-            radio.updateLastSeen();
-        }else {
-            radio=new FlexRadio(s);
-            if (onFlexRadioEvents!=null){
-                onFlexRadioEvents.OnFlexRadioAdded(radio);
-            }
-            flexRadios.add(radio);
-        }
+        discover(radio -> radio.isEqual(serial), () -> new FlexRadio(s), FlexRadio::updateLastSeen);
     }
 
-    /**
-     * Check whether a radio went offline; if so, fire the offline event
-     */
-    private void checkOffLineRadios(){
-        for (FlexRadio radio:flexRadios) {
-            if (radio.isInvalidNow()){
-               if (onFlexRadioEvents!=null){
-                   onFlexRadioEvents.OnFlexRadioInvalid(radio);
-               }
-            }
-        }
-    }
-
-    //***********Getter****************
-    public RadioUdpClient getBroadcastClient() {
-        return broadcastClient;
-    }
-
-    public OnFlexRadioEvents getOnFlexRadioEvents() {
-        return onFlexRadioEvents;
-    }
-
-    public void setOnFlexRadioEvents(OnFlexRadioEvents onFlexRadioEvents) {
-        this.onFlexRadioEvents = onFlexRadioEvents;
-    }
-    //*********************************
-
-
-    /**
-     * Radio list change interface
-     */
-    public static interface OnFlexRadioEvents{
-        void OnFlexRadioAdded(FlexRadio flexRadio);
-        void OnFlexRadioInvalid(FlexRadio flexRadio);
-    }
-
+    public RadioUdpClient getBroadcastClient() { return broadcastClient; }
 }
