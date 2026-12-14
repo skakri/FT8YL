@@ -6,6 +6,9 @@ import androidx.lifecycle.Lifecycle;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.junit.Test;
@@ -44,7 +47,7 @@ public class RadioSessionTest {
         return current.get();
     }
 
-    @Test public void backgroundRotationAndServiceStop() throws ReflectiveOperationException {
+    @Test public void backgroundRotationAndServiceStop() throws Exception {
         Intent launch = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         app.startActivity(launch);
         MainActivity first = resumed(null);
@@ -88,11 +91,43 @@ public class RadioSessionTest {
             active.finish();
         });
         await("Activity destruction", active::isDestroyed);
-        runner.runOnMainSync(() -> {
-            assertSame(original, app.session);
-            assertTrue(app.stopService(new Intent(app, FT8ForegroundService.class)));
+        // A slow pending release must neither stall the main looper nor overlap a new core.
+        java.lang.reflect.Field executor = MainViewModel.class.getDeclaredField("pttExecutor");
+        executor.setAccessible(true);
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ((ExecutorService) executor.get(original.model)).execute(() -> {
+            blocked.countDown();
+            try { release.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         });
-        await("Session shutdown", () -> app.session == null);
+        assertTrue(blocked.await(2, TimeUnit.SECONDS));
+        try {
+            long start = android.os.SystemClock.elapsedRealtime();
+            runner.runOnMainSync(() -> {
+                assertSame(original, app.session);
+                assertTrue(app.stopService(new Intent(app, FT8ForegroundService.class)));
+            });
+            await("Session shutdown", () -> app.session == null);
+            assertTrue("Service blocked the main thread",
+                    android.os.SystemClock.elapsedRealtime() - start < 1500);
+            assertFalse(original.model.coreInitialized.getValue());
+            app.startActivity(launch);
+            resumed(null);
+            runner.runOnMainSync(() -> {
+                assertNotSame(original, app.session);
+                assertFalse(app.session.model.coreInitialized.getValue());
+            });
+        } finally {
+            release.countDown();
+        }
+        await("Replacement startup", () -> Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
+        assertNull(original.model.ft8TransmitSignal);
+        MainActivity replacement = resumed(null);
+        runner.runOnMainSync(replacement::finish);
+        await("Replacement destruction", replacement::isDestroyed);
+        runner.runOnMainSync(() -> app.stopService(new Intent(app, FT8ForegroundService.class)));
+        await("Replacement shutdown", () -> app.session == null);
         assertNull(GeneralVariables.ft8TransmitSignal);
         assertNull(GeneralVariables.hamRecorder);
         assertFalse(GeneralVariables.mutablePower.hasObservers());

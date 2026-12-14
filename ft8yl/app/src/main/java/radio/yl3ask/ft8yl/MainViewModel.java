@@ -124,6 +124,9 @@ public class MainViewModel extends AndroidViewModel {
 	// Startup and readiness transitions are confined to the main thread.
     private final MutableLiveData<Boolean> ready = new MutableLiveData<>(false);
     public final LiveData<Boolean> coreInitialized = ready;
+    // A replacement session must wait for the previous radio and HTTP port to close.
+    private static final ExecutorService sessionCleanup =
+            Executors.newSingleThreadExecutor(r -> new Thread(r, "radio-session-cleanup"));
     private boolean startupRequested;
     private boolean needsStationSetup;
     private volatile boolean cleared;
@@ -133,6 +136,11 @@ public class MainViewModel extends AndroidViewModel {
     void startAfterPermission() {
         if (startupRequested || cleared) return;
         startupRequested = true;
+        sessionCleanup.execute(() -> handler.post(this::loadConfiguration));
+    }
+
+    private void loadConfiguration() {
+        if (cleared) return;
         operationBand = OperationBand.getInstance(application, GeneralVariables.isFT4);
         databaseOpr.getQslDxccToMap();
         databaseOpr.getAllConfigParameter(new OnAfterQueryConfig() {
@@ -363,7 +371,7 @@ public class MainViewModel extends AndroidViewModel {
 
     public HamRecorder hamRecorder;//recorder
     public FT8SignalListener ft8SignalListener;//listens for and decodes FT8 signals
-    public FT8TransmitSignal ft8TransmitSignal; // transmit signal; null after onCleared()
+    public FT8TransmitSignal ft8TransmitSignal; // Available until the session finishes disconnecting.
 
     /** Null-safe: the signal is cleared with the ViewModel while observers may still run. */
     public boolean isTransmitAudioActive() {
@@ -1227,7 +1235,7 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     private void receiveNetworkAudio(long generation, int count, float[] samples) {
-        if (generation != networkAudioGeneration.get()) return;
+        if (cleared || generation != networkAudioGeneration.get()) return;
         hamRecorder.doOnWaveDataReceived(count, samples);
         if (monitoredRig != null && monitoredRig == baseRig && GeneralVariables.phoneMode)
             receiveMonitor.offer(count, samples);
@@ -2225,7 +2233,7 @@ public class MainViewModel extends AndroidViewModel {
             Handler main = new Handler(android.os.Looper.getMainLooper());
             main.post(new Runnable() {
                 @Override public void run() {
-                    if (generation != networkAudioGeneration.get()) return;
+                    if (cleared || generation != networkAudioGeneration.get()) return;
                     if (connector.isConnected()) RadioLinkLocks.hold(application);
                     else RadioLinkLocks.release();
                     main.postDelayed(this, 1000);
@@ -2525,50 +2533,52 @@ public class MainViewModel extends AndroidViewModel {
 		}
 	}
 
-	//BV6LC 
-	
-	protected void onCleared() {
+	@Override
+    protected void onCleared() {
         cleared = true;
+        ready.setValue(false);
         timeSync.close();
+        handler.removeCallbacksAndMessages(null);
         radioCommands.shutdownNow();
-        super.onCleared();
+        if (UiUtcClockTimer != null) UiUtcClockTimer.stop();
+        if (ft8SignalListener != null) ft8SignalListener.close();
         if (ft8TransmitSignal != null) {
             ft8TransmitSignal.setActivated(false);
             ft8TransmitSignal.mutableIsTransmitting.removeObserver(transmittingObserver);
+            ft8TransmitSignal.dispose();
+            if (GeneralVariables.ft8TransmitSignal == ft8TransmitSignal) GeneralVariables.ft8TransmitSignal = null;
         }
-        // Let the queued unkey reach the radio before the connection closes; later unkeys run inline.
-        pttExecutor.shutdown();
-        try { pttExecutor.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS); }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        disconnectRig();
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
         if (GeneralVariables.hamRecorder == hamRecorder) GeneralVariables.hamRecorder = null;
-		//1. stop the decode listener so afterDecode() no longer fires
-		if (ft8SignalListener != null) {
-			ft8SignalListener.close();
-		}
-		// Stop the transmit slot timer so a cleared view model can't key the radio
-		if (ft8TransmitSignal != null) {
-			ft8TransmitSignal.dispose();
-            if (GeneralVariables.ft8TransmitSignal == ft8TransmitSignal) GeneralVariables.ft8TransmitSignal = null;
-			ft8TransmitSignal = null;
-		}
-		getQTHThreadPool.shutdown();
-		sendWaveDataThreadPool.shutdown();
-		// stop UtcTimer; it cancels all Timer/TimerTask and ExecutorService internally
-		if (UiUtcClockTimer != null) {
-			UiUtcClockTimer.stop();
-			UiUtcClockTimer = null;
-		}
-		
-		if (httpServer != null) {
-			httpServer.stop();       // stop the NanoHTTPD listener thread
-			httpServer = null;       // drop the reference
-		}
+        getQTHThreadPool.shutdown();
+        sendWaveDataThreadPool.shutdown();
+        pttExecutor.shutdown();
+        sessionCleanup.execute(this::closeConnections);
+        super.onCleared();
+    }
 
-	}
-	
+    private void closeConnections() {
+        // Preserve the bounded release window without blocking Service.onDestroy.
+        try {
+            if (!pttExecutor.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                Log.w(TAG, "Timed out waiting for PTT release during shutdown");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            disconnectRig();
+        } finally {
+            if (httpServer != null) httpServer.stop();
+            handler.post(() -> {
+                ft8TransmitSignal = null;
+                UiUtcClockTimer = null;
+                httpServer = null;
+            });
+        }
+    }
+
     private final TimeSync timeSync = new TimeSync(this::restartAllTimersIfNeeded,
             this::notifyUtcOffsetUpdated, this::setRigTime, grid -> {
                 GeneralVariables.setMyMaidenheadGrid(grid);
@@ -2590,6 +2600,7 @@ public class MainViewModel extends AndroidViewModel {
 		LogExt.d("MainViewModel", "🔄 offset=" + offsetMs + "ms, restarting all timers");
 
 		handler.post(() -> {
+            if (cleared) return;
 			if (ft8SignalListener != null) {
 				ft8SignalListener.restartTimer();
 			}

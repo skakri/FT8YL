@@ -109,8 +109,9 @@ public class FT8SignalListener {
     private void captureSlot(long utc, long captureUtc, long ticket, long slot, boolean scheduledFt4) {
         if (timerGeneration.get() != ticket || !slotCaptureGate.claim(ticket, utc, slot)) return;
         LogExt.d(TAG, "Receive capture " + UtcTimer.getTimeStr(utc));
-        GeneralVariables.ft8TransmitSignal.mutableSequential.postValue(
-                GeneralVariables.ft8TransmitSignal.sequential);
+        final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal transmit = GeneralVariables.ft8TransmitSignal;
+        if (transmit == null || timerGeneration.get() != ticket) return;
+        transmit.mutableSequential.postValue(transmit.sequential);
 
         // Reserve time after capture for decode and preparation for the next slot.
         int duration = (int) slot - (scheduledFt4 ? 1600 : 1200);
@@ -124,7 +125,7 @@ public class FT8SignalListener {
                 && dspWorker.isCurrent(captureGeneration)
                 && GeneralVariables.isFT4 == scheduledFt4
                 && GeneralVariables.band == recordedBand;
-        if (scheduledFt4 || onFt8Listen == null || GeneralVariables.ft8TransmitSignal.isTransmitting()) {
+        if (scheduledFt4 || onFt8Listen == null || transmit.isTransmitting()) {
             onWaveDataListener.captureSlot(duration, startMonoMs, 0, null, data -> {
                 if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data);
             });
@@ -136,7 +137,7 @@ public class FT8SignalListener {
         BooleanSupplier canPreview = () -> slotIsCurrent.getAsBoolean()
                 && !finalCaptureReady.get()
                 && System.nanoTime() < earlyDeadline
-                && !GeneralVariables.ft8TransmitSignal.isTransmitting();
+                && !transmit.isTransmitting();
         onWaveDataListener.captureSlot(duration, startMonoMs, FT8_EARLY_CAPTURE_MS,
                 snapshot -> decodeEarlyFt8(utc, recordedBand, snapshot, canPreview),
                 data -> {

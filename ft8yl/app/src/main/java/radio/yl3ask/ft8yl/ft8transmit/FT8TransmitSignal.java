@@ -338,8 +338,7 @@ public class FT8TransmitSignal {
 
 		
         //mutableSequential.postValue(GeneralVariables.ft8TransmitSignal.sequential^1);//notify the transmit sequence changed
-		mutableSequential.postValue(
-				GeneralVariables.ft8TransmitSignal.sequential );
+		mutableSequential.postValue(sequential);
 		
         generateFun();
         mutableFunctionOrder.postValue(this.functionOrder); // the parameter may be -1 (keep the current step)
