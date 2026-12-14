@@ -58,6 +58,8 @@ import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.database.OnAfterQueryFollowCallsigns;
 import radio.yl3ask.ft8yl.database.OperationBand;
+import radio.yl3ask.ft8yl.database.OnAfterQueryConfig;
+import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.flex.FlexRadio;
 import radio.yl3ask.ft8yl.ft8listener.FT8SignalListener;
 import radio.yl3ask.ft8yl.ft8listener.OnFt8Listen;
@@ -119,62 +121,62 @@ public class MainViewModel extends AndroidViewModel {
 	/* 0817 private static MainViewModel instance = null;
 	*/
 	
-	// whether the recording permission is granted
-	public final MutableLiveData<Boolean> audioPermissionGranted = new MutableLiveData<>(false);
-	private boolean recorderInitialized = false;
-	public final MutableLiveData<Boolean> coreInitialized = new MutableLiveData<>(false);
-	public final MutableLiveData<Boolean> isReady = new MutableLiveData<>(false);
-	private boolean coreInitStarted = false;
+	// Startup and readiness transitions are confined to the main thread.
+    private final MutableLiveData<Boolean> ready = new MutableLiveData<>(false);
+    public final LiveData<Boolean> coreInitialized = ready;
+    private boolean startupRequested;
+    private boolean needsStationSetup;
     private volatile boolean cleared;
-	
-	public MutableLiveData<Boolean> showFloatView = new MutableLiveData<>(true);
-	
-	
-	
-	
-	
-	public void onAudioPermissionGranted() {
-        //audioPermissionGranted.postValue(true);
-		//audioPermissionGranted.setValue(true); // setValue so it takes effect immediately
-		audioPermissionGrantedFlag = true;
-		handler.post(() -> {
-			audioPermissionGranted.setValue(true);
-			tryStartAudioPipeline();
-		});
-		
-		
-        //tryStartAudioPipeline();
+    public MutableLiveData<Boolean> showFloatView = new MutableLiveData<>(true);
+
+    @androidx.annotation.MainThread
+    void startAfterPermission() {
+        if (startupRequested || cleared) return;
+        startupRequested = true;
+        operationBand = OperationBand.getInstance(application, GeneralVariables.isFT4);
+        databaseOpr.getQslDxccToMap();
+        databaseOpr.getAllConfigParameter(new OnAfterQueryConfig() {
+            @Override public void doOnBeforeQueryConfig(String key) {}
+
+            @Override public void doOnAfterQueryConfig(String key, String value) {
+                if (cleared) return;
+                String grid = MaidenheadGrid.getMyMaidenheadGrid(application,
+                        GeneralVariables.gpsPrecision * 2 + 4);
+                handler.post(() -> finishStartup(grid));
+            }
+        });
+        new DatabaseOpr.GetCallsignMapGrid(databaseOpr.getDb()).execute();
+        getFollowCallsignsFromDataBase();
+        if (GeneralVariables.callsignDatabase == null) {
+            GeneralVariables.callsignDatabase = CallsignDatabase.getInstance(application, null, 1);
+        }
     }
-	
-	private void tryStartAudioPipeline() {
+
+    private void finishStartup(String grid) {
         if (cleared) return;
-		LogExt.d("MainViewModel", "tryStartAudioPipeline() called");
-		LogExt.d("MainViewModel", "audioPermissionGranted=" + audioPermissionGranted.getValue());
-		LogExt.d("MainViewModel", "configIsLoaded=" + configIsLoaded);
-		
-	    if (coreInitStarted) {
-			LogExt.d("BOOT", "tryStartAudioPipeline() ignored, already started");
-			return;
-		}
-		
-		
-        if (recorderInitialized) return;
-		
-        if (!Boolean.TRUE.equals(audioPermissionGranted.getValue())) return;
-        if (!configIsLoaded) return;
-
-		LogExt.d("MainViewModel", ">>> initAll()");
-		coreInitStarted = true;
-
-        initRecorderAndTimers();
-        recorderInitialized = true;
+        if (!grid.isEmpty()) {
+            GeneralVariables.setMyMaidenheadGrid(grid);
+            databaseOpr.writeConfig("grid", grid, null);
+        }
+        // The database can return the frequency before the saved FT4/FT8 mode.
+        OperationBand.clearInstance();
+        operationBand = OperationBand.getInstance(application, GeneralVariables.isFT4);
+        GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(
+                GeneralVariables.band, GeneralVariables.isFT4);
+        GeneralVariables.mutableBandChange.setValue(GeneralVariables.bandListIndex);
+        needsStationSetup = GeneralVariables.getMyMaidenheadGrid().isEmpty()
+                || GeneralVariables.myCallsign.isEmpty();
+        initAll();
+        ready.setValue(true);
     }
-	
-	
-	
-	
-	
-	private final Application application;
+
+    boolean consumeStationSetupRequest() {
+        boolean pending = needsStationSetup;
+        needsStationSetup = false;
+        return pending;
+    }
+
+    private final Application application;
 	
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	
@@ -229,8 +231,7 @@ public class MainViewModel extends AndroidViewModel {
 	
 	
     String TAG = "MainViewModel";
-    public boolean configIsLoaded = false;
-	private boolean audioPermissionGrantedFlag = false;
+
 	
 	public PSKReporter pskReport; // shared PSKReporter instance
 
@@ -528,38 +529,7 @@ public class MainViewModel extends AndroidViewModel {
         super(application); // must call the superclass constructor	
 	*/
 	
-	private void initRecorderAndTimers() {
-		// the real initialization is in initAll(); just delegate for now
-		//initAll();
-		new Handler(Looper.getMainLooper()).post(() -> {
-			initAll();
-		});
-		
-	}
-	
 	private void initAll() {
-        if (cleared) return;
-		//Context context = application.getApplicationContext();
-        //load config
-        //databaseOpr = DatabaseOpr.getInstance(GeneralVariables.getMainContext()
-        //        , "data.db");
-		
-		LogExt.d("BOOT", ">>> initAll() ENTER");
-		//UiUtcClockTimer.start();
-		
-		if (UiUtcClockTimer != null) {
-			UiUtcClockTimer.start();
-		} else {
-			LogExt.i("BOOT", "❌ utcTimer is null, skip start()");
-		}
-		
-		
-		
-		LogExt.d(TAG, "startListen(): initAll-----------------------------");
-		
-		databaseOpr = DatabaseOpr.getInstance(getContext() , "data.db");
-				
-
         mutableIsDecoding.postValue(false);//decoding state
         //create the recorder
         if (spectrumListener != null) spectrumListener.close();
@@ -1043,8 +1013,6 @@ public class MainViewModel extends AndroidViewModel {
             }, "digibrig-restore").start();
         }
 
-		coreInitialized.postValue(true);
-		LogExt.d("BOOT", "coreInitialized = true");
 		
     }
 	
@@ -2633,26 +2601,4 @@ public class MainViewModel extends AndroidViewModel {
 		
 		
 	}
-	
-	
-	public void notifyConfigLoaded() {
-		LogExt.d("MainViewModel", "notifyConfigLoaded()");
-		LogExt.d("BOOT", "notifyConfigLoaded() CALLED");
-		
-		
-		
-		configIsLoaded = true;
-		
-		
-		/*if (!Boolean.TRUE.equals(coreInitialized.getValue())) {
-			LogExt.i("BOOT", "core not ready, delay notifyConfigLoaded");
-			return;
-		}*/
-		
-		tryStartAudioPipeline();
-		isReady.postValue(true); // really ready now
-	}
-		
-	
-	
 }

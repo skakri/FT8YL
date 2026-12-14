@@ -220,7 +220,7 @@ public class SpectrumFragment extends Fragment {
         SpectrumState state = new ViewModelProvider(requireActivity()).get(SpectrumState.class);
         binding.panadapter.restoreViewport(state.saved);
 
-		mainViewModel.isReady.observe(getViewLifecycleOwner(), ready -> {
+		mainViewModel.coreInitialized.observe(getViewLifecycleOwner(), ready -> {
 			if (Boolean.TRUE.equals(ready) && !spectrumInited) {
 				spectrumInited = true;
 				initSpectrum(); // actual initialization

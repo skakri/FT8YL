@@ -48,10 +48,14 @@ public class RadioSessionTest {
         Intent launch = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         app.startActivity(launch);
         MainActivity first = resumed(null);
-        await("Session startup", () -> app.session != null && app.session.model.ft8TransmitSignal != null);
+        await("Session startup", () -> app.session != null && Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
         RadioSession original = app.session;
         runner.runOnMainSync(() -> {
             MainViewModel model = original.model;
+            assertNotNull(model.ft8TransmitSignal);
+            assertNotNull(model.ft8SignalListener);
+            assertNotNull(model.spectrumListener);
+            assertNotNull(model.operationBand);
             model.mutableShareRunning.setValue(true);
             ShareLogsProgressDialog dialog = new ShareLogsProgressDialog(first, model, false);
             dialog.show();

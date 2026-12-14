@@ -52,21 +52,16 @@ import androidx.navigation.ui.NavigationUI;
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.bluetooth.BluetoothStateBroadcastReceive;
-import radio.yl3ask.ft8yl.callsign.CallsignDatabase;
 import radio.yl3ask.ft8yl.connector.CableSerialPort;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.ControlMode;
 
-import radio.yl3ask.ft8yl.database.DatabaseOpr;
-import radio.yl3ask.ft8yl.database.OnAfterQueryConfig;
-import radio.yl3ask.ft8yl.database.OperationBand;
 import radio.yl3ask.ft8yl.databinding.MainActivityBinding;
 import radio.yl3ask.ft8yl.floatview.FloatView;
 import radio.yl3ask.ft8yl.floatview.FloatViewButton;
 import radio.yl3ask.ft8yl.grid_tracker.GridTrackerMainActivity;
 import radio.yl3ask.ft8yl.log.ImportSharedLogs;
 import radio.yl3ask.ft8yl.log.OnShareLogEvents;
-import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.FreqDialog;
 import radio.yl3ask.ft8yl.ui.OperatingSettings;
@@ -409,7 +404,7 @@ public class MainActivity extends AppCompatActivity {
 		initUiObservers(); //bind data state to the UI
 		
 		LogExt.d("BOOT", "6) initDataLoading");
-		initDataLoading();     // formerly InitData()
+		mainViewModel.startAfterPermission();
 		
 		LogExt.d("BOOT", "7) initUiBehaviors");
 		initUiBehaviors();     // FloatView / Animation / Insets (leftovers)
@@ -774,17 +769,9 @@ public class MainActivity extends AppCompatActivity {
 		
 		
 		observeCoreInitialized();   // correct place (ViewModel exists)
-		
-		
-		if (audioPermissionGranted) {
-			LogExt.d("BOOT", "deliver audioPermissionGranted to ViewModel");
-			mainViewModel.onAudioPermissionGranted();
-		}
-		
-	}
-	
-	
-	// initUiObservers(); Remark:
+    }
+
+    // initUiObservers(); Remark:
 	// Bind data state to the UI.
 	// Only registers LiveData / Observable -> UI observers and click listeners.
 	// Keeps display, text, colors and visibility in sync.
@@ -1008,86 +995,6 @@ public class MainActivity extends AppCompatActivity {
 
         }
 		
-	}
-	
-	private void initDataLoading(){  // formerly InitData()
-	
-	    if (mainViewModel.configIsLoaded) return;//already loaded, don't load again
-
-        //load band data
-        if (mainViewModel.operationBand == null) {
-            mainViewModel.operationBand = OperationBand.getInstance(getBaseContext(),GeneralVariables.isFT4);
-        }
-
-        mainViewModel.databaseOpr.getQslDxccToMap();
-
-		// test: set to FT4
-		
-
-        //load all config parameters
-        mainViewModel.databaseOpr.getAllConfigParameter(new OnAfterQueryConfig() {
-            @Override
-            public void doOnBeforeQueryConfig(String KeyName) {
-
-            }
-
-            @Override
-            public void doOnAfterQueryConfig(String KeyName, String Value) {
-                
-				// 
-				mainViewModel.notifyConfigLoaded();
-				
-				
-                //the Maidenhead grid already came from the database, but prefer GPS if available
-                String grid = MaidenheadGrid.getMyMaidenheadGrid(getApplicationContext());
-				// use the configured precision
-				grid=grid.substring(0, Math.min( (GeneralVariables.gpsPrecision*2+4),
-																				grid.length() )
-														);
-				
-                if (!grid.equals("")) {//got GPS data
-                    GeneralVariables.setMyMaidenheadGrid(grid);
-                    //write to the database
-                    mainViewModel.databaseOpr.writeConfig("grid", grid, null);
-                }
-
-
-				if (mainViewModel.ft8TransmitSignal == null) {
-					LogExt.i("BOOT", "ft8TransmitSignal is null");
-					return;
-				}
-				
-				
-                //callsign or grid empty: go to settings
-                if (GeneralVariables.getMyMaidenheadGrid().equals("")
-                        || GeneralVariables.myCallsign.equals("")) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {//navigate to settings
-                            openTab(R.id.menu_nav_config);
-                        }
-                    });
-                }
-				
-				// reload the band list for the current GeneralVariables.isFT4
-				OperationBand.clearInstance();  // clear the old singleton
-				mainViewModel.operationBand = OperationBand.getInstance(getBaseContext(), GeneralVariables.isFT4);
-
-            }
-        });
-
-        //callsign-to-grid mappings from past QSOs
-        new DatabaseOpr.GetCallsignMapGrid(mainViewModel.databaseOpr.getDb()).execute();
-
-        mainViewModel.getFollowCallsignsFromDataBase();
-        //open the callsign location database (currently in-memory)
-        if (GeneralVariables.callsignDatabase == null) {
-            GeneralVariables.callsignDatabase = CallsignDatabase.getInstance(getBaseContext(), null, 1);
-        }
-		
-		//if (floatView != null)
-	
-	
 	}
 	
 	private void initTimeSync(){	// GPS / NTP
@@ -1448,7 +1355,6 @@ public class MainActivity extends AppCompatActivity {
 		
         super.onDestroy();
 		
-		OperationBand.clearInstance();  // clear the OperationBand static reference
 		
 		
 		// clear via reflection (known Samsung Multi-Window issue)
@@ -1521,7 +1427,8 @@ public class MainActivity extends AppCompatActivity {
 		mainViewModel.coreInitialized.observe(this, ready -> {
 			if (Boolean.TRUE.equals(ready)) {
 				LogExt.d("BOOT", "coreInitialized observed → bind FT8 observers again");
-				bindFt8SignalObservers(); // bind once more now that the core exists
+				bindFt8SignalObservers();
+                if (mainViewModel.consumeStationSetupRequest()) openTab(R.id.menu_nav_config);
 				
 				// Only now is it safe to start the timers
 				mainViewModel.ft8SignalListener.restartTimer();
