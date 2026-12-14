@@ -44,7 +44,11 @@ Run `cargo test --locked --test tx_loss -- --ignored --nocapture` in this
 directory. The test uses only loopback sockets and an ephemeral certificate.
 It sends 1,264 synthetic 10 ms frames at up to twice playback speed with a
 two-second lead cap. A local relay adds 25 ms each way and drops ten consecutive
-large client UDP packets starting at the indicated packet number.
+large client UDP packets starting at the indicated packet number. The comparison
+also includes a clean path and a 350 ms interruption of large client packets.
+The TX01 report gives the largest gap between complete frames, the time left
+until that frame is due assuming playback starts on frame 24, and changes in
+QUIC loss and congestion counters. Loss declarations include non-audio traffic.
 
 The output separates missing frames from frames delivered after nominal playback
 deadlines with 40, 80, 120 and 160 ms of startup margin. Each margin uses the

@@ -14,20 +14,28 @@ const FRAMES: usize = 1264;
 const DELAY: Duration = Duration::from_millis(25);
 const FRAME: Duration = Duration::from_millis(10);
 
+#[derive(Clone, Copy, Debug)]
+enum Loss {
+    None,
+    TenPackets,
+    Outage(Duration),
+}
+
 // Delay both directions without serializing packets. Start counting large
 // client packets only after the handshake. Encrypted packets can span frames.
 async fn relay(
     socket: UdpSocket,
     server: SocketAddr,
-
     mut start: tokio::sync::oneshot::Receiver<()>,
     drop_at: usize,
+    loss: Loss,
 ) {
     let mut client = None;
     let mut queue = VecDeque::new();
     let mut buf = [0; 65536];
     let mut armed = false;
     let mut index = 0;
+    let mut outage_end = None;
     loop {
         let next = queue
             .front()
@@ -46,7 +54,12 @@ async fn relay(
                     assert_eq!(from, *client.get_or_insert(from));
                     if armed && size > 800 {
                         index += 1;
-                        if (drop_at..drop_at+10).contains(&index) { continue; }
+                        match loss {
+                            Loss::Outage(length) if index == drop_at => outage_end = Some(Instant::now() + length),
+                            Loss::TenPackets if (drop_at..drop_at+10).contains(&index) => continue,
+                            _ => {}
+                        }
+                        if outage_end.is_some_and(|end| Instant::now() < end) { continue; }
                     }
                     server
                 };
@@ -67,7 +80,7 @@ fn samples(sequence: u32) -> [u8; PCM_BYTES] {
     })
 }
 
-async fn trial(reliable: bool, drop_at: usize) {
+async fn trial(reliable: bool, drop_at: usize, loss: Loss) {
     let identity = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
     let cert = identity.cert.der().clone();
     let key = PrivatePkcs8KeyDer::from(identity.signing_key.serialize_der());
@@ -77,10 +90,18 @@ async fn trial(reliable: bool, drop_at: usize) {
     let socket = UdpSocket::bind(local).await.unwrap();
     let proxy = socket.local_addr().unwrap();
     let (arm, start) = tokio::sync::oneshot::channel();
-    let relay = tokio::spawn(relay(socket, server.local_addr().unwrap(), start, drop_at));
-    let (mut client, rx) = connect(&server, proxy, cert, reliable).await;
+    let relay = tokio::spawn(relay(
+        socket,
+        server.local_addr().unwrap(),
+        start,
+        drop_at,
+        loss,
+    ));
+    let (client, rx) = connect(&server, proxy, cert, reliable).await;
+    let mut client = client.split();
     client.control_send.arm_teardown().await.unwrap();
     arm.send(()).unwrap();
+    let baseline = client.connection.stats().path;
     let start = Instant::now();
     let send = async {
         for i in 0..FRAMES {
@@ -137,6 +158,20 @@ async fn trial(reliable: bool, drop_at: usize) {
         "reliable={reliable} drop_at={drop_at} missing={missing} late[40,80,120,160]={late:?} max_lag={max_lag:?}"
     );
     if reliable {
+        let path = client.connection.stats().path;
+        let (index, gap) = arrivals
+            .windows(2)
+            .enumerate()
+            .map(|(i, pair)| (i + 1, pair[1].unwrap() - pair[0].unwrap()))
+            .max_by_key(|(_, gap)| *gap)
+            .unwrap();
+        let deadline = arrivals[23].unwrap() + FRAME * index as u32;
+        println!(
+            "TX01 drop_at={drop_at} loss={loss:?} max_gap={gap:?} frame={index} remaining={:?} declared_lost={} congestion_events={}",
+            deadline.saturating_sub(arrivals[index].unwrap()),
+            path.lost_packets - baseline.lost_packets,
+            path.congestion_events - baseline.congestion_events
+        );
         assert_eq!(missing, 0);
         let playback = arrivals[23].unwrap();
         let underruns = arrivals
@@ -156,11 +191,13 @@ async fn trial(reliable: bool, drop_at: usize) {
 async fn compare_tx_delivery() {
     timeout(Duration::from_secs(30), async {
         tokio::join!(
-            trial(false, 500),
-            trial(true, 500),
-            trial(true, 4),
-            trial(true, 20),
-            trial(false, 4)
+            trial(false, 500, Loss::TenPackets),
+            trial(true, 500, Loss::TenPackets),
+            trial(true, 4, Loss::TenPackets),
+            trial(true, 20, Loss::TenPackets),
+            trial(false, 4, Loss::TenPackets),
+            trial(true, 0, Loss::None),
+            trial(true, 700, Loss::Outage(Duration::from_millis(350)))
         );
     })
     .await
