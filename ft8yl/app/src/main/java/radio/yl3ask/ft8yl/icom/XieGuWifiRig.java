@@ -94,11 +94,18 @@ public class XieGuWifiRig extends WifiRig{
      * Close all connections and audio
      */
     @Override
-    public void close(){
-        opened=false;
-        controlUdp.closeAll();
-        closeAudio();
+    public synchronized void close() {
+        if (!opened) return;
+        // A failed send can re-enter close() synchronously.
+        opened = false;
+        if (isPttOn) {
+            try { setPttOn(false); } catch (RuntimeException ignored) { }
+            isPttOn = false;
+        }
+        try {
+            if (controlUdp != null) controlUdp.closeAll();
+        } finally {
+            closeAudio();
+        }
     }
-
-
 }

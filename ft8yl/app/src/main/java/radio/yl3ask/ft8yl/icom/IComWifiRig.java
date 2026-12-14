@@ -96,15 +96,18 @@ public class IComWifiRig extends WifiRig{
      * Close all connections and audio
      */
     @Override
-    public void close(){
-        // Also reached from a UDP send error mid-transmit; unkey while the sockets are still open.
-        if (opened && isPttOn) {
+    public synchronized void close() {
+        if (!opened) return;
+        // A failed send can re-enter close() synchronously.
+        opened = false;
+        if (isPttOn) {
             try { setPttOn(false); } catch (RuntimeException ignored) { }
+            isPttOn = false;
         }
-        opened=false;
-        controlUdp.closeAll();
-        closeAudio();
+        try {
+            if (controlUdp != null) controlUdp.closeAll();
+        } finally {
+            closeAudio();
+        }
     }
-
-
 }

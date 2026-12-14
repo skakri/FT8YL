@@ -200,7 +200,8 @@ public class IcomRig extends BaseRig {
             case IcomRigConstant.CMD_READ_OPERATING_FREQUENCY:
                 //Get frequency
                 //ToastMessage.show(byteToStr(icomCommand.getData(false)));
-                setFreq(icomCommand.getFrequency(false));
+                long hz = icomCommand.getFrequency(false);
+                if (hz > 0) setFreq(hz);
                 break;
             case IcomRigConstant.CMD_SEND_MODE_DATA://Mode data
             case IcomRigConstant.CMD_READ_OPERATING_MODE:
