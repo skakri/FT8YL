@@ -8,4 +8,5 @@ public class MutableLiveData<T> {
     public void setValue(T v) { value = v; }
     public T getValue() { return value; }
     public void observeForever(Observer<? super T> o) { }
+    public void removeObserver(Observer<? super T> o) { }
 }
