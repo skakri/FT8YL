@@ -60,6 +60,16 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final AtomicBoolean started = new AtomicBoolean();
     private final ScheduledExecutorService playout = Executors.newSingleThreadScheduledExecutor();
     private volatile long handle;
+
+    /** Called only by the panadapter worker. Spectrum failures leave CAT and FT8 connected. */
+    public byte[] spectrumRow(boolean enabled) throws IOException {
+        long session = handle;
+        if (session == 0) throw new IOException("Digibrig disconnected");
+        byte[] row = DigibrigNative.spectrumRow(session, enabled);
+        if (handle != session) throw new IOException("Digibrig session changed");
+        return row;
+    }
+
     private volatile ReceiveStream receiveStream;
     private static final long AUDIO_GAP_MS = 1000;
     private static final long AUDIO_TIMEOUT_MS = 5000;
@@ -220,7 +230,7 @@ public final class DigibrigConnector extends BaseRigConnector {
         if (last == null) return;
         long missing = stats[0] - last[0], late = stats[1] - last[1], resyncs = stats[2] - last[2],
                 refills = stats[3] - last[3];
-        if (resyncs > 0 || missing > 0 || late > 0)
+        if (resyncs > 0 || missing > 0 || late > 0 || refills > 0)
             android.util.Log.w(TAG, "Receive audio in the last second: " + missing + " frames missing (silence), "
                     + late + " late (dropped), " + refills + " refill frames (skipped), "
                     + resyncs + " resyncs (backlog dropped, timeline shifted)");
@@ -262,11 +272,23 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     /** Emit bounded serial-only diagnostics for a CAT failure in a debug build. */
     public void logModeFailureCatTrace() {
-        if (!radio.yl3ask.ft8yl.BuildConfig.DEBUG) return;
-        HamlibCatSession cat = hamlibCat;
-        if (cat == null) return;
-        String snapshot = cat.catTraceSnapshot();
-        if (!snapshot.isEmpty()) android.util.Log.w(TAG, "Recent CAT chunks (TX/RX):\n" + snapshot);
+        logTrace(hamlibCat, "recent", 0);
+    }
+
+    private static void logTrace(HamlibCatSession cat, String operation, long since) {
+        if (!radio.yl3ask.ft8yl.BuildConfig.DEBUG || cat == null) return;
+        java.util.function.Supplier<String> frozen = cat.captureTrace(since);
+        if (frozen == null) return;
+        java.util.concurrent.ForkJoinPool.commonPool().execute(() -> {
+            String text = frozen.get();
+            for (int start = 0, part = 1; start < text.length(); part++) {
+                int end = Math.min(start + 3000, text.length());
+                if (end < text.length()) end = text.lastIndexOf('\n', end) + 1;
+                android.util.Log.w(TAG, "CAT " + operation + " " + since + " part " + part + "\n"
+                        + text.substring(start, end));
+                start = end;
+            }
+        });
     }
 
     public RadioController.Plan prepareHamlibTransmit(long receiveHz, int audioHz) throws IOException {
@@ -359,6 +381,8 @@ public final class DigibrigConnector extends BaseRigConnector {
             preparedCache.invalidate();
             generation = preparedCache.generation();
         }
+        long traceStart = System.nanoTime();
+        boolean preparedOk = false;
         long start = android.os.SystemClock.elapsedRealtime();
         try {
             radio.yl3ask.ft8yl.hamlib.HamlibRig rig = cat.rig();
@@ -379,11 +403,12 @@ public final class DigibrigConnector extends BaseRigConnector {
                         android.os.SystemClock.elapsedRealtime()))
                     throw new IOException("Digibrig state changed during transmit preparation");
             }
+            preparedOk = true;
             return plan;
         } finally {
             long prepareMs = android.os.SystemClock.elapsedRealtime() - start;
             android.util.Log.i("Digibrig", "Hamlib TX preparation took " + prepareMs + " ms");
-            if (prepareMs > 500) logModeFailureCatTrace();
+            if (!preparedOk || prepareMs > 500) logTrace(cat, preparedOk ? "prepare slow" : "prepare failed", traceStart);
         }
     }
 
@@ -441,14 +466,18 @@ public final class DigibrigConnector extends BaseRigConnector {
                             throw new IOException("Transmit slot is no longer safe; wait for the next slot");
                         if (radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
                             throw new SlotMissedException();
-                        long verifyStart = android.os.SystemClock.elapsedRealtime();
-                        // Only a dial we wrote and could not put back is ours to restore later.
-                        try { attempt = rig.controller().begin(prepared.plan); }
-                        catch (RadioController.DialUncertainException uncertain) { unrestored = uncertain.plan; throw uncertain; }
-                        long verifyMs = android.os.SystemClock.elapsedRealtime() - verifyStart;
-                        android.util.Log.i("Digibrig", "Hamlib TX verification took " + verifyMs + " ms");
-                        // A normal check is a few CAT exchanges, about 100-200 ms.
-                        if (verifyMs > 500) logModeFailureCatTrace();
+                        long verifyStart = System.nanoTime();
+                        try {
+                            attempt = rig.controller().begin(prepared.plan);
+                        } catch (RadioController.DialUncertainException uncertain) {
+                            unrestored = uncertain.plan;
+                            throw uncertain;
+                        } finally {
+                            long verifyMs = (System.nanoTime() - verifyStart) / 1_000_000;
+                            android.util.Log.i("Digibrig", "Hamlib TX verification took " + verifyMs + " ms");
+                            if (attempt == null || verifyMs > 500)
+                                logTrace(cat, attempt == null ? "verify failed" : "verify slow", verifyStart);
+                        }
                         long wait = TxSlotTiming.waitBeforeKey(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot,
                                 radio.yl3ask.ft8yl.GeneralVariables.transmitDelay, pttDelayMillis);
                         if (wait > 1900) throw new IOException("Configured transmit delay is too long for this slot");

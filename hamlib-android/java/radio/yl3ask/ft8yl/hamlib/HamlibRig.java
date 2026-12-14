@@ -253,10 +253,6 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         return lastSplitRead;
     }
 
-    @Override public synchronized long readDial() throws IOException {
-        return getFrequency();
-    }
-
     @Override public synchronized void writeSimplex(long hz) throws IOException {
         setFrequency(hz);
     }

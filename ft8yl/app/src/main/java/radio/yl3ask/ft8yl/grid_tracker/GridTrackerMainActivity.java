@@ -34,7 +34,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
-import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.RadioSession;
 
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -160,14 +160,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 		
 
 
-        //mainViewModel = MainViewModel.getInstance(this);
-		//mainViewModel=MainViewModel.getInstance();
-		// Prefer the instance MainActivity already initialized (with the radio connection) over creating an unconnected one
-		mainViewModel = MainViewModel.getMainInstance();
-		if (mainViewModel == null) {
-			mainViewModel = new ViewModelProvider(this).get(MainViewModel.class);
-		}
-		
+        mainViewModel = RadioSession.model(this);
+
         binding = ActivityGridTrackerMainBinding.inflate(getLayoutInflater());
 
         trackerMap = new TrackerMap(this, binding.azimuthalMap, binding.pathFlow, binding.azimuthalPopups, mainViewModel);

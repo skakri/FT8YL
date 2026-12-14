@@ -32,7 +32,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
-import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.RadioSession;
 
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -127,7 +127,7 @@ public class LogFragment extends Fragment {
         super.onCreate(savedInstanceState);
         //mainViewModel = MainViewModel.getInstance(this);
 		//mainViewModel = MainViewModel.getInstance();
-		mainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+		mainViewModel = RadioSession.model(requireActivity());
 
     }
 

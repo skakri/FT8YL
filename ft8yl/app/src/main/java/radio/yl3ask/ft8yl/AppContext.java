@@ -6,6 +6,7 @@ import radio.yl3ask.ft8yl.utils.CrashHandler;
 
 public class AppContext extends Application {
     private static Context context;
+    RadioSession session;
 
     public void onCreate() {
         super.onCreate();

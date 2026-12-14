@@ -6,11 +6,11 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
+import androidx.lifecycle.LifecycleService;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
-import android.os.IBinder;
+
 import android.os.Looper;
 import android.os.SystemClock;
 import java.util.Objects;
@@ -18,7 +18,8 @@ import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 
 /** Keeps the active radio session visible while the user briefly switches apps. */
-public class FT8ForegroundService extends Service {
+public class FT8ForegroundService extends LifecycleService {
+    private RadioSession session;
     private static final String CHANNEL = "radio_session";
     private static final String STOP_TX = BuildConfig.APPLICATION_ID + ".STOP_TX";
     private static final int ID = 802;
@@ -74,6 +75,7 @@ public class FT8ForegroundService extends Service {
             channel.setDescription("Receive and transmit status while FT8YL is running");
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
         }
+        session = ((AppContext) getApplication()).session;
         instance = this;
         lastStatus = status();
         startForeground(ID, notification(lastStatus));
@@ -81,9 +83,14 @@ public class FT8ForegroundService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        super.onStartCommand(intent, flags, startId);
+        if (session == null) {
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         if (intent != null && STOP_TX.equals(intent.getAction())) {
-            MainViewModel vm = MainViewModel.getMainInstance();
-            if (vm != null && vm.ft8TransmitSignal != null) vm.ft8TransmitSignal.setActivated(false);
+            MainViewModel vm = session.model;
+            if (vm.ft8TransmitSignal != null) vm.ft8TransmitSignal.setActivated(false);
             updateNotification();
         }
         return START_NOT_STICKY;
@@ -142,7 +149,7 @@ public class FT8ForegroundService extends Service {
     }
 
     private Status status() {
-        MainViewModel vm = MainViewModel.getMainInstance();
+        MainViewModel vm = session == null ? null : session.model;
         if (vm == null || vm.ft8TransmitSignal == null)
             return new Status(getString(R.string.session_starting), null, null, -1, false);
         FT8TransmitSignal tx = vm.ft8TransmitSignal;
@@ -203,7 +210,7 @@ public class FT8ForegroundService extends Service {
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {
-        MainViewModel vm = MainViewModel.getMainInstance();
+        MainViewModel vm = session == null ? null : session.model;
         if (vm != null && vm.ft8TransmitSignal != null) vm.ft8TransmitSignal.setActivated(false);
         if (vm != null && vm.hamRecorder != null) vm.hamRecorder.stopRecord();
         stopSelf();
@@ -213,8 +220,10 @@ public class FT8ForegroundService extends Service {
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (instance == this) instance = null;
+        if (session != null) session.close();
+        session = null;
         super.onDestroy();
     }
 
-    @Override public IBinder onBind(Intent intent) { return null; }
+
 }

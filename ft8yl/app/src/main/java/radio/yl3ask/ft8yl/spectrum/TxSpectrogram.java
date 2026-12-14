@@ -41,13 +41,21 @@ public final class TxSpectrogram {
 
     public static TxSpectrogram current() { return current; }
 
-    public static void clear() { current = null; }
+    private static long generation;
+
+    public static synchronized void clear() { generation++; current = null; }
 
     /** Compute in the background, so the transmission is never delayed by it. */
-    public static void publish(float[] samples, int rate, float toneHz, boolean ft4, long dialOffsetHz,
+    public static synchronized void publish(float[] samples, int rate, float toneHz, boolean ft4, long dialOffsetHz,
                                boolean split, long startMs) {
         current = null;
-        worker.execute(() -> current = compute(samples, rate, toneHz, ft4, dialOffsetHz, split, startMs));
+        long request = ++generation;
+        worker.execute(() -> {
+            TxSpectrogram result = compute(samples, rate, toneHz, ft4, dialOffsetHz, split, startMs);
+            synchronized (TxSpectrogram.class) {
+                if (request == generation) current = result;
+            }
+        });
     }
 
     static TxSpectrogram compute(float[] samples, int rate, float toneHz, boolean ft4, long dialOffsetHz,

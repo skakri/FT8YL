@@ -73,9 +73,9 @@ final class SpectrumVfoEditor {
         this.visibilityChanged = visibilityChanged;
         fft.setContentDescription("Spectrum. Tap to open VFO tuning");
         fft.setOnClickListener(v -> show());
-        model.radioPanel.observe(owner, state -> render(false));
-        model.spectrumDialPreview.observe(owner, ignored -> render(false));
-        model.receiveControls.observe(owner, state -> render(false));
+        StateFlows.observe(owner, model.radioPanel, state -> render(false));
+        StateFlows.observe(owner, model.spectrumDialPreview, ignored -> render(false));
+        StateFlows.observe(owner, model.receiveControls, state -> render(false));
         model.ft8TransmitSignal.mutableIsTransmitting.observe(owner, active -> render(true));
     }
 
@@ -215,7 +215,7 @@ final class SpectrumVfoEditor {
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setTextSize(12);
         identity.addView(title);
-        if (!mode.isEmpty() && (tx || lastControls == null || lastControls.modes.length == 0)) {
+        if (!mode.isEmpty() && (tx || lastControls == null || lastControls.modes.isEmpty())) {
             TextView detail = text();
             detail.setText(tx ? modeName(mode) : shownMode);
             detail.setTextSize(11);
@@ -421,17 +421,17 @@ final class SpectrumVfoEditor {
     private void addReceiverControls(RadioController.State state, MainViewModel.ReceiveControls controls, boolean idle) {
         LinearLayout row = new LinearLayout(panel.getContext());
         row.setPaddingRelative(dp(12), 0, dp(12), dp(8));
-        if (controls.modes.length > 0) row.addView(button(shownMode, idle, () -> {
-            String[] labels = java.util.Arrays.stream(controls.modes).map(mode -> receiveModeLabel(mode, model.hardwareReceiveMode(mode))).toArray(String[]::new);
+        if (!controls.modes.isEmpty()) row.addView(button(shownMode, idle, () -> {
+            String[] labels = controls.modes.stream().map(mode -> receiveModeLabel(mode, model.hardwareReceiveMode(mode))).toArray(String[]::new);
             showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("Receive mode")
-                    .setItems(labels, (d, i) -> model.requestReceiveMode(controls.modes[i])).create());
+                    .setItems(labels, (d, i) -> model.requestReceiveMode(controls.modes.get(i))).create());
         }));
         if (controls.agcValue >= 0) {
             String current = Integer.toString((int) controls.agcValue);
-            String[] labels = new String[controls.agc.length];
+            String[] labels = new String[controls.agc.size()];
             String currentLabel = agcName((int) controls.agcValue);
             for (int i = 0; i < labels.length; i++) {
-                String option = controls.agc[i];
+                String option = controls.agc.get(i);
                 int equals = option.indexOf('=');
                 labels[i] = option.substring(equals + 1);
                 if (option.startsWith(current + "=")) currentLabel = labels[i];
@@ -439,7 +439,7 @@ final class SpectrumVfoEditor {
             row.addView(button("AGC " + currentLabel, idle && labels.length > 0,
                     () -> showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("AGC")
                             .setItems(labels, (d, i) -> model.requestReceiveLevel(false,
-                                    Integer.parseInt(controls.agc[i].split("=", 2)[0]))).create())));
+                                    Integer.parseInt(controls.agc.get(i).split("=", 2)[0]))).create())));
         }
         if (controls.gain >= 0) row.addView(button("RF gain " + Math.round(100 * controls.gain) + "%",
                 idle && controls.setGain, () -> {

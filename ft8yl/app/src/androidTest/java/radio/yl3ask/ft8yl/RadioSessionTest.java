@@ -1,0 +1,89 @@
+package radio.yl3ask.ft8yl;
+
+import android.app.Instrumentation;
+import android.content.Intent;
+import androidx.lifecycle.Lifecycle;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import org.junit.Test;
+import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
+
+import static org.junit.Assert.*;
+
+/** Run on an emulator with microphone permission and no radio configured. */
+public class RadioSessionTest {
+    private final Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+    private final AppContext app = (AppContext) runner.getTargetContext().getApplicationContext();
+
+    // The waterfall renders continuously. Wait for lifecycle events, not an idle renderer.
+    private void await(String description, BooleanSupplier condition) {
+        boolean[] ready = new boolean[1];
+        for (int i = 0; i < 100; i++) {
+            runner.runOnMainSync(() -> ready[0] = condition.getAsBoolean());
+            if (ready[0]) return;
+            android.os.SystemClock.sleep(100);
+        }
+        fail(description);
+    }
+
+    private MainActivity resumed(MainActivity previous) {
+        AtomicReference<MainActivity> current = new AtomicReference<>();
+        await("MainActivity did not resume", () -> {
+            for (android.app.Activity activity : ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)) {
+                if (activity instanceof MainActivity && activity != previous) {
+                    current.set((MainActivity) activity);
+                    return true;
+                }
+            }
+            return false;
+        });
+        return current.get();
+    }
+
+    @Test public void backgroundRotationAndServiceStop() {
+        Intent launch = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        app.startActivity(launch);
+        MainActivity first = resumed(null);
+        await("Session startup", () -> app.session != null && app.session.model.ft8TransmitSignal != null);
+        RadioSession original = app.session;
+        runner.runOnMainSync(() -> {
+            MainViewModel model = original.model;
+            model.mutableShareRunning.setValue(true);
+            ShareLogsProgressDialog dialog = new ShareLogsProgressDialog(first, model, false);
+            dialog.show();
+            Lifecycle shown = dialog.getLifecycle();
+            model.mutableImportShareRunning.setValue(false);
+            assertTrue(dialog.isShowing());
+            model.mutableShareRunning.setValue(false);
+            assertFalse(dialog.isShowing());
+            assertEquals(Lifecycle.State.DESTROYED, shown.getCurrentState());
+            first.recreate();
+        });
+        MainActivity second = resumed(first);
+        runner.runOnMainSync(() -> {
+            assertSame(original.model, RadioSession.model(second));
+            second.moveTaskToBack(true);
+        });
+        await("Background", () -> second.getLifecycle().getCurrentState() == Lifecycle.State.CREATED);
+        app.startActivity(launch);
+        MainActivity active = resumed(null);
+        runner.runOnMainSync(() -> {
+            assertSame(original.model, RadioSession.model(active));
+            active.finish();
+        });
+        await("Activity destruction", active::isDestroyed);
+        runner.runOnMainSync(() -> {
+            assertSame(original, app.session);
+            assertTrue(app.stopService(new Intent(app, FT8ForegroundService.class)));
+        });
+        await("Session shutdown", () -> app.session == null);
+        assertNull(GeneralVariables.ft8TransmitSignal);
+        assertNull(GeneralVariables.hamRecorder);
+        assertFalse(GeneralVariables.mutablePower.hasObservers());
+        assertFalse(GeneralVariables.mutableVolumePercent.hasObservers());
+    }
+}

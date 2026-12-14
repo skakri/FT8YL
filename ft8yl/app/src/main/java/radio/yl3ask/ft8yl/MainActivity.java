@@ -86,7 +86,7 @@ import java.io.FileReader;
 import java.util.ArrayList;
 
 
-import androidx.lifecycle.ViewModelProvider;
+
 
 import java.io.StringWriter;
 import java.io.PrintWriter;
@@ -769,9 +769,8 @@ public class MainActivity extends AppCompatActivity {
 	
 	private void initViewModelAndCore(){
 		
-		mainViewModel = new ViewModelProvider(this).get(MainViewModel.class);
+		mainViewModel = RadioSession.model(this);
         mainViewModel.listening.observe(this, active -> updatePhoneStopAction());
-		MainViewModel.setMainInstance(mainViewModel); // shared across Activities with GridTrackerMainActivity
 		
 		
 		observeCoreInitialized();   // correct place (ViewModel exists)
@@ -1325,22 +1324,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void closeThisApp() {
-        // mainViewModel or its children may not be initialized yet
-        if (mainViewModel != null) {
-            if (mainViewModel.ft8TransmitSignal != null) {
-                mainViewModel.ft8TransmitSignal.setActivated(false);
-            }
-            if (mainViewModel.baseRig != null) {
-                if (mainViewModel.baseRig.getConnector() != null) {
-                    mainViewModel.baseRig.getConnector().disconnect();
-                }
-            }
-            if (mainViewModel.ft8SignalListener != null) {
-                mainViewModel.ft8SignalListener.stopListen();
-            }
-            mainViewModel = null;
-        }
-        System.exit(0);
+        stopService(new android.content.Intent(this, FT8ForegroundService.class));
+        finishAndRemoveTask();
     }
 
 

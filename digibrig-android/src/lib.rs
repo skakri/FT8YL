@@ -36,7 +36,7 @@ struct Client {
     audio_send: Mutex<AudioSender>,
     audio_receive: AudioReceiver,
     spectrum: Mutex<Option<transport::Spectrum>>,
-    playout: Mutex<protocol::playout::Playout>,
+    playout: Mutex<receive_audio::Receiver>,
     decimator: Mutex<receive_audio::Decimator>,
     ptt_ack: Mutex<Option<bool>>,
     ptt_ack_ready: Condvar,
@@ -91,7 +91,11 @@ fn reset_ptt_ack(client: &Client) -> Result<()> {
 }
 
 fn wait_ptt_ack(client: &Client, keyed: bool) -> Result<()> {
-    let timeout = if keyed { PTT_ACK_TIMEOUT } else { PTT_RELEASE_ACK_TIMEOUT };
+    let timeout = if keyed {
+        PTT_ACK_TIMEOUT
+    } else {
+        PTT_RELEASE_ACK_TIMEOUT
+    };
     let ack = lock(&client.ptt_ack, "PTT acknowledgment")?;
     let (ack, _) = client
         .ptt_ack_ready
@@ -163,10 +167,10 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
             control_receive: Mutex::new(parts.control_receive),
             audio_send: Mutex::new(parts.audio_send),
             audio_receive: parts.audio_receive,
-            // 3 s of room: when Android freezes the app for a second or so, the receive audio that
-            // queued up is played out late instead of overflowing, resyncing and being lost.
             spectrum: Mutex::new(None),
-            playout: Mutex::new(protocol::playout::Playout::with_capacity(true, 300)),
+            // Cover the five-second audio timeout, including the refill cushion. Audio that
+            // queued up is played out late instead of overflowing, resyncing and being lost.
+            playout: Mutex::new(receive_audio::Receiver::with_capacity(true, 512)),
             decimator: Mutex::new(receive_audio::Decimator::default()),
             ptt_ack: Mutex::new(None),
             ptt_ack_ready: Condvar::new(),
@@ -579,15 +583,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
         // One frame per 10 ms tick, plus any backlog beyond the target: after Android froze the
         // app, the queued audio reaches the decoder at once instead of lagging (and shifting DT)
         // until the 0.1% clock correction slowly drains it.
-        let mut frames = 0;
-        loop {
-            receive_audio::render_frame(&mut playout, &mut decimator, &mut output);
-            frames += 1;
-            if frames >= CATCH_UP_FRAMES || playout.buffered_frames() <= playout.target_frames() + 2
-            {
-                break;
-            }
-        }
+        receive_audio::render_tick(&mut playout, &mut decimator, &mut output, CATCH_UP_FRAMES);
         let array = env.new_float_array(output.len())?;
         array.set_region(env, 0, &output)?;
         Ok(array.into_raw())

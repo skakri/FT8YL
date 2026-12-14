@@ -13,9 +13,12 @@ public final class CatTraceTest {
         reusable[0] = 0;
         trace.record(false, new byte[]{(byte) 0xff});
         if (!trace.snapshot().equals("TX fe02\nRX ff")) throw new AssertionError(trace.snapshot());
-        for (int i = 0; i < 80; i++) trace.record(false, new byte[]{(byte) i});
+        long start = System.nanoTime();
+        trace.record(true, new byte[]{42});
+        java.util.function.Supplier<String> frozen = trace.capture(start);
+        for (int i = 0; i < 272; i++) trace.record(false, new byte[]{(byte) i});
         String[] chunks = trace.snapshot().split("\n");
-        if (chunks.length != 64 || !chunks[0].equals("RX 10") || !chunks[63].equals("RX 4f"))
+        if (!frozen.get().equals("TX 2a") || chunks.length != 256 || !chunks[0].equals("RX 10") || !chunks[255].equals("RX 0f"))
             throw new AssertionError(trace.snapshot());
         Thread.sleep(80);
         trace.record(true, new byte[]{0x26});

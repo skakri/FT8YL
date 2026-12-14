@@ -65,18 +65,87 @@ impl Decimator {
     }
 }
 
-/// Render one 10 ms frame and append it at 12 kHz, unless the playout is refilling its cushion.
-///
-/// A missing frame is silence in its place, which keeps the timeline. After one, the playout also
-/// plays silence while it refills to its target depth (20-120 ms), and that silence replaces no
-/// frame: passing it on delayed everything after it, up to nearly a whole FT8 symbol, and nothing
-/// in the rest of the slot decoded. Dropping it pauses delivery instead, so every sample stays at
-/// its place in radio time. With clock recovery a frame boundary can fall inside the dropped
-/// block, an error of at most one frame (10 ms) per refill. Returns false for a refill.
-pub fn render_frame(playout: &mut Playout, decimator: &mut Decimator, output: &mut Vec<f32>) -> bool {
+/// RX is a continuous numbered stream. The shared TX playout forgets its sequence
+/// after 30 refill ticks. Freeze it while waiting for packets so it can conceal
+/// each actual hole once, including after a long network stall.
+pub struct Receiver {
+    inner: Playout,
+    waiting: bool,
+    waits: u64,
+    lookahead: usize,
+    stalled: bool,
+}
+
+impl Receiver {
+    pub fn with_capacity(correct: bool, capacity: usize) -> Self {
+        Self {
+            inner: Playout::with_capacity(correct, capacity),
+            waiting: true,
+            waits: 0,
+            lookahead: usize::from(correct),
+            stalled: false,
+        }
+    }
+
+    pub fn push(&mut self, sequence: u32, pcm: &[u8]) {
+        let before = self.inner.stats().resyncs;
+        self.inner.push(sequence, pcm);
+        if self.inner.stats().resyncs != before {
+            self.waiting = true;
+        }
+    }
+
+    pub fn stats(&self) -> digirig_bridge::jitter::JitterStats {
+        let mut stats = self.inner.stats();
+        stats.rebuffering += self.waits;
+        stats
+    }
+
+    pub fn buffered_frames(&self) -> usize {
+        self.inner.buffered_frames()
+    }
+    pub fn target_frames(&self) -> usize {
+        self.inner.target_frames()
+    }
+}
+
+// After a delayed burst, drain to the target on this tick. Keeping the
+// normal two-frame margin then makes the drift controller speed up even
+// when both devices have exactly the same sample rate.
+pub fn render_tick(
+    rx: &mut Receiver,
+    decimator: &mut Decimator,
+    output: &mut Vec<f32>,
+    limit: usize,
+) {
+    let margin = if rx.stalled { 0 } else { 2 };
+    for _ in 0..limit {
+        if !render_frame(rx, decimator, output) {
+            break;
+        }
+        if rx.buffered_frames() <= rx.target_frames() + margin {
+            break;
+        }
+    }
+}
+
+fn render_frame(rx: &mut Receiver, decimator: &mut Decimator, output: &mut Vec<f32>) -> bool {
+    // With no later packet there is no evidence of loss. Wait for sequence
+    // numbers to distinguish a delayed burst from a hole. The resampler can
+    // fetch a second frame in one tick, so reserve one packet for lookahead.
+    let queued = rx.buffered_frames();
+    if queued <= rx.lookahead || (rx.waiting && queued < rx.target_frames()) {
+        rx.stalled = true;
+        rx.waits += 1;
+        return false;
+    }
+    rx.stalled = false;
+    let playout = &mut rx.inner;
+    let missing = playout.stats().missing;
     let mut samples = [0_i16; FRAME_SAMPLES];
     let refills = playout.stats().rebuffering;
     playout.render(&mut samples);
+    rx.waiting = playout.stats().missing != missing || playout.stats().rebuffering != refills;
     if playout.stats().rebuffering != refills {
         return false;
     }
@@ -122,7 +191,8 @@ mod tests {
 
     #[test]
     fn refill_silence_is_dropped_but_a_missing_frame_keeps_its_place() {
-        use digirig_bridge::{FRAME_SAMPLES, PCM_BYTES, playout::Playout};
+        use super::Receiver as Playout;
+        use digirig_bridge::{FRAME_SAMPLES, PCM_BYTES};
         let mut playout = Playout::with_capacity(false, 300);
         let mut decimator = Decimator::default();
         let mut output = Vec::new();
@@ -134,7 +204,7 @@ mod tests {
         let mut render = |playout: &mut Playout, output: &mut Vec<f32>| {
             refills += usize::from(!super::render_frame(playout, &mut decimator, output));
         };
-        // Play frames 0-9 until the buffer runs dry. Frame 10 is lost and plays as silence.
+        // The empty tick waits for evidence. Packet 11 confirms the loss of 10.
         for _ in 0..11 {
             render(&mut playout, &mut output);
         }
@@ -149,5 +219,46 @@ mod tests {
         assert!(refills > 0, "the lost frame should have caused a refill");
         // 39 received frames and the lost one: exactly one frame per sequence number.
         assert_eq!(output.len(), 40 * FRAME_SAMPLES / 4);
+    }
+
+    #[test]
+    fn delayed_bursts_never_consume_unarrived_audio() {
+        let mut rx = super::Receiver::with_capacity(true, 512);
+        let mut filter = Decimator::default();
+        let mut out = Vec::new();
+        for tick in 0u32..6000 {
+            let frame = [32; digirig_bridge::PCM_BYTES];
+            match tick % 100 {
+                60..=69 => (),
+                70 => {
+                    for seq in tick - 10..=tick {
+                        rx.push(seq, &frame);
+                    }
+                }
+                _ => rx.push(tick, &frame),
+            }
+            super::render_tick(&mut rx, &mut filter, &mut out, 100);
+        }
+        assert_eq!(rx.stats().missing, 0);
+        assert_eq!(rx.stats().late, 0);
+        assert_eq!(rx.stats().resyncs, 0);
+        assert!((out.len() / 120 + rx.buffered_frames()).abs_diff(6000) <= 1);
+    }
+
+    #[test]
+    fn long_gaps_preserve_radio_time() {
+        for gap in [1, 30, 50, 100, 450] {
+            let mut rx = super::Receiver::with_capacity(true, 512);
+            let mut filter = Decimator::default();
+            let mut out = Vec::new();
+            for tick in 0..gap + 120 {
+                if !(60..60 + gap).contains(&tick) {
+                    rx.push(tick, &[12; digirig_bridge::PCM_BYTES]);
+                }
+                super::render_tick(&mut rx, &mut filter, &mut out, 100);
+            }
+            assert_eq!(rx.stats().missing, u64::from(gap));
+            assert!((out.len() / 120 + rx.buffered_frames()).abs_diff(gap as usize + 120) <= 1);
+        }
     }
 }

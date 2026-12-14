@@ -34,7 +34,7 @@ import android.widget.CompoundButton;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
 
-import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.RadioSession;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -118,7 +118,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-		mainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+		mainViewModel = RadioSession.model(requireActivity());
     }
 
 	@Override
@@ -128,7 +128,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		isUiReady = true;
 		
 		// Observe MainViewModel getUtcOffsetUpdate
-		MainViewModel viewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+		MainViewModel viewModel = RadioSession.model(requireActivity());
 		viewModel.getUtcOffsetUpdate().observe(getViewLifecycleOwner(), new Observer<Long>() {
 			@Override
 			public void onChanged(Long offset) {

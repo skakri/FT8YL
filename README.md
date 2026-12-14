@@ -26,6 +26,12 @@ source (see below).
 
 - FT8 (15 s) and FT4 (7.5 s) decode and transmit, with auto CQ response and the
   usual QSO sequence
+- G90 panadapter over Digibrig with a second ICUSBAUDIO2D sound card. Tap **I/Q**
+  in Spectrum for an 80 kHz view. Pinch or use +/− to zoom, drag to pan, and
+  tap **AF** to return. Panning leaves the dial alone. FT8 continues to use
+  the Digirig audio input. Requires a bridge with IQ02 support.
+  The foreground view requests up to 512 kB/s of spectrum data. Pausing the
+  app, closing the view or transmitting stops these requests.
 - Phone (SSB) mode: spectrum and waterfall as a receive monitor
 - Connections: Digibrig, USB serial CAT (CAT, RTS or DTR PTT), Bluetooth serial,
   Icom network (RS-BA1), FlexRadio, Xiegu X6100, and audio only (VOX)

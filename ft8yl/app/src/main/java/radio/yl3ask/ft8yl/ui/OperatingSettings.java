@@ -46,12 +46,11 @@ public final class OperatingSettings {
         OperatingSettingsBinding ui = OperatingSettingsBinding.inflate(activity.getLayoutInflater());
         dialog.setBody(ui.getRoot());
         OperatingSettings settings = new OperatingSettings(activity, model, ui);
-        Runnable detach = settings.bind();
-        dialog.setOnDismissListener(ignored -> detach.run());
+        settings.bind(dialog);
         dialog.show();
     }
 
-    private Runnable bind() {
+    private void bind(SettingsPanelDialog dialog) {
         bindBand();
         bindMode();
         bindDecoding();
@@ -70,14 +69,9 @@ public final class OperatingSettings {
             ui.clearHiddenButton.setText(activity.getString(R.string.clear_hidden_stations, shown));
             ui.clearHiddenButton.setEnabled(shown > 0);
         };
-        GeneralVariables.mutableBandChange.observeForever(bandChange);
-        GeneralVariables.mutableIsFT4.observeForever(modeChange);
-        GeneralVariables.mutableHiddenCount.observeForever(hidden);
-        return () -> {
-            GeneralVariables.mutableBandChange.removeObserver(bandChange);
-            GeneralVariables.mutableIsFT4.removeObserver(modeChange);
-            GeneralVariables.mutableHiddenCount.removeObserver(hidden);
-        };
+        GeneralVariables.mutableBandChange.observe(dialog, bandChange);
+        GeneralVariables.mutableIsFT4.observe(dialog, modeChange);
+        GeneralVariables.mutableHiddenCount.observe(dialog, hidden);
     }
 
     private void bindBand() {

@@ -20,7 +20,7 @@ import android.view.animation.AnimationUtils;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
-import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.RadioSession;
 
 
 import radio.yl3ask.ft8yl.MainActivity;
@@ -62,7 +62,7 @@ public class CallingListFragment extends Fragment {
                              Bundle savedInstanceState) {
 		Log.d(TAG, "onCreateView");						 
         // Inflate the layout for this fragment
-		mainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+		mainViewModel = RadioSession.model(requireActivity());
 		
         binding = FragmentCallingListBinding.inflate(inflater, container, false);
 

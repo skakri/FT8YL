@@ -90,7 +90,7 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
             protocol::decode_audio(&data).unwrap(),
             (0, [17; protocol::PCM_BYTES])
         );
-        for sequence in 7..13 {
+        for sequence in 7..14 {
             connection
                 .send_datagram(
                     protocol::encode_audio(sequence, &[42; protocol::PCM_BYTES])

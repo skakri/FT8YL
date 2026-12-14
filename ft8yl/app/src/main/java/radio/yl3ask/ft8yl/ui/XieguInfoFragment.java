@@ -9,7 +9,7 @@ import android.widget.SeekBar;
 
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
-import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.RadioSession;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
@@ -47,7 +47,7 @@ public class XieguInfoFragment extends Fragment {
         super.onCreate(savedInstanceState);
         //mainViewModel = MainViewModel.getInstance(this);
 		//mainViewModel =MainViewModel.getInstance();
-		mainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+		mainViewModel = RadioSession.model(requireActivity());
 
     }
 

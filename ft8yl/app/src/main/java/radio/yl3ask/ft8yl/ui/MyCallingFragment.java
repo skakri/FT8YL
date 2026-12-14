@@ -29,7 +29,7 @@ import android.view.MotionEvent;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
-import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.RadioSession;
 
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -158,7 +158,7 @@ public class MyCallingFragment extends Fragment {
 	{
 		Log.d(TAG, "onCreateView");	
 
-		mainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+		mainViewModel = RadioSession.model(requireActivity());
 		
 		
         binding = FragmentMyCallingBinding.inflate(inflater, container, false);

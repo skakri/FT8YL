@@ -97,7 +97,7 @@ STUBS = {
             public long lastReleaseMillis;
             public HamlibCatSession(long h, FailureHandler f) { }
             public void open(int m,int a) { } public void close() throws IOException { }
-            public HamlibRig rig() { return radio; } public String catTraceSnapshot() { return ""; }
+            public HamlibRig rig() { return radio; } public java.util.function.Supplier<String> captureTrace(long since) { return null; }
             public void keyWithLease(BeforeKey guard, LeaseGate gate) throws IOException {
                 if (beforeKey != null) beforeKey.run();
                 gate.run(() -> { guard.check(); keyed++; });
@@ -112,6 +112,7 @@ STUBS = {
         import java.io.IOException; public class DigibrigNative {
             public static long connect(String a,byte[] c,String t) throws IOException { return 1; }
             public static void close(long h) throws IOException { }
+            public static byte[] spectrumRow(long h,boolean enabled) throws IOException { return null; }
             public static void setBaud(long h,int b) throws IOException { }
             public static void bufferAudio(long h) throws IOException { }
             public static float[] renderAudio(long h) throws IOException { return new float[1]; }

@@ -37,6 +37,10 @@ import android.util.Log;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import kotlinx.coroutines.flow.FlowKt;
+import kotlinx.coroutines.flow.MutableStateFlow;
+import kotlinx.coroutines.flow.StateFlow;
+import kotlinx.coroutines.flow.StateFlowKt;
 
 import radio.yl3ask.ft8yl.callsign.CallsignDatabase;
 import radio.yl3ask.ft8yl.callsign.CallsignInfo;
@@ -230,14 +234,6 @@ public class MainViewModel extends AndroidViewModel {
 	
 	public PSKReporter pskReport; // shared PSKReporter instance
 
-    private static MainViewModel viewModel = null;//current instance
-    //public static Application application;
-
-    /** Shared across Activities: set by MainActivity, read by GridTrackerMainActivity */
-    public static void setMainInstance(MainViewModel vm) { viewModel = vm; }
-    public static MainViewModel getMainInstance() { return viewModel; }
-
-
     //public int decoded_counter = 0;//total decoded count
     public final ArrayList<Ft8Message> ft8Messages = new ArrayList<>();//message list
     private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
@@ -397,7 +393,7 @@ public class MainViewModel extends AndroidViewModel {
             stopListening();
             validatedRadio = null;
             confirmedNetworkSimplex = null;
-            radioPanel.postValue(null);
+            clearRadioPanel();
             //rig disconnected
 			LogExt.d(TAG, getStringFromResource(R.string.disconnect_rig) +" " + GeneralVariables.btListen);
 			
@@ -425,6 +421,8 @@ public class MainViewModel extends AndroidViewModel {
 			
 			
             BaseRig connectedRig = baseRig;
+            if (connectedRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                RadioLinkLocks.hold(application);
             confirmedNetworkSimplex = null;
             if (connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig)
                 ((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) connectedRig).readInitialState();
@@ -510,23 +508,7 @@ public class MainViewModel extends AndroidViewModel {
     //log management HTTP server
     private  LogHttpServer httpServer;
 
-    /**
-     * Get the single MainViewModel instance, which lives for the whole app lifecycle.
-     *
-     * @param owner ViewModelStoreOwner, usually an Activity or Fragment.
-     * @return MainViewModel the MainViewModel instance
-     */
-	/*
-    public static MainViewModel getInstance(ViewModelStoreOwner owner) {
-        if (viewModel == null) {
-            viewModel = new ViewModelProvider(owner).get(MainViewModel.class);
-        }
-        return viewModel;
-    }*/
-	
-	
-	
-	public Context getContext() {
+    public Context getContext() {
 		//return getApplication().getApplicationContext();
 		return application.getApplicationContext();
 	}
@@ -1354,9 +1336,12 @@ public class MainViewModel extends AndroidViewModel {
         }, false);
     }
 
-    public final MutableLiveData<RadioPanelState> radioPanel = new MutableLiveData<>();
+    private final MutableStateFlow<RadioPanelState> panelUpdates = StateFlowKt.MutableStateFlow(null);
+    public final StateFlow<RadioPanelState> radioPanel = FlowKt.asStateFlow(panelUpdates);
     private final java.util.concurrent.ScheduledExecutorService radioCommands =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+    private final java.util.concurrent.atomic.AtomicReference<BaseRig> pendingPanelRead =
+            new java.util.concurrent.atomic.AtomicReference<>();
     private volatile BaseRig confirmedNetworkSimplex;
     private BaseRig observedRadioOwner;
     private RadioController.State observedRadio;
@@ -1364,7 +1349,7 @@ public class MainViewModel extends AndroidViewModel {
 
     public static final class RadioPanelState {
         public final RadioController.State radio;
-        public final long[] vfos;
+        public final java.util.List<Long> vfos;
         public final boolean canSetSplit, nativeNetwork;
         public final RadioController.Policy policy;
         final BaseRig owner;
@@ -1400,7 +1385,9 @@ public class MainViewModel extends AndroidViewModel {
                         boolean nativeNetwork, RadioController.Policy policy, BaseRig owner,
                         radio.yl3ask.ft8yl.hamlib.HamlibRig backend) {
             this.radio = radio;
-            this.vfos = vfos;
+            java.util.List<Long> routes = new ArrayList<>(vfos.length);
+            for (long vfo : vfos) routes.add(vfo);
+            this.vfos = java.util.Collections.unmodifiableList(routes);
             this.canSetSplit = canSetSplit;
             this.nativeNetwork = nativeNetwork;
             this.policy = policy;
@@ -1425,7 +1412,7 @@ public class MainViewModel extends AndroidViewModel {
             throws java.io.IOException {
         if (baseRig != owner) return;
         if (rig == null) {
-            radioPanel.postValue(new RadioPanelState(null, new long[0], false,
+            panelUpdates.setValue(new RadioPanelState(null, new long[0], false,
                     owner != null && GeneralVariables.connectMode == ConnectMode.NETWORK, txPolicy, owner, null));
             return;
         }
@@ -1448,7 +1435,7 @@ public class MainViewModel extends AndroidViewModel {
         observedRadioOwner = owner;
         observedRadio = state;
         if (owner.getFreq() != state.rxHz) owner.setFreq(state.rxHz);
-        radioPanel.postValue(new RadioPanelState(state, rig.listVfos(), rig.canSetSplit(), false, txPolicy, owner, rig));
+        panelUpdates.setValue(new RadioPanelState(state, rig.listVfos(), rig.canSetSplit(), false, txPolicy, owner, rig));
     }
 
     private void queueRadioCommand(RadioCommand command, boolean readOnly) {
@@ -1462,15 +1449,13 @@ public class MainViewModel extends AndroidViewModel {
     private void queueRadioCommand(RadioCommand command, boolean readOnly, boolean validateRoute) {
         BaseRig owner = baseRig;
         if (cleared) return;
+        boolean panelRead = readOnly && command == null && owner != null;
+        if (panelRead && pendingPanelRead.getAndSet(owner) == owner) return;
         radioCommands.execute(() -> {
-            if (owner != baseRig || (!readOnly && isTransmitAudioActive())) return;
-            if (readOnly && command == null && dialUpdates.hasWork()) return;
             try {
-                if (owner != null && owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector
-                        && !((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).receiveCatSettled()) {
-                    if (!readOnly) onRigStateChanged.onRunError("Radio is returning to receive");
-                    return;
-                }
+                if (owner != baseRig || isTransmitAudioActive()) return;
+                if (readOnly && command == null && dialUpdates.hasWork()) return;
+                if (!receiveCatReady(owner, readOnly)) return;
                 radio.yl3ask.ft8yl.hamlib.HamlibRig rig = hamlib(owner);
                 if (rig == null) {
                     if (readOnly) publishRadio(owner, null);
@@ -1480,6 +1465,8 @@ public class MainViewModel extends AndroidViewModel {
                 }
                 synchronized (rig) {
                     if (owner != baseRig || hamlib(owner) != rig || isTransmitAudioActive()) return;
+                    // TX may have completed while this command waited for the rig.
+                    if (!receiveCatReady(owner, readOnly)) return;
                     if (readOnly && command != null) {
                         command.run(rig);
                         return;
@@ -1519,36 +1506,52 @@ public class MainViewModel extends AndroidViewModel {
                     boolean sessionLost;
                     try { sessionLost = owner == null || !owner.isConnected() || hamlib(owner) == null; }
                     catch (java.io.IOException gone) { sessionLost = true; }
-                    if (sessionLost) radioPanel.postValue(null);
+                    if (sessionLost) clearRadioPanel();
                     else if (!readOnly) refreshRadioPanel();
                 }
+            } finally {
+                if (panelRead) pendingPanelRead.compareAndSet(owner, null);
             }
         });
     }
 
-    public final MutableLiveData<ReceiveControls> receiveControls = new MutableLiveData<>();
+    private boolean receiveCatReady(BaseRig owner, boolean readOnly) {
+        BaseRigConnector link = owner == null ? null : owner.getConnector();
+        if (!(link instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                || ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) link).receiveCatSettled()) return true;
+        if (!readOnly) onRigStateChanged.onRunError("Radio is returning to receive");
+        return false;
+    }
+
+    private final MutableStateFlow<ReceiveControls> controlUpdates = StateFlowKt.MutableStateFlow(null);
+    public final StateFlow<ReceiveControls> receiveControls = FlowKt.asStateFlow(controlUpdates);
 
     public static final class ReceiveControls {
-        public final String[] modes, agc;
+        public final java.util.List<String> modes, agc;
         public final double gain, agcValue;
         public final boolean setGain;
 
         ReceiveControls(String[] modes, String[] agc, double gain, double agcValue, boolean setGain) {
-            this.modes = modes;
-            this.agc = agc;
+            this.modes = java.util.Collections.unmodifiableList(java.util.Arrays.asList(modes.clone()));
+            this.agc = java.util.Collections.unmodifiableList(java.util.Arrays.asList(agc.clone()));
             this.gain = gain;
             this.agcValue = agcValue;
             this.setGain = setGain;
         }
     }
 
+    private void clearRadioPanel() {
+        controlUpdates.setValue(null);
+        panelUpdates.setValue(null);
+    }
+
     public void refreshReceiveControls() {
-        receiveControls.setValue(null);
+        controlUpdates.setValue(null);
         readReceiveControls();
     }
 
     private void readReceiveControls() {
-        queueRadioCommand(rig -> receiveControls.postValue(new ReceiveControls(
+        queueRadioCommand(rig -> controlUpdates.setValue(new ReceiveControls(
                 rig.receiveModes(), rig.agcOptions(), rig.receiveLevel(true),
                 rig.receiveLevel(false), rig.canSetReceiveLevel(true))), true);
     }
@@ -1558,10 +1561,12 @@ public class MainViewModel extends AndroidViewModel {
         readReceiveControls();
     }
 
-    private static final class DialRequest {
+    // Preserve the dial and frequency. Publishing zero for every TX gesture would
+    // conflate all TX changes with the idle state in StateFlow.
+    public static final class DialRequest {
         final RadioPanelState panel;
-        final boolean tx;
-        final long hz;
+        public final boolean tx;
+        public final long hz;
         DialRequest(RadioPanelState panel, boolean tx, long hz) {
             this.panel = panel;
             this.tx = tx;
@@ -1569,7 +1574,8 @@ public class MainViewModel extends AndroidViewModel {
         }
     }
 
-    public final MutableLiveData<Long> spectrumDialPreview = new MutableLiveData<>(0L);
+    private final MutableStateFlow<DialRequest> previewUpdates = StateFlowKt.MutableStateFlow(null);
+    public final StateFlow<DialRequest> spectrumDialPreview = FlowKt.asStateFlow(previewUpdates);
     private static final long NETWORK_CONFIRMATION_MS = 1500;
 
     public long spectrumTarget(RadioPanelState panel, boolean tx, long confirmed) {
@@ -1626,7 +1632,7 @@ public class MainViewModel extends AndroidViewModel {
             }
             spectrumTuning = false;
             dialUpdates.clearPreview();
-            spectrumDialPreview.setValue(0L);
+            previewUpdates.setValue(null);
             if (settledSpectrumDial > 0) {
                 saveOperatingFrequency(settledSpectrumDial);
                 String dial = radio.yl3ask.ft8yl.radio.DialFrequency.format(settledSpectrumDial) + " MHz";
@@ -1644,7 +1650,7 @@ public class MainViewModel extends AndroidViewModel {
             long delay = dialUpdates.offer(request, android.os.SystemClock.elapsedRealtime(), interactive);
             if (interactive) {
                 spectrumTuning = true;
-                spectrumDialPreview.setValue(tx ? 0L : hz);
+                previewUpdates.setValue(request);
             }
             scheduleDial(delay);
         }
@@ -1668,7 +1674,7 @@ public class MainViewModel extends AndroidViewModel {
                     dialUpdates.clearPreview();
                     handler.post(() -> {
                         synchronized (dialUpdates) {
-                            if (dialUpdates.preview() == null) spectrumDialPreview.setValue(0L);
+                            if (dialUpdates.preview() == null) previewUpdates.setValue(null);
                         }
                     });
                     refresh = true;
@@ -1949,18 +1955,17 @@ public class MainViewModel extends AndroidViewModel {
             if (settledSpectrumDial > 0) saveOperatingFrequency(settledSpectrumDial);
             settledSpectrumDial = 0;
             spectrumGesture = spectrumTuning = false;
-            spectrumDialPreview.postValue(0L);
+            previewUpdates.setValue(null);
         }
         validatedRadio = null;
         connectedModel = null;
         mappedPhoneMode = null;
-        RadioLinkLocks.release();
         GeneralVariables.receiveSpectrum = ReceiveSpectrum.AUDIO;
         GeneralVariables.receiveContext.incrementAndGet();
         networkAudioGeneration.incrementAndGet(); // drop late audio from the old connector
         stopListening();
         confirmedNetworkSimplex = null;
-        radioPanel.postValue(null);
+        clearRadioPanel();
         if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
 		LogExt.d(TAG, "### disconnectRig() called");
 		try {
@@ -1977,7 +1982,9 @@ public class MainViewModel extends AndroidViewModel {
 			}
 		} catch (Exception e) {
 			LogExt.e(TAG, "### disconnectRig error: " + e.getMessage());
-		}
+        } finally {
+            RadioLinkLocks.release();
+        }
 	}
 	
 	
@@ -2091,6 +2098,7 @@ public class MainViewModel extends AndroidViewModel {
                                 ToastMessage.show("Connected; Digibrig pairing could not be saved");
                             }
                         }, () -> {
+                            if (audioGeneration == networkAudioGeneration.get()) RadioLinkLocks.release();
                             lastDecodeAt = 0;
                             GeneralVariables.receiveContext.incrementAndGet();
                             if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
@@ -2101,7 +2109,6 @@ public class MainViewModel extends AndroidViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(connector);
         LogExt.i(TAG, "Starting Digibrig session");
-        RadioLinkLocks.hold(application);
         connector.connect();
         return true;
     }
@@ -2121,7 +2128,6 @@ public class MainViewModel extends AndroidViewModel {
         }
 
         GeneralVariables.controlMode = ControlMode.CAT;//network control mode
-        RadioLinkLocks.hold(application);
         //ICOM and Xiegu X6100 currently share the same connector
         IComWifiConnector iComWifiConnector = new IComWifiConnector(GeneralVariables.controlMode
                 ,wifiRig);
@@ -2173,7 +2179,6 @@ public class MainViewModel extends AndroidViewModel {
             }
         }
         GeneralVariables.controlMode = ControlMode.CAT;//network control mode
-        RadioLinkLocks.hold(application);
         FlexConnector flexConnector = new FlexConnector(context, flexRadio, GeneralVariables.controlMode);
         flexConnector.setOnWaveDataReceived(new FlexConnector.OnWaveDataReceived() {
             @Override
@@ -2246,7 +2251,20 @@ public class MainViewModel extends AndroidViewModel {
      */
     /** connectRig() only builds network rigs for Icom, Flex and X6100 instruction sets. */
     private boolean networkRigReady(BaseRigConnector connector) {
-        if (baseRig != null) return true;
+        if (baseRig != null) {
+            // Wi-Fi connectors expose transport state without a common connected callback.
+            long generation = networkAudioGeneration.get();
+            Handler main = new Handler(android.os.Looper.getMainLooper());
+            main.post(new Runnable() {
+                @Override public void run() {
+                    if (generation != networkAudioGeneration.get()) return;
+                    if (connector.isConnected()) RadioLinkLocks.hold(application);
+                    else RadioLinkLocks.release();
+                    main.postDelayed(this, 1000);
+                }
+            });
+            return true;
+        }
         connector.disconnect();
         ToastMessage.show("Select an Icom, Flex or Xiegu X6100 radio model for network connections");
         return false;
@@ -2557,7 +2575,7 @@ public class MainViewModel extends AndroidViewModel {
         disconnectRig();
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
-        getApplication().stopService(new android.content.Intent(getApplication(), FT8ForegroundService.class));
+        if (GeneralVariables.hamRecorder == hamRecorder) GeneralVariables.hamRecorder = null;
 		//1. stop the decode listener so afterDecode() no longer fires
 		if (ft8SignalListener != null) {
 			ft8SignalListener.close();
@@ -2565,6 +2583,7 @@ public class MainViewModel extends AndroidViewModel {
 		// Stop the transmit slot timer so a cleared view model can't key the radio
 		if (ft8TransmitSignal != null) {
 			ft8TransmitSignal.dispose();
+            if (GeneralVariables.ft8TransmitSignal == ft8TransmitSignal) GeneralVariables.ft8TransmitSignal = null;
 			ft8TransmitSignal = null;
 		}
 		getQTHThreadPool.shutdown();

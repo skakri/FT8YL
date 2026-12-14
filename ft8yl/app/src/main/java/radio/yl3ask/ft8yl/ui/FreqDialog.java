@@ -19,9 +19,8 @@ import java.util.function.LongConsumer;
 
 public final class FreqDialog extends SettingsPanelDialog {
     private final MainViewModel model;
-    private final Observer<MainViewModel.RadioPanelState> observer = this::render;
     private final Observer<Boolean> txObserver = ignored -> render(modelPanel());
-    private androidx.lifecycle.LiveData<Boolean> transmitting;
+    private androidx.lifecycle.LiveData<Float> effectiveTone;
     private final android.os.Handler refresh = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -51,12 +50,12 @@ public final class FreqDialog extends SettingsPanelDialog {
 
     @Override protected void onStart() {
         super.onStart();
-        render(modelPanel());
-        model.radioPanel.observeForever(observer);
-        GeneralVariables.mutableBaseFrequency.observeForever(offsetObserver);
+        StateFlows.observe(this, model.radioPanel, this::render);
+        GeneralVariables.mutableBaseFrequency.observe(this, offsetObserver);
         if (model.ft8TransmitSignal != null) {
-            transmitting = model.ft8TransmitSignal.mutableIsTransmitting;
-            transmitting.observeForever(txObserver);
+            effectiveTone = model.ft8TransmitSignal.mutableTxFrequency;
+            effectiveTone.observe(this, offsetObserver);
+            model.ft8TransmitSignal.mutableIsTransmitting.observe(this, txObserver);
         }
         model.refreshRadioPanel();
         refresh.postDelayed(poll, 2000);
@@ -64,9 +63,6 @@ public final class FreqDialog extends SettingsPanelDialog {
 
     @Override protected void onStop() {
         refresh.removeCallbacks(poll);
-        if (transmitting != null) transmitting.removeObserver(txObserver);
-        model.radioPanel.removeObserver(observer);
-        GeneralVariables.mutableBaseFrequency.removeObserver(offsetObserver);
         super.onStop();
     }
 
@@ -102,7 +98,7 @@ public final class FreqDialog extends SettingsPanelDialog {
         boolean known = state.split != RadioController.Split.UNKNOWN;
         boolean fake = !rig && known && panel.policy == RadioController.Policy.FAKE_IT;
         boolean auto = panel.automaticDial();
-        boolean canRoute = panel.canSetSplit && panel.vfos.length >= 2;
+        boolean canRoute = panel.canSetSplit && panel.vfos.size() >= 2;
         boolean needsPair = rig && state.txVfo == 0;
         boolean canDisable = idle && known && (!rig || panel.canSetSplit);
         if (known) ui.split.check(rig ? R.id.hardware : fake ? R.id.fakeIt : R.id.simplex);
@@ -123,7 +119,7 @@ public final class FreqDialog extends SettingsPanelDialog {
             if (!rig || needsPair) chooseRoute(panel, true);
         });
 
-        visible(ui.route, rig ? canRoute : panel.vfos.length > 0);
+        visible(ui.route, rig ? canRoute : panel.vfos.size() > 0);
         enabled(ui.route, idle && known);
         if (rig) ui.route.setText(state.rxVfo == 0 || needsPair
                 ? text(R.string.radio_choose_route) : pair(state.rxVfo, state.txVfo));
@@ -155,7 +151,8 @@ public final class FreqDialog extends SettingsPanelDialog {
         ui.txDial.setOnClickListener(v -> enterDial("TX dial (Hz)", state.txHz, model::requestTransmitDial));
         visible(ui.refreshTx, fixed && cached);
         enabled(ui.refreshTx, idle);
-        int offset = Math.round(GeneralVariables.getBaseFrequency());
+        Float tone = effectiveTone == null ? null : effectiveTone.getValue();
+        int offset = Math.round(tone != null && tone > 0 ? tone : GeneralVariables.getBaseFrequency());
         long reference = auto ? rx : state.txHz;
         visible(ui.txSummary, fixed && state.txHz > 0);
         visible(ui.plannedRow, auto);

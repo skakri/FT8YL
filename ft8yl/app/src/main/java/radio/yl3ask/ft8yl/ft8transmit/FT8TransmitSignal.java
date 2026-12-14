@@ -159,6 +159,16 @@ public class FT8TransmitSignal {
     private final DoTransmitRunnable doTransmitRunnable = new DoTransmitRunnable(this);
 
 
+    private final Observer<Float> volumeObserver = volume -> {
+        if (audioTrack != null && volume != null) audioTrack.setVolume(volume);
+    };
+    private final Observer<Float> powerObserver = power -> {
+        if (power != null && currentMessage != null && power > 0) {
+            mutableTransmittingMessage.postValue(String.format(" (%.0fHz) %s (%.1fw)",
+                    currentTxFrequency, currentMessage.getMessageText(), power / 10.0f));
+        }
+    };
+
     /**
      * Constructor of the transmit module. Takes two callbacks: one around transmission (two actions, PTT on/off), and one on success (to save the QSL).
      *
@@ -176,31 +186,10 @@ public class FT8TransmitSignal {
         setActivated(false);
 
 
-        //observe volume setting changes
-        GeneralVariables.mutableVolumePercent.observeForever(new Observer<Float>() {
-            @Override
-            public void onChanged(Float aFloat) {
-                if (audioTrack != null) {
-                    audioTrack.setVolume(aFloat);
-                }
-            }
-        });
-		
-		//observe Power changes
-		GeneralVariables.mutablePower.observeForever(newPower -> {
-			if (newPower != null && currentMessage != null && newPower > 0) {
-				mutableTransmittingMessage.postValue(
-					String.format(" (%.0fHz) %s (%.1fw)",
-						//GeneralVariables.getBaseFrequency(),
-						currentTxFrequency,
-						currentMessage.getMessageText(),
-						newPower / 10.0f)
-				);
-			}
-		});
-		
-		
-		restartTimer(); // create a 7.5 s or 15 s timer depending on isFT4
+        GeneralVariables.mutableVolumePercent.observeForever(volumeObserver);
+        GeneralVariables.mutablePower.observeForever(powerObserver);
+
+        restartTimer(); // create a 7.5 s or 15 s timer depending on isFT4
 		
         
 		setScoreWeight(); // set initial weights
@@ -552,10 +541,18 @@ public class FT8TransmitSignal {
                 long utc = UtcTimer.getSystemTime();
                 long onAir = android.os.SystemClock.elapsedRealtime()
                         + Math.round((double) utc / slotMs) * slotMs + GeneralVariables.transmitDelay - utc;
-                radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(samples, 48000, txTone, isFT4,
-                        txDial - plan.state.rxHz, usesSplit(plan), onAir);
+                // Progress starts after acknowledged PTT and the first successful audio send.
                 onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, plan,
-                        percent -> transmitPercent = percent);
+                        new java.util.function.IntConsumer() {
+                            private boolean published;
+                            @Override public void accept(int percent) {
+                                transmitPercent = percent;
+                                if (published) return;
+                                published = true;
+                                radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(samples, 48000, txTone, isFT4,
+                                        txDial - plan.state.rxHz, usesSplit(plan), onAir);
+                            }
+                        });
                 lastTransmitFrequency = new TransmittedFrequency(sentTarget, Math.round(txDial + (double) txTone));
                 onDoTransmitted.onBeforeTransmit(msg, sentOrder);
                 if ((sentOrder == 4 || sentOrder == 5) && !saveQso
@@ -1812,6 +1809,8 @@ public class FT8TransmitSignal {
 
 	/** Stops the slot timer and transmit workers for good; call after setActivated(false). */
 	public void dispose() {
+        GeneralVariables.mutableVolumePercent.removeObserver(volumeObserver);
+        GeneralVariables.mutablePower.removeObserver(powerObserver);
 		if (transmitSlotTimer != null) {
 			transmitSlotTimer.stop();
 			transmitSlotTimer = null;

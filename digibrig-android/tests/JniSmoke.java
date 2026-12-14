@@ -42,13 +42,14 @@ public class JniSmoke {
             byte[] audio = new byte[960];
             Arrays.fill(audio, (byte) 17);
             DigibrigNative.sendAudio(session, audio);
-            for (int i = 0; i < 6; i++) DigibrigNative.bufferAudio(session);
+            for (int i = 0; i < 7; i++) DigibrigNative.bufferAudio(session);
             float peak = 0;
             for (int i = 0; i < 5; i++) {
                 float[] rendered = DigibrigNative.renderAudio(session);
                 if (rendered.length != 120) throw new AssertionError("Wrong sample rate");
                 for (float sample : rendered) peak = Math.max(peak, Math.abs(sample));
             }
+            if (DigibrigNative.renderAudio(session).length != 0) throw new AssertionError("Expected wait for lookahead");
             for (int expected : new int[]{23,249}) {
                 byte[] row = DigibrigNative.spectrumRow(session, true);
                 if (row.length != 16384 || (row[16383] & 255) != expected) throw new AssertionError("Wrong I/Q row");

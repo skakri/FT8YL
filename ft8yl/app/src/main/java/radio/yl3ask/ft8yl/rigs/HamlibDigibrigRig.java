@@ -31,7 +31,13 @@ public final class HamlibDigibrigRig extends BaseRig {
                     && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive()) return;
             DigibrigConnector current = connector();
             if (!current.receiveCatSettled()) return;
-            long hz = current.hamlibRig().getFrequency();
+            radio.yl3ask.ft8yl.hamlib.HamlibRig rig = current.hamlibRig();
+            long hz;
+            synchronized (rig) {
+                if (current != getConnector() || !isConnected() || !modeReady || isPttOn()
+                        || !current.receiveCatSettled() || current.hamlibRig() != rig) return;
+                hz = rig.getFrequency();
+            }
             if (hz > 0 && hz != getFreq()) setFreq(hz);
         } catch (IOException | RuntimeException error) { Log.w(TAG, "CAT polling failed", error); }
     }

@@ -1,137 +1,46 @@
 package radio.yl3ask.ft8yl.ui;
 
-import android.app.Dialog;
-import android.content.Context;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
-import androidx.lifecycle.Observer;
+import androidx.activity.ComponentActivity;
+import androidx.activity.ComponentDialog;
+import androidx.lifecycle.MutableLiveData;
 
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 
-import androidx.lifecycle.LifecycleOwner;
-import androidx.lifecycle.Observer;
-import androidx.activity.ComponentActivity;
+public final class ShareLogsProgressDialog extends ComponentDialog {
+    private final MainViewModel model;
+    private final boolean importing;
 
-public class ShareLogsProgressDialog extends Dialog {
-    private static final String TAG = "ShareLogsProgressDialog";
-
-    private final MainViewModel mainViewModel;
-    private TextView shareDataInfoTextView,shareProgressTextView;
-    private ProgressBar shareFileDataProgressBar;
-    private final boolean isImportMode;
-	
-	private final LifecycleOwner owner; //added LifecycleOwner BV6LC
-    //private final int progressMax;
-
-
-    public ShareLogsProgressDialog(@NonNull ComponentActivity activity
-            , MainViewModel projectsViewModel, boolean isImportMode) {
-        super(activity , R.style.ShareProgressDialog);
-		this.owner = activity;
-		
-        this.mainViewModel = projectsViewModel;
-        this.isImportMode = isImportMode;
-        //this.progressMax =progressMax;
+    public ShareLogsProgressDialog(ComponentActivity activity, MainViewModel model, boolean importing) {
+        super(activity, R.style.ShareProgressDialog);
+        this.model = model;
+        this.importing = importing;
     }
 
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-		
         setContentView(R.layout.share_file_progress_dialog);
-        setCancelable(false);//do not close on outside tap
-		
-        shareDataInfoTextView = findViewById(R.id.shareDataInfoTextView);
-        shareProgressTextView = findViewById(R.id.shareProgressTextView);
-        if (isImportMode){ // set title by mode
-            shareProgressTextView.setText(R.string.share_import_log_data);
-        }else {
-            shareProgressTextView.setText(R.string.preparing_log_data);
-        }
+        setCancelable(false);
+        TextView title = findViewById(R.id.shareProgressTextView);
+        title.setText(importing ? R.string.share_import_log_data : R.string.preparing_log_data);
+        findViewById(R.id.cancelShareButton).setOnClickListener(view -> running().postValue(false));
+    }
 
-        shareFileDataProgressBar = findViewById(R.id.shareFileDataProgressBar);
-        Button cancelShareButton = findViewById(R.id.cancelShareButton);
+    private MutableLiveData<Boolean> running() {
+        return importing ? model.mutableImportShareRunning : model.mutableShareRunning;
+    }
 
-		/*
-        mainViewModel.mutableShareInfo.observe(owner, s -> shareDataInfoTextView.setText(s));
-            @Override
-            public void onChanged(String s) {
-                shareDataInfoTextView.setText(s);
-            }
-        });*/
-		
-		mainViewModel.mutableShareInfo
-            .observe(owner, s -> shareDataInfoTextView.setText(s));
-		
-		
-        /*mainViewModel.mutableSharePosition.observeForever(new Observer<Integer>() {
-            @Override
-            public void onChanged(Integer integer) {
-                shareFileDataProgressBar.setProgress(integer);
-            }
-        });*/
-		mainViewModel.mutableSharePosition
-            .observe(owner, pos -> shareFileDataProgressBar.setProgress(pos));
-			
-			
-
-        mainViewModel.mutableImportShareRunning.observeForever(new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                if (!aBoolean) {
-                    dismiss();
-                }
-            }
-        });
-
-		/*
-        mainViewModel.mutableShareRunning.observeForever(new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                if (!aBoolean) {
-                    dismiss();
-                }
-            }
-        });
-		*/
-		mainViewModel.mutableShareRunning
-            .observe(owner, running -> { if (!running) dismiss(); });
-
-
-		/*
-        mainViewModel.mutableShareCount.observeForever(new Observer<Integer>() {
-            @Override
-            public void onChanged(Integer integer) {
-                shareFileDataProgressBar.setMax(integer);
-            }
-        });*/
-		
-		mainViewModel.mutableShareCount
-			.observe(owner, count -> shareFileDataProgressBar.setMax(count));
-		
-		mainViewModel.mutableImportShareRunning
-            .observe(owner, running -> { if (!running) dismiss(); });
-		
-
-
-
-        cancelShareButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if (isImportMode) {
-                    mainViewModel.mutableImportShareRunning.postValue(false);
-                } else {
-                    mainViewModel.mutableShareRunning.postValue(false);
-                }
-            }
-        });
-
+    @Override protected void onStart() {
+        super.onStart();
+        TextView info = findViewById(R.id.shareDataInfoTextView);
+        ProgressBar progress = findViewById(R.id.shareFileDataProgressBar);
+        model.mutableShareInfo.observe(this, info::setText);
+        model.mutableShareCount.observe(this, progress::setMax);
+        model.mutableSharePosition.observe(this, progress::setProgress);
+        running().observe(this, active -> { if (Boolean.FALSE.equals(active)) dismiss(); });
     }
 }

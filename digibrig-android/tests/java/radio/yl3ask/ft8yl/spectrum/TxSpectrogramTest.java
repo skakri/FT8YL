@@ -1,7 +1,7 @@
 package radio.yl3ask.ft8yl.spectrum;
 
 public final class TxSpectrogramTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         for (boolean ft4 : new boolean[]{false, true}) {
             int rate = 48000;
             double spacing = ft4 ? 20.833 : 6.25, symbol = ft4 ? 0.048 : 0.16;
@@ -28,6 +28,20 @@ public final class TxSpectrogramTest {
                 check(row[best] > 0.9f, "the strongest bin is bright");
             }
         }
+        // Hold the worker so clear() deterministically wins the race with a queued DFT.
+        java.lang.reflect.Field field = TxSpectrogram.class.getDeclaredField("worker");
+        field.setAccessible(true);
+        java.util.concurrent.ExecutorService worker = (java.util.concurrent.ExecutorService) field.get(null);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        worker.submit(() -> { release.await(); return null; });
+        try {
+            TxSpectrogram.publish(new float[7680], 48000, 1500, false, 0, false, 1);
+            TxSpectrogram.clear();
+        } finally {
+            release.countDown();
+        }
+        worker.submit(() -> {}).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        check(TxSpectrogram.current() == null, "cleared TX must stay cleared after the DFT finishes");
         System.out.println("TX spectrogram passed");
     }
 

@@ -74,7 +74,9 @@ public final class HamlibCatSession implements Closeable {
         return current;
     }
     /** Debug-only raw serial snapshot; chunks may be partial CAT frames. */
-    public String catTraceSnapshot() { return trace == null ? "" : trace.snapshot(); }
+    public java.util.function.Supplier<String> captureTrace(long since) {
+        return trace == null ? null : trace.capture(since);
+    }
     /** Uses Hamlib-generated CAT PTT commands with the router's release lease. */
     public interface BeforeKey { void check() throws IOException; }
     public interface LeaseGate { void run(BeforeKey action) throws IOException; }

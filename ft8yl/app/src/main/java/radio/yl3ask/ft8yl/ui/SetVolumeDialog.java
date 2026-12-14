@@ -3,11 +3,10 @@ package radio.yl3ask.ft8yl.ui;
  * Dialog for setting the output signal level.
  * @author BGY70Z
  * @date 2023-03-20
- * @date 2025/7/12 Keep volumeObserver in a field and remove it on dismiss
  */
  
 import android.annotation.SuppressLint;
-import android.app.Dialog;
+import androidx.activity.ComponentDialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
@@ -15,30 +14,18 @@ import android.view.WindowManager;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import androidx.lifecycle.Observer;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 
-public class SetVolumeDialog extends Dialog {
+public class SetVolumeDialog extends ComponentDialog {
     private static final String TAG = "SetVolumeDialog";
     private TextView volumeValueMessage;
     private SeekBar volumeSeekBar;
     private final MainViewModel mainViewModel;
     private VolumeProgress volumeProgress;
-	
-	
-	// Observer kept as a field (volumeObserver)
-    private final Observer<Float> volumeObserver = new Observer<Float>() {
-        @Override
-        public void onChanged(Float aFloat) {
-            setVolumeText(aFloat);
-        }
-    };
-	
 
-	// public SetVolumeDialog(@NonNull Context context, MainViewModel mainViewModel) {
     public SetVolumeDialog(Context context, MainViewModel mainViewModel) {
         //super(context);
 		super(context, R.style.HelpDialog);
@@ -58,19 +45,7 @@ public class SetVolumeDialog extends Dialog {
 		volumeProgress.setValueColor(getContext().getColor(R.color.volume_progress_value));//white
 		setVolumeText(GeneralVariables.volumePercent);
 		volumeSeekBar.setProgress((int) (GeneralVariables.volumePercent*100));
-        
-		/*
-		GeneralVariables.mutableVolumePercent.observeForever(new Observer<Float>() {
-            @Override
-            public void onChanged(Float aFloat) {
-                setVolumeText(aFloat);
-            }
-        });
-		*/
-		GeneralVariables.mutableVolumePercent.observeForever(volumeObserver); // use the class field instead (BV6LC)
-		
-		
-		
+
         volumeSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int i, boolean b) {
@@ -134,14 +109,8 @@ public class SetVolumeDialog extends Dialog {
         getWindow().setAttributes(params);
     }
 
-    // 3) Remove the observer on dismiss
-    @Override
-    public void dismiss() {
-        GeneralVariables.mutableVolumePercent.removeObserver(volumeObserver);
-        super.dismiss();
+    @Override protected void onStart() {
+        super.onStart();
+        GeneralVariables.mutableVolumePercent.observe(this, this::setVolumeText);
     }
-
-
-
-
 }
