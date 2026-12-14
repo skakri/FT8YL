@@ -13,6 +13,7 @@ public final class DigibrigNative {
     /** Address is a numeric IP and port; certificate contains DER-encoded X.509. */
     public static native long connect(String address, byte[] certificate, String token)
             throws IOException;
+    public static native byte[] spectrumRow(long handle, boolean enabled) throws IOException;
     public static native void close(long handle) throws IOException;
     public static native void setBaud(long handle, int baud) throws IOException;
     public static native boolean supportsCatPtt(long handle) throws IOException;

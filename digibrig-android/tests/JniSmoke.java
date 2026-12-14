@@ -49,6 +49,11 @@ public class JniSmoke {
                 if (rendered.length != 120) throw new AssertionError("Wrong sample rate");
                 for (float sample : rendered) peak = Math.max(peak, Math.abs(sample));
             }
+            for (int expected : new int[]{23,249}) {
+                byte[] row = DigibrigNative.spectrumRow(session, true);
+                if (row.length != 16384 || (row[16383] & 255) != expected) throw new AssertionError("Wrong I/Q row");
+            }
+            DigibrigNative.spectrumRow(session, false);
             if (peak < 0.1f) throw new AssertionError("Playout returned only silence");
         } finally {
             DigibrigNative.close(session);

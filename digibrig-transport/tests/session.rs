@@ -22,6 +22,8 @@ async fn transfers_cat_and_audio_with_a_pinned_local_server() {
         let (mut send, mut recv) = protocol::transport::authenticate_server(&connection, token)
             .await
             .unwrap();
+        // A default-push router must never be able to start a spectrum stream.
+        assert!(time::timeout(Duration::from_millis(50), connection.open_uni()).await.is_err());
         protocol::write_control(
             &mut send,
             &Control::Ready {

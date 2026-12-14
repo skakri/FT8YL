@@ -26,12 +26,10 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
     let cert = dir.join("cert.der");
     fs::write(&cert, generated.cert.der()).unwrap();
     let key = PrivatePkcs8KeyDer::from(generated.signing_key.serialize_der());
-    let server = protocol::transport::server_endpoint(
-        "127.0.0.1:0".parse().unwrap(),
-        generated.cert.der().clone(),
-        key.into(),
-    )
-    .unwrap();
+    let config =
+        quinn::ServerConfig::with_single_cert(vec![generated.cert.der().clone()], key.into())
+            .unwrap();
+    let server = quinn::Endpoint::server(config, "127.0.0.1:0".parse().unwrap()).unwrap();
     let address = server.local_addr().unwrap();
     // cargo test does not link a cdylib-only crate, so build the library Java loads.
     assert!(
@@ -100,6 +98,14 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
                         .into(),
                 )
                 .unwrap();
+        }
+        let (mut rows, mut requests) = connection.accept_bi().await.unwrap();
+        let mut magic = [0; 4];
+        requests.read_exact(&mut magic).await.unwrap();
+        assert_eq!(&magic, b"IQ02");
+        for value in [23, 249] {
+            requests.read_exact(&mut [0]).await.unwrap();
+            rows.write_all(&[value; 16384]).await.unwrap();
         }
         let output = child.await.unwrap();
         assert!(

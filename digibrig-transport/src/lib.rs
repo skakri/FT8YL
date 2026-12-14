@@ -1,16 +1,40 @@
 //! Authenticated Digibrig transport. Audio is 48 kHz mono S16LE in 10 ms frames.
 
-use std::{
-    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    time::Duration,
-};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use anyhow::{Context, Result, bail};
 use digirig_bridge::{self as protocol, Control};
 use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::time;
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+// Generated snapshot of digirig_bridge::wire. Update with scripts/sync-digibrig-wire.sh.
+pub mod wire;
+
+/// One low-priority IQ02 subscription. Dropping this closes both directions.
+pub struct Spectrum {
+    send: quinn::SendStream,
+    recv: quinn::RecvStream,
+}
+
+impl Spectrum {
+    pub async fn open(connection: &quinn::Connection) -> Result<Self> {
+        let (mut send, recv) = connection.open_bi().await?;
+        send.set_priority(wire::SPECTRUM_PRIORITY)?;
+        // Prime two requests to hide Wi-Fi latency. read_row adds the third.
+        let mut start = [wire::ROW_REQUEST; 6];
+        start[..wire::IQ02.len()].copy_from_slice(&wire::IQ02);
+        send.write_all(&start).await?;
+        Ok(Self { send, recv })
+    }
+
+    pub async fn read_row(&mut self) -> Result<Vec<u8>> {
+        let mut row = vec![0; wire::IQ02_BINS];
+        self.send.write_all(&[wire::ROW_REQUEST]).await?;
+        self.recv.read_exact(&mut row).await?;
+        Ok(row)
+    }
+}
+
 // Mirror the router's private limits in digibrig-bridge's cat_ptt.rs.
 pub const MAX_COMMAND_BYTES: usize = 256;
 pub const MAX_TEARDOWN_COMMANDS: usize = 8;
@@ -37,15 +61,14 @@ impl Session {
             IpAddr::V4(_) => SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), 0),
             IpAddr::V6(_) => SocketAddr::new(Ipv6Addr::UNSPECIFIED.into(), 0),
         };
-        let endpoint = protocol::transport::client_endpoint(bind, certificate)?;
+        let endpoint = wire::client_endpoint_with_spectrum(bind, certificate, false)?;
         let connecting = endpoint.connect(address, "digibrig")?;
-        let connection = time::timeout(CONNECT_TIMEOUT, connecting)
+        let connection = time::timeout(wire::CONNECTION_TIMEOUT, connecting)
             .await
             .context("QUIC connection timed out")??;
         // Ask to send TX audio ahead of air time; older routers ignore it and answer 0.
         let handshake =
-            protocol::transport::authenticate_client_with_options(&connection, token, true)
-                .await?;
+            protocol::transport::authenticate_client_with_options(&connection, token, true).await?;
         let cat_ptt_watchdog = handshake.cat_ptt_watchdog;
         let teardown_watchdog = handshake.teardown_watchdog;
         let tx_lead_ms = handshake.tx_lead_ms;

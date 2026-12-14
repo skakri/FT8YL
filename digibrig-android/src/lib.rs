@@ -35,6 +35,7 @@ struct Client {
     control_receive: Mutex<ControlReceiver>,
     audio_send: Mutex<AudioSender>,
     audio_receive: AudioReceiver,
+    spectrum: Mutex<Option<transport::Spectrum>>,
     playout: Mutex<protocol::playout::Playout>,
     decimator: Mutex<receive_audio::Decimator>,
     ptt_ack: Mutex<Option<bool>>,
@@ -164,6 +165,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
             audio_receive: parts.audio_receive,
             // 3 s of room: when Android freezes the app for a second or so, the receive audio that
             // queued up is played out late instead of overflowing, resyncing and being lost.
+            spectrum: Mutex::new(None),
             playout: Mutex::new(protocol::playout::Playout::with_capacity(true, 300)),
             decimator: Mutex::new(receive_audio::Decimator::default()),
             ptt_ack: Mutex::new(None),
@@ -590,4 +592,44 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
         array.set_region(env, 0, &output)?;
         Ok(array.into_raw())
     })
+}
+
+/// A separate low-priority stream. A missing card, old bridge, or partial
+/// response drops only this subscription. Never consume a decoder datagram.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_spectrumRow(
+    env: EnvUnowned<'_>,
+    _: JClass<'_>,
+    id: jlong,
+    enabled: jboolean,
+) -> jbyteArray {
+    jni_call(env, |env| -> Result<jbyteArray> {
+        let client = client(id)?;
+        let mut slot = lock(&client.spectrum, "spectrum")?;
+        let previous = slot.take();
+        if enabled == JNI_FALSE {
+            return Ok(std::ptr::null_mut());
+        }
+        let (stream, row) = client
+            .runtime
+            .block_on(read_spectrum_row(&client.connection, previous))?;
+        *slot = Some(stream);
+        Ok(env.byte_array_from_slice(&row)?.into_raw())
+    })
+}
+
+async fn read_spectrum_row(
+    connection: &quinn::Connection,
+    previous: Option<transport::Spectrum>,
+) -> Result<(transport::Spectrum, Vec<u8>)> {
+    tokio::time::timeout(Duration::from_millis(1500), async {
+        let mut stream = match previous {
+            Some(stream) => stream,
+            None => transport::Spectrum::open(connection).await?,
+        };
+        let row = stream.read_row().await?;
+        Ok((stream, row))
+    })
+    .await
+    .context("I/Q stream timed out")?
 }
