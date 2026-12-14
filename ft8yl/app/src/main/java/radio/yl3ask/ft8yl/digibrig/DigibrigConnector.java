@@ -424,6 +424,62 @@ public final class DigibrigConnector extends BaseRigConnector {
         public OffsetChangedException() { super("Transmit audio offset changed before keying"); }
     }
 
+    /** Per-transmission diagnostics. No logging or path query on the control thread. */
+    private static final class TxPathTrace {
+        private final long session;
+        private long[] baseline;
+        private long lastSend, maxGap, minRtt = Long.MAX_VALUE, maxRtt, minWindow = Long.MAX_VALUE;
+        private int frame, gapFrame, lossFrame = -1;
+        private long largestLossStep, lastLost;
+
+        TxPathTrace(long session) {
+            this.session = session;
+        }
+
+        void beforeSend() {
+            long now = System.nanoTime();
+            if (frame > 0 && now - lastSend > maxGap) {
+                maxGap = now - lastSend;
+                gapFrame = frame;
+            }
+            lastSend = now;
+            if (frame % 10 == 0) sample();
+            frame++;
+        }
+
+        private long[] sample() {
+            try {
+                long[] path = DigibrigNative.pathStats(session);
+                if (baseline == null) {
+                    baseline = path;
+                    lastLost = path[3];
+                }
+                minRtt = Math.min(minRtt, path[0]);
+                maxRtt = Math.max(maxRtt, path[0]);
+                minWindow = Math.min(minWindow, path[1]);
+                if (path[3] - lastLost > largestLossStep) {
+                    largestLossStep = path[3] - lastLost;
+                    lossFrame = frame;
+                }
+                lastLost = path[3];
+                return path;
+            } catch (IOException unavailable) {
+                return null;
+            }
+        }
+
+        String summary() {
+            if (baseline == null) return "";
+            long[] end = sample();
+            if (end == null) return " QUIC stats unavailable";
+            return " max_submit_gap_ms=" + maxGap / 1_000_000.0 + " before_frame=" + gapFrame
+                    + " srtt_us=" + minRtt + ".." + maxRtt + " min_cwnd_bytes=" + minWindow
+                    + " packets=" + (end[2] - baseline[2]) + " declared_lost=" + (end[3] - baseline[3])
+                    + " congestion_events=" + (end[4] - baseline[4])
+                    + " largest_loss_step=" + largestLossStep + " sampled_at_frame=" + lossFrame;
+        }
+    }
+
     public void transmitHamlib(float[] samples, float gain, int pttDelayMillis,
                                RadioController.Plan plan, java.util.function.IntConsumer progress,
                                HamlibCatSession.LeaseGate leaseGate) throws IOException {
@@ -445,6 +501,7 @@ public final class DigibrigConnector extends BaseRigConnector {
             int previous = android.os.Process.getThreadPriority(android.os.Process.myTid());
             try {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
+                TxPathTrace trace = new TxPathTrace(session);
                 TransmitAudio.send(samples, gain, pttDelayMillis, new TransmitAudio.Sink() {
                     private RadioController.Attempt attempt;
                     private int sentSamples;
@@ -508,6 +565,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                     }
                     @Override public void send(byte[] pcm) throws IOException {
                         if (!active.get() || handle != session) throw new IOException("Digibrig disconnected");
+                        trace.beforeSend();
                         DigibrigNative.sendAudio(session, pcm);
                         sentSamples = Math.min(samples.length, sentSamples + pcm.length / 2);
                         progress.accept((int) (100L * sentSamples / samples.length));
@@ -544,7 +602,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                 }, (frames, wake, convert, send) -> android.util.Log.i("Digibrig",
                         "TX timing frames=" + frames + " max_wake_ms=" + wake / 1_000_000.0
                                 + " max_convert_ms=" + convert / 1_000_000.0
-                                + " max_send_ms=" + send / 1_000_000.0));
+                                + " max_send_ms=" + send / 1_000_000.0 + trace.summary()));
             } finally { android.os.Process.setThreadPriority(previous); }
         }
     }

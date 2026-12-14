@@ -39,6 +39,9 @@ public class JniSmoke {
             DigibrigNative.sendSerial(session, new byte[]{1, 2, 3});
             if (!Arrays.equals(DigibrigNative.readSerial(session), new byte[]{4, 5}))
                 throw new AssertionError("CAT mismatch");
+            long[] path = DigibrigNative.pathStats(session);
+            if (path.length != 5 || path[1] <= 0 || path[2] <= 0)
+                throw new AssertionError("Invalid QUIC path counters");
             byte[] audio = new byte[960];
             Arrays.fill(audio, (byte) 17);
             DigibrigNative.sendAudio(session, audio);

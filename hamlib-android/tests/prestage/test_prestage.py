@@ -116,6 +116,7 @@ STUBS = {
             public static void setBaud(long h,int b) throws IOException { }
             public static void bufferAudio(long h) throws IOException { }
             public static float[] renderAudio(long h) throws IOException { return new float[1]; }
+            public static long[] pathStats(long h) throws IOException { return new long[5]; }
             public static long[] receiveStats(long h) throws IOException { return new long[4]; }
             public static boolean supportsCatPtt(long h) throws IOException { return true; }
             public static int txLeadMillis(long h) throws IOException { return 0; }

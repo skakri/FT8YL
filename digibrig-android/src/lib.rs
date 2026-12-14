@@ -547,6 +547,28 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAud
     })
 }
 
+/// Connection-wide QUIC counters and current smoothed RTT and congestion window.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_pathStats(
+    env: EnvUnowned<'_>,
+    _: JClass<'_>,
+    id: jlong,
+) -> jlongArray {
+    jni_call(env, |env| -> Result<jlongArray> {
+        let path = client(id)?.connection.stats().path;
+        let values = [
+            path.rtt.as_micros() as u64,
+            path.cwnd,
+            path.sent_packets,
+            path.lost_packets,
+            path.congestion_events,
+        ].map(|v| jlong::try_from(v).unwrap_or(jlong::MAX));
+        let array = env.new_long_array(values.len())?;
+        array.set_region(env, 0, &values)?;
+        Ok(array.into_raw())
+    })
+}
+
 /// Receive playout totals for diagnostics: missing frames (played as silence), late frames
 /// (dropped), resyncs (the backlog dropped, which shifts the audio timeline) and refill frames
 /// (silence while the buffer rebuilds its depth, left out of the receive audio).
