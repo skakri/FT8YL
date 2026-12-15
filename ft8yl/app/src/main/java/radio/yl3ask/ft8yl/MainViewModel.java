@@ -6,7 +6,6 @@ import radio.yl3ask.ft8yl.hamlib.HamlibRig;
 
 import radio.yl3ask.ft8yl.radio.RadioController;
 /**
- * -----2022.5.6-----fGetQTHRunnable
  * MainViewModel decodes FT8 signals and holds decoding state. Lives for the whole app lifecycle.
  * 1. Total decoded count: decoded_counter and mutable_Decoded_CounterdisconnectRig. Recordings in
  * consecutive slots overlap and the second one fails, so the previous slot's recording is stopped before the next starts. As a result each recording
@@ -333,11 +332,12 @@ public class MainViewModel extends AndroidViewModel {
     public MutableLiveData<Boolean> mutableIsFlexRadio = new MutableLiveData<>();//is a Flex radio
     public MutableLiveData<Boolean> mutableIsXieguRadio = new MutableLiveData<>();//is a Xiegu radio
 
-    private final ExecutorService getQTHThreadPool = Executors.newCachedThreadPool();
+    private final QthLookup qth = new QthLookup(GeneralVariables.MESSAGE_COUNT,
+            rows -> CallsignDatabase.getMessagesLocation(GeneralVariables.callsignDatabase.getDb(), rows),
+            handler::post, () -> mutableFt8MessageList.setValue(ft8Messages));
     private final ExecutorService sendWaveDataThreadPool = Executors.newCachedThreadPool();
     /** Radio PTT I/O runs here in order: off the main thread, and a key can't overtake a pending unkey. */
     private final ExecutorService pttExecutor = Executors.newSingleThreadExecutor();
-    private final GetQTHRunnable getQTHRunnable = new GetQTHRunnable(this);
 	
 	// decode duration (ms)
     private volatile long lastDecodeAt;
@@ -616,7 +616,9 @@ public class MainViewModel extends AndroidViewModel {
                     return;
                 }
                 for (Ft8Message message : messages) FT8ForegroundService.incomingCall(message);
+                long historyGeneration;
                 synchronized (ft8Messages) {
+                    historyGeneration = qth.generation();
                     earlyFt8Messages.clear();
                     ft8Messages.addAll(messages);//add messages to the list
 
@@ -665,10 +667,7 @@ public class MainViewModel extends AndroidViewModel {
                 mutableIsDecoding.postValue(false);//decoding state; triggers marking in the spectrum view
 
 
-                getQTHRunnable.messages = messages;
-				if (!getQTHThreadPool.isShutdown()) {
-					getQTHThreadPool.execute(getQTHRunnable);//look up locations on the thread pool
-				}
+                qth.submit(historyGeneration, messages);
 
                 //this also signals message list changes
                 mutable_Decoded_Counter.postValue(
@@ -1088,6 +1087,7 @@ public class MainViewModel extends AndroidViewModel {
         mapDecodes.postValue(new ArrayList<>());
         synchronized (ft8Messages) {
             earlyFt8Messages.clear();
+            qth.clear();
             ft8Messages.clear();
             if (spectrumListener != null) spectrumListener.setEarlyMessages(earlyFt8Messages);
         }
@@ -2510,25 +2510,6 @@ public class MainViewModel extends AndroidViewModel {
         return headset == BluetoothAdapter.STATE_CONNECTED || a2dp == BluetoothAdapter.STATE_CONNECTED;
     }
 
-    private static class GetQTHRunnable implements Runnable {
-        MainViewModel mainViewModel;
-        ArrayList<Ft8Message> messages;
-
-        public GetQTHRunnable(MainViewModel mainViewModel) {
-            this.mainViewModel = mainViewModel;
-        }
-
-
-        @Override
-        public void run() {
-            CallsignDatabase.getMessagesLocation(
-                    GeneralVariables.callsignDatabase.getDb(), messages);
-            mainViewModel.mutableFt8MessageList.postValue(mainViewModel.ft8Messages);
-        }
-    }
-
-	
-	
 	/**
     * Set the rig clock BV6LC
     */
@@ -2581,6 +2562,7 @@ public class MainViewModel extends AndroidViewModel {
 	@Override
     protected void onCleared() {
         cleared = true;
+        qth.close();
         ready.setValue(false);
         timeSync.close();
         handler.removeCallbacksAndMessages(null);
@@ -2596,7 +2578,6 @@ public class MainViewModel extends AndroidViewModel {
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
         if (GeneralVariables.hamRecorder == hamRecorder) GeneralVariables.hamRecorder = null;
-        getQTHThreadPool.shutdown();
         sendWaveDataThreadPool.shutdown();
         pttExecutor.shutdown();
         sessionCleanup.execute(this::closeConnections);

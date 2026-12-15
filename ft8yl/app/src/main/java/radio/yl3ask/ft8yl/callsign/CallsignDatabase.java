@@ -118,12 +118,9 @@ public class CallsignDatabase extends SQLiteOpenHelper {
     /**
      * Update location and lat/lon info in the messages
      *
-     * @param ft8Messages message list
+     * @param messages worker-owned batch of history rows
      */
-    public static synchronized void getMessagesLocation(SQLiteDatabase db, ArrayList<Ft8Message> ft8Messages ) {
-        if (ft8Messages==null) return;
-        ArrayList<Ft8Message> messages = new ArrayList<>(ft8Messages);//avoid concurrent access conflicts
-
+    public static synchronized void getMessagesLocation(SQLiteDatabase db, ArrayList<Ft8Message> messages) {
         for (Ft8Message msg : messages) {
 			LogExt.d(TAG, "====Country 2====From " + msg.callsignFrom+ " "+msg.i3 +" "+ msg.n3);
 			
