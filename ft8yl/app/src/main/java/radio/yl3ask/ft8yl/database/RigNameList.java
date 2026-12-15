@@ -18,6 +18,8 @@ import java.util.ArrayList;
 
 public class RigNameList {
     private static final String TAG="RigNameList";
+    /** Instruction set of "no model": no network route. */
+    public static final int NONE = -1;
     private Context context;
     private static RigNameList rigNameList = null;
 
@@ -45,7 +47,7 @@ public class RigNameList {
      */
     public RigName getRigNameByIndex(int index){
         if (index==-1||index>=rigList.size()){
-            return new RigName("",0xA4,19200,0);
+            return new RigName("",0xA4,19200,NONE);
         }else {
             return rigList.get(index);
         }
@@ -59,7 +61,7 @@ public class RigNameList {
         try {
             InputStream inputStream= assetManager.open("rigaddress.txt");
             String[] st=getLinesFromInputStream(inputStream,"\n");
-            rigList.add(new RigName("",0xA4,19200,0));
+            rigList.add(new RigName("",0xA4,19200,NONE));
             for (int i = 0; i <st.length ; i++) {
                 if (!st[i].contains(",")){
                     continue;
@@ -76,18 +78,15 @@ public class RigNameList {
         return rigList.get(index).getName();
     }
     /**
-     * Finds the saved rig by name, so an edited rigaddress.txt does not shift the
-     * selection to another model. Falls back to the saved position.
+     * Finds the saved rig by name. A name that is no longer listed selects none (0) rather
+     * than its old position, which may now belong to another model.
      */
-    public int getIndexByName(String name, int fallback) {
-        if (name == null || name.isEmpty()) return fallback;
-        if (fallback >= 0 && fallback < rigList.size() && getRigNameInfo(fallback).equals(name)) {
-            return fallback;
-        }
-        for (int i = 0; i < rigList.size(); i++) {
+    public int getIndexByName(String name) {
+        if (name == null || name.isEmpty()) return 0;
+        for (int i = 1; i < rigList.size(); i++) {
             if (getRigNameInfo(i).equals(name)) return i;
         }
-        return fallback;
+        return 0;
     }
 
     public int getIndexByAddress(int addr){

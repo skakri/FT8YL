@@ -6,18 +6,16 @@ import radio.yl3ask.ft8yl.icom.IComWifiRig;
 import radio.yl3ask.ft8yl.icom.WifiRig;
 import radio.yl3ask.ft8yl.icom.XieGuWifiRig;
 
-/** Saved instruction IDs select a protocol, not necessarily a radio with a built-in server. */
+/** Network routes for radios that serve the network themselves. Any other radio uses Digibrig. */
 public enum NetworkRoute {
-    ICOM, LEGACY_ICOM, XIEGU, FLEX, FT8CNS, UNAVAILABLE;
+    ICOM, XIEGU, FLEX, UNAVAILABLE;
 
     public static NetworkRoute forProfile(int mode, int instruction) {
         if (mode != ConnectMode.NETWORK) return UNAVAILABLE;
         switch (instruction) {
             case InstructionSet.ICOM: return ICOM;
-            case InstructionSet.ICOM_756: return LEGACY_ICOM;
             case InstructionSet.XIEGU_6100: return XIEGU;
             case InstructionSet.FLEX_NETWORK: return FLEX;
-            case InstructionSet.XIEGU_6100_FT8CNS: return FT8CNS;
             default: return UNAVAILABLE;
         }
     }
@@ -25,7 +23,6 @@ public enum NetworkRoute {
     public WifiRig login(String ip, int port, String user, String password) {
         switch (this) {
             case ICOM:
-            case LEGACY_ICOM:
                 return new IComWifiRig(ip, port, user, password);
             case XIEGU:
                 return new XieGuWifiRig(ip, port, user, password);
@@ -36,11 +33,9 @@ public enum NetworkRoute {
 
     public BaseRig createRig(int address, ScheduledExecutorService commands) {
         switch (this) {
-            case ICOM:
-            case LEGACY_ICOM: return new IcomRig(address, this == ICOM, commands);
+            case ICOM: return new IcomRig(address, commands);
             case XIEGU: return new XieGu6100Rig(address);
             case FLEX: return new FlexNetworkRig();
-            case FT8CNS: return new XieGu6100NetRig(address);
             default: throw new IllegalStateException("No network rig for " + this);
         }
     }

@@ -1312,11 +1312,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                         case FLEX:
                             new SelectFlexRadioDialog(requireContext(), mainViewModel).show();
                             break;
-                        case FT8CNS:
-                            new SelectXieguRadioDialog(requireContext(), mainViewModel).show();
-                            break;
                         case ICOM:
-                        case LEGACY_ICOM:
                         case XIEGU:
                             new LoginIcomRadioDialog(requireContext(), route,
                                     mainViewModel::connectWifiRig, ConfigFragment.this::writeConfig).show();

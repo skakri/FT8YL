@@ -52,12 +52,6 @@ public class SetVolumeDialog extends ComponentDialog {
                 GeneralVariables.volumePercent=i/100f;
                 GeneralVariables.mutableVolumePercent.postValue(i/100f);
                 mainViewModel.databaseOpr.writeConfig("volumeValue",String.valueOf(i),null);
-                if (mainViewModel.baseRig!=null){
-                    if (mainViewModel.baseRig.getConnector()!=null) {
-                        mainViewModel.baseRig.getConnector().setRFVolume(i);
-                        Log.e(TAG,String.format("set volume:%d",i));
-                    }
-                }
             }
 
             @Override

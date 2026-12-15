@@ -51,14 +51,6 @@ public class VITA {
     public static final int VS_DAX_Audio = 0x03e3;
     public static final int VS_Discovery = 0xffff;
 
-    //X6100-related IDs
-    public  static final long XIEGU_Discovery_Class_Id = 0x005849454755FFFFL;
-    public  static final int XIEGU_Discovery_Stream_Id = 0x00000800;
-    public static final long XIEGU_AUDIO_CLASS_ID = 0x00584945475500A1L;
-    public static final int XIEGU_PING_Stream_Id= 0x00000600;
-    public static final long XIEGU_PING_CLASS_ID = 0x58494547550006L;
-    public static final long XIEGU_METER_CLASS_ID = 0x58494547550007L;
-    public static final int XIEGU_METER_Stream_Id= 0x00000700;
 
 
 

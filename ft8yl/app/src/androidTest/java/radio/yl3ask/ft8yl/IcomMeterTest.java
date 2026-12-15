@@ -32,7 +32,7 @@ public class IcomMeterTest {
         @Override public void sendData(byte[] data) { requests++; }
     }
 
-    private final IcomRig rig = new IcomRig(0x94, true, scheduler);
+    private final IcomRig rig = new IcomRig(0x94, scheduler);
     private final Link link = new Link();
 
     @After public void cleanup() { scheduler.shutdownNow(); }
@@ -90,8 +90,7 @@ public class IcomMeterTest {
         rig.onDisconnecting();
     }
 
-    @Test public void failedSetupAndLegacyModelsDoNotPoll() {
-        new IcomRig(0x94, false, scheduler).setConnector(link);
+    @Test public void failedSetupDoesNotPoll() {
         link.connected = false;
         rig.setConnector(link);
         assertTrue(ticks.isEmpty());

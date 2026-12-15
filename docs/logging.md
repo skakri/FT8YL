@@ -20,9 +20,8 @@ report sent to it during this contact. Opening a message preview or selecting
 For USB and Bluetooth, success requires a full audio write and the playback
 end marker. Digibrig must finish the send without error. Network audio
 requires successful local socket writes for the whole waveform. None of these
-can prove the other station heard you. The FT8CNS A91 command has no playback
-confirmation in FT8YL, so review those contacts manually. Unconfirmed network
-transmissions appear in the diagnostic log.
+can prove the other station heard you. Unconfirmed network transmissions
+appear in the diagnostic log.
 
 These are FT8YL's automatic logging choices. For the operating conventions,
 see the [WSJT-X User Guide, Making QSOs](https://wsjt.sourceforge.io/wsjtx-doc/wsjtx-main-2.7.0.html)

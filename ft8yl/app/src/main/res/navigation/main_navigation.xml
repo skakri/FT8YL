@@ -9,5 +9,4 @@
     <fragment android:label="fragment_count" android:name="radio.yl3ask.ft8yl.count.CountFragment" android:id="@id/countFragment" />
     <fragment android:label="QRZ_Fragment" android:name="radio.yl3ask.ft8yl.ui.QRZ_Fragment" android:id="@id/QRZ_Fragment" />
     <fragment android:label="fragment_flex_radio_info" android:name="radio.yl3ask.ft8yl.ui.FlexRadioInfoFragment" android:id="@id/flexRadioInfoFragment" />
-    <fragment android:label="fragment_xiegu_info" android:name="radio.yl3ask.ft8yl.ui.XieguInfoFragment" android:id="@id/xieguInfoFragment" />
 </navigation>

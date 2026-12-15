@@ -2148,9 +2148,11 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
             cursor.close();
 
-            // "model" is a list position; prefer the saved rig name if it is still listed.
-            GeneralVariables.modelNo = RigNameList.getInstance(context)
-                    .getIndexByName(GeneralVariables.rigName, GeneralVariables.modelNo);
+            // "model" is a list position, so restore by name. The listed model, not the saved
+            // instruction, decides the network route: a model no longer listed has none.
+            RigNameList rigs = RigNameList.getInstance(context);
+            GeneralVariables.modelNo = rigs.getIndexByName(GeneralVariables.rigName);
+            GeneralVariables.instructionSet = rigs.getRigNameByIndex(GeneralVariables.modelNo).instructionSet;
 
             if (!GeneralVariables.webPin.matches("\\d{6}")) {
                 String pin = String.format(java.util.Locale.ROOT, "%06d", new java.security.SecureRandom().nextInt(1000000));

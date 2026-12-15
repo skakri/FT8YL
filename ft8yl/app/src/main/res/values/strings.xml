@@ -368,7 +368,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="log_mode">Mode : %s</string>
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
-    <string name="login_icom_help">Log in to the Icom radio or server</string>
+    <string name="login_icom_help">Log in to the Icom radio</string>
     <string name="login_succeed">Login succeeded !</string>
     <string name="loging_failed">Login failed, invalid user name or password.</string>
     <string name="logo_image">FT8YL</string>
@@ -412,10 +412,9 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="null_task_html">Task not exist!</string>
     <string name="offset_time_sec">%.1f Secs</string>
     <string name="ok_confirmed">OK</string>
-    <string name="network_model_unavailable">No network login for this model. Use USB with Hamlib or choose another model and tap Network.</string>
+    <string name="network_model_unavailable">This radio has no network server of its own. Connect it with Digibrig, or by USB.</string>
     <string name="network_selection_changed">Radio selection changed. Select the radio again.</string>
-    <string name="login_legacy_icom_help">Enter the address and credentials of a compatible Icom network server connected to the radio.</string>
-    <string name="login_xiegu_help">Log in to a compatible Xiegu radio server.</string>
+    <string name="login_xiegu_help">Log in to WFSERVER on the radio.</string>
     <string name="operationBand">Frequency</string>
     <string name="operationBand_help">operationBand_en.txt</string>
     <string name="pass">Success!</string>
@@ -433,7 +432,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="pl_select_bluetooth">Please select an available Bluetooth device</string>
     <string name="pl_select_flex_radio">Please select an available Flex Radio</string>
     <string name="pl_select_serial_port">Please select serial port</string>
-    <string name="pl_select_xiegu_radio">Please select an available XIEGU Radio</string>
     <string name="pl_sendFreq">Audio freq range 0~2900</string>
     <string name="pl_trans_delay">Tx delay time (MS)</string>
     <string name="preparing_import_logs">Preparing to import logs…</string>
@@ -470,7 +468,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="search_menu_title">Search</string>
     <string name="select_bluetooth_device">Select Bluetooth device : %s</string>
     <string name="select_flex_device">Select FlexRadio device : %s</string>
-    <string name="select_xiegu_device">Select XieguRadio device : %s</string>
     <string name="send">TX</string>
     <string name="sendDefaultFreq">Audio freq</string>
     <string name="serial_connect_failed">Serial port opening failed !</string>
@@ -559,20 +556,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="volume_percent">Signal output strength %.0f %%</string>
     <string name="write_file_error">Error occurred while writing file: %s</string>
     <string name="x6100_packet_lost">Loss of packets: %d</string>
-    <string name="xiegu_atu_off">ATU Off</string>
-    <string name="xiegu_atu_on">ATU On</string>
-    <string name="xiegu_band_str">Band : %s</string>
-    <string name="xiegu_connect_failed">XieguRadio %s connect failed !</string>
-    <string name="xiegu_meter_info">"S.Meter: %1$.1f dBm
-SWR: %2$s
-ALC: %3$.1f
-Volt: %4$.1fV
-TX power: %5$.1f W
-Max tx power: %6$.1f
-TX volume:%7$d%%"</string>
-    <string name="xiegu_name_label">XIEGU</string>
-    <string name="xiegu_ping_value">Ping: %d ms</string>
-    <string name="xiegu_start_atu">Start ATU</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
     <string name="calling_enable_tx">Enable TX</string>
     <string name="calling_disable_tx">Disable TX</string>

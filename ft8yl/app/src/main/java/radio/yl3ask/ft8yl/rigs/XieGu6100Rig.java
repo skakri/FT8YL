@@ -173,32 +173,14 @@ public class XieGu6100Rig extends CivRig {
 
     @Override
     public void sendWaveData(Ft8Message message, AudioDelivery delivery) {//Send audio data to the radio, for network mode
-        if (getConnector() != null) {//Pass the generated audio data to the Connector,
-            //If ft8cns, send a91 packets
-            if (GeneralVariables.instructionSet == InstructionSet.XIEGU_6100_FT8CNS){
-				ToastMessage.show("Need to implment generate A91!!!!");
-				
-				
-                //Log.e(TAG,"generate A91");
-				
-                getConnector().sendFt8A91(Ft8DecodedMessage.generateA91(message,true)
-                        ,message.freq_hz);
-				
-				
-            }else {//Otherwise send audio data normally
-                //float[] data = GenerateFT8.generateFt8(message, GeneralVariables.getBaseFrequency()
-                //        , 12000);//Radio TX audio sample rate here is 12000
-				float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
-                        , 12000,GeneralVariables.isFT4);//Radio TX audio sample rate here is 12000		
-						
-						
-                if (data == null) {
-                    setPTT(false);
-                    return;
-                }
-                getConnector().sendWaveData(data, delivery);
-            }
+        if (getConnector() == null) return;
+        float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
+                , 12000, GeneralVariables.isFT4);//Radio TX audio sample rate here is 12000
+        if (data == null) {
+            setPTT(false);
+            return;
         }
+        getConnector().sendWaveData(data, delivery);
     }
 
     @Override

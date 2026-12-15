@@ -43,7 +43,6 @@ public class IcomRig extends CivRig {
     private boolean alcMaxAlert = false;
     private boolean swrAlert = false;
     private final ScheduledExecutorService radioCommands;
-    private final boolean supportsMeters;
     private final Object meterLock = new Object();
     private ScheduledFuture<?> meterPoll;
     private long meterGeneration;
@@ -194,7 +193,7 @@ public class IcomRig extends CivRig {
         synchronized (meterLock) {
             stopMeters();
             super.setConnector(connector);
-            if (!supportsMeters || !connector.isConnected()) return;
+            if (!connector.isConnected()) return;
             long generation = meterGeneration;
             meterPoll = radioCommands.scheduleWithFixedDelay(
                     () -> pollMeters(connector, generation), 0,
@@ -239,9 +238,8 @@ public class IcomRig extends CivRig {
     }
 
 
-    public IcomRig(int civAddress, boolean newRig, ScheduledExecutorService radioCommands) {
+    public IcomRig(int civAddress, ScheduledExecutorService radioCommands) {
         LogExt.d(TAG, "IcomRig: Create.");
-        this.supportsMeters = newRig;
         this.radioCommands = radioCommands;
 		super.SendtoSSE("➡️ setCivAddress:"+civAddress );
         setCivAddress(civAddress);

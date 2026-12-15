@@ -128,13 +128,6 @@ public class BaseRigConnector {
     public void sendWaveData(float[] data, AudioDelivery delivery){
         //Reserved for network connectors to send the audio stream
     }
-    public void sendFt8A91(byte[] a91,float baseFreq){
-        //Used for the X6100 ft8cns mode
-    }
-
-    public void setRFVolume(int volume){
-        //Used for the X6100 ft8cns mode
-    }
 
     public OnConnectReceiveData getOnConnectReceiveData() {
         return onConnectReceiveData;

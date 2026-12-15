@@ -21,33 +21,39 @@ public class NetworkRouteTest {
             InstrumentationRegistry.getInstrumentation().getTargetContext());
 
     private NetworkRoute restore(String name, int savedId) {
-        int position = models.getIndexByName(name, -1);
+        int position = models.getIndexByName(name);
         assertTrue(name, position > 0);
         int instruction = models.getRigNameByIndex(position).instructionSet;
         assertEquals(savedId, instruction);
         return NetworkRoute.forProfile(ConnectMode.NETWORK, instruction);
     }
 
-    @Test public void g90UsbNeverEntersLoginAndExistingServerRoutesRemain() {
-        assertEquals(NetworkRoute.UNAVAILABLE, restore("XIEGU G90S(USB)", 9));
-        assertEquals(NetworkRoute.XIEGU, restore("XIEGU G90S(U-DIG)", 13));
+    @Test public void onlyRadiosWithTheirOwnServerAreListed() {
         NetworkRoute x6100 = restore("XIEGU X6100(U-DIG)", 13);
         assertEquals(NetworkRoute.XIEGU, x6100);
         assertTrue(x6100.login("localhost", 50001, "user", "pass") instanceof XieGuWifiRig);
+        assertEquals(NetworkRoute.XIEGU, restore("XIEGU X6200(U-DIG)", 13));
         assertEquals(NetworkRoute.FLEX, restore("FlexRadio 6000 series", 12));
-        assertEquals(NetworkRoute.FT8CNS, NetworkRoute.forProfile(ConnectMode.NETWORK, 20));
+        // Radios that need a computer or another server in between use Digibrig instead.
+        for (String gone : new String[]{"ICOM IC-7300", "ICOM IC-756PRO", "XIEGU G90S(U-DIG)", "XIEGU G90S(USB)"}) {
+            int position = models.getIndexByName(gone);
+            assertEquals(gone, 0, position);
+            assertEquals(NetworkRoute.UNAVAILABLE, NetworkRoute.forProfile(ConnectMode.NETWORK,
+                    models.getRigNameByIndex(position).instructionSet));
+        }
+        // FT8CNS (20) and the server-only legacy Icom route (22) are gone.
+        assertEquals(NetworkRoute.UNAVAILABLE, NetworkRoute.forProfile(ConnectMode.NETWORK, 20));
+        assertEquals(NetworkRoute.UNAVAILABLE, NetworkRoute.forProfile(ConnectMode.NETWORK, 22));
     }
 
-    @Test public void bothIcomProfilesPairLoginWithIcomControl() {
+    @Test public void icomProfilesPairLoginWithIcomControl() {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         try {
-            NetworkRoute legacy = restore("ICOM IC-756PRO", 22);
-            NetworkRoute modern = restore("ICOM IC-705", 0);
-            assertEquals(NetworkRoute.LEGACY_ICOM, legacy);
-            assertEquals(NetworkRoute.ICOM, modern);
-            for (NetworkRoute route : new NetworkRoute[]{legacy, modern}) {
+            for (String name : new String[]{"ICOM IC-705", "ICOM IC-7610", "ICOM IC-9700"}) {
+                NetworkRoute route = restore(name, 0);
+                assertEquals(NetworkRoute.ICOM, route);
                 assertTrue(route.login("localhost", 50001, "user", "pass") instanceof IComWifiRig);
-                assertTrue(route.createRig(0x5c, scheduler) instanceof IcomRig);
+                assertTrue(route.createRig(0xa4, scheduler) instanceof IcomRig);
             }
         } finally {
             scheduler.shutdownNow();
@@ -64,7 +70,7 @@ public class NetworkRouteTest {
             try {
                 GeneralVariables.connectMode = ConnectMode.NETWORK;
                 GeneralVariables.icomPassword = "test";
-                for (int id : new int[]{0, 13, 22}) {
+                for (int id : new int[]{0, 13}) {
                     GeneralVariables.instructionSet = id;
                     NetworkRoute route = NetworkRoute.forProfile(ConnectMode.NETWORK, id);
                     ArrayList<NetworkRoute> attempts = new ArrayList<>();

@@ -66,7 +66,6 @@ public class LoginIcomRadioDialog extends Dialog {
         inputIcomPasswordEdit.setText(GeneralVariables.icomPassword);
         checkInput();
         android.widget.TextView help = findViewById(R.id.selectIcomHelpMessage);
-        if (route == NetworkRoute.LEGACY_ICOM) help.setText(R.string.login_legacy_icom_help);
         if (route == NetworkRoute.XIEGU) help.setText(R.string.login_xiegu_help);
         icomLoginButton.setOnClickListener(view -> {
             if (route != NetworkRoute.forProfile(GeneralVariables.connectMode, GeneralVariables.instructionSet)) {

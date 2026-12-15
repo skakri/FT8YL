@@ -371,7 +371,7 @@ public class MainActivity extends AppCompatActivity {
     private void openRadioInfo(int id) {
         NavDestination current = navController.getCurrentDestination();
         if (current == null || current.getId() == id) return;
-        if (current.getId() == R.id.flexRadioInfoFragment || current.getId() == R.id.xieguInfoFragment)
+        if (current.getId() == R.id.flexRadioInfoFragment)
             navController.popBackStack();
         navController.navigate(id);
     }
@@ -455,25 +455,6 @@ public class MainActivity extends AppCompatActivity {
                             });
                 } else {//remove the Flex config button
                     floatView.deleteButtonByName("flex_radio");
-                }
-            }
-        });
-
-        //observe whether this is a Xiegu radio
-        mainViewModel.mutableIsXieguRadio.observe(this, new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                if (aBoolean) {
-                    //add the Xiegu config button
-                    floatView.addButton(R.id.xiegu_radio, "xiegu_radio", R.drawable.lucide_radio_receiver
-                            , new View.OnClickListener() {
-                                @Override
-                                public void onClick(View view) {
-                                    openRadioInfo(R.id.xieguInfoFragment);
-                                }
-                            });
-                } else {//remove the Xiegu config button
-                    floatView.deleteButtonByName("xiegu_radio");
                 }
             }
         });

@@ -68,7 +68,7 @@ and Xiegu login, enter the address and credentials of a compatible server on
 the same network as the phone.
 
 Use **Network** for a radio with its own network server: the Icom IC-705,
-IC-7610, IC-7850/7851, IC-9700, IC-R8600 and IC-905, the Xiegu X6100 and X6200
+IC-7610, IC-7850/7851, IC-9700 and IC-R8600, the Xiegu X6100 and X6200
 through WFSERVER, and FlexRadio. WFSERVER needs X6100 firmware 1.1.7 or later
 and a password, and accepts one client at a time. The X6200 needs a static IP
 address.

@@ -53,7 +53,6 @@ import radio.yl3ask.ft8yl.connector.BaseRigConnector;
 import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 import radio.yl3ask.ft8yl.connector.FlexConnector;
 import radio.yl3ask.ft8yl.connector.IComWifiConnector;
-import radio.yl3ask.ft8yl.connector.X6100Connector;
 import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.database.OnAfterQueryFollowCallsigns;
@@ -83,7 +82,6 @@ import radio.yl3ask.ft8yl.timer.OnUtcTimer;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 import radio.yl3ask.ft8yl.wave.HamRecorder;
-import radio.yl3ask.ft8yl.x6100.X6100Radio;
 
 import java.io.File;
 import java.io.IOException;
@@ -214,7 +212,6 @@ public class MainViewModel extends AndroidViewModel {
 		radio.yl3ask.ft8yl.log.UploadQueue.start(getContext(), databaseOpr.getDb());
 		mutableIsDecoding.postValue(false);
 		mutableIsFlexRadio.setValue(false);
-		mutableIsXieguRadio.setValue(false);
 		mutableFt8MessageList.setValue(ft8Messages);
 	}
 	
@@ -336,7 +333,6 @@ public class MainViewModel extends AndroidViewModel {
     public ArrayList<Ft8Message> currentMessages = null;//messages decoded this slot (drawn on the spectrum)
 
     public MutableLiveData<Boolean> mutableIsFlexRadio = new MutableLiveData<>();//is a Flex radio
-    public MutableLiveData<Boolean> mutableIsXieguRadio = new MutableLiveData<>();//is a Xiegu radio
 
     private final QthLookup qth = new QthLookup(GeneralVariables.MESSAGE_COUNT,
             rows -> CallsignDatabase.getMessagesLocation(GeneralVariables.callsignDatabase.getDb(), rows),
@@ -551,7 +547,6 @@ public class MainViewModel extends AndroidViewModel {
 		LogExt.d(TAG , "Call hamRecorder.startRecord()");
 
         mutableIsFlexRadio.setValue(false);
-        mutableIsXieguRadio.setValue(false);
 
         // timer for the clock display and UTC sync
         UiUtcClockTimer = new UtcTimer(1000, utc -> {
@@ -2015,7 +2010,6 @@ public class MainViewModel extends AndroidViewModel {
         baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString());
         hamRecorder.setDataFromLan();
         mutableIsFlexRadio.postValue(false);
-        mutableIsXieguRadio.postValue(false);
         radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
                 new radio.yl3ask.ft8yl.digibrig.DigibrigConnector(ControlMode.CAT,
                         address, pairing.certificateDer(), pairing.token(),
@@ -2125,41 +2119,6 @@ public class MainViewModel extends AndroidViewModel {
         attachNetworkConnector(flexConnector, 3000);
     }
 
-    /**
-     * Connect to a Xiegu radio
-     *
-     * @param context   context
-     * @param xieguRadio X6100Radio object
-     */
-    public void connectXieguRadioRig(Context context, X6100Radio xieguRadio) {
-        disconnectRig();
-        long generation = connectionGeneration.get();
-        GeneralVariables.controlMode = ControlMode.CAT;//network control mode
-        X6100Connector xieguConnector = new X6100Connector(context, xieguRadio, GeneralVariables.controlMode);
-        xieguConnector.setOnWaveDataReceived(new X6100Connector.OnWaveDataReceived() {
-            @Override
-            public void OnDataReceived(int bufferLen, float[] buffer) {
-                //Log.e(TAG,String.format("data len:%d",bufferLen));
-                receiveNetworkAudio(generation, bufferLen, buffer);
-            }
-        });
-
-
-        xieguConnector.connect();
-        connectRig(NetworkRoute.FT8CNS);
-        if (!networkRigReady(xieguConnector)) return;
-        BaseRig owner = baseRig;
-        xieguConnector.setBaseRig(owner);
-        xieguRadio.setOnReceiveDataListener(new X6100Radio.OnReceiveDataListener() {
-            @Override public void onDataReceive(byte[] data) {
-                if (!cleared && generation == connectionGeneration.get() && baseRig == owner)
-                    owner.onReceiveData(data);
-            }
-        });
-        attachNetworkConnector(xieguConnector, 3000);
-    }
-
-
     private void attachNetworkConnector(BaseRigConnector connector, long delayMs) {
         BaseRig owner = baseRig;
         RigCallbacks callbacks = new RigCallbacks();
@@ -2170,7 +2129,7 @@ public class MainViewModel extends AndroidViewModel {
         }, delayMs);
     }
 
-    /** connectRig() only builds network rigs for Icom, Flex and X6100 instruction sets. */
+    /** connectRig() only builds network rigs for the routes in NetworkRoute. */
     private boolean networkRigReady(BaseRigConnector connector) {
         if (baseRig != null) {
             // Wi-Fi connectors expose transport state without a common connected callback.
@@ -2195,7 +2154,6 @@ public class MainViewModel extends AndroidViewModel {
                 ? route.createRig(GeneralVariables.civAddress, radioCommands) : null;
         if (baseRig != null) hamRecorder.setDataFromLan();
         mutableIsFlexRadio.postValue(baseRig != null && route == NetworkRoute.FLEX);
-        mutableIsXieguRadio.postValue(baseRig != null && route == NetworkRoute.FT8CNS);
     }
 
     /**
