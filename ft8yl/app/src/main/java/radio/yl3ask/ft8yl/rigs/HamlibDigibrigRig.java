@@ -59,8 +59,6 @@ public final class HamlibDigibrigRig extends BaseRig {
         }
     }
 
-    @Override public void setUsbModeToRig() { }
-    @Override public void setFreqToRig() { }
     @Override public void onReceiveData(byte[] data) { /* CAT is consumed by Hamlib. */ }
     @Override public void readFreqFromRig() { worker.execute(this::poll); }
     @Override public String getName() { return modelName; }

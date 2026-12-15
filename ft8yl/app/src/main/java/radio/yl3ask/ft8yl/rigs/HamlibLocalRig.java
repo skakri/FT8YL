@@ -25,7 +25,6 @@ public final class HamlibLocalRig extends BaseRig {
     private final AtomicLong generation = new AtomicLong();
     private final int model;
     private final int address;
-    private final boolean digital;
     private final String name;
     private final OnRigStateChanged observer;
     private final Consumer<HamlibLocalRig> ready;
@@ -53,13 +52,12 @@ public final class HamlibLocalRig extends BaseRig {
         }
     }
 
-    public HamlibLocalRig(int model, int address, boolean digital, String name,
+    public HamlibLocalRig(int model, int address, String name,
                           int controlMode, OnRigStateChanged observer, Consumer<HamlibLocalRig> ready,
                           Consumer<HamlibLocalRig> connectionLost) {
         if (observer == null || ready == null || connectionLost == null) throw new IllegalArgumentException();
         this.model = model;
         this.address = address;
-        this.digital = digital;
         this.name = name;
         this.observer = observer;
         this.ready = ready;
@@ -138,24 +136,8 @@ public final class HamlibLocalRig extends BaseRig {
             if (hz > 0 && hz != getFreq()) setFreq(hz);
         } catch (IOException error) { Log.w(TAG, "CAT polling failed", error); }
     }
+
     @Override public boolean isConnected() { return !closed.get() && session != null && getConnector() != null && getConnector().isConnected(); }
-    @Override public void setUsbModeToRig() {
-        prepared = null;
-        worker.execute(() -> { try { HamlibRig rig = rig(); synchronized (rig) {
-                if (isPttOn()) throw new IOException("Cannot change radio mode during transmit");
-                prepared = null; rig.setUsbMode(digital);
-            } }
-            catch (IOException error) { observer.onRunError(error.getMessage()); } });
-    }
-    @Override public void setFreqToRig() {
-        prepared = null;
-        long hz = getFreq();
-        worker.execute(() -> { try { HamlibRig rig = rig(); synchronized (rig) {
-                if (isPttOn()) throw new IOException("Cannot change radio frequency during transmit");
-                prepared = null; rig.setFrequency(hz);
-            } }
-            catch (IOException error) { observer.onRunError(error.getMessage()); } });
-    }
 
     /** Prepare and verify the split dial before a local sound-card transmission. */
     public RadioController.Plan prepareForTransmit(long receiveHz, float audioHz) throws IOException {

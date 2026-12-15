@@ -77,17 +77,8 @@ public class BaseRigConnector {
 	
 	
 
-    /**
-     * Set PTT state ON/OFF. RTS and DTR exist only for wired connections; CableConnector overrides this
-     * @param on whether ON
-     */
+    /** Key or unkey a network radio. Hamlib links key through CAT or a HardwarePttLine instead. */
     public void setPttOn(boolean on){};
-
-    /**
-     * Set PTT state by sending data
-     * @param command command data
-     */
-    public void setPttOn(byte[] command){};
 
     public void setControlMode(int mode){
         controlMode=mode;

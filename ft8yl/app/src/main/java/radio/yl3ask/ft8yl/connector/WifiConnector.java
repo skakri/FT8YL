@@ -53,10 +53,6 @@ public class WifiConnector extends BaseRigConnector{
         wifiRig.sendCivData(data);
     }
 
-    @Override
-    public void setPttOn(byte[] command) {
-        wifiRig.sendCivData(command);
-    }
 
     @Override
     public void setPttOn(boolean on) {

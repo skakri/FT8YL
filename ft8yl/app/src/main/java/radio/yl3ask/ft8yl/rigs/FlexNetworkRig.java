@@ -73,13 +73,6 @@ public class FlexNetworkRig extends BaseRig {
         }
     }
 
-    @SuppressLint("DefaultLocale")
-    @Override
-    public void setFreqToRig() {
-        if (getConnector() != null) {
-            commandSliceTune(0, String.format("%.3f", getFreq() / 1000000f));
-        }
-    }
 
 
     @Override

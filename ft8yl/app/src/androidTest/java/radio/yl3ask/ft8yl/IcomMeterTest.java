@@ -101,4 +101,27 @@ public class IcomMeterTest {
         assertEquals(0, active());
         assertEquals(0, link.requests);
     }
+
+    @Test public void pttKeysOverTheNetworkWhateverTheSavedConnection() {
+        ArrayList<Object> sent = new ArrayList<>();
+        BaseRigConnector lan = new BaseRigConnector(0) {
+            @Override public boolean isConnected() { return false; }
+            @Override public void sendData(byte[] data) { sent.add(data); }
+            @Override public void setPttOn(boolean on) { sent.add(on); }
+        };
+        int saved = GeneralVariables.connectMode;
+        try {
+            GeneralVariables.connectMode = radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE;
+            rig.setConnector(lan);
+            rig.setPTT(true);
+            assertEquals(2, sent.size());
+            assertArrayEquals(radio.yl3ask.ft8yl.rigs.IcomRigConstant.setConnectorDataMode(
+                    0xe0, 0x94, (byte) 0x03), (byte[]) sent.get(0));
+            assertEquals(Boolean.TRUE, sent.get(1));
+            rig.setPTT(false);
+            assertEquals(Boolean.FALSE, sent.get(2));
+        } finally {
+            GeneralVariables.connectMode = saved;
+        }
+    }
 }

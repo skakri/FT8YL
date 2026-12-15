@@ -82,25 +82,6 @@ public class CableConnector extends BaseRigConnector {
     }
 
 
-    @Override
-    public synchronized void setPttOn(boolean on) {
-        if (hardwarePtt != null && !hardwarePtt.isClosed())
-            throw new IllegalStateException("USB PTT line is exclusively owned");
-        //Only handles RTS and DTR
-        switch (getControlMode()) {
-            case ControlMode.DTR:
-                cableSerialPort.setDTR_On(on);//Set DTR on/off
-                break;
-            case ControlMode.RTS:
-                cableSerialPort.setRTS_On(on);//Set RTS on/off
-                break;
-        }
-    }
-
-    @Override
-    public void setPttOn(byte[] command) {
-        cableSerialPort.sendData(command);//Send PTT as a CAT command
-    }
 
 
     @Override

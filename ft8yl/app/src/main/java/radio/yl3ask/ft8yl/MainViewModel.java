@@ -1852,12 +1852,9 @@ public class MainViewModel extends AndroidViewModel {
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();
         if (GeneralVariables.controlMode == ControlMode.VOX) GeneralVariables.controlMode = ControlMode.CAT;
-        boolean digital = application.getSharedPreferences(
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0).getBoolean(
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.DIGITAL_MODE, true);
         radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
                 model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1,
-                digital, model.toString(), GeneralVariables.controlMode, new RigCallbacks(),
+                model.toString(), GeneralVariables.controlMode, new RigCallbacks(),
                 ready -> handler.post(() -> { if (!cleared && baseRig == ready) ready.readFreqFromRig(); }),
                 lost -> handler.post(() -> { if (!cleared && baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
         selectSplitProfile("usb/" + port.vendorId + "/" + port.productId + "/" + port.portNum, model);
@@ -1965,12 +1962,9 @@ public class MainViewModel extends AndroidViewModel {
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();
         GeneralVariables.controlMode = ControlMode.CAT;
-        boolean digital = application.getSharedPreferences(
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0).getBoolean(
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.DIGITAL_MODE, true);
         radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
                 model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1,
-                digital, model.toString(), GeneralVariables.controlMode, new RigCallbacks(),
+                model.toString(), GeneralVariables.controlMode, new RigCallbacks(),
                 ready -> handler.post(() -> { if (!cleared && baseRig == ready) { setBlueToothOn(); ready.readFreqFromRig(); } }),
                 lost -> handler.post(() -> { if (!cleared && baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
         selectSplitProfile("bluetooth/" + device.getAddress(), model);

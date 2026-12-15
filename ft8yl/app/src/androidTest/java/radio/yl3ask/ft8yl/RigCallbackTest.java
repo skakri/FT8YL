@@ -18,8 +18,6 @@ public class RigCallbackTest {
     private static class Rig extends BaseRig {
         int events;
         @Override public boolean isConnected() { return true; }
-        @Override public void setUsbModeToRig() {}
-        @Override public void setFreqToRig() {}
         @Override public void onReceiveData(byte[] data) {}
         @Override public void readFreqFromRig() {}
         @Override public String getName() { return "test"; }

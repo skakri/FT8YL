@@ -35,9 +35,9 @@ public abstract class BaseRig {
 
     public abstract boolean isConnected();//Whether the radio is connected
 
-    public abstract void setUsbModeToRig();//Set the radio to USB mode
+    /** Network rigs put the radio in data USB when the band changes; Hamlib rigs set modes through CAT. */
+    public void setUsbModeToRig() { }
 
-    public abstract void setFreqToRig();//Set the radio frequency
 	
 	
 	public static String bytesToHex(byte[] bytes) {
@@ -281,13 +281,6 @@ public abstract class BaseRig {
 	{
 		//SendtoSSE( tag +"⬅️" +GeneralVariables.getStringFromResource(R.string.sse_received_data)+":" + rData  ); 
 		LogExt.i(tag , "️⬅️"+ GeneralVariables.getStringFromResource(R.string.sse_received_data)+":" + rData );
-	}
-	
-	public void SSE_setFreqToRig(String tag, byte[] cmdBytes)
-	{
-		//SendtoSSE( tag + "➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setFreqToRig)+":"   , cmdBytes  );
-		LogExt.i(tag , "️➡️"+ GeneralVariables.getStringFromResource(R.string.SSE_setFreqToRig)+":"  + byteToStr(cmdBytes) );
-		
 	}
 	
 	public void SSE_setFreqToRig(String tag, String freq)

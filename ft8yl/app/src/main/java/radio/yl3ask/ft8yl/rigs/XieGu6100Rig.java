@@ -9,8 +9,6 @@ import android.util.Log;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.connector.ConnectMode;
-import radio.yl3ask.ft8yl.database.ControlMode;
 
 import radio.yl3ask.ft8yl.ft8transmit.GenerateFT8;
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
@@ -68,24 +66,8 @@ public class XieGu6100Rig extends CivRig {
     public void setPTT(boolean on) {
         super.setPTT(on);
 
-        if (getConnector() != null) {
-
-            if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-                getConnector().setPttOn(on);
-                return;
-            }
-
-            switch (getControlMode()) {
-                case ControlMode.CAT://Via CI-V command
-                    getConnector().setPttOn(IcomRigConstant.setPTTState(ctrAddress, getCivAddress()
-                            , on ? IcomRigConstant.PTT_ON : IcomRigConstant.PTT_OFF));
-                    break;
-                case ControlMode.RTS:
-                case ControlMode.DTR:
-                    getConnector().setPttOn(on);
-                    break;
-            }
-        }
+        // Only the WFSERVER route builds this rig: key through the network connector.
+        if (getConnector() != null) getConnector().setPttOn(on);
     }
 
     @Override
@@ -106,13 +88,6 @@ public class XieGu6100Rig extends CivRig {
         }
     }
 
-    @Override
-    public void setFreqToRig() {
-        if (getConnector() != null) {
-            getConnector().sendData(IcomRigConstant.setOperationFrequency(ctrAddress
-                    , getCivAddress(), getFreq()));
-        }
-    }
 
     // Firmware 1.1.7 replies from 0xA4 even with the radio configured for 0x70.
     @Override protected boolean acceptsSource(int address) { return true; }

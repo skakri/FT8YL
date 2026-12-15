@@ -39,7 +39,6 @@ public class CatTransportTest {
   if(!Arrays.equals(data,CableSerialPort.last)) throw new AssertionError("USB data"); CableSerialPort.tornDown=true; fails(()->cable.writeCat(data));
   cable.setControlMode(2); CableSerialPort.events.clear();
   HardwarePttLine ptt=cable.acquireHardwarePtt(); fails(()->cable.acquireHardwarePtt()); ptt.setKeyed(true);
-  try {cable.setPttOn(false);throw new AssertionError("legacy took PTT ownership");} catch(IllegalStateException expected) {}
   cable.disconnect(); if(!CableSerialPort.events.equals(Arrays.asList("2:false","2:true","2:false","disconnect"))) throw new AssertionError(CableSerialPort.events);
   cable.setControlMode(0); fails(()->cable.acquireHardwarePtt()); cable.setControlMode(1);
   CableSerialPort.events.clear(); HardwarePttLine next=cable.acquireHardwarePtt(); next.setKeyed(true); CableSerialPort.current.ioListener.onRunError(new IOException("device gone"));

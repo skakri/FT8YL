@@ -258,10 +258,6 @@ public class FlexConnector extends BaseRigConnector {
         flexRadio.commandPTTOnOff(on);
     }
 
-    @Override
-    public void setPttOn(byte[] command) {
-        //cableSerialPort.sendData(command);//Send PTT as a CAT command
-    }
 
     @Override
     public void sendWaveData(float[] data, AudioDelivery delivery) {

@@ -11,8 +11,6 @@ import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.connector.BaseRigConnector;
-import radio.yl3ask.ft8yl.connector.ConnectMode;
-import radio.yl3ask.ft8yl.database.ControlMode;
 
 import radio.yl3ask.ft8yl.ft8transmit.GenerateFT8;
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
@@ -69,36 +67,10 @@ public class IcomRig extends CivRig {
         //isPttOn = on;
         alcMaxAlert = false;
         swrAlert = false;
-        if (on) {
-            //Fix the connection mode (0x03 wlan, 01 usb, 0x02 usb+mic) so audio is sent to the radio
-            if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-                sendCivData(IcomRigConstant.setConnectorDataMode(ctrAddress, getCivAddress(), (byte) 0x03));
-            } else if (GeneralVariables.connectMode == ConnectMode.USB_CABLE) {
-                sendCivData(IcomRigConstant.setConnectorDataMode(ctrAddress, getCivAddress(), (byte) 0x01));
-            } else {
-                sendCivData(IcomRigConstant.setConnectorDataMode(ctrAddress, getCivAddress(), (byte) 0x02));
-            }
-        }
-
-        if (getConnector() != null) {
-            if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-                getConnector().setPttOn(on);
-                return;
-            }
-
-            switch (getControlMode()) {
-                case ControlMode.CAT://Via CI-V command
-                    getConnector().setPttOn(IcomRigConstant.setPTTState(ctrAddress, getCivAddress()
-                            , on ? IcomRigConstant.PTT_ON : IcomRigConstant.PTT_OFF));
-                    break;
-                //case ControlMode.NETWORK:
-                case ControlMode.RTS:
-                case ControlMode.DTR:
-
-                    getConnector().setPttOn(on);
-                    break;
-            }
-        }
+        // Only network routes build this rig: take TX audio from the LAN (0x03), whatever the
+        // connection setting says now, and key through the network connector.
+        if (on) sendCivData(IcomRigConstant.setConnectorDataMode(ctrAddress, getCivAddress(), (byte) 0x03));
+        if (getConnector() != null) getConnector().setPttOn(on);
     }
 
     @Override
@@ -127,15 +99,6 @@ public class IcomRig extends CivRig {
         }
     }
 
-    @Override
-    public void setFreqToRig() {
-        if (getConnector() != null) {
-			
-			SSE_setFreqToRig ( TAG , IcomRigConstant.setOperationFrequency(ctrAddress, getCivAddress(), getFreq()) ); //Set frequency
-            getConnector().sendData(IcomRigConstant.setOperationFrequency(ctrAddress
-                    , getCivAddress(), getFreq()) );
-        }
-    }
 
     @Override protected int networkAudioSampleRate() { return 12000; }
 

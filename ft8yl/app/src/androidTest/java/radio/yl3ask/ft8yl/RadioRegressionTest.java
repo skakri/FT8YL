@@ -15,8 +15,6 @@ public class RadioRegressionTest {
         @Override protected void meter(int type, byte[] payload) { fail("unexpected meter"); }
         @Override public void readFreqFromRig() {}
         @Override public boolean isConnected() { return false; }
-        @Override public void setUsbModeToRig() {}
-        @Override public void setFreqToRig() {}
         @Override public String getName() { return "test"; }
     }
 

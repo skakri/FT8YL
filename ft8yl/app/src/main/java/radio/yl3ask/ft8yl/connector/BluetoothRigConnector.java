@@ -184,10 +184,6 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
         }
     }
 
-    @Override
-    public void setPttOn(byte[] command) {
-        sendData(command);//Send PTT as a CAT command
-    }
 
     @Override
     public void connect() {
