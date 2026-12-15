@@ -86,6 +86,20 @@ public final class QsoSequencerTest {
         check(signal.msUntilLatestStart() == 0, "latest start passed but time left");
         UtcTimer.now = 30_000 + 1_000;                 // the other station's slot
         check(!signal.mayKey(sending), "keyed in the other slot");
+        // FT4 slots are 7.5 s with a 1.9 s latest start; the decision uses one reading of the mode.
+        GeneralVariables.isFT4 = true;
+        UtcTimer.now = 7_500 + 1_000;                  // our FT4 slot (odd), 1.0 s in
+        check(signal.mayKey(sending), "may not key early in our FT4 slot");
+        check(signal.msUntilLatestStart() == 900, "FT4 time to the latest start: " + signal.msUntilLatestStart());
+        UtcTimer.now = 7_500 + 1_950;                  // past the FT4 latest start, inside FT8's
+        check(!signal.mayKey(sending), "keyed after the FT4 latest start");
+        UtcTimer.now = 15_000 + 1_000;                 // an even FT4 slot: the other station's
+        check(!signal.mayKey(sending), "keyed in the other FT4 slot");
+        GeneralVariables.connectMode = ConnectMode.DIGIBRIG;
+        UtcTimer.now = 7_500 + 1_000;
+        check(signal.msUntilLatestStart() == 500, "Digibrig latest start: " + signal.msUntilLatestStart());
+        GeneralVariables.connectMode = ConnectMode.USB_CABLE;
+        GeneralVariables.isFT4 = false;
         UtcTimer.now = 15_000 + 1_000;
         signal.setActivated(false);
         check(!signal.mayKey(sending), "keyed after transmit was turned off");

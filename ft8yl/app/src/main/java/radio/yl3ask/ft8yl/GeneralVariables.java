@@ -101,7 +101,9 @@ public class GeneralVariables {
     public static boolean audioOutput32Bit =true;//audio output type: true=float, false=int16
     public static int audioSampleRate=12000;//TX audio sample rate
 	
-	public static boolean isFT4 = false; //FT4 mode
+	// Written on the main thread (settings, config load). Read by decode, timer and TX workers, which
+	// capture it once per slot decision and compare it again to drop work started in the other mode.
+	public static volatile boolean isFT4 = false; //FT4 mode
 	
 	public static int darkModeSetting = 2;  // 0=follow system, 1=light, 2=dark
 	//observe dark mode
@@ -170,7 +172,9 @@ public class GeneralVariables {
 	private static final Map<String, Long> throttledLogMap = new HashMap<>();
 	
 	public static SseServer sseServer;// SSE server instance
-	public static FT8TransmitSignal ft8TransmitSignal = null;
+	// Assigned on the main thread when a session starts and cleared when it ends; connectors and
+	// listeners read it from their own threads and must tolerate null.
+	public static volatile FT8TransmitSignal ft8TransmitSignal = null;
 	
 	public static int qsoCnt=0; //worked-before count
 	
@@ -272,7 +276,9 @@ public class GeneralVariables {
     private static String myMaidenheadGrid = "";
     public static MutableLiveData<String> mutableMyMaidenheadGrid = new MutableLiveData<>();
 
-    public static int connectMode = ConnectMode.USB_CABLE;//connection: USB==0, BLUE_TOOTH==1
+    // Written through setConnectMode on the main thread or the config loader; read by connect paths,
+    // TX workers and services.
+    public static volatile int connectMode = ConnectMode.USB_CABLE;//connection: USB==0, BLUE_TOOTH==1
 	public static MutableLiveData<Integer> mutableconnectMode = new MutableLiveData<>();
 
 	
@@ -307,8 +313,10 @@ public class GeneralVariables {
 	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
 
     public static boolean synFrequency = false;//transmit on the same frequency
-    public static int transmitDelay = 500;//TX delay; also the decode time left for the previous slot
-    public static int pttDelay = 100;//PTT response time: rigs take a moment to respond to PTT; default 100 ms
+    // transmitDelay and pttDelay are independent settings written by the UI or config loader and read
+    // once per transmission by the TX path.
+    public static volatile int transmitDelay = 500;//TX delay; also the decode time left for the previous slot
+    public static volatile int pttDelay = 100;//PTT response time: rigs take a moment to respond to PTT; default 100 ms
     public static int civAddress = 0xa4;//CI-V address
     public static int baudRate = 19200;//baud rate
     public static final java.util.concurrent.atomic.AtomicLong receiveContext = new java.util.concurrent.atomic.AtomicLong();
@@ -321,7 +329,8 @@ public class GeneralVariables {
     public static int instructionSet = 0;//instruction set: 0 ICOM, 1 Yaesu gen 2, 2 Yaesu gen 3
     public static int bandListIndex = -1;//band index
     public static MutableLiveData<Integer> mutableBandChange = new MutableLiveData<>();//band index changes
-    public static int controlMode = ControlMode.VOX;
+    // Written by the UI, config loader and connect paths; read by rigs, connectors and the PTT executor.
+    public static volatile int controlMode = ControlMode.VOX;
     public static int modelNo = 0;
     public static int launchSupervision = DEFAULT_LAUNCH_SUPERVISION;//TX supervision
     private static volatile long launchSupervisionStart = android.os.SystemClock.elapsedRealtime();// Last user interaction, including time spent asleep.

@@ -232,12 +232,12 @@ public class FT8TransmitSignal {
 
         //reset the signal-report fields
 		
-		long slotLength = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
-		
+		boolean ft4 = GeneralVariables.isFT4;
+		long now = UtcTimer.getSystemTime();
 
-        if (UtcTimer.getNowSequential() == sequential) {
-			long slotOffset = UtcTimer.getSystemTime() % slotLength;
-            if (slotOffset < latestStartMs()) {
+        if (UtcTimer.sequential(now, ft4) == sequential) {
+			long slotOffset = now % slotMs(ft4);
+            if (slotOffset < latestStartMs(ft4)) {
                 setTransmitting(false);
                 doTransmit();
             } else {
@@ -1259,9 +1259,11 @@ public class FT8TransmitSignal {
                 }
                 if (!activated || digibrigTxThread != null) return;
                 // The wait can carry a mid-slot start past the point where the audio still fits.
-                if (waited && (UtcTimer.getNowSequential() != sequential || UtcTimer.getSystemTime()
-                        % (GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND
-                        : FT8Common.FT8_SLOT_TIME_MILLISECOND) >= latestStartMs())) return;
+                if (waited) {
+                    boolean ft4 = GeneralVariables.isFT4;
+                    long now = UtcTimer.getSystemTime();
+                    if (UtcTimer.sequential(now, ft4) != sequential || now % slotMs(ft4) >= latestStartMs(ft4)) return;
+                }
                 digibrigTxThread = Thread.currentThread();
             }
             try {
@@ -1385,20 +1387,26 @@ public class FT8TransmitSignal {
 	 * transmit on, still the message being sent, in its slot and before the latest start.
 	 */
 	public boolean mayKey(Ft8Message msg) {
-		long slotMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
-		return activated && currentMessage == msg && UtcTimer.getNowSequential() == sequential
-				&& UtcTimer.getSystemTime() % slotMs < latestStartMs();
+		boolean ft4 = GeneralVariables.isFT4;
+		long now = UtcTimer.getSystemTime();
+		return activated && currentMessage == msg && UtcTimer.sequential(now, ft4) == sequential
+				&& now % slotMs(ft4) < latestStartMs(ft4);
 	}
 
 	/** Milliseconds until the current slot's latest start; 0 once it has passed. */
 	public long msUntilLatestStart() {
-		long slotMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
-		return Math.max(0, latestStartMs() - UtcTimer.getSystemTime() % slotMs);
+		boolean ft4 = GeneralVariables.isFT4;
+		return Math.max(0, latestStartMs(ft4) - UtcTimer.getSystemTime() % slotMs(ft4));
 	}
 
-	private static long latestStartMs() {
-		return GeneralVariables.connectMode == ConnectMode.DIGIBRIG ? 1500
-				: GeneralVariables.isFT4 ? 1900 : 2500;
+	// Slot decisions read the mode and the clock once, so one decision never mixes FT4 with FT8
+	// or two instants either side of a slot boundary.
+	private static long slotMs(boolean ft4) {
+		return ft4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+	}
+
+	private static long latestStartMs(boolean ft4) {
+		return GeneralVariables.connectMode == ConnectMode.DIGIBRIG ? 1500 : ft4 ? 1900 : 2500;
 	}
 
 	/** Stops the slot timer and transmit workers for good; call after setActivated(false). */

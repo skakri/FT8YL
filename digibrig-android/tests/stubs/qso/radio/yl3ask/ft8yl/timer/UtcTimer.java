@@ -7,6 +7,7 @@ public class UtcTimer {
     public void start() { }
     public void stop() { }
     public static int sequential(long utc) { return (int) ((utc + 50) / 15000 % 2); }
+    public static int sequential(long utc, boolean ft4) { return (int) ((utc + 50) / (ft4 ? 7500 : 15000) % 2); }
     public static int getNowSequential() { return sequential(now); }
     public static long getSystemTime() { return now; }
     public static String getDatetimeStr(long time) { return String.valueOf(time); }

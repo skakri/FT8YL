@@ -40,8 +40,11 @@ public class UtcTimer {
     private final OnUtcTimer onUtcTimer;
 
 
-    public static int delay = 0;		//total clock offset (ms)
-	public static int total_delay = 0;	//total time offset including minutes (ms)
+    // Both are written on the main thread by time sync. delay is the offset within a slot, which only
+    // the settings screen reads. total_delay, minutes included, is what getSystemTime adds for every
+    // timer, decode and TX worker; each reads it once per call.
+    public static volatile int delay = 0;
+    public static volatile int total_delay = 0;
     private volatile boolean running = false;
 
     private final Timer secTimer = new Timer();
@@ -174,21 +177,13 @@ public class UtcTimer {
      * @return slot: 0 or 1
      */
     public static int sequential(long utc) {
-		
-		int slotDurationMs = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND; // FT4: 7.5 s may be rounded to 7
-		long adjustedUtc = utc + 50;
-		
-		/*
-		LogExt.d("UtcTimer", String.format(
-			"Mode=%s slot=%d seq=%d offset=%d",
-			GeneralVariables.isFT4 ? "FT4" : "FT8",
-			slotDurationMs,
-			(int)((utc / slotDurationMs) % 2),
-			utc % slotDurationMs
-		));*/
+        return sequential(utc, GeneralVariables.isFT4);
+    }
 
-		return (int) ((adjustedUtc / slotDurationMs) % 2);
-
+    /** The slot parity of {@code utc} in the given mode, for callers that captured the mode once. */
+    public static int sequential(long utc, boolean ft4) {
+        int slotDurationMs = ft4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+        return (int) (((utc + 50) / slotDurationMs) % 2);
     }
 
     public static int getNowSequential() {
