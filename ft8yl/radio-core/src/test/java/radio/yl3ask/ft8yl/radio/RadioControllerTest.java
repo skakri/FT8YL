@@ -113,22 +113,17 @@ public final class RadioControllerTest {
 
             RadioController.Plan center = radio.prepare(RX, 700.25f, Policy.CENTER_TONE);
             check(center.rfHz == RX + 700.25, "centered split RF");
-            check(rig.state.txHz == TX, "temporary write before begin");
-            radio.transmit(center, () -> check(rig.state.txHz == 7073000, "centered split dial"));
+            check(rig.state.txHz == 7073000, "the centered dial is set while preparing");
+            int prepared = rig.writes;
+            radio.transmit(center, () -> check(rig.writes == prepared, "keying has nothing to write"));
             check(rig.state.txHz == 7073000, "the next transmission rewrites the TX dial, so leave it");
             int centered = rig.writes;
             radio.transmit(radio.prepare(RX, 700, Policy.CENTER_TONE), () -> {});
             check(rig.writes == centered, "an unchanged centered dial needs no write");
 
             rig.state = new State(rxVfo, txVfo, RX, TX, Split.ON);
-            RadioController.Plan partial = radio.prepare(RX, 700, Policy.CENTER_TONE);
             rig.rejectNextWrite = true;
-            try {
-                radio.begin(partial);
-                throw new AssertionError("begin accepted a lost write");
-            } catch (RadioController.DialUncertainException uncertain) {
-                throw new AssertionError("a split TX dial has nothing to restore");
-            } catch (IOException expected) { }
+            rejects(() -> radio.prepare(RX, 700, Policy.CENTER_TONE));
 
             RadioController.Plan swapped = radio.prepare(RX, 700, Policy.FIXED_DIAL);
             rig.state = new State(txVfo, rxVfo, RX, TX + 100, Split.ON);
@@ -162,11 +157,10 @@ public final class RadioControllerTest {
         new RadioController(rig).restoreDial(orphaned.state, orphaned.txDialHz);
         check(rig.state.rxHz == RX, "a new session restores an orphaned temporary dial");
 
-        // begin() failing before any write is not ours to undo: the operator may have tuned the TX
-        // dial to exactly the planned temporary frequency.
+        // A dial the operator moved after preparation is theirs: begin() rejects it without writing.
         rig.state = new State(1, 2, RX, TX, Split.ON);
         RadioController.Plan overtaken = radio.prepare(RX, 700, Policy.CENTER_TONE);
-        rig.state = new State(1, 2, RX, overtaken.txDialHz, Split.ON);
+        rig.state = new State(1, 2, RX, TX, Split.ON);
         int writesBefore = rig.writes;
         try {
             radio.begin(overtaken);

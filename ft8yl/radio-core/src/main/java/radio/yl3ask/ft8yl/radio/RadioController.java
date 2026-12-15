@@ -47,6 +47,9 @@ public final class RadioController {
         /** Backends that must switch VFOs can check, write and verify in a single visit.
          * Return false only if unsupported. */
         default boolean changeSplitDial(State original, long temporary) throws IOException { return false; }
+        /** The state to confirm just before keying. A radio that must switch VFOs to read the TX dial
+         * may answer it from its own last visit instead. */
+        default State readBeforeKey() throws IOException { return read(false); }
     }
 
     public static final class Plan {
@@ -117,6 +120,14 @@ public final class RadioController {
             }
             if (tx <= 0 || !Float.isFinite(audio) || audio < 200 || audio > 3000)
                 throw new IOException("Transmit tone is outside 200–3000 Hz");
+            if (state.split == Split.ON && tx != state.txHz) {
+                // The Center Tone dial is ours: set it now, while receiving, so keying has nothing to write.
+                if (!radio.changeSplitDial(state, tx)) radio.writeTx(state, tx);
+                State set = radio.read(true);
+                if (!state.sameRoute(set) || set.rxHz != state.rxHz || set.txHz != tx)
+                    throw new IOException("Transmit dial did not match");
+                state = set;
+            }
             return new Plan(this, state, policy, tx, audio);
         }
     }
@@ -146,7 +157,7 @@ public final class RadioController {
                 boolean change = plan.txDialHz != plan.state.txHz;
                 if (change && plan.state.split == Split.ON
                         && radio.changeSplitDial(plan.state, plan.txDialHz)) return attempt;
-                if (!plan.state.sameState(radio.read(false)))
+                if (!plan.state.sameState(change ? radio.read(false) : radio.readBeforeKey()))
                     throw new IOException("Radio route or dial changed before transmit");
                 if (change) {
                     if (plan.policy == Policy.FAKE_IT) {

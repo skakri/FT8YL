@@ -619,6 +619,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                             if (attempt == null || verifyMs > 500)
                                 logTrace(cat, attempt == null ? "verify failed" : "verify slow", verifyStart);
                         }
+                        // The router keeps staged audio for 1500 ms (confirm_prefix). A slow CAT check
+                        // costs this slot, not the transmitter.
+                        if ((System.nanoTime() - stagedAt) / 1_000_000 >= 1500) throw new SlotMissedException();
                         DigibrigNative.confirmPrefix(session);
                         android.util.Log.i(TAG, "TX prefix confirmed after "
                                 + (System.nanoTime() - stagedAt) / 1_000_000 + " ms");

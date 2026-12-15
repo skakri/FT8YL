@@ -67,7 +67,7 @@ public final class PrestageTest {
         check(connector.prepareHamlibTransmit(rx, 1000) != first, "consumed preparation was reused");
         connector.setTxPolicy(radio.yl3ask.ft8yl.radio.RadioController.Policy.CENTER_TONE);
         connector.prepareHamlibTransmit(rx, 2000);
-        check(cat.radio.writes == 0, "preparation changed the centered dial before keying");
+        check(cat.radio.writes == 1 && cat.radio.tx == 7074500, "preparation sets the centered dial while receiving");
         fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, first, progress -> { }, READY));
         check(cat.keyed == 1, "old transmit dial keyed radio");
 

@@ -231,7 +231,8 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             if (txVfo != 0 && cached != null && cached.rxVfo == rxVfo && cached.txVfo == txVfo)
                 lastSplitRead = cached;
             return new RadioController.State(rxVfo, txVfo, rxHz,
-                    lastSplitRead == null ? 0 : lastSplitRead.txHz, RadioController.Split.ON, rxMode, "");
+                    lastSplitRead == null ? 0 : lastSplitRead.txHz, RadioController.Split.ON, rxMode,
+                    lastSplitRead == null ? "" : lastSplitRead.txMode);
         }
         if (singleAddress) {
             RadioController.State route = new RadioController.State(rxVfo, txVfo, rxHz, 0,
@@ -251,6 +252,12 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         ensureSplit(rxHz, rxVfo, txVfo);
         lastSplitRead = new RadioController.State(rxVfo, txVfo, rxHz, txHz, RadioController.Split.ON, rxMode, txMode);
         return lastSplitRead;
+    }
+
+    /** On the G90 the TX dial comes from our last visit: re-reading it would switch VFOs at the slot start. */
+    @Override public synchronized RadioController.State readBeforeKey() throws IOException {
+        RadioController.State state = read(false, ReadScope.ACTIVE_PANEL);
+        return state.split != RadioController.Split.ON || state.txHz > 0 ? state : read(false);
     }
 
     @Override public synchronized void writeSimplex(long hz) throws IOException {
