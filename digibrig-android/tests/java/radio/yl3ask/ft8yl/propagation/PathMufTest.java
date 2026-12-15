@@ -21,6 +21,8 @@ public class PathMufTest {
 
         // Hop geometry: the height derived from M(3000)F2 gives sec(i) = M(3000)F2 at 3000 km.
         for (double m = 2.4; m <= 4.0; m += 0.2) near(PathMuf.secant(3000, PathMuf.heightFor(m)), m, 1e-6, "M3000 " + m);
+        check(PathMuf.maxHop(4, 8, 3) < 4000, "dynamic F2 range");
+        near(PathMuf.maxHop(3, 8, 3), 4000, 0, "basic MUF range cap");
         double h = PathMuf.heightFor(3.0);
         check(h > 250 && h < 450, "reflection height for M3000 3.0: " + h);
         check(PathMuf.secant(500, h) < PathMuf.secant(3000, h), "a short hop has a lower MUF");
@@ -106,9 +108,10 @@ public class PathMufTest {
         AzimuthalProjection projection = new AzimuthalProjection(riga[0], riga[1]);
         PathMuf.Evaluator forecast = new PathMuf.Evaluator(projection, dark, 7.074);
         for (int km = 4000; km <= 20000; km += 4000) {
-            double before = forecast.support(1 - km, 0);
-            double after = forecast.support(-1 - km, 0);
+            double before = forecast.cellSupport(1 - km, 0, 100);
+            double after = forecast.cellSupport(-1 - km, 0, 100);
             near(before, after, 0.01, "support at hop boundary " + km);
+            forecast.support(-km - 1, 0);
             check(forecast.hops * PathMuf.MAX_HOP_KM >= km + 1, "overlong hop");
         }
         check(forecast.support(21000, 0) == 0, "outside projection");

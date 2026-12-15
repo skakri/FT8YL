@@ -37,7 +37,7 @@ public final class MufShade {
             double y = topKm - (row + 0.5) * cell;
             for (int col = 0; col < size; col++) {
                 double x = leftKm + (col + 0.5) * cell;
-                argb[row * size + col] = colour(evaluator.support(x, y));
+                argb[row * size + col] = colour(evaluator.cellSupport(x, y, cell));
             }
         }
     }

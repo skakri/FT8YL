@@ -30,7 +30,7 @@ public final class PathMuf {
     public static final class Conditions {
         final Ionosphere ionosphere;
         final Drap drap; // may be null
-        final double r12, disturbance;
+        final double r12, disturbance, flux;
         final double[] subsolar;
 
         public Conditions(Ionosphere ionosphere, Drap drap, double r12, long utcMillis) {
@@ -43,6 +43,7 @@ public final class PathMuf {
             this.ionosphere = ionosphere;
             this.drap = drap;
             this.r12 = r12;
+            flux = 63.7 + 0.728 * r12 + 0.00089 * r12 * r12;
             this.subsolar = Sun.subsolarPoint(utcMillis);
         }
     }
@@ -54,6 +55,46 @@ public final class PathMuf {
         double ratio = mhz / medianMuf;
         double tail = 0.8 / (1 + Math.abs(ratio - 1) / (MARGINAL_FACTOR - 1));
         return Math.max(0, Math.min(1, ratio <= 1 ? 1.3 - tail : tail - 0.3));
+    }
+
+    // P.1239 E-layer critical frequency. Derive time since sunset from the
+    // subsolar point so polar night never requires an undefined sunset.
+    static double foE(double lat, double lon, Conditions c) {
+        double phi = Math.toRadians(lat);
+        double decl = Math.toRadians(c.subsolar[0]);
+        double cos = Math.cos(phi);
+        boolean tropical = Math.abs(lat) < 32;
+        double m = tropical ? -1.93 + 1.92 * cos : 0.11 - 0.49 * cos;
+        double a = 1 + 0.0094 * (c.flux - 66);
+        double b = Math.pow(Math.cos(Math.min(Math.toRadians(80), Math.abs(phi - decl))), m);
+        double latitude = tropical ? 23 + 116 * cos : 92 + 35 * cos;
+        double power = Math.abs(lat) <= 12 ? 1.31 : 1.2;
+        double chi = 90 - Sun.elevationDeg(lat, lon, c.subsolar);
+        double illumination;
+        if (chi < 90) {
+            double correction = chi <= 73 ? 0 : 6.27e-13 * Math.pow(chi - 50, 8);
+            illumination = Math.pow(Math.cos(Math.toRadians(chi - correction)), power);
+        } else {
+            double decay = 0.28 * (90 - chi);
+            double sunsetCos = -Math.tan(phi) * Math.tan(decl);
+            if (Math.abs(sunsetCos) <= 1) {
+                double sunset = Math.toDegrees(Math.acos(sunsetCos));
+                double hours = (lon - c.subsolar[1] - sunset + 720) % 360 / 15;
+                decay = Math.max(decay, -1.4 * hours);
+            }
+            illumination = Math.pow(0.072, power) * Math.exp(decay);
+        }
+        double floor = 1 + 0.021 * c.flux;
+        return Math.pow(Math.max(a * b * latitude * illumination, 0.004 * floor * floor), 0.25);
+    }
+
+    // P.533 equations 5–6 at the path midpoint, capped for basic MUF.
+    static double maxHop(double m, double foF2, double foE) {
+        double x = Math.max(2, foF2 / foE);
+        double b = m - 0.124 + (m * m - 4) * (0.0215 + 0.005 * Math.sin(7.854 / x - 1.9635));
+        double z = 1 / (x * x);
+        double factor = 12610 + z * (2140 + z * (-49720 + z * 688900));
+        return Math.min(MAX_HOP_KM, 4780 + factor * (1 / b - 0.303));
     }
 
     private static double ramp(double x, double low, double high) {
@@ -69,6 +110,16 @@ public final class PathMuf {
         private final double[] point = new double[2];
         double muf, loss;
         int hops;
+        private double boundaryDistance;
+
+        // Only supersample pixels near a change in minimum viable hop count.
+        double cellSupport(double x, double y, double cell) {
+            double center = support(x, y);
+            if (boundaryDistance > cell * Math.sqrt(0.5)) return center;
+            double d = cell / 4;
+            return (support(x - d, y - d) + support(x + d, y - d)
+                    + support(x - d, y + d) + support(x + d, y + d)) / 4;
+        }
 
         public Evaluator(AzimuthalProjection projection, Conditions conditions, double mhz) {
             this.projection = projection;
@@ -86,18 +137,24 @@ public final class PathMuf {
             return quiet + ratio * Math.sqrt(ratio);
         }
 
-        /** Relative support after loss and geometry. Modes share the same
+        /** Relative support after loss and Kp weighting. Modes share the same
          * ionosphere, so take the best score rather than multiplying odds. */
         public double support(double x, double y) {
             double distance = Math.hypot(x, y);
+            boundaryDistance = Double.POSITIVE_INFINITY;
+            hops = 0;
+            muf = loss = 0;
             if (distance > AzimuthalProjection.RIM_KM) return 0;
-            int first = Math.max(1, (int) Math.ceil(distance / MAX_HOP_KM));
+            projection.inverse(x / 2, y / 2, point);
+            Ionosphere ion = conditions.ionosphere;
+            double limit = maxHop(ion.m3000(point[0], point[1]), ion.foF2(point[0], point[1]),
+                    foE(point[0], point[1], conditions));
+            int first = Math.max(1, (int) Math.ceil(distance / limit));
+            boundaryDistance = Math.abs(distance - Math.max(1, Math.round(distance / limit)) * limit);
+            if (first > MAX_HOPS) return 0;
             double best = -1;
             modes: for (int n = first; n <= MAX_HOPS && best < 1; n++) {
                 double hop = Math.max(50, distance) / n;
-                // Fade out near the range limit instead of abruptly dropping a mode.
-                double geometry = 1 - ramp(hop, 3200, MAX_HOP_KM);
-                if (geometry <= best) continue;
                 double elevation = elevation(hop);
                 double incidence = incidence(elevation);
                 double offset = R * (Math.PI / 2 - elevation - incidence) / hop;
@@ -108,13 +165,12 @@ public final class PathMuf {
                     double fraction = (i + 0.5) / n;
                     projection.inverse(x * fraction, y * fraction, point);
                     double lat = point[0], lon = point[1];
-                    Ionosphere ion = conditions.ionosphere;
                     double height = heightFor(ion.m3000(lat, lon));
                     double hopMuf = ion.foF2(lat, lon) * secant(hop, height);
                     modeMuf = Math.min(modeMuf, hopMuf);
                     // Each additional hop can only decrease the limiting MUF
                     // and increase absorption. Avoid scoring dominated modes.
-                    if (geometry * probability(mhz, modeMuf) <= best) continue modes;
+                    if (probability(mhz, modeMuf) <= best) continue modes;
                     // Both vertical loss estimates describe a round trip.
                     modeLoss += 0.5 * secD * (verticalLoss(x, y, (i + offset) / n)
                             + verticalLoss(x, y, (i + 1 - offset) / n));
@@ -124,7 +180,7 @@ public final class PathMuf {
                 }
                 double absorption = 1 - ramp(modeLoss, LOSS_OPEN_DB, LOSS_MARGINAL_DB);
                 double storm = 1 - conditions.disturbance * (0.10 + 0.40 * exposure);
-                double score = probability(mhz, modeMuf) * geometry * absorption * storm;
+                double score = probability(mhz, modeMuf) * absorption * storm;
                 if (score > best) {
                     best = score;
                     muf = modeMuf;
