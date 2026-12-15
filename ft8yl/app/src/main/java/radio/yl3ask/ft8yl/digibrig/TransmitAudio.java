@@ -32,6 +32,8 @@ public final class TransmitAudio {
          */
         default long leadMillis() throws IOException { return 0; }
         void key() throws IOException;
+        /** Release an inactive prefix after the PTT delay. Return its frame count. */
+        default int activatePrefix() throws IOException { return 0; }
         void send(byte[] pcm) throws IOException;
         void unkey() throws IOException;
     }
@@ -97,13 +99,18 @@ public final class TransmitAudio {
             attemptedKey = true;
             sink.key();
             long firstFrame = clock.now() + pttDelayMillis * 1_000_000L;
-            long deadline = firstFrame;
+            clock.await(firstFrame);
+            int prefix = sink.activatePrefix();
+            if (prefix < 0 || prefix > samples.length / FRAME_SAMPLES || prefix * FRAME_NANOS > lead)
+                throw new IOException("Invalid staged audio duration");
+            frames = prefix;
+            long deadline = firstFrame + prefix * FRAME_NANOS;
             long nextSend = firstFrame;
-            for (int offset = 0; offset < samples.length; offset += FRAME_SAMPLES) {
+            for (int offset = prefix * FRAME_SAMPLES; offset < samples.length; offset += FRAME_SAMPLES) {
                 // deadline is the frame's air time; it may go out up to the lead earlier, but never
                 // before the PTT delay has passed, since the router plays audio as it arrives.
                 long sendAt = Math.max(nextSend, deadline - lead);
-                clock.await(sendAt);
+                if (offset > 0) clock.await(sendAt);
                 long woke = clock.now();
                 maxWake = Math.max(maxWake, woke - sendAt);
                 long lateness = woke - deadline;
@@ -111,6 +118,7 @@ public final class TransmitAudio {
                     throw new IOException("Transmit audio fell behind its clock by "
                             + (lateness / 1_000_000L) + " ms at frame " + (offset / FRAME_SAMPLES));
                 if (lateness > MAX_CATCH_UP_NANOS) {
+                    if (prefix > 0) throw new IOException("Staged TX fell behind playback");
                     long skipped = lateness / FRAME_NANOS;
                     offset += (int) skipped * FRAME_SAMPLES;
                     deadline += skipped * FRAME_NANOS;

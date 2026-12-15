@@ -277,6 +277,40 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_txLeadMil
     })
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_stageAudio(
+    env: EnvUnowned<'_>, _: JClass<'_>, id: jlong, pcm: JByteArray<'_>,
+) {
+    jni_call(env, |env| -> Result<()> {
+        let client = client(id)?;
+        let bytes = env.convert_byte_array(pcm)?;
+        let mut audio = lock(&client.audio_send, "audio sender")?;
+        client.runtime.block_on(audio.stage(&bytes))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_activateAudio(
+    env: EnvUnowned<'_>, _: JClass<'_>, id: jlong,
+) {
+    jni_call(env, |_| -> Result<()> {
+        let client = client(id)?;
+        let mut audio = lock(&client.audio_send, "audio sender")?;
+        client.runtime.block_on(audio.activate())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_discardPendingAudio(
+    env: EnvUnowned<'_>, _: JClass<'_>, id: jlong,
+) {
+    jni_call(env, |_| -> Result<()> {
+        let client = client(id)?;
+        lock(&client.audio_send, "audio sender")?.discard_pending();
+        Ok(())
+    })
+}
+
 // Wait for the router to acknowledge the release lease before permitting any key bytes.
 fn arm_cat_ptt(client: &Arc<Client>, off: Vec<u8>) -> Result<u64> {
     let generation;

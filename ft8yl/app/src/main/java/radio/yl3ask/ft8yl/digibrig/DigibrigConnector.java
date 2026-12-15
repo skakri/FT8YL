@@ -521,6 +521,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                 TransmitAudio.send(samples, gain, pttDelayMillis, new TransmitAudio.Sink() {
                     private RadioController.Attempt attempt;
                     private int sentSamples;
+                    private static final int PREFIX_FRAMES = 48;
+                    private boolean staged;
+                    private long stagedAt;
+                    private radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal stagedTx;
 
                     @Override public boolean hasWatchdog() throws IOException {
                         return active.get() && handle == session && DigibrigNative.supportsCatPtt(session);
@@ -539,6 +543,21 @@ public final class DigibrigConnector extends BaseRigConnector {
                             throw new IOException("Transmit slot is no longer safe; wait for the next slot");
                         if (radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
                             throw new SlotMissedException();
+                        // Overlap inactive PCM delivery with the existing CAT checks.
+                        // GO is sent only after keyWithLease and the radio's PTT delay.
+                        if (samples.length < PREFIX_FRAMES * TransmitAudio.FRAME_SAMPLES
+                                || pttDelayMillis >= 2500 || leadMillis() < PREFIX_FRAMES * 10)
+                            throw new IOException("Cannot stage audio with these transmit settings");
+                        byte[] prefix = new byte[PREFIX_FRAMES * TransmitAudio.FRAME_SAMPLES * 2];
+                        for (int i = 0; i < PREFIX_FRAMES; i++) {
+                            byte[] frame = TransmitAudio.frame(samples, i * TransmitAudio.FRAME_SAMPLES, gain);
+                            System.arraycopy(frame, 0, prefix, i * frame.length, frame.length);
+                        }
+                        trace.sample();
+                        stagedAt = System.nanoTime();
+                        stagedTx = tx;
+                        DigibrigNative.stageAudio(session, prefix);
+                        staged = true;
                         long verifyStart = System.nanoTime();
                         try {
                             attempt = rig.controller().begin(prepared.plan);
@@ -572,12 +591,25 @@ public final class DigibrigConnector extends BaseRigConnector {
                                     || radio.yl3ask.ft8yl.GeneralVariables.band != receiveHz
                                     || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4)
                                 throw new IOException("Transmit slot is no longer safe; wait for the next slot");
-                            if (radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential || elapsed > 1900)
+                            if ((System.nanoTime() - stagedAt) / 1_000_000 + pttDelayMillis >= 2500
+                                    || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential || elapsed > 1900)
                                 throw new SlotMissedException();
                             if (!tx.matchesTxAudioOffset(prepared.audioHz))
                                 throw new OffsetChangedException();
                         }, leaseGate);
                         android.util.Log.i("Digibrig", "Hamlib acknowledged CAT PTT on");
+                    }
+                    @Override public int activatePrefix() throws IOException {
+                        if (!active.get() || handle != session || Thread.currentThread().isInterrupted()
+                                || radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != stagedTx
+                                || !stagedTx.isActivated() || !stagedTx.isTransmitting())
+                            throw new IOException("Transmission cancelled before playback");
+                        DigibrigNative.activateAudio(session);
+                        staged = false;
+                        sentSamples = PREFIX_FRAMES * TransmitAudio.FRAME_SAMPLES;
+                        trace.frame = PREFIX_FRAMES;
+                        trace.lastSend = System.nanoTime();
+                        return PREFIX_FRAMES;
                     }
                     @Override public void send(byte[] pcm) throws IOException {
                         if (!active.get() || handle != session) throw new IOException("Digibrig disconnected");
@@ -593,6 +625,11 @@ public final class DigibrigConnector extends BaseRigConnector {
                         } catch (IOException error) {
                             if (temporaryDial) unrestored = prepared.plan;
                             throw error;
+                        } finally {
+                            if (staged) {
+                                try { DigibrigNative.discardPendingAudio(session); }
+                                catch (IOException error) { android.util.Log.w(TAG, "Staged audio cleanup failed: " + error); }
+                            }
                         }
                         long settle = android.os.SystemClock.elapsedRealtime() + CAT_RX_SETTLE_MILLIS;
                         synchronized (prestageLock) {

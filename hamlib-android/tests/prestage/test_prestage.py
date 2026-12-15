@@ -119,22 +119,23 @@ STUBS = {
             public static long[] pathStats(long h) throws IOException { return new long[5]; }
             public static long[] receiveStats(long h) throws IOException { return new long[4]; }
             public static boolean supportsCatPtt(long h) throws IOException { return true; }
-            public static int txLeadMillis(long h) throws IOException { return 0; }
+            public static int txLeadMillis(long h) throws IOException { return 2000; }
+            static boolean pending;
+            static int activated;
+            public static void stageAudio(long h,byte[] p) throws IOException {
+                if (pending || p.length != 48 * 960) throw new AssertionError("invalid prefix");
+                pending = true;
+            }
+            public static void activateAudio(long h) throws IOException {
+                if (!pending) throw new AssertionError("missing prefix");
+                pending = false;
+                activated++;
+            }
+            public static void discardPendingAudio(long h) throws IOException { pending = false; }
             public static void sendAudio(long h,byte[] p) throws IOException { }
         }
     """,
-    "radio/yl3ask/ft8yl/digibrig/TransmitAudio.java": """package radio.yl3ask.ft8yl.digibrig;
-        import java.io.IOException; public class TransmitAudio {
-            public interface Sink { boolean hasWatchdog() throws IOException; void key() throws IOException;
-                void send(byte[] b) throws IOException; void unkey() throws IOException;
-                default long leadMillis() throws IOException { return 0; } }
-            public interface TimingObserver { void onTiming(int f, long w, long c, long s); }
-            public static void send(float[] s,float g,int d,Sink sink,TimingObserver observer) throws IOException {
-                if (!sink.hasWatchdog()) throw new IOException("no watchdog");
-                sink.key(); try { sink.send(new byte[1]); } finally { sink.unkey(); }
-            }
-        }
-    """,
+
 }
 
 
@@ -147,6 +148,7 @@ def main():
             path.write_text(textwrap.dedent(content))
         sources = list(temp.rglob("*.java"))
         sources += [
+            APP / "radio/yl3ask/ft8yl/digibrig/TransmitAudio.java",
             APP / "radio/yl3ask/ft8yl/digibrig/DigibrigConnector.java",
             APP / "radio/yl3ask/ft8yl/digibrig/PreparedTransmitCache.java",
             APP / "radio/yl3ask/ft8yl/digibrig/TxSlotTiming.java",

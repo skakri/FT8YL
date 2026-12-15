@@ -15,6 +15,11 @@ public class TransmitAudioTest {
         boolean watchdog = true;
         boolean fail;
         long lead;
+        int prefix;
+        public int activatePrefix() {
+            if (prefix != 0) events.add("go@" + clock.now());
+            return prefix;
+        }
         TransmitAudio.Clock clock;
         final List<Long> sentAt = new ArrayList<>();
         public long leadMillis() { return lead; }
@@ -133,6 +138,18 @@ public class TransmitAudioTest {
             throw new AssertionError("lead did not build at twice real time: " + leading.sentAt.get(400));
         if (freezeClock.now() != 100_000_000L + 10_000_000_000L + TransmitAudio.DRAIN_NANOS)
             throw new AssertionError("unkeyed before the held audio played: " + freezeClock.now());
+        TestClock stagedClock = new TestClock();
+        TestSink staged = new TestSink();
+        staged.clock = stagedClock;
+        staged.lead = 2000;
+        staged.prefix = 48;
+        float[] waveform = new float[50 * 480];
+        waveform[48 * 480] = -1;
+        TransmitAudio.send(waveform, 1, 100, staged, stagedClock);
+        if (!staged.events.toString().equals("[key, go@100000000, audio, audio, off]"))
+            throw new AssertionError(staged.events);
+        if (staged.frames.get(0)[1] != -128 || stagedClock.time != 850_000_000L)
+            throw new AssertionError("prefix duplicated or drain shifted");
         TestSink retry = new TestSink();
         TransmitAudio.send(samples, 1, 0, retry, new TestClock());
         if (!retry.events.toString().equals("[key, audio, audio, off]")) throw new AssertionError(retry.events);
