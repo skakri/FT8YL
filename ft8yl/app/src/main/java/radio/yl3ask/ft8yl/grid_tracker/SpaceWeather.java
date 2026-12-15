@@ -106,6 +106,15 @@ final class SpaceWeather {
         return changed;
     }
 
+    static AuroraForecast aurora(File file) {
+        return AuroraForecast.parse(read(file), System.currentTimeMillis());
+    }
+
+    static boolean updateAurora(File file) {
+        return update(file, "json/ovation_aurora_latest.json", 0,
+                text -> AuroraForecast.parse(text, System.currentTimeMillis()) != null);
+    }
+
     private static boolean update(File file, String path, long lifetime, Predicate<String> valid) {
         if (Thread.currentThread().isInterrupted()) return false;
         long age = System.currentTimeMillis() - file.lastModified();

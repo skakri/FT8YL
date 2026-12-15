@@ -65,7 +65,17 @@ rim. Rings mark distance and spokes mark headings; night and twilight are shaded
 - Tap a CQ station, a path or a grid square for its details; a CQ popup can call
   the station.
 - The Map button picks outlines (land and borders) or plain (rings only), and turns
-  day/night shading and the MUF overlay on or off.
+  day/night shading, MUF and Aurora on or off.
+
+Enable **Aurora** in Map settings for the [NOAA OVATION forecast](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast)
+in both hemispheres. Violet marks weaker activity and pink marks stronger activity.
+The legend gives the forecast time in UTC. The layer shows auroral activity
+even in daylight. Local visibility also depends on darkness and cloud cover.
+This layer leaves the MUF estimate unchanged.
+
+Aurora starts off. While enabled on the open map it checks for updates every
+ten minutes. Cached data expires 15 minutes after the forecast time or 90
+minutes after the observation, whichever comes first.
 
 The MUF overlay estimates short-path support from your grid at the dial
 frequency. Green indicates stronger support and amber weaker support. Clear

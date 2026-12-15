@@ -9,6 +9,7 @@
     <TextView style="@style/SettingsSection" android:text="@string/tracker_map_layers" />
     <androidx.appcompat.widget.SwitchCompat android:id="@+id/dayNight" style="@style/SettingsSwitch" android:text="@string/tracker_map_day_night" />
     <androidx.appcompat.widget.SwitchCompat android:id="@+id/muf" style="@style/SettingsSwitch" android:text="@string/tracker_map_muf" />
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/aurora" style="@style/SettingsSwitch" android:text="@string/tracker_map_aurora" />
     <androidx.appcompat.widget.SwitchCompat android:id="@+id/spots" style="@style/SettingsSwitch" android:text="@string/tracker_map_spots" />
     <androidx.appcompat.widget.SwitchCompat android:id="@+id/infer" style="@style/SettingsSwitch" android:text="@string/tracker_map_infer_replies" />
     <TextView style="@style/SettingsSection" android:text="@string/tracker_show_info_mode" />

@@ -81,7 +81,9 @@ public class AzimuthalMapView extends View {
     private float cellsLeftKm, cellsTopKm, cellsKm; // the layer's west and north edges, and cell size
     private Runnable onViewportSettled;
     private final Runnable viewportSettled = () -> { if (onViewportSettled != null) onViewportSettled.run(); };
-    private final String[] legend = new String[2];
+    private Bitmap aurora;
+    private Runnable onProjectionChanged;
+    private final String[] legend = new String[3];
     private final Paint legendBubble = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Top of the legend in the last frame; ring labels below it would be hidden. */
@@ -160,6 +162,9 @@ public class AzimuthalMapView extends View {
     public void setCenter(double lat, double lon, String name) {
         if (projection == null || projection.centerLat() != lat || projection.centerLon() != lon) {
             projection = new AzimuthalProjection(lat, lon);
+            aurora = null;
+            legend[2] = null;
+            if (onProjectionChanged != null) onProjectionChanged.run();
             prepareOutlines();
             prepareShade();
             picked = null;
@@ -289,7 +294,18 @@ public class AzimuthalMapView extends View {
         postDelayed(viewportSettled, 120);
     }
 
-    /** Line 0 or 1 at the bottom of the map, explaining an overlay; null hides it. */
+    public void setOnProjectionChanged(@Nullable Runnable listener) {
+        onProjectionChanged = listener;
+    }
+
+    public boolean hasAurora() { return aurora != null; }
+
+    public void setAurora(@Nullable int[] pixels, int size) {
+        aurora = pixels == null ? null : Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
+        invalidate();
+    }
+
+    /** Bottom legend slots for MUF, spots and aurora. */
     public void setLegend(int line, @Nullable String text) {
         legend[line] = text;
         invalidate();
@@ -441,6 +457,10 @@ public class AzimuthalMapView extends View {
         source.draw(canvas, frame);
         if (dayNight) drawShade(canvas, frame);
         if (forecast != null && cellsFor == projection) drawForecast(canvas, frame);
+        if (aurora != null) {
+            float rim = (float) AzimuthalProjection.RIM_KM;
+            drawCells(canvas, frame, aurora, -rim, rim, 2 * rim / aurora.getWidth());
+        }
         drawGrid(canvas, frame);
         if (overlay != null) overlay.draw(canvas, frame);
         drawQth(canvas, frame);

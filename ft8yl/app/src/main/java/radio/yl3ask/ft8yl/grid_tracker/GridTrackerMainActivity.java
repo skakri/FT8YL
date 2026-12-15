@@ -77,6 +77,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String DataConfigDayNight = "tracker_map_day_night";
     private static final String DataConfigMuf = "tracker_map_muf";
     private MufOverlay mufOverlay;
+    private AuroraOverlay auroraOverlay;
+    private static final String AURORA = "tracker_map_aurora";
     private static final String DataConfigSpots = "tracker_map_spots";
     private SpotFeed spotFeed;
     private boolean spotsOn = true;
@@ -398,6 +400,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         panel.baseMap.check(PlainSource.ID.equals(binding.azimuthalMap.getSource().id())
                 ? R.id.plain : R.id.outlines);
         panel.dayNight.setChecked(binding.azimuthalMap.isDayNight());
+        panel.aurora.setChecked(auroraOverlay.isEnabled());
+        panel.aurora.setOnCheckedChangeListener((button, on) -> {
+            auroraOverlay.setEnabled(on);
+            prefs.edit().putBoolean(AURORA, on).apply();
+        });
         panel.muf.setChecked(mufOverlay.isEnabled());
         panel.spots.setChecked(spotsOn);
         panel.infer.setChecked(prefs.getBoolean(INFER_REPLIES, true));
@@ -630,6 +637,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     }
 
     private void initAzimuthalMap() {
+        auroraOverlay = new AuroraOverlay(binding.azimuthalMap);
+        auroraOverlay.setEnabled(getPreferences(MODE_PRIVATE).getBoolean(AURORA, false));
         mufOverlay = new MufOverlay(this, binding.azimuthalMap);
         spotFeed = new SpotFeed(trackerMap::setSpots);
         // Our transmissions are never decoded by us: draw them from the transmit row.
@@ -859,6 +868,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         ToastMessage.attach(binding.getRoot(), null);
+        if (auroraOverlay != null) auroraOverlay.start();
         if (mufOverlay != null) mufOverlay.start();
         isResumed = true;
         if (spotFeed != null) setSpots(spotsOn);
@@ -868,6 +878,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     protected void onDestroy() {
         if (settings != null) settings.dismiss();
         binding.azimuthalMap.removeCallbacks(expirePeriod);
+        if (auroraOverlay != null) auroraOverlay.close();
         if (mufOverlay != null) mufOverlay.close();
         super.onDestroy();
     }
@@ -877,6 +888,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         binding.azimuthalMap.saveViewport(getPreferences(MODE_PRIVATE));
         ToastMessage.detach(binding.getRoot());
         super.onPause();
+        if (auroraOverlay != null) auroraOverlay.stop();
         if (mufOverlay != null) mufOverlay.stop();
         isResumed = false;
         if (spotFeed != null) spotFeed.stop();
