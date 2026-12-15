@@ -284,7 +284,7 @@ async fn connect(
         ciborium::into_writer(
             &cbor!({
                 "type"=>"ready","version"=>protocol::PROTOCOL_VERSION,
-                "teardown_watchdog"=>true,"tx_lead_ms"=>2000,"reliable_tx"=>reliable
+                "teardown_watchdog"=>true,"tx_lead_ms"=>2000,"reliable_tx"=>reliable,"staged_tx"=>reliable
             })
             .unwrap(),
             &mut data,
@@ -354,6 +354,56 @@ async fn reliable_streams_are_scoped_to_one_transmission() {
             }
             client.close();
         }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn staged_audio_needs_an_armed_window_and_resumes_at_frame_48() {
+    use ft8yl_digibrig_transport::wire;
+    timeout(Duration::from_secs(5), async {
+        let identity = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
+        let cert = identity.cert.der().clone();
+        let key = PrivatePkcs8KeyDer::from(identity.signing_key.serialize_der());
+        let server =
+            transport::server_endpoint("127.0.0.1:0".parse().unwrap(), cert.clone(), key.into())
+                .unwrap();
+        let (mut client, rx) = connect(&server, server.local_addr().unwrap(), cert, true).await;
+        let audio = &mut client.audio_send;
+        let prefix = vec![3; wire::TX_PREFIX_FRAMES * PCM_BYTES];
+        audio.stage(&prefix).await.unwrap();
+        audio.discard_pending();
+        let mut cancelled = rx.accept_uni().await.unwrap();
+        assert!(cancelled.read_to_end(prefix.len() + 12).await.is_err());
+        audio.stage(&prefix).await.unwrap();
+        let mut input = rx.accept_uni().await.unwrap();
+        assert_eq!(
+            input.read_u32().await.unwrap(),
+            u32::from_be_bytes(wire::TX_STAGED)
+        );
+        assert_eq!(input.read_u64().await.unwrap(), 1);
+        let mut data = vec![0; prefix.len()];
+        input.read_exact(&mut data).await.unwrap();
+        assert_eq!(data, prefix);
+        client.control_send.arm_teardown().await.unwrap();
+        assert!(audio.send(&samples(48)).await.is_err());
+        audio.activate().await.unwrap();
+        assert_eq!(
+            input.read_u16().await.unwrap(),
+            u16::from_be_bytes(wire::TX_ACTIVATE)
+        );
+        audio.send(&samples(48)).await.unwrap();
+        let mut packet = vec![0; input.read_u16().await.unwrap() as usize];
+        input.read_exact(&mut packet).await.unwrap();
+        let (seq, pcm) = protocol::decode_audio(&packet).unwrap();
+        assert_eq!(seq, 48);
+        assert_eq!(pcm, samples(48));
+        client.control_send.run_teardown().await.unwrap();
+        audio.finish_inactive();
+        drop(input);
+        audio.stage(&prefix).await.unwrap();
+        assert!(audio.activate().await.is_err());
     })
     .await
     .unwrap();

@@ -26,6 +26,8 @@ pub struct Ready {
     pub tx_lead_ms: u32,
     #[serde(default)]
     pub reliable_tx: bool,
+    #[serde(default)]
+    pub staged_tx: bool,
 }
 
 pub async fn authenticate(

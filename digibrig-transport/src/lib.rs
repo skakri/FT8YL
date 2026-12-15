@@ -86,6 +86,10 @@ impl Session {
             audio_send: AudioSender {
                 connection: connection.clone(),
                 sequence: 0,
+                staged_tx: ready.staged_tx
+                    && ready.reliable_tx
+                    && ready.tx_lead_ms >= wire::TX_PREFIX_FRAMES as u32 * 10,
+                pending: None,
                 epoch,
                 stream: None,
             },
@@ -123,7 +127,15 @@ pub struct ControlSender {
     tx_lead_ms: u32,
 }
 pub struct ControlReceiver(quinn::RecvStream);
+struct PendingAudio {
+    epoch: u64,
+    started: time::Instant,
+    stream: quinn::SendStream,
+}
+
 pub struct AudioSender {
+    staged_tx: bool,
+    pending: Option<PendingAudio>,
     epoch: Option<Epoch>,
     stream: Option<(u64, quinn::SendStream)>,
     connection: quinn::Connection,
@@ -240,6 +252,70 @@ impl ControlSender {
 }
 
 impl AudioSender {
+    /// Queue a fixed inactive PCM prefix while CAT verification is in progress.
+    /// No control messages or lease changes are made here.
+    pub async fn stage(&mut self, pcm: &[u8]) -> Result<()> {
+        anyhow::ensure!(self.staged_tx, "router does not advertise staged TX");
+        anyhow::ensure!(
+            pcm.len() == wire::TX_PREFIX_FRAMES * protocol::PCM_BYTES,
+            "invalid prefix"
+        );
+        let current = self
+            .epoch
+            .as_ref()
+            .context("missing epoch")?
+            .load(Ordering::Acquire);
+        anyhow::ensure!(
+            current % 2 == 0 && self.pending.is_none(),
+            "TX already pending or active"
+        );
+        self.finish_inactive();
+        let started = time::Instant::now();
+        let epoch = current.wrapping_add(1);
+        let stream = time::timeout(std::time::Duration::from_millis(300), async {
+            let mut out = self.connection.open_uni().await?;
+            out.set_priority(-1)?;
+            out.write_all(&wire::TX_STAGED).await?;
+            out.write_all(&epoch.to_be_bytes()).await?;
+            out.write_all(pcm).await?;
+            Ok::<_, anyhow::Error>(out)
+        })
+        .await??;
+        self.pending = Some(PendingAudio {
+            epoch,
+            started,
+            stream,
+        });
+        Ok(())
+    }
+
+    pub fn discard_pending(&mut self) {
+        if let Some(mut pending) = self.pending.take() {
+            let _ = pending.stream.reset(1u32.into());
+        }
+    }
+
+    /// The caller has verified PTT and waited its configured audio delay.
+    pub async fn activate(&mut self) -> Result<()> {
+        let current = self
+            .epoch
+            .as_ref()
+            .context("missing epoch")?
+            .load(Ordering::Acquire);
+        let mut pending = self.pending.take().context("no staged TX audio")?;
+        anyhow::ensure!(current == pending.epoch, "staged TX window changed");
+        let limit = pending.started + std::time::Duration::from_millis(2500);
+        anyhow::ensure!(time::Instant::now() < limit, "staged TX expired");
+        time::timeout_at(
+            limit.min(time::Instant::now() + std::time::Duration::from_millis(300)),
+            pending.stream.write_all(&wire::TX_ACTIVATE),
+        )
+        .await??;
+        self.sequence = wire::TX_PREFIX_FRAMES as u32;
+        self.stream = Some((current, pending.stream));
+        Ok(())
+    }
+
     /// Release QUIC stream credit promptly. Never wait for an audio write
     /// on the control path. The next send also discards a stale stream.
     pub fn finish_inactive(&mut self) {
@@ -255,6 +331,7 @@ impl AudioSender {
     }
 
     pub async fn send(&mut self, pcm: &[u8]) -> Result<()> {
+        anyhow::ensure!(self.pending.is_none(), "staged TX requires activation");
         anyhow::ensure!(
             pcm.len() == protocol::PCM_BYTES,
             "expected one 10 ms PCM frame"
