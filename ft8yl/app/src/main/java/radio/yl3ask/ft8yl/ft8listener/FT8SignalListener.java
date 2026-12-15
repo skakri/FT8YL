@@ -21,6 +21,7 @@ import java.util.function.BooleanSupplier;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
+import android.os.SystemClock;
 import android.os.Trace;
 import android.os.Handler;
 import android.os.Looper;
@@ -49,12 +50,6 @@ public class FT8SignalListener {
     private ByteBuffer ft8Buffer;
     //private HamRecorder hamRecorder;
     private final OnFt8Listen onFt8Listen;//event fired when listening starts and when decoding ends
-    //private long band;
-    
-	//public MutableLiveData<Long> decodeTimeSec = new MutableLiveData<>();//decode duration
-    //public long timeSec=0;//decode duration
-	private OnDecodeTimingListener timingListener; //for decoding
-
     private OnWaveDataListener onWaveDataListener;
 
     private DatabaseOpr db;
@@ -181,7 +176,7 @@ public class FT8SignalListener {
         dspWorker.submit(ticket -> {
             if (!dspWorker.isCurrent(ticket) || timerGeneration.get() != captureTimerGeneration
                     || GeneralVariables.isFT4 != ft4 || GeneralVariables.band != band) return;
-                long time = System.currentTimeMillis();
+                long startedMs = SystemClock.elapsedRealtime();
                 if (onFt8Listen != null) {
                     onFt8Listen.beforeListen(utc);
                 }
@@ -205,17 +200,11 @@ public class FT8SignalListener {
                     LogExt.d(TAG, "No decode for " + UtcTimer.getTimeStr(utc)
                             + ", samples=" + voiceData.length + ", RMS=" + rms);
                 }
-                long timeSec = System.currentTimeMillis() - time;
-				if (timingListener != null) {
-					timingListener.onDecodeFinished(timeSec);
-				}
-				
+                long durationMs = SystemClock.elapsedRealtime() - startedMs;
                 if (onFt8Listen != null) {
-                    onFt8Listen.afterDecode(utc, averageOffset(allMsg), UtcTimer.sequential(utc), msgs, false);
+                    onFt8Listen.afterDecode(utc, averageOffset(allMsg), ft4, durationMs, msgs, false);
                 }
-
-                Log.d(TAG, String.format("Decode took %d ms", System.currentTimeMillis() - time));
-
+                Log.d(TAG, "Decode took " + durationMs + " ms");
         }, true);
     }
 
@@ -401,12 +390,4 @@ public class FT8SignalListener {
         };
         mainHandler.postDelayed(nextCapture, Math.max(0, captureUtc - UtcTimer.getSystemTime()));
     }
-
-	public interface OnDecodeTimingListener {
-		void onDecodeFinished(long costMs);
-	}
-	public void setOnDecodeTimingListener(OnDecodeTimingListener l) {
-		this.timingListener = l;
-	}
-
 }

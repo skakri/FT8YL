@@ -605,8 +605,10 @@ public class MainViewModel extends AndroidViewModel {
 
 			// after decoding
             @Override
-            public void afterDecode(long utc, float time_sec, int sequential
-                    , ArrayList<Ft8Message> messages, boolean isDeep) {
+            public void afterDecode(long utc, float offsetSeconds, boolean ft4, long durationMs,
+                                    ArrayList<Ft8Message> messages, boolean isDeep) {
+                lastDecodeAt = android.os.SystemClock.elapsedRealtime();
+                decodeDurationMs.postValue(durationMs);
                 if (GeneralVariables.phoneMode) mapDecodes.postValue(new ArrayList<>());
                 else if (!wasMapTransmitSlot(utc)) mapDecodes.postValue(new ArrayList<>(messages));
                 if (GeneralVariables.phoneMode || messages.isEmpty()) {
@@ -622,7 +624,7 @@ public class MainViewModel extends AndroidViewModel {
                 GeneralVariables.deleteArrayListMore(ft8Messages);//trim to the maximum number of displayable messages
 				}
                 mutableFt8MessageList.postValue(ft8Messages);//notify the UI
-                mutableTimerOffset.postValue(time_sec);//time offset of this decode
+                mutableTimerOffset.postValue(offsetSeconds);//time offset of this decode
 
 				if (ft8TransmitSignal != null) { // skip if null
 					findIncludedCallsigns(messages);//add matching messages to the call list
@@ -645,33 +647,14 @@ public class MainViewModel extends AndroidViewModel {
 
                 if (spectrumListener != null) spectrumListener.addMessages(currentMessages);
 
-				int maxTransmitDelay = GeneralVariables.isFT4 ? 1500 : 2400; // FT4 TX is 6 s, so allow 7.5-6=1.5 s; FT8 TX is 12.6 s, so allow 15-12.6=2.4 s
-				if ( ft8TransmitSignal != null  && ft8TransmitSignal.isActivated() ){
-					Long timecost = getDecodeDurationMs().getValue();
-					
-					if (timecost == null) {
-						LogExt.d(TAG, "decodeDurationMs is null, skip transmit parse");
-						return;
-					}
-					
-					if (timecost
-                                                        + GeneralVariables.pttDelay <= maxTransmitDelay)
-														//+ GeneralVariables.transmitDelay <= maxTransmitDelay)
-                                                        //+ GeneralVariables.transmitDelay <= 2000)
-						{
-							ft8TransmitSignal.parseMessages(messages);//parse and handle messages
-						}
-					else
-						LogExt.e(TAG, "Too late: "+ (timecost + GeneralVariables.pttDelay) );
-					//	{
-					//		// past the call deadline
-					//		ToastMessage.show("Over transmit limit!");
-					//	}
-															
-				}
-				
-				
-				
+                if (ft8TransmitSignal != null && ft8TransmitSignal.isActivated()) {
+                    int pttDelayMs = GeneralVariables.pttDelay;
+                    if (OnFt8Listen.canReply(ft4, durationMs, pttDelayMs)) {
+                        ft8TransmitSignal.parseMessages(messages);
+                    } else {
+                        LogExt.e(TAG, "Too late: " + (durationMs + pttDelayMs));
+                    }
+                }
 
                 if (isDeep) {
                     currentDecodeCount += messages.size();
@@ -788,13 +771,6 @@ public class MainViewModel extends AndroidViewModel {
 				
             }
         });
-		
-		ft8SignalListener.setOnDecodeTimingListener(costMs -> {
-            lastDecodeAt = android.os.SystemClock.elapsedRealtime();
-			decodeDurationMs.postValue(costMs);
-		});
-
-
 
         ft8SignalListener.setOnWaveDataListener((duration, startMonoMs, checkpointMs, onCheckpoint, onDone) -> {
             if (hasReceiveInput())

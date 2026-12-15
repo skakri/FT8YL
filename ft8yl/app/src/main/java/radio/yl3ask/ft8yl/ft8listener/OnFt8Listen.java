@@ -19,12 +19,12 @@ public interface OnFt8Listen {
     /** Temporary receive rows for the decode list. An empty list clears them. */
     default void onEarlyDecode(ArrayList<Ft8Message> messages) {}
 
-    /**
-     *Event fired when decoding ends
-     * @param utc UTC time of the current cycle
-     * @param time_sec average time offset for this cycle (seconds)
-     * @param sequential current sequence (slot)
-     * @param messages message list
-     */
-    void afterDecode(long utc,float time_sec,int sequential, ArrayList<Ft8Message> messages,boolean isDeep);
+    /** Final decode with the mode and elapsed time of this same slot. */
+    void afterDecode(long utc, float offsetSeconds, boolean ft4, long durationMs,
+                     ArrayList<Ft8Message> messages, boolean isDeep);
+
+    static boolean canReply(boolean ft4, long durationMs, int pttDelayMs) {
+        // Leave 6 s for FT4 or 12.6 s for FT8 within the next slot.
+        return durationMs + pttDelayMs <= (ft4 ? 1500 : 2400);
+    }
 }

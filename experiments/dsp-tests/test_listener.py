@@ -7,6 +7,11 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 STUBS = {
+    "android/os/SystemClock.java": """package android.os;
+public class SystemClock {
+    public static long now;
+    public static long elapsedRealtime() { return now; }
+}""",
     "android/util/Log.java": "package android.util; public class Log { public static int d(String t,String m){return 0;} public static int e(String t,String m){return 0;} }",
     "android/os/Trace.java": "package android.os; public class Trace { public static void beginSection(String name){} public static void endSection(){} }",
     "android/os/Looper.java": "package android.os; public class Looper { public static Looper getMainLooper(){return new Looper();} }",
@@ -29,7 +34,31 @@ STUBS = {
     "ListenerTest.java": """import java.util.*; import java.util.concurrent.*; import java.util.concurrent.atomic.*; import radio.yl3ask.ft8yl.*; import radio.yl3ask.ft8yl.ft8listener.*;
 public class ListenerTest {
  static void waitFor(CountDownLatch l)throws Exception{if(!l.await(3,TimeUnit.SECONDS))throw new AssertionError(\"timeout\");}
- static class Observer implements OnFt8Listen { volatile CountDownLatch done=new CountDownLatch(1); volatile int count; volatile CountDownLatch early=new CountDownLatch(1); public void onEarlyDecode(ArrayList<Ft8Message> m){if(!m.isEmpty())early.countDown();} public void beforeListen(long t){} public void afterDecode(long t,float d,int s,ArrayList<Ft8Message> m,boolean deep){count++;done.countDown();} }
+ static class Observer implements OnFt8Listen {
+  volatile CountDownLatch done=new CountDownLatch(1);
+  volatile int count;
+  volatile CountDownLatch early=new CountDownLatch(1);
+  long simulatedMs, receivedMs;
+  boolean receivedFt4, reply;
+  public void onEarlyDecode(ArrayList<Ft8Message> m){if(!m.isEmpty())early.countDown();}
+  public void beforeListen(long t){android.os.SystemClock.now += simulatedMs;}
+  public void afterDecode(long t,float d,boolean ft4,long durationMs,ArrayList<Ft8Message> m,boolean deep){
+   receivedMs = durationMs;
+   receivedFt4 = ft4;
+   reply = OnFt8Listen.canReply(ft4, durationMs, 100);
+   count++;
+   done.countDown();
+  }
+ }
+ static void checkReply(FT8SignalListener listener, Observer o, boolean ft4, long ms, boolean expected)throws Exception {
+  GeneralVariables.isFT4 = ft4;
+  o.simulatedMs = ms;
+  o.done = new CountDownLatch(1);
+  listener.decodeFt8(100, new float[]{7});
+  waitFor(o.done);
+  if(o.receivedMs != ms || o.receivedFt4 != ft4 || o.reply != expected)
+   throw new AssertionError("wrong reply decision for ft4=" + ft4 + " duration=" + ms);
+ }
  static void block(){Ft8DecodedMessage.entered=new CountDownLatch(1);Ft8DecodedMessage.release=new CountDownLatch(1);} static void unblock(){Ft8DecodedMessage.release.countDown();Ft8DecodedMessage.entered=null;Ft8DecodedMessage.release=null;}
  public static void main(String[] args)throws Exception {
   Observer o=new Observer(); FT8SignalListener listener=new FT8SignalListener(null,o); AtomicReference<radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone> preview = new AtomicReference<>(), complete = new AtomicReference<>();
@@ -69,6 +98,13 @@ public class ListenerTest {
   Thread.sleep(100); int count=o.count; block(); listener.decodeFt8(4,new float[]{4}); waitFor(Ft8DecodedMessage.entered); GeneralVariables.band=14074000; unblock(); Thread.sleep(150); if(o.count!=count)throw new AssertionError(\"stale band published\");
   GeneralVariables.band=7074000; block(); listener.decodeFt8(5,new float[]{5}); waitFor(Ft8DecodedMessage.entered); GeneralVariables.isFT4=true; unblock(); Thread.sleep(150); if(o.count!=count)throw new AssertionError(\"stale mode published\");
   GeneralVariables.isFT4=false; block(); listener.decodeFt8(6,new float[]{6}); waitFor(Ft8DecodedMessage.entered); listener.restartTimer(); unblock(); Thread.sleep(150); if(o.count!=count)throw new AssertionError(\"stale timer published\");
+  // No UI delivery. Alternate across each inclusive deadline with 100 ms of PTT delay.
+  for(boolean ft4 : new boolean[]{false, true}) {
+   long limit = ft4 ? 1400 : 2300;
+   checkReply(listener, o, ft4, limit + 1, false);
+   checkReply(listener, o, ft4, limit, true);
+   checkReply(listener, o, ft4, limit + 1, false);
+  }
   listener.stopListen();
  }
 } """,
