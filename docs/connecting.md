@@ -67,10 +67,14 @@ again to open login or discovery. FlexRadio uses SmartSDR discovery. For Icom
 and Xiegu login, enter the address and credentials of a compatible server on
 the same network as the phone.
 
-A model in the list can require an external server for audio and control.
-For example, the older Icom IC-746 and IC-756 profiles use Icom network login
-through a compatible server. For a G90S connected by USB, select **USB** and
-choose the G90 in the Hamlib list. For a Digibrig connection, use **Digibrig**.
+Use **Network** for a radio with its own network server: the Icom IC-705,
+IC-7610, IC-7850/7851, IC-9700, IC-R8600 and IC-905, the Xiegu X6100 and X6200
+through WFSERVER, and FlexRadio. WFSERVER needs X6100 firmware 1.1.7 or later
+and a password, and accepts one client at a time. The X6200 needs a static IP
+address.
+
+For any other radio, use **Digibrig**. It carries CAT and audio over Wi-Fi
+without a computer at the radio.
 
 ## Audio only (VOX)
 
