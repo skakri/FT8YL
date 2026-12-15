@@ -84,6 +84,36 @@ public class RigCallbackTest {
         }
     }
 
+    @Test public void connectionsLeaveTheSavedControlModeAlone() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            int savedControl = GeneralVariables.controlMode, savedConnect = GeneralVariables.connectMode;
+            String savedIp = GeneralVariables.icomIp;
+            MainViewModel model = new MainViewModel((Application) runner.getTargetContext().getApplicationContext());
+            try {
+                GeneralVariables.controlMode = radio.yl3ask.ft8yl.database.ControlMode.RTS;
+                GeneralVariables.connectMode = radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE;
+                GeneralVariables.icomIp = "127.0.0.1";
+                // A network login refused because the saved profile is local: nothing changes.
+                model.connectWifiRig(radio.yl3ask.ft8yl.rigs.NetworkRoute.ICOM);
+                assertNull(model.baseRig);
+                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, GeneralVariables.controlMode);
+                // A connected network rig keys over CAT without touching the saved RTS choice.
+                model.attachNetworkRig(new Rig(), false, new Link(), 60_000);
+                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.CAT, model.liveControlMode());
+                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, GeneralVariables.controlMode);
+                // Back to the saved local profile.
+                model.disconnectRig();
+                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, model.liveControlMode());
+            } finally {
+                model.onCleared();
+                GeneralVariables.controlMode = savedControl;
+                GeneralVariables.connectMode = savedConnect;
+                GeneralVariables.icomIp = savedIp;
+            }
+        });
+    }
+
     @Test public void delayedEventsCannotReachReplacement() {
         var runner = InstrumentationRegistry.getInstrumentation();
         runner.runOnMainSync(() -> {

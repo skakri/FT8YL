@@ -700,7 +700,7 @@ public class MainViewModel extends AndroidViewModel {
                 if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
                     return false;
                 }
-                if (GeneralVariables.controlMode != ControlMode.CAT) {
+                if (liveControlMode() != ControlMode.CAT) {
                     return true;
                 }
                 return baseRig != null;
@@ -708,9 +708,9 @@ public class MainViewModel extends AndroidViewModel {
 
             @Override
             public void onBeforeTransmit(Ft8Message message, int functionOder) {
-                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (GeneralVariables.controlMode == ControlMode.CAT
-                        || GeneralVariables.controlMode == ControlMode.RTS
-                        || GeneralVariables.controlMode == ControlMode.DTR)) {
+                int control = liveControlMode();
+                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (control == ControlMode.CAT
+                        || control == ControlMode.RTS || control == ControlMode.DTR)) {
                     final BaseRig baseRig = MainViewModel.this.baseRig;
                     if (baseRig != null) awaitPtt(pttExecutor.submit(() -> {
                         //if (GeneralVariables.connectMode != ConnectMode.NETWORK) stopSco();
@@ -738,9 +738,8 @@ public class MainViewModel extends AndroidViewModel {
             @Override
             public void onAfterTransmit(Ft8Message message, int functionOder) {
                 if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) return;
-                if (GeneralVariables.controlMode == ControlMode.CAT
-                        || GeneralVariables.controlMode == ControlMode.RTS
-                        || GeneralVariables.controlMode == ControlMode.DTR) {
+                int control = liveControlMode();
+                if (control == ControlMode.CAT || control == ControlMode.RTS || control == ControlMode.DTR) {
                     final BaseRig baseRig = MainViewModel.this.baseRig;
                     if (baseRig == null) return;
                     Runnable release = () -> {
@@ -1819,14 +1818,22 @@ public class MainViewModel extends AndroidViewModel {
         }
     }
 
+    /** The saved control mode changed: VOX drops the rig, and a USB rig takes the new PTT line. */
     public void setControlMode() {
-		
-        if (baseRig != null) {
-			if(GeneralVariables.controlMode == ControlMode.VOX) // switching to VOX disconnects the rig
-				disconnectRig(); 
-			else
-			    baseRig.setControlMode(GeneralVariables.controlMode);
-        }
+        BaseRig rig = baseRig;
+        if (rig == null) return;
+        if (GeneralVariables.controlMode == ControlMode.VOX) disconnectRig();
+        // Bluetooth, network and Digibrig links always key over CAT.
+        else if (GeneralVariables.connectMode == ConnectMode.USB_CABLE) rig.setControlMode(GeneralVariables.controlMode);
+    }
+
+    /**
+     * How the connected rig keys: set by its connection, which may differ from the saved choice in
+     * GeneralVariables.controlMode (USB turns VOX into CAT; other links always use CAT).
+     */
+    int liveControlMode() {
+        BaseRig rig = baseRig;
+        return rig != null ? rig.getControlMode() : GeneralVariables.controlMode;
     }
 
 	
@@ -1869,7 +1876,6 @@ public class MainViewModel extends AndroidViewModel {
         }
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();
-        GeneralVariables.controlMode = control;
         radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
                 model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1,
                 model.toString(), control, new RigCallbacks(),
@@ -1998,7 +2004,6 @@ public class MainViewModel extends AndroidViewModel {
         disconnectRig();
         long generation = connectionGeneration.get();
         GeneralVariables.setConnectMode(ConnectMode.DIGIBRIG);
-        GeneralVariables.controlMode = ControlMode.CAT;
         selectSplitProfile("digibrig/" + address, model);
         connectedModel = model;
         baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString(), transmitter);
@@ -2062,10 +2067,9 @@ public class MainViewModel extends AndroidViewModel {
         connectNetwork(NetworkRoute.FLEX, connector, 3000);
     }
 
-    /** Stop the old link; network radios are always controlled over CAT. Returns the new generation. */
+    /** Stop the old link. Network rigs key over CAT whatever the saved choice. Returns the new generation. */
     private long startNetworkConnection() {
         disconnectRig();
-        GeneralVariables.controlMode = ControlMode.CAT;
         return connectionGeneration.get();
     }
 
