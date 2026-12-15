@@ -1,41 +1,48 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 public final class CandidateQueueTest {
-    private static Map<String, Object> candidate(String callsign) {
-        Map<String, Object> item = new HashMap<>();
-        item.put("callSign", callsign);
-        return item;
+    private static CandidateQueue.Caller caller(String station, int order, long heard) {
+        return new CandidateQueue.Caller(station, order, 1500, 0, -10, "", "YL3ASK " + station, heard);
     }
+
     public static void main(String[] args) {
-        List<Map<String, Object>> callers = new ArrayList<>();
-        callers.add(candidate("R2ZDO")); callers.add(candidate("r2zdo")); callers.add(candidate("OTHER"));
-        CandidateQueue.removeCallsign(callers, "R2ZDO");
-        if (callers.size() != 1 || !"OTHER".equals(callers.get(0).get("callSign")))
-            throw new AssertionError("completed or selected target remained queued");
-        CandidateQueue.removeCallsign(callers, null);
-        if (callers.size() != 1) throw new AssertionError("unrelated caller removed");
-        // MM5DIT called us, then was heard working G1PET: no longer waiting for us.
-        java.util.function.Predicate<String> mine = "YL3ASK"::equals;
-        callers.add(candidate("MM5DIT"));
-        CandidateQueue.dropMovedOn(callers, "MM5DIT", "YL3ASK", mine);
-        if (callers.size() != 2) throw new AssertionError("a caller still calling us was dropped");
-        CandidateQueue.dropMovedOn(callers, "MM5DIT", "<...>", mine);
-        if (callers.size() != 2) throw new AssertionError("a hashed callsign, possibly us, dropped the caller");
-        CandidateQueue.dropMovedOn(callers, "MM5DIT", "G1PET", mine);
-        if (callers.size() != 1) throw new AssertionError("a caller working someone else stayed queued");
-        callers.add(candidate("EA7H"));
-        CandidateQueue.dropMovedOn(callers, "EA7H", "", mine); // EA7H calls CQ
-        if (callers.size() != 1) throw new AssertionError("a caller now calling CQ stayed queued");
-        // Callers not heard for two minutes have given up; unknown age is kept.
-        Map<String, Object> old = candidate("OLD"); old.put("heard", 0L); callers.add(old);
-        Map<String, Object> recent = candidate("RECENT"); recent.put("heard", 100_000L); callers.add(recent);
-        CandidateQueue.dropExpired(callers, CandidateQueue.MAX_AGE_MS + 1);
-        if (callers.size() != 2 || callers.contains(old)) throw new AssertionError("expiry kept " + callers);
-        System.out.println("Selected and completed candidate cleanup passed");
+        CandidateQueue queue = new CandidateQueue();
+        queue.offer(caller("R2ZDO", 1, 0));
+        queue.offer(caller("r2zdo", 2, 0));
+        queue.offer(caller("OTHER", 1, 0));
+        if (queue.size() != 2) throw new AssertionError("duplicate caller");
+        queue.remove("R2ZDO");
+        queue.remove(null);
+        if (queue.size() != 1 || !"OTHER".equals(queue.poll().station))
+            throw new AssertionError("wrong caller removed");
+
+        queue.offer(caller("MM5DIT", 1, 0));
+        queue.dropMovedOn("MM5DIT", "YL3ASK", true);
+        queue.dropMovedOn("MM5DIT", "<...>", false);
+        if (queue.size() != 1) throw new AssertionError("dropped a possible caller");
+        queue.dropMovedOn("MM5DIT", "G1PET", false);
+        queue.offer(caller("EA7H", 1, 0));
+        queue.dropMovedOn("EA7H", "", false);
+        if (queue.size() != 0) throw new AssertionError("station that moved on stayed queued");
+
+        queue.offer(caller("OLD", 3, 0));
+        queue.offer(caller("RECENT", 1, 1000));
+        queue.offer(caller("BEST", 3, 0));
+        queue.offer(caller("BEST", 1, 1000));
+        queue.dropExpired(CandidateQueue.MAX_AGE_MS);
+        if (queue.size() != 3) throw new AssertionError("expired at the boundary");
+        queue.dropExpired(CandidateQueue.MAX_AGE_MS + 1);
+        CandidateQueue.Caller best = queue.poll();
+        if (!"BEST".equals(best.station) || best.order != 3 || !"RECENT".equals(queue.poll().station)
+                || queue.poll() != null) throw new AssertionError("expiry or refresh changed priority");
+
+        for (int i = 0; i < 200; i++) queue.offer(caller("S" + i, 1, 0));
+        queue.offer(caller("S199", 2, 1));
+        if (queue.size() != 200) throw new AssertionError("refresh evicted a waiting caller");
+        queue.offer(caller("NEW", 2, 1));
+        if (queue.size() != 200 || !"NEW".equals(queue.poll().station)
+                || !"S199".equals(queue.poll().station)) throw new AssertionError("capacity or tie break");
+        queue.remove("S0");
+        if (queue.size() != 198) throw new AssertionError("oldest caller survived overflow");
     }
 }

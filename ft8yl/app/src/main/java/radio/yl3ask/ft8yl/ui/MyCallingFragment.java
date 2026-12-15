@@ -93,7 +93,6 @@ public class MyCallingFragment extends Fragment {
         mainViewModel.ft8TransmitSignal.transmitNow();
 
         GeneralVariables.resetLaunchSupervision();//reset launch supervision
-		GeneralVariables.noReplyCount=0;
     }
 
 	@Override
@@ -276,10 +275,7 @@ public class MyCallingFragment extends Fragment {
                 if (mainViewModel.ft8TransmitSignal.functionList.size() > 1 && mainViewModel.ft8TransmitSignal.functionList.size()>=(position +1)) {
                     if (isUserClick ) { // only after a user touch
 						//isSpinnerTouched = false; // reset touch state
-						mainViewModel.ft8TransmitSignal.setCurrentFunctionOrder(position  +1);
-						GeneralVariables.forceOnce = true; // set forceOnce
-						GeneralVariables.noReplyCount = 0; // reset no-reply count
-						//GeneralVariables.noReplyCount=0; // reset no-reply so a new target is not sent only once
+						mainViewModel.ft8TransmitSignal.selectMessage(position + 1);
 					}
 					else
 					{
@@ -287,7 +283,6 @@ public class MyCallingFragment extends Fragment {
 					// Update lastSelectedPosition and reset isSpinnerTouched
 					lastSelectedPosition = position;
 					
-					//	GeneralVariables.forceOnce=true; // just set, so ignore the next received message
 					//}
                 }
 				isUserClick = false; // reset state
@@ -309,8 +304,6 @@ public class MyCallingFragment extends Fragment {
 					//Log.d("Spinner", "Spinner tapped!");
 					//isSpinnerTouched = true; // mark that the user touched the Spinner
 					isUserClick = true;
-					//GeneralVariables.forceOnce=true; // just set, so ignore the next received message
-					//GeneralVariables.noReplyCount=0; // reset no-reply so a new target is not sent only once
 				}
 			return false; // return false to keep default handling (e.g. show the dropdown)
 			}
@@ -351,7 +344,6 @@ public class MyCallingFragment extends Fragment {
 			// Update the UI
 			binding.mycallToolsBar.toCallsignTextView.setText(callsignText);
 
-			GeneralVariables.targetCallsign=callsign;
             }
         });
 
@@ -402,13 +394,12 @@ public class MyCallingFragment extends Fragment {
 					else
 					{
 						LogExt.d(TAG, "Click and callToCallSign");
-						mainViewModel.ft8TransmitSignal.callToCallSign( GeneralVariables.targetCallsign ,0,false,GeneralVariables.targetCallsignsnr,GeneralVariables.getBaseFrequency() ); //keep calling the previous target
+						mainViewModel.ft8TransmitSignal.resumeCalling(); //keep calling the previous target
 					}
 					GeneralVariables.setSwl(0.0f);
                 }
                 mainViewModel.ft8TransmitSignal.setActivated(!mainViewModel.ft8TransmitSignal.isActivated());
                 GeneralVariables.resetLaunchSupervision();//reset launch supervision
-				GeneralVariables.noReplyCount=0; 
 				mainViewModel.ft8TransmitSignal.mutableSequential.postValue(mainViewModel.ft8TransmitSignal.sequential);//notify transmit time slot change
             }
         });
@@ -459,7 +450,6 @@ public class MyCallingFragment extends Fragment {
 			// Create an EditText
 			final EditText input = new EditText(getContext());
 			input.setInputType(InputType.TYPE_CLASS_TEXT);
-			//input.setText(GeneralVariables.targetCallsign); // default to the current callsign
 			input.setText(""); // start empty
 			
 			
@@ -475,8 +465,7 @@ public class MyCallingFragment extends Fragment {
 					mainViewModel.ft8TransmitSignal.setActivated(false);
 					
                     binding.mycallToolsBar.toCallsignTextView.setText(newCallsign.toUpperCase() );
-					mainViewModel.ft8TransmitSignal.callToCallSign(newCallsign.toUpperCase(),0,false,-31,GeneralVariables.getBaseFrequency() ); // Next Seq
-					GeneralVariables.forceOnce=true;
+					mainViewModel.ft8TransmitSignal.selectStation(newCallsign.toUpperCase()); // Next Seq
 					mainViewModel.ft8TransmitSignal.transmitNow();
                     // TODO: could also update the ViewModel or send to a backend
 					// If not transmitting yet, trigger the transmit button
@@ -513,9 +502,8 @@ public class MyCallingFragment extends Fragment {
             //@RequiresApi(api = Build.VERSION_CODES.N)
             @Override
             public void onClick(View view) {
-                mainViewModel.ft8TransmitSignal.resetToCQ();
+                mainViewModel.ft8TransmitSignal.selectCQ();
                 GeneralVariables.resetLaunchSupervision();//reset launch supervision
-				GeneralVariables.forceOnce=true; // CQ pressed: ignore replies for now
             }
         });
         //Free text input restrictions
@@ -667,7 +655,6 @@ public class MyCallingFragment extends Fragment {
                                 && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
                                 && !(message.i3 == 0 && message.n3 == 0)) 
 						{
-							GeneralVariables.noReplyCount=0;  // BV6LC
 							mainViewModel.ft8TransmitSignal.callToCallSign(message.getCallsignFrom(), message.getSequence(),true,message.snr,message.freq_hz  );
 							mainViewModel.ft8TransmitSignal.transmitNow();
 							mainViewModel.ft8TransmitSignal.setActivated(true);
@@ -677,7 +664,7 @@ public class MyCallingFragment extends Fragment {
                 }
                 if (direction == ItemTouchHelper.END) { // hide: off the list, and out of auto-calling for a while
                     Ft8Message hidden = transmitCallListAdapter.getMessageByViewHolder(viewHolder);
-                    if (hidden != null && !hidden.isTransmitRow) GeneralVariables.hideCallsign(hidden.getCallsignFrom());
+                    if (hidden != null && !hidden.isTransmitRow) mainViewModel.ft8TransmitSignal.hideCallsign(hidden.getCallsignFrom());
                     transmitCallListAdapter.deleteMessage(viewHolder.getAdapterPosition());
                 }
             }

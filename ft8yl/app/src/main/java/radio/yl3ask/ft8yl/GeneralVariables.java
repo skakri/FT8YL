@@ -90,7 +90,6 @@ public class GeneralVariables {
 	
 	public static boolean enableswrAlcAlert=true;//SWR/ALC alerts
 	
-	public static boolean forceOnce=false; // user override: ignore received info and force transmit
 	
 	public static String sotamat="";// SOTAmat info
 	public static String rigName ="";// rig name
@@ -351,8 +350,6 @@ public class GeneralVariables {
     public static String toModifier = ""; // CQ modifier
     private static float baseFrequency = 1000; // audio frequency
 	
-	public static String targetCallsign = ""; // callsign about to be called
-	public static int targetCallsignsnr = -33; // SNR of the callsign about to be called
 
     public static boolean simpleCallItemMode=false; // compact message list
     public static boolean vibrateOn73 = true; // short vibration when a station sends us RR73/73
@@ -387,7 +384,6 @@ public class GeneralVariables {
     private static volatile long launchSupervisionStart = android.os.SystemClock.elapsedRealtime();// Last user interaction, including time spent asleep.
     public static int noReplyLimit = 0;//max unanswered calls, 0 = ignore
 
-    public static int noReplyCount = 0;//unanswered call count
 
     //the 4 fields below are for ICOM network connections
     public static String icomIp = "255.255.255.255";
@@ -403,13 +399,6 @@ public class GeneralVariables {
 	
     public static ArrayList<String> QSL_Callsign_list = new ArrayList<>();//callsigns with a successful QSL
     public static ArrayList<String> QSL_Callsign_list_other_band = new ArrayList<>();//callsigns QSLed on other bands
-
-    // FailCallSign list
-    public static List<String> failCallSignList = new ArrayList<>();
-	// call candidate list
-    //public static List<String> candidateCallSignList = new ArrayList<>();
-	public static List<Map<String, Object>> candidateCallSignList_CQME = new ArrayList<>(); // candidate list
-
 
     public static final ArrayList<String> followCallsign = new ArrayList<>();//followed callsigns
 
@@ -1048,53 +1037,6 @@ public class GeneralVariables {
 	
 	
 	
-	// Candidate list------------------------------------------------------------------------------------
-	
-	// take one call candidate
-	public static Map<String, Object> getCandidateInfo_CQME(Boolean Newest) {
-		
-		if (GeneralVariables.candidateCallSignList_CQME.isEmpty()) {
-			return null; // null if the list is empty
-		}
-		
-		
-		Map<String, Object> candidateInfo;
-		
-		if (Newest) {
-				// take the last entry
-				candidateInfo = GeneralVariables.candidateCallSignList_CQME.remove(GeneralVariables.candidateCallSignList_CQME.size() - 1);
-			} else {
-				// find the entry with the highest "order"
-				int maxOrderIndex = 0;
-				int maxOrder = (int) GeneralVariables.candidateCallSignList_CQME.get(0).get("order");
-
-				for (int i = 1; i < GeneralVariables.candidateCallSignList_CQME.size(); i++) {
-					int currentOrder = (int) GeneralVariables.candidateCallSignList_CQME.get(i).get("order");
-					if (currentOrder >= maxOrder) { // >= rather than > so the latest of equally high orders wins
-						maxOrder = currentOrder;
-						maxOrderIndex = i;
-					}
-				}
-
-				// remove and take the highest-"order" entry
-				candidateInfo = GeneralVariables.candidateCallSignList_CQME.remove(maxOrderIndex);
-			}
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("callSign", candidateInfo.get("callSign"));
-        result.put("order", candidateInfo.get("order"));
-        result.put("freq", candidateInfo.get("freq"));
-        result.put("seq", candidateInfo.get("seq"));
-        result.put("snr", candidateInfo.get("snr"));
-		result.put("maidengrid", candidateInfo.get("maidengrid"));
-		result.put("msgtext", candidateInfo.get("msgtext"));
-		
-		// also remove duplicates of this candidate
-		delOneCandidateInfo_CQME((String) candidateInfo.get("callSign"));
-		
-        return result;
-    }
-	
 	/** Stations hidden with a swipe, and when: auto-calling skips them for the "Exclude QSOs" window. */
 	private static final Map<String, Long> hiddenCallsigns = new ConcurrentHashMap<>();
 	public static final androidx.lifecycle.MutableLiveData<Integer> mutableHiddenCount =
@@ -1103,7 +1045,6 @@ public class GeneralVariables {
 	public static void hideCallsign(String callsign) {
 		if (callsign == null || callsign.isEmpty() || callsign.startsWith("<")) return;
 		hiddenCallsigns.put(callsign, UtcTimer.getSystemTime());
-		delOneCandidateInfo_CQME(callsign);
 		mutableHiddenCount.postValue(hiddenCallsigns.size());
 	}
 
@@ -1136,111 +1077,6 @@ public class GeneralVariables {
 		}
 	}
 
-	// remove one entry from the candidate list
-	public static void delOneCandidateInfo_CQME(String callSign) {
-		Iterator<Map<String, Object>> iterator = GeneralVariables.candidateCallSignList_CQME.iterator();
-
-		while (iterator.hasNext()) {
-			Map<String, Object> topCandidate = iterator.next(); // current element
-
-			String candedateCallSign = (String) topCandidate.get("callSign");
-
-			if (callSign.equals(candedateCallSign)) {
-				iterator.remove();
-			}
-		}
-    }
-	
-	
-	// add to the candidate list
-	public static void addOneCandidateInfo(String fromCallsign,
-											int Order,
-											float freq,
-											int seq,
-											int snr,
-											String maidenGrid,
-											String msgText
-											) {
-												
-		boolean updated = false;
-		
-		if(fromCallsign == null || fromCallsign.trim().isEmpty())
-		{
-			LogExt.d(TAG, "Can add Empty CallSign to candidate List");
-			return;
-		}
-			
-		
-		// cap the queue at 200
-		while (GeneralVariables.candidateCallSignList_CQME.size() >= 200) {
-            GeneralVariables.candidateCallSignList_CQME.remove(0); // drop the oldest
-            LogExt.d(TAG, "Removed oldest candidate due to queue size exceeding MaxQueue");
-        }
-		
-		
-		
-		if( Order <4 && fromCallsign!="..."){ // only order <= 3 qualifies; 4 and 5 count as done
-			/*
-			Map<String, Object> candidate = new HashMap<>();
-			candidate.put("callSign", fromCallsign);
-			candidate.put("order",  Order);
-			candidate.put("freq", freq);
-			candidate.put("seq", seq);
-			candidate.put("snr", snr);
-			GeneralVariables.candidateCallSignList.add(candidate);
-			Log.d(TAG,"==Add Candedate Call Sign =========:"+fromCallsign +" Order:"+ Order ); 	
-			*/
-			
-			// check whether the callsign is already listed
-			for (Map<String, Object> candidate : GeneralVariables.candidateCallSignList_CQME) {
-				String existingCallSign = (String) candidate.get("callSign");
-
-				if (existingCallSign.equals(fromCallsign)) {
-					int existingOrder = (int) candidate.get("order");
-
-					// already listed with a higher order: update
-					if (Order > existingOrder) {
-						candidate.put("order", Order);
-						candidate.put("freq", freq);
-						candidate.put("seq", seq);
-						candidate.put("snr", snr);
-						candidate.put("maidengrid", maidenGrid);
-						candidate.put("msgtext", msgText);
-						
-						LogExt.d(TAG, "==Updated Candedate Call Sign =========:" + fromCallsign + " Order:" + Order);
-					}
-					candidate.put("heard", UtcTimer.getSystemTime()); // still calling us
-					updated = true; // mark handled
-					break;
-				}
-			}
-
-			// not listed yet: add
-			if (!updated) {
-				Map<String, Object> candidate = new HashMap<>();
-				candidate.put("callSign", fromCallsign);
-				candidate.put("order", Order);
-				candidate.put("freq", freq);
-				candidate.put("seq", seq);
-				candidate.put("snr", snr);
-				candidate.put("maidengrid", maidenGrid);
-				candidate.put("msgtext", msgText);
-				candidate.put("heard", UtcTimer.getSystemTime());
-				GeneralVariables.candidateCallSignList_CQME.add(candidate);
-				LogExt.d(TAG, "==Added Candedate Call Sign =========:" + fromCallsign + " Order:" + Order);
-			}
-				
-			
-			
-			
-		}
-    }
-	
-	
-	
-	
-	
-	
 	// init the error log file handle
 	public static void initLogFile(Context context) {
 		try {

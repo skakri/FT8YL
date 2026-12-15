@@ -369,7 +369,7 @@ public class CallingListFragment extends Fragment {
                     }
                 }
                 if (direction == ItemTouchHelper.END) { // hide: off the list, and out of auto-calling for a while
-                    if (!row.isTransmitRow) GeneralVariables.hideCallsign(row.getCallsignFrom());
+                    if (!row.isTransmitRow) mainViewModel.ft8TransmitSignal.hideCallsign(row.getCallsignFrom());
                     callingListAdapter.deleteMessage(viewHolder.getAdapterPosition());
                 }
 

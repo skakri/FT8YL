@@ -114,9 +114,9 @@ final class QsoSequencer {
      * Stations left out of scoring: excluded prefixes, the current target, and stations on the
      * fail list unless they are calling us.
      */
-    static boolean ignores(Ft8Message msg, String target) {
+    static boolean ignores(Ft8Message msg, String target, boolean failed) {
         String from = msg.getCallsignFrom();
-        if (GeneralVariables.failCallSignList.contains(from)
+        if (failed
                 && !(GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())
                 && !GeneralVariables.checkFun4(msg.extraInfo)
                 && !GeneralVariables.checkFun5(msg.extraInfo))) {

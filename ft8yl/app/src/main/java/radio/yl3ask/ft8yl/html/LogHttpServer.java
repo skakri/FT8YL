@@ -15,6 +15,7 @@ import android.util.Log;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.connector.CableSerialPort;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
@@ -1042,9 +1043,10 @@ public class LogHttpServer extends NanoHTTPD {
                 , GeneralVariables.getStringFromResource(R.string.html_no_reply_limit)
                 , GeneralVariables.noReplyLimit);
 
+        FT8TransmitSignal transmitter = mainViewModel.ft8TransmitSignal;
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_no_reply_count)
-                , GeneralVariables.noReplyCount);
+                , transmitter == null ? 0 : transmitter.noReplyCount());
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.follow_cq)
@@ -1053,12 +1055,12 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_target_callsign)
-                , (mainViewModel.ft8TransmitSignal.mutableToCallsign.getValue() != null)
-                        ? mainViewModel.ft8TransmitSignal.mutableToCallsign.getValue().callsign : "");
+                , (transmitter != null && transmitter.mutableToCallsign.getValue() != null)
+                        ? transmitter.mutableToCallsign.getValue().callsign : "");
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_sequential)
-                , mainViewModel.ft8TransmitSignal.sequential);
+                , transmitter == null ? 0 : transmitter.sequential);
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.synFrequency)

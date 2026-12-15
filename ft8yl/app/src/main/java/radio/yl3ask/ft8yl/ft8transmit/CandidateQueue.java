@@ -1,43 +1,75 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Predicate;
 
-/** Upkeep of the list of stations that called us and wait for an answer. */
-public final class CandidateQueue {
-    /** A caller not heard calling us again for this long has given up. */
-    public static final long MAX_AGE_MS = 2 * 60_000L;
+/** Waiting callers, accessed only under the owning transmitter's QSO lock. */
+final class CandidateQueue {
+    static final long MAX_AGE_MS = 2 * 60_000L;
+    private static final int CAPACITY = 200;
+    private final List<Caller> callers = new ArrayList<>();
 
-    private CandidateQueue() { }
+    static final class Caller {
+        final String station, grid, text;
+        final int order, sequence, snr;
+        final float frequency;
+        private long heard;
 
-    public static void removeCallsign(List<Map<String, Object>> callers, String callsign) {
-        if (callsign == null || callsign.trim().isEmpty()) return;
-        String target = callsign.trim();
-        callers.removeIf(candidate -> matches(candidate, target));
+        Caller(String station, int order, float frequency, int sequence, int snr,
+               String grid, String text, long heard) {
+            this.station = station;
+            this.order = order;
+            this.frequency = frequency;
+            this.sequence = sequence;
+            this.snr = snr;
+            this.grid = grid;
+            this.text = text;
+            this.heard = heard;
+        }
     }
 
-    /**
-     * A queued caller heard calling CQ or working another station has moved on; answering them
-     * later only interrupts their next QSO. {@code to} is empty for a CQ; a hashed callsign
-     * ({@code <...>}) could be us, so it does not count.
-     */
-    public static void dropMovedOn(List<Map<String, Object>> callers, String from, String to,
-                                   Predicate<String> isMine) {
-        if (from == null || to == null || to.contains("...") || isMine.test(to)) return;
-        removeCallsign(callers, from);
+    void offer(Caller next) {
+        if (next.station == null || next.station.trim().isEmpty() || "...".equals(next.station)
+                || next.order >= 4 || next.text.trim().matches("(?i)^CQ(?:\\s.*)?$")) return;
+        for (int i = 0; i < callers.size(); i++) {
+            Caller old = callers.get(i);
+            if (!old.station.equalsIgnoreCase(next.station)) continue;
+            if (next.order > old.order) callers.set(i, next);
+            else old.heard = next.heard;
+            return;
+        }
+        if (callers.size() == CAPACITY) callers.remove(0);
+        callers.add(next);
     }
 
-    /** Drops callers last heard calling us before {@code nowMs - MAX_AGE_MS}. */
-    public static void dropExpired(List<Map<String, Object>> callers, long nowMs) {
-        callers.removeIf(candidate -> candidate != null
-                && candidate.get("heard") instanceof Long
-                && nowMs - (Long) candidate.get("heard") > MAX_AGE_MS);
+    /** Highest exchange step first, last inserted wins ties (decode walks the slot backwards). */
+    Caller poll() {
+        if (callers.isEmpty()) return null;
+        int best = 0;
+        for (int i = 1; i < callers.size(); i++) {
+            if (callers.get(i).order >= callers.get(best).order) best = i;
+        }
+        return callers.remove(best);
     }
 
-    private static boolean matches(Map<String, Object> candidate, String target) {
-        if (candidate == null) return false;
-        Object value = candidate.get("callSign");
-        return value instanceof String && target.equalsIgnoreCase(((String) value).trim());
+    int size() { return callers.size(); }
+
+    List<String> messages() {
+        List<String> result = new ArrayList<>(size());
+        for (Caller caller : callers) result.add(caller.text);
+        return result;
+    }
+
+    void remove(String station) {
+        if (station != null) callers.removeIf(c -> c.station.equalsIgnoreCase(station.trim()));
+    }
+
+    /** CQ or working someone else means they moved on. A hashed address could still be us. */
+    void dropMovedOn(String from, String to, boolean addressedToUs) {
+        if (to != null && !to.contains("...") && !addressedToUs) remove(from);
+    }
+
+    void dropExpired(long now) {
+        callers.removeIf(c -> now - c.heard > MAX_AGE_MS);
     }
 }

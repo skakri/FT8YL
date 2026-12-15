@@ -5,6 +5,9 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -25,6 +28,9 @@ public final class QsoSequencerTest {
     private static final List<QSLRecord> logged = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
+        selectionDuringDecode();
+        sessionIsolation();
+        staleFinalAfterReselection();
         answeringACq();
         answeringACqEndingWithRrr();
         directSeventyThreeAfterReport();
@@ -158,8 +164,8 @@ public final class QsoSequencerTest {
 
         parse(rx(ME, DX, "JO62", -12));
         expect(2, DX, "DL1ABC YL3ASK -12");
-        check(GeneralVariables.candidateCallSignList_CQME.isEmpty(), "answered caller left in the queue");
-        check(GeneralVariables.noReplyCount == 0, "reply counter not reset");
+        check(signal.waitingCount() == 0, "answered caller left in the queue");
+        check(signal.noReplyCount() == 0, "reply counter not reset");
 
         parse(rx(ME, DX, "R-09", -11));
         expect(4, DX, "DL1ABC YL3ASK RR73");
@@ -178,12 +184,12 @@ public final class QsoSequencerTest {
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
         expect(3, DX, "DL1ABC YL3ASK R-07");
-        check(GeneralVariables.candidateCallSignList_CQME.size() == 1, "second caller not queued");
+        check(signal.waitingCount() == 1, "second caller not queued");
 
         parse(rx(ME, DX, "73", -7));
         check(logged.size() == 1, "QSO not logged");
         expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
-        check(GeneralVariables.candidateCallSignList_CQME.isEmpty(), "queued caller not removed");
+        check(signal.waitingCount() == 0, "queued caller not removed");
     }
 
     /** With auto-follow on, CQ picks the best-scoring CQ heard and calls it with our grid. */
@@ -213,16 +219,16 @@ public final class QsoSequencerTest {
         expect(1, DX, "DL1ABC YL3ASK KO26");
         parse(other);
         expect(1, DX, "DL1ABC YL3ASK KO26");
-        check(GeneralVariables.noReplyCount == 2, "no-reply count " + GeneralVariables.noReplyCount);
+        check(signal.noReplyCount() == 2, "no-reply count " + signal.noReplyCount());
         parse(other);
         expect(6, "CQ", "CQ YL3ASK KO26");
-        check(GeneralVariables.failCallSignList.contains(DX), "silent station not in fail list");
-        check(GeneralVariables.noReplyCount == 0, "no-reply count not reset");
+        check(signal.hasFailed(DX), "silent station not in fail list");
+        check(signal.noReplyCount() == 0, "no-reply count not reset");
         check(logged.isEmpty(), "silent station logged");
 
         // With auto-follow off the fail list survives the next decode.
         parse(other);
-        check(GeneralVariables.failCallSignList.contains(DX), "fail list wiped with auto-follow off");
+        check(signal.hasFailed(DX), "fail list wiped with auto-follow off");
         expect(6, "CQ", "CQ YL3ASK KO26");
     }
 
@@ -237,11 +243,11 @@ public final class QsoSequencerTest {
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx("CQ", DX, "JO62", 10), rx("CQ", "OH2XYZ", "KP20", -20));
         // DL1ABC sent CQ instead of answering: that is no reply, and the limit is 1.
-        check(GeneralVariables.failCallSignList.contains(DX), "silent station not in fail list");
+        check(signal.hasFailed(DX), "silent station not in fail list");
         expect(1, "OH2XYZ", "OH2XYZ YL3ASK KO26");
 
         parse(rx(ME, DX, "KO00", -18));
-        check(!GeneralVariables.failCallSignList.contains(DX), "caller kept on fail list");
+        check(!signal.hasFailed(DX), "caller kept on fail list");
         expect(2, DX, "DL1ABC YL3ASK -18");
     }
 
@@ -255,7 +261,7 @@ public final class QsoSequencerTest {
         signal.resetToCQ();
         parse(rx(ME, "OH2XYZ", "KP20", -15), rx(ME, DX, "JO62", -12));
         expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
-        check(GeneralVariables.candidateCallSignList_CQME.size() == 1, "other caller not kept");
+        check(signal.waitingCount() == 1, "other caller not kept");
 
         fresh();
         signal.resetToCQ();
@@ -270,7 +276,7 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "-10", -7));
         for (int i = 0; i < 10; i++) parse(rx("CQ", "OH2XYZ", "KP20", -20));
         expect(3, DX, "DL1ABC YL3ASK R-07");
-        check(GeneralVariables.noReplyCount == 10, "no-reply count " + GeneralVariables.noReplyCount);
+        check(signal.noReplyCount() == 10, "no-reply count " + signal.noReplyCount());
         check(logged.isEmpty(), "QSO logged without RR73");
     }
 
@@ -300,11 +306,10 @@ public final class QsoSequencerTest {
         parse(ownSlot);
         expect(1, DX, "DL1ABC YL3ASK KO26");
 
-        GeneralVariables.forceOnce = true;
+        signal.selectMessage(1);
         parse(rx(ME, DX, "-10", -7));
         expect(1, DX, "DL1ABC YL3ASK KO26");
-        check(!GeneralVariables.forceOnce, "forceOnce not consumed");
-        check(GeneralVariables.noReplyCount == 0, "forced slot counted as no reply");
+        check(signal.noReplyCount() == 0, "forced slot counted as no reply");
 
         parse(rx(ME, DX, "-10", -7));
         expect(3, DX, "DL1ABC YL3ASK R-07");
@@ -347,12 +352,14 @@ public final class QsoSequencerTest {
     private static void hiddenCallerIsNotQueued() throws Exception {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
-        GeneralVariables.hideCallsign("OH2XYZ");
+        signal.hideCallsign("OH2XYZ");
         parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
-        check(GeneralVariables.candidateCallSignList_CQME.isEmpty(), "hidden caller was queued");
+        check(signal.waitingCount() == 0, "hidden caller was queued");
         GeneralVariables.clearHiddenCallsigns();
         parse(rx(ME, "OH2XYZ", "KP20", -15));
-        check(GeneralVariables.candidateCallSignList_CQME.size() == 1, "cleared caller not queued");
+        check(signal.waitingCount() == 1, "cleared caller not queued");
+        signal.hideCallsign("OH2XYZ");
+        check(signal.waitingCount() == 0, "swipe left a queued caller");
         check(GeneralVariables.hiddenUntilExpired(0, 3_599_999L, 1) && !GeneralVariables.hiddenUntilExpired(0, 3_600_000L, 1),
                 "1 hour hide window");
         check(GeneralVariables.hiddenUntilExpired(0, 86_399_999L, 4) && !GeneralVariables.hiddenUntilExpired(0, 86_400_000L, 4),
@@ -363,11 +370,28 @@ public final class QsoSequencerTest {
         Ft8Message sent = signal.getFunctionCommand(5);
         sent.band = GeneralVariables.band;
         sent.utcTime = slot - 90; // realistic early TX callback, before the slot boundary
-        var method = FT8TransmitSignal.class.getDeclaredMethod("finishFinal73",
-                int.class, String.class, boolean.class, Ft8Message.class);
-        method.setAccessible(true);
-        method.invoke(signal, 5, DX, false, sent);
+        deliverFinal(sent, (long) field("selection"));
         expect(6, "CQ", "CQ YL3ASK KO26");
+    }
+
+    private static void deliverFinal(Ft8Message sent, long revision) throws Exception {
+        var method = FT8TransmitSignal.class.getDeclaredMethod("finishFinal73",
+                int.class, String.class, boolean.class, Ft8Message.class, long.class);
+        method.setAccessible(true);
+        method.invoke(signal, 5, DX, false, sent, revision);
+    }
+
+    private static void staleFinalAfterReselection() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        signal.selectMessage(5);
+        Ft8Message sent = signal.getFunctionCommand(5);
+        long old = (long) field("selection");
+        signal.resetToCQ();
+        signal.callToCallSign(DX, 0, true, -8, 1200);
+        signal.selectMessage(5);
+        deliverFinal(sent, old);
+        expect(5, DX, "DL1ABC YL3ASK 73");
     }
 
     private static void repeatFinalBeforeNewQso() throws Exception {
@@ -436,17 +460,67 @@ public final class QsoSequencerTest {
         }
     }
 
+    private static void selectionDuringDecode() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7));
+        parse(rx(ME, DX, "RR73", -8));
+        CountDownLatch lookup = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        Ft8Message slow = new Ft8Message(1, 0, "CQ", "K1ABC", "FN31") {
+            @Override public String getMaidenheadGrid(DatabaseOpr db) {
+                lookup.countDown();
+                try {
+                    check(resume.await(5, TimeUnit.SECONDS), "target change blocked by lookup");
+                } catch (InterruptedException e) {
+                    throw new AssertionError(e);
+                }
+                return "FN31";
+            }
+        };
+        slow.utcTime = 0;
+        FutureTask<Void> decode = new FutureTask<>(() -> { parse(slow); return null; });
+        new Thread(decode).start();
+        try {
+            check(lookup.await(5, TimeUnit.SECONDS), "missing grid lookup");
+            finish73(15000);
+            signal.callToCallSign("RM8CZ", 0, true, -9, 1300);
+        } finally {
+            resume.countDown();
+        }
+        decode.get(5, TimeUnit.SECONDS);
+        expect(1, "RM8CZ", "RM8CZ YL3ASK KO26");
+        check(signal.noReplyCount() == 0, "old decode consumed a retry for the new target");
+    }
+
+    private static void sessionIsolation() throws Exception {
+        fresh();
+        GeneralVariables.noReplyLimit = 1;
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx("CQ", "K1ABC", "FN31", -10));
+        signal.selectStation("RM8CZ");
+        signal.resumeCalling();
+        parse(rx(ME, "OH2XYZ", "KP20", -15));
+        expect(1, "RM8CZ", "RM8CZ YL3ASK KO26");
+        check(signal.waitingCount() == 1 && signal.hasFailed(DX), "old session fixture");
+        signal.selectCQ();
+        FT8TransmitSignal old = signal;
+        fresh();
+        check(signal.waitingCount() == 0 && !signal.hasFailed(DX) && signal.noReplyCount() == 0,
+                "new session inherited QSO state");
+        check(old.waitingCount() == 1 && old.hasFailed(DX), "new session cleared old session");
+        signal.resetToCQ();
+        parse(rx(ME, DX, "JO62", -12));
+        expect(2, DX, "DL1ABC YL3ASK -12");
+    }
+
     private static void fresh() {
         GeneralVariables.myCallsign = ME;
         GeneralVariables.setMyMaidenheadGrid("KO26");
         GeneralVariables.autoFollowCQ = false;
         GeneralVariables.autoFollowCQOrder = 0;
         GeneralVariables.noReplyLimit = 0;
-        GeneralVariables.noReplyCount = 0;
-        GeneralVariables.forceOnce = false;
         GeneralVariables.synFrequency = false;
-        GeneralVariables.failCallSignList.clear();
-        GeneralVariables.candidateCallSignList_CQME.clear();
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.transmitMessages.clear();
         GeneralVariables.clearHiddenCallsigns();
