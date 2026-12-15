@@ -41,9 +41,9 @@ the debug APK, run `sh ft8yl/app/src/testNative/run.sh` with an ARM64 Android
 device attached to exercise the packaged cache at and beyond capacity.
 
 `SseServer` and `ThirdPartyService` were recovered from the APK and adjusted to
-compile against NanoHTTPD. `PSKReporter` comes from the 2024 FT8TW history and
-has a compatibility adapter for the current call sites; its reporting behavior
-and rig-name changes still require verification. The vendored NanoHTTPD source
+compile against NanoHTTPD. `PSKReporter` encodes the FT8TW report format.
+`PskSpotterTest` checks packet compatibility and delivery with a fake sender.
+Live delivery to PSK Reporter remains unverified. The vendored NanoHTTPD source
 is from commit `efb2ebf85a2b06f7c508aba9eaad5377e3a01e81`, with its license
 alongside the source. Other bundled libraries originate in the FT8CN project.
 

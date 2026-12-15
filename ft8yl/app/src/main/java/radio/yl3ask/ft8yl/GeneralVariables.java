@@ -85,7 +85,6 @@ public class GeneralVariables {
 	public static int wavelogUploadOpt=0; // Wavelog bulk upload period
 	
 	public static boolean enablePskSpot=true;//upload to PSK Reporter (on by default, BV6LC)
-	public static boolean enablePskSpotChange=false;//PSK Reporter upload setting changed
 	public static String antenna="";// antenna model for PSK Reporter
 	public static int gpsPrecision=1; //0:low 1:medinu 2:high 3:Ultra High
 	

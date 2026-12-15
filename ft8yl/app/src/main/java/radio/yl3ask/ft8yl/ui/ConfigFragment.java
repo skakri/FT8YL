@@ -490,20 +490,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.pskReportSwitch.setOnCheckedChangeListener(null);
         binding.pskReportSwitch.setChecked(GeneralVariables.enablePskSpot); //PSK
 
-		binding.pskReportSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-			@Override
-			public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-				GeneralVariables.enablePskSpot = binding.pskReportSwitch.isChecked();
-				if (binding.pskReportSwitch.isChecked()) {
-					mainViewModel.databaseOpr.writeConfig("spotPSK", "1", null);
-					GeneralVariables.enablePskSpotChange=true; //mark as changed
-				} else {
-					mainViewModel.databaseOpr.writeConfig("spotPSK", "0", null);
-				}
-
-			}
-		});
-		//PSK help
+        binding.pskReportSwitch.setOnCheckedChangeListener(
+                (button, enabled) -> mainViewModel.setPskReporting(enabled));
+        //PSK help
 		
         binding.pskspotImageButton.setOnClickListener(new View.OnClickListener() {
             @Override

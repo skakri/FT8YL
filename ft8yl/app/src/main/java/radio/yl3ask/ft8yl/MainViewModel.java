@@ -89,7 +89,7 @@ import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import radio.yl3ask.ft8yl.log.PSKReporter; // PSKReporter
+import radio.yl3ask.ft8yl.log.PskSpotter;
 
 import android.app.Application;
 import androidx.lifecycle.AndroidViewModel;
@@ -169,6 +169,7 @@ public class MainViewModel extends AndroidViewModel {
         GeneralVariables.mutableBandChange.setValue(GeneralVariables.bandListIndex);
         needsStationSetup = GeneralVariables.getMyMaidenheadGrid().isEmpty()
                 || GeneralVariables.myCallsign.isEmpty();
+        pskSpotter.setEnabled(GeneralVariables.enablePskSpot);
         initAll();
         ready.setValue(true);
     }
@@ -236,7 +237,13 @@ public class MainViewModel extends AndroidViewModel {
     String TAG = "MainViewModel";
 
 	
-	public PSKReporter pskReport; // shared PSKReporter instance
+    private final PskSpotter pskSpotter = new PskSpotter();
+
+    public void setPskReporting(boolean enabled) {
+        pskSpotter.setEnabled(enabled);
+        GeneralVariables.enablePskSpot = enabled;
+        databaseOpr.writeConfig("spotPSK", enabled ? "1" : "0", null);
+    }
 
     //public int decoded_counter = 0;//total decoded count
     public final ArrayList<Ft8Message> ft8Messages = new ArrayList<>();//message list
@@ -687,83 +694,7 @@ public class MainViewModel extends AndroidViewModel {
                 }
                 //extract callsign-to-grid mappings and add them to the table
                 getCallsignAndGrid(messages);
-				
-				
-				// BV6LC
-				//int frequency =  (int)GeneralVariables.band;        // frequency
-				String swVersion=GeneralVariables.VERSION;
-				String myCallSign=GeneralVariables.myCallsign;
-				String myGrid=GeneralVariables.getMyGrid();
-				
-				if(GeneralVariables.enablePskSpot){
-				// init pskReport
-					if (pskReport == null) { // Init Psk Class
-						try {
-							pskReport = new PSKReporter(
-								GeneralVariables.myCallsign,  // receiver callsign
-								GeneralVariables.getMyGridBySetting(),   // receiver grid
-								3,                          // transmit mode
-																GeneralVariables.antenna,           // antenna
-								GeneralVariables.APP_NAME + " " + GeneralVariables.VERSION, // software name
-								GeneralVariables.rigName // device name
-							);
-							//Log.d(TAG, "PSKReporter initialized successfully.#############################################");
-						} catch (Exception e) {
-							LogExt.e(TAG, "Failed to initialize PSKReporter: " + e.getMessage()+"#########################################");
-						}
-						
-						//if (GeneralVariables.sseServer != null) {
-						GeneralVariables.sseServer.addMonitorMessage(TAG , "D","sendReportAsync");
-						//}
-						
-						pskReport.sendReportAsync();	
-					}
-					else{
-						pskReport.updateReceiverData(GeneralVariables.myCallsign,GeneralVariables.getMyGridBySetting(),GeneralVariables.antenna,GeneralVariables.rigName);
-					}
-
-					
-					for (Ft8Message message : messages) {
-						// get callsigns and other info
-						String fromCallsign = message.getCallsignFrom(); // sender callsign
-                        if (GeneralVariables.checkIsMyCallsign(fromCallsign)) continue;
-						String toCallsign = message.getCallsignTo();     // receiver callsign
-						//System.out.println(" ------------------ msg_frq:"+message.freq_hz+ " Freq:" +" gred:"+message.maidenGrid +" Band:" +message.band);
-						
-						String grid = message.getMaidenheadGrid(databaseOpr);
-						String snr = message.getdB().replaceAll("[^\\d-]", "").trim(); // strip non-digits
-						int snrInt = Integer.parseInt(snr);
-						byte snrByte = (byte) snrInt;
-
-
-						// example: log the message contents
-						/*
-						Log.d("DecodeResult", "From: [" + fromCallsign + "], To: " + toCallsign 
-									+ ", Grid: " + grid + ", DB: " + snr + ", Frequency: " + message.band
-									+ " Ver:" + swVersion + " MyCallSign:" + myCallSign +
-									" MyGrid:"+myGrid + " Band:"+ ((int) message.band )
-									+ " GV BAND:" + ((int)GeneralVariables.band)
-									);		
-						*/
-						try {
-							pskReport.addReport(fromCallsign, snrInt, 00, (int) message.band + (int) message.freq_hz, System.currentTimeMillis() / 1000, "FT8",grid);	
-							
-							
-							//GeneralVariables.sendToSSE(fromCallsign);
-						} catch (Exception e) {
-							e.printStackTrace();
-
-						}
-					}
-					if(pskReport.firstTime() || GeneralVariables.enablePskSpotChange){
-						 Log.d(TAG, "Started PSK Reporter");
-						 GeneralVariables.sendToSSE(TAG , "I", "ℹ️ Send Report to Psk Async");
-						 //GeneralVariables.sseServer.addMonitorMessage("Send Report to Psk Async");
-						
-						 GeneralVariables.enablePskSpotChange=false;
-					} // upload right away on first reception
-				}
-				
+                pskSpotter.report(messages, ft4, databaseOpr);
             }
         });
 
@@ -2522,6 +2453,7 @@ public class MainViewModel extends AndroidViewModel {
     protected void onCleared() {
         cleared = true;
         qth.close();
+        pskSpotter.close();
         ready.setValue(false);
         timeSync.close();
         handler.removeCallbacksAndMessages(null);
