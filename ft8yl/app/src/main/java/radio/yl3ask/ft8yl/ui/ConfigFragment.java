@@ -107,6 +107,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     @Override
     public void onResume() {
         super.onResume();
+        if (binding != null) binding.keepOvernightSwitch.setChecked(mainViewModel.keepListeningOvernight());
     }
 	
 	@Override
@@ -405,6 +406,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             if (id == R.id.digibrigRate12 || id == R.id.digibrigRate48)
                 mainViewModel.setDigitalReceiveRate(id == R.id.digibrigRate48 ? 48000 : 12000);
         });
+        binding.keepOvernightSwitch.setChecked(mainViewModel.keepListeningOvernight());
+        binding.keepOvernightSwitch.setOnCheckedChangeListener((button, checked) ->
+                mainViewModel.setKeepListeningOvernight(checked));
         binding.keepScreenOnSwitch.setChecked(ScreenAwake.enabled(requireContext()));
         binding.keepScreenOnSwitch.setOnCheckedChangeListener((button, checked) ->
                 ScreenAwake.set(requireActivity(), checked));

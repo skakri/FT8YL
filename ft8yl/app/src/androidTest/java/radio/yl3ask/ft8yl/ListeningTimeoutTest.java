@@ -7,6 +7,15 @@ import static radio.yl3ask.ft8yl.ListeningTimeout.State.*;
 public class ListeningTimeoutTest {
     private final ListeningTimeout timer = new ListeningTimeout();
     private static final long M = 60_000;
+    @Test public void overnightSettingExpiresWithSession() {
+        timer.setOvernight(true);
+        assertEquals(NONE, timer.tick(0, true, false));
+        assertEquals(NONE, timer.tick(480*M, true, false));
+        assertEquals(LOW, timer.tick(481*M, true, true));
+        timer.setOvernight(false);
+        assertEquals(STOP, timer.tick(486*M, true, true));
+        assertFalse(new ListeningTimeout().overnight());
+    }
     @Test public void warningAndGrace() {
         assertEquals(NONE, timer.tick(0, true, false));
         assertEquals(ASK, timer.tick(30*M, true, false));

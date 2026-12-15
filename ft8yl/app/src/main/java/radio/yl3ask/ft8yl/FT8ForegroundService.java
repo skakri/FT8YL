@@ -26,7 +26,6 @@ public class FT8ForegroundService extends LifecycleService {
     private static final String WARNING_CHANNEL = "listening_timeout";
     private static final String CONTINUE = BuildConfig.APPLICATION_ID + ".CONTINUE_LISTENING";
     private static final String OVERNIGHT = BuildConfig.APPLICATION_ID + ".LISTEN_OVERNIGHT";
-    private final ListeningTimeout timeout = new ListeningTimeout();
     private ListeningTimeout.State warning = ListeningTimeout.State.NONE;
     private boolean lowBattery;
     private final android.content.BroadcastReceiver battery = new android.content.BroadcastReceiver() {
@@ -94,7 +93,7 @@ public class FT8ForegroundService extends LifecycleService {
         boolean unattended = (!getSystemService(android.os.PowerManager.class).isInteractive()
                 || (warning != ListeningTimeout.State.NONE && getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()))
                 && (vm.baseRig != null || (vm.hamRecorder != null && vm.hamRecorder.isRunning()));
-        ListeningTimeout.State next = timeout.tick(SystemClock.elapsedRealtime(), unattended, lowBattery);
+        ListeningTimeout.State next = vm.listeningTimeout.tick(SystemClock.elapsedRealtime(), unattended, lowBattery);
         if (next == warning) return false;
         warning = next;
         NotificationManager manager = getSystemService(NotificationManager.class);
@@ -152,7 +151,7 @@ public class FT8ForegroundService extends LifecycleService {
             return START_NOT_STICKY;
         }
         if (intent != null && (CONTINUE.equals(intent.getAction()) || OVERNIGHT.equals(intent.getAction()))) {
-            if (timeout.respond(OVERNIGHT.equals(intent.getAction()))) {
+            if (session.model.listeningTimeout.respond(OVERNIGHT.equals(intent.getAction()))) {
                 warning = ListeningTimeout.State.NONE;
                 getSystemService(NotificationManager.class).cancel(WARNING_ID);
             }

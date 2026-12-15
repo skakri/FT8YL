@@ -1199,6 +1199,13 @@ public class MainViewModel extends AndroidViewModel {
         }
     }
 
+    final ListeningTimeout listeningTimeout = new ListeningTimeout();
+
+    public boolean keepListeningOvernight() { return listeningTimeout.overnight(); }
+    public void setKeepListeningOvernight(boolean enabled) {
+        listeningTimeout.setOvernight(enabled);
+    }
+
     public int digitalReceiveRate() {
         return application.getSharedPreferences("radio_modes", 0).getInt("digibrig_rx_hz", 12000);
     }

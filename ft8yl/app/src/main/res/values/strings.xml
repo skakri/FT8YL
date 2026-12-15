@@ -640,4 +640,5 @@ TX volume:%7$d%%"</string>
     <string name="digibrig_rate_12">12 kHz</string>
     <string name="digibrig_rate_48">48 kHz</string>
     <string name="digibrig_rate_hint">FT8 and FT4 use the selected rate. Phone mode always uses 48 kHz.</string>
+    <string name="listen_overnight_hint">Skip the 30-minute screen-off reminder for this session. Low-battery protection stays on.</string>
 </resources>

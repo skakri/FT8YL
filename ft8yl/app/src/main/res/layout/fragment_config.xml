@@ -179,6 +179,10 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/keepScreenOnLayout">
         <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@id/keepScreenOnSwitch" android:checked="true" android:text="@string/settings_keepscreenonswitch" />
       </LinearLayout>
+      <LinearLayout style="@style/SettingsCard" android:id="@+id/keepOvernightLayout">
+        <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@+id/keepOvernightSwitch" android:saveEnabled="false" android:text="@string/listen_overnight" />
+        <TextView style="@style/SettingsLabel" android:text="@string/listen_overnight_hint" />
+      </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/vibrate73Layout">
         <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@+id/vibrate73Switch" android:text="@string/config_vibrate_73" />
       </LinearLayout>

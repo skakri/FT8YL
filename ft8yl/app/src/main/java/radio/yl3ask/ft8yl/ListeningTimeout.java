@@ -21,6 +21,15 @@ final class ListeningTimeout {
         return state = next;
     }
 
+    boolean overnight() { return overnight; }
+
+    void setOvernight(boolean enabled) {
+        if (overnight == enabled) return;
+        overnight = enabled;
+        idleSince = -1;
+        if (state == State.ASK) state = State.NONE;
+    }
+
     boolean respond(boolean keepOvernight) {
         if (state != State.ASK) return false;
         overnight = keepOvernight;
