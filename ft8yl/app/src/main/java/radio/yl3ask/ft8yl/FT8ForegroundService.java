@@ -101,13 +101,6 @@ public class FT8ForegroundService extends LifecycleService {
         if (next == ListeningTimeout.State.STOP) {
             android.util.Log.i("FT8YL", "Closing unattended radio session");
             if (vm.ft8TransmitSignal != null) vm.ft8TransmitSignal.setActivated(false);
-            // An activity must not resume with a model cleared by service shutdown.
-            for (android.app.ActivityManager.AppTask task :
-                    getSystemService(android.app.ActivityManager.class).getAppTasks()) {
-                android.content.ComponentName base = task.getTaskInfo().baseActivity;
-                if (base != null && base.getClassName().equals(MainActivity.class.getName()))
-                    task.finishAndRemoveTask();
-            }
             stopSelf();
             return true;
         }
@@ -285,7 +278,21 @@ public class FT8ForegroundService extends LifecycleService {
         super.onTaskRemoved(rootIntent);
     }
 
+    /** An activity must not resume with a model cleared by service shutdown: its fragments would
+     * start a second, unstarted session. A launcher can relaunch a task while removing it. */
+    private void finishActivities() {
+        for (android.app.ActivityManager.AppTask task :
+                getSystemService(android.app.ActivityManager.class).getAppTasks()) {
+            try {
+                android.content.ComponentName base = task.getTaskInfo().baseActivity;
+                if (base != null && base.getClassName().equals(MainActivity.class.getName()))
+                    task.finishAndRemoveTask();
+            } catch (IllegalArgumentException alreadyRemoved) { }
+        }
+    }
+
     @Override public void onDestroy() {
+        finishActivities();
         unregisterReceiver(battery);
         getSystemService(NotificationManager.class).cancel(WARNING_ID);
         handler.removeCallbacksAndMessages(null);
