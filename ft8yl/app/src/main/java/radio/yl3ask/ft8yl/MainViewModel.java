@@ -1793,7 +1793,7 @@ public class MainViewModel extends AndroidViewModel {
         if (GeneralVariables.phoneMode) { tune.run(); return; }
         requestedRig.setUsbModeToRig();
         // Some rigs require a delay between mode and frequency commands.
-        new Handler(Looper.getMainLooper()).postDelayed(tune, 800);
+        handler.postDelayed(tune, 800);
     }
 
     /** MGM keeps the radio on the saved data mode (PKTUSB by default); phone mode leaves the mode alone. */
@@ -1840,33 +1840,50 @@ public class MainViewModel extends AndroidViewModel {
      * @param port    serial port
      */
     public void connectCableRig(Context context, CableSerialPort.SerialPort port) {
+        // USB keeps a chosen RTS or DTR PTT line; only VOX becomes CAT.
+        int control = GeneralVariables.controlMode == ControlMode.VOX ? ControlMode.CAT : GeneralVariables.controlMode;
+        BaseRigConnector connector = connectHamlibLocal(
+                "usb/" + port.vendorId + "/" + port.productId + "/" + port.portNum, control, null,
+                rig -> new CableConnector(context, port, GeneralVariables.baudRate, control, rig));
+        if (connector != null) connector.connect();
+    }
+
+    /**
+     * The local Hamlib route shared by USB and Bluetooth: stop the old link, attach the transport,
+     * then read the radio once the rig reports ready. Returns the transport, or null if refused.
+     */
+    private BaseRigConnector connectHamlibLocal(String profile, int control, Runnable beforeFirstRead,
+            java.util.function.Function<radio.yl3ask.ft8yl.rigs.HamlibLocalRig, BaseRigConnector> transport) {
         if (isTransmitAudioActive()) {
             ToastMessage.show("Wait for transmission to end before connecting a radio");
-            return;
+            return null;
         }
         radio.yl3ask.ft8yl.digibrig.HamlibModels.Model model =
                 radio.yl3ask.ft8yl.digibrig.HamlibModels.resolve(application);
         if (model == null) {
             ToastMessage.show("Select a Hamlib radio model in settings");
-            return;
+            return null;
         }
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();
-        if (GeneralVariables.controlMode == ControlMode.VOX) GeneralVariables.controlMode = ControlMode.CAT;
+        GeneralVariables.controlMode = control;
         radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
                 model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1,
-                model.toString(), GeneralVariables.controlMode, new RigCallbacks(),
-                ready -> handler.post(() -> { if (!cleared && baseRig == ready) ready.readFreqFromRig(); }),
+                model.toString(), control, new RigCallbacks(),
+                ready -> handler.post(() -> {
+                    if (cleared || baseRig != ready) return;
+                    if (beforeFirstRead != null) beforeFirstRead.run();
+                    ready.readFreqFromRig();
+                }),
                 lost -> handler.post(() -> { if (!cleared && baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
-        selectSplitProfile("usb/" + port.vendorId + "/" + port.productId + "/" + port.portNum, model);
+        selectSplitProfile(profile, model);
         rig.setTxPolicy(txPolicy);
         connectedModel = model;
         baseRig = rig;
-        CableConnector connector = new CableConnector(context, port, GeneralVariables.baudRate,
-                GeneralVariables.controlMode, rig);
+        BaseRigConnector connector = transport.apply(rig);
         rig.attachTransport(connector);
         hamRecorder.setDataFromMic();
-        connector.connect();
+        return connector;
     }
 
 	public synchronized void disconnectRig() {
@@ -1896,20 +1913,22 @@ public class MainViewModel extends AndroidViewModel {
         clearRadioPanel();
         if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
 		LogExt.d(TAG, "### disconnectRig() called");
-		try {
-			if (baseRig != null) {
-				LogExt.d(TAG, "# baseRig != null: " + baseRig.getClass().getSimpleName());
-				baseRig.onDisconnecting();
-				if (baseRig.getConnector() != null) {
-					baseRig.getConnector().disconnect();  // CableConnector closes the SerialPort
-				}
-				baseRig = null;
-			}
-			else{
-				LogExt.d(TAG, "# baseRig == null");
-			}
-		} catch (Exception e) {
-			LogExt.e(TAG, "### disconnectRig error: " + e.getMessage());
+        // Detach first so late callbacks see no rig, then close the transport even if the rig fails.
+        BaseRig old = baseRig;
+        baseRig = null;
+        try {
+            if (old != null) {
+                LogExt.d(TAG, "# disconnecting " + old.getClass().getSimpleName());
+                try {
+                    old.onDisconnecting();
+                } catch (RuntimeException e) {
+                    LogExt.e(TAG, "### disconnectRig error: " + e.getMessage());
+                }
+                BaseRigConnector connector = old.getConnector();
+                if (connector != null) connector.disconnect();  // CableConnector closes the SerialPort
+            }
+        } catch (RuntimeException e) {
+            LogExt.e(TAG, "### disconnectRig error: " + e.getMessage());
         } finally {
             RadioLinkLocks.release();
         }
@@ -1950,31 +1969,9 @@ public class MainViewModel extends AndroidViewModel {
         }
 	}
     public void connectBluetoothRig(Context context, BluetoothDevice device) {
-        if (isTransmitAudioActive()) {
-            ToastMessage.show("Wait for transmission to end before connecting a radio");
-            return;
-        }
-        radio.yl3ask.ft8yl.digibrig.HamlibModels.Model model =
-                radio.yl3ask.ft8yl.digibrig.HamlibModels.resolve(application);
-        if (model == null) {
-            ToastMessage.show("Select a Hamlib radio model in settings");
-            return;
-        }
-        if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
-        disconnectRig();
-        GeneralVariables.controlMode = ControlMode.CAT;
-        radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
-                model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1,
-                model.toString(), GeneralVariables.controlMode, new RigCallbacks(),
-                ready -> handler.post(() -> { if (!cleared && baseRig == ready) { setBlueToothOn(); ready.readFreqFromRig(); } }),
-                lost -> handler.post(() -> { if (!cleared && baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
-        selectSplitProfile("bluetooth/" + device.getAddress(), model);
-        rig.setTxPolicy(txPolicy);
-        connectedModel = model;
-        baseRig = rig;
-        BluetoothRigConnector connector = new BluetoothRigConnector(context, device.getAddress(), GeneralVariables.controlMode);
-        rig.attachTransport(connector);
-        hamRecorder.setDataFromMic();
+        // The Bluetooth connector connects once its service is bound.
+        connectHamlibLocal("bluetooth/" + device.getAddress(), ControlMode.CAT, this::setBlueToothOn,
+                rig -> new BluetoothRigConnector(context, device.getAddress(), ControlMode.CAT));
     }
 
     /** Attach the selected radio's CAT rig to Digibrig. */
@@ -2042,112 +2039,71 @@ public class MainViewModel extends AndroidViewModel {
     public void connectWifiRig(NetworkRoute route) {
         WifiRig wifiRig = route.login(GeneralVariables.icomIp, GeneralVariables.icomUdpPort,
                 GeneralVariables.icomUserName, GeneralVariables.icomPassword);
-		
-		// BV6LC 2025/5/30
-		disconnectRig();
-        long generation = connectionGeneration.get();
-		
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-            if (baseRig != null) {
-                if (baseRig.getConnector() != null) {
-                    baseRig.getConnector().disconnect();
-                }
-            }
-        }
-
-        GeneralVariables.controlMode = ControlMode.CAT;//network control mode
+        long generation = startNetworkConnection();
         //ICOM and Xiegu X6100 currently share the same connector
-        IComWifiConnector iComWifiConnector = new IComWifiConnector(GeneralVariables.controlMode
-                ,wifiRig);
-        iComWifiConnector.setOnWifiDataReceived(new IComWifiConnector.OnWifiDataReceived() {
-            @Override
-            public void OnWaveReceived(int bufferLen, float[] buffer) {
+        IComWifiConnector connector = new IComWifiConnector(ControlMode.CAT, wifiRig);
+        connector.setOnWifiDataReceived(new IComWifiConnector.OnWifiDataReceived() {
+            @Override public void OnWaveReceived(int bufferLen, float[] buffer) {
                 receiveNetworkAudio(generation, bufferLen, buffer);
             }
-
-            @Override
-            public void OnCivReceived(byte[] data) {
-
-            }
+            @Override public void OnCivReceived(byte[] data) { }
         });
+        connectNetwork(route, connector, 1000);
+    }
 
-        iComWifiConnector.connect();
-        connectRig(route);
-        if (!networkRigReady(iComWifiConnector)) return;
+    /** Connect to a FlexRadio found by SmartSDR discovery. */
+    public void connectFlexRadioRig(Context context, FlexRadio flexRadio) {
+        long generation = startNetworkConnection();
+        FlexConnector connector = new FlexConnector(context, flexRadio, ControlMode.CAT);
+        connector.setOnWaveDataReceived((bufferLen, buffer) -> receiveNetworkAudio(generation, bufferLen, buffer));
+        connectNetwork(NetworkRoute.FLEX, connector, 3000);
+    }
 
-        baseRig.setControlMode(GeneralVariables.controlMode);
-        attachNetworkConnector(iComWifiConnector, 1000);
+    /** Stop the old link; network radios are always controlled over CAT. Returns the new generation. */
+    private long startNetworkConnection() {
+        disconnectRig();
+        GeneralVariables.controlMode = ControlMode.CAT;
+        return connectionGeneration.get();
+    }
+
+    private void connectNetwork(NetworkRoute route, BaseRigConnector connector, long readDelayMs) {
+        connector.connect();
+        // The saved route may have changed while the login or discovery dialog was open.
+        BaseRig rig = route == NetworkRoute.forProfile(GeneralVariables.connectMode, GeneralVariables.instructionSet)
+                ? route.createRig(GeneralVariables.civAddress, radioCommands) : null;
+        attachNetworkRig(rig, route == NetworkRoute.FLEX, connector, readDelayMs);
     }
 
     /**
-     * Connect to a FlexRadio
-     *
-     * @param context   context
-     * @param flexRadio FlexRadio object
+     * Attach a network rig and read its frequency after the link's own delay. The delayed read and
+     * the link-lock loop belong to this connection only. Package-private for tests.
      */
-    public void connectFlexRadioRig(Context context, FlexRadio flexRadio) {
-		
-		//BV6LC 2025/5/30
-		disconnectRig();
-        long generation = connectionGeneration.get();
-		
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-            if (baseRig != null) {
-                if (baseRig.getConnector() != null) {
-                    baseRig.getConnector().disconnect();
-                }
-            }
+    void attachNetworkRig(BaseRig rig, boolean flex, BaseRigConnector connector, long readDelayMs) {
+        baseRig = rig;
+        mutableIsFlexRadio.postValue(rig != null && flex);
+        if (rig == null) {
+            connector.disconnect();
+            ToastMessage.show(getStringFromResource(R.string.network_selection_changed));
+            return;
         }
-        GeneralVariables.controlMode = ControlMode.CAT;//network control mode
-        FlexConnector flexConnector = new FlexConnector(context, flexRadio, GeneralVariables.controlMode);
-        flexConnector.setOnWaveDataReceived(new FlexConnector.OnWaveDataReceived() {
-            @Override
-            public void OnDataReceived(int bufferLen, float[] buffer) {
-                receiveNetworkAudio(generation, bufferLen, buffer);
+        if (hamRecorder != null) hamRecorder.setDataFromLan();
+        // Wi-Fi connectors expose transport state without a common connected callback.
+        long generation = connectionGeneration.get();
+        handler.post(new Runnable() {
+            @Override public void run() {
+                if (cleared || generation != connectionGeneration.get()) return;
+                if (connector.isConnected()) RadioLinkLocks.hold(application);
+                else RadioLinkLocks.release();
+                handler.postDelayed(this, 1000);
             }
         });
-        flexConnector.connect();
-        connectRig(NetworkRoute.FLEX);
-        if (!networkRigReady(flexConnector)) return;
-
-        attachNetworkConnector(flexConnector, 3000);
-    }
-
-    private void attachNetworkConnector(BaseRigConnector connector, long delayMs) {
-        BaseRig owner = baseRig;
+        rig.setControlMode(ControlMode.CAT);
         RigCallbacks callbacks = new RigCallbacks();
-        owner.setOnRigStateChanged(callbacks);
-        owner.setConnector(connector);
+        rig.setOnRigStateChanged(callbacks);
+        rig.setConnector(connector);
         handler.postDelayed(() -> {
-            if (callbacks.current() != null) owner.readFreqFromRig();
-        }, delayMs);
-    }
-
-    /** connectRig() only builds network rigs for the routes in NetworkRoute. */
-    private boolean networkRigReady(BaseRigConnector connector) {
-        if (baseRig != null) {
-            // Wi-Fi connectors expose transport state without a common connected callback.
-            long generation = connectionGeneration.get();
-            handler.post(new Runnable() {
-                @Override public void run() {
-                    if (cleared || generation != connectionGeneration.get()) return;
-                    if (connector.isConnected()) RadioLinkLocks.hold(application);
-                    else RadioLinkLocks.release();
-                    handler.postDelayed(this, 1000);
-                }
-            });
-            return true;
-        }
-        connector.disconnect();
-        ToastMessage.show(getStringFromResource(R.string.network_selection_changed));
-        return false;
-    }
-
-    private void connectRig(NetworkRoute route) {
-        baseRig = route == NetworkRoute.forProfile(GeneralVariables.connectMode, GeneralVariables.instructionSet)
-                ? route.createRig(GeneralVariables.civAddress, radioCommands) : null;
-        if (baseRig != null) hamRecorder.setDataFromLan();
-        mutableIsFlexRadio.postValue(baseRig != null && route == NetworkRoute.FLEX);
+            if (callbacks.current() != null) rig.readFreqFromRig();
+        }, readDelayMs);
     }
 
     /**
@@ -2255,7 +2211,7 @@ public class MainViewModel extends AndroidViewModel {
 		audioManager.setBluetoothScoOn(true);  // enable SCO
 		audioManager.startBluetoothSco();      // start the SCO connection
 		// delay the rest via Handler
-		new Handler().postDelayed(() -> {
+		handler.postDelayed(() -> {
 			// after the delay, turn the speaker off (headset mode)
 			audioManager.setSpeakerphoneOn(false);
 			// other operations as needed
@@ -2293,11 +2249,11 @@ public class MainViewModel extends AndroidViewModel {
 		//audioManager.setMode(AudioManager.MODE_NORMAL);
 		//audioManager.setSpeakerphoneOn(true); // re-enable the phone speaker //leave headset mode
 		// delay via Handler so SCO fully stops
-		new Handler().postDelayed(() -> {
+		handler.postDelayed(() -> {
 			// back to normal mode
 			audioManager.setMode(AudioManager.MODE_NORMAL);
 		}, 5000); // 5 s delay
-				new Handler().postDelayed(() -> {
+				handler.postDelayed(() -> {
 			// back to normal mode
 			audioManager.setSpeakerphoneOn(true); // re-enable the phone speaker, leaving headset mode
 		}, 5000); // 5 s delay

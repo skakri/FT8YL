@@ -16,10 +16,10 @@ import static org.junit.Assert.*;
 
 public class RigCallbackTest {
     private static class Rig extends BaseRig {
-        int events;
+        int events, reads;
         @Override public boolean isConnected() { return true; }
         @Override public void onReceiveData(byte[] data) {}
-        @Override public void readFreqFromRig() {}
+        @Override public void readFreqFromRig() { reads++; }
         @Override public String getName() { return "test"; }
         @Override public void SSE_connect(String tag) { events++; }
         @Override public void SSE_disConnect(String tag) { events++; }
@@ -46,6 +46,42 @@ public class RigCallbackTest {
         old.onFreqChanged(band + 100);
         assertEquals(band, GeneralVariables.band);
         assertFalse(GeneralVariables.btListen);
+    }
+
+    private static class Link extends radio.yl3ask.ft8yl.connector.BaseRigConnector {
+        boolean closed;
+        Link() { super(0); }
+        @Override public boolean isConnected() { return !closed; }
+        @Override public void disconnect() { closed = true; }
+    }
+
+    @Test public void delayedNetworkReadCannotReachReplacement() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        MainViewModel[] model = new MainViewModel[1];
+        Rig first = new Rig(), next = new Rig();
+        Link firstLink = new Link(), nextLink = new Link(), refused = new Link();
+        runner.runOnMainSync(() -> {
+            model[0] = new MainViewModel((Application) runner.getTargetContext().getApplicationContext());
+            model[0].attachNetworkRig(first, false, firstLink, 100);
+            model[0].disconnectRig();                       // immediate reconnect
+            model[0].attachNetworkRig(next, false, nextLink, 100);
+        });
+        try {
+            android.os.SystemClock.sleep(400);
+            runner.runOnMainSync(() -> {
+                assertTrue("old transport left open", firstLink.closed);
+                assertEquals("delayed read reached the retired rig", 0, first.reads);
+                assertEquals("replacement missed its first read", 1, next.reads);
+                assertSame(next, model[0].baseRig);
+                // A route that no longer matches the saved profile is refused and its link closed.
+                model[0].disconnectRig();
+                model[0].attachNetworkRig(null, false, refused, 100);
+                assertTrue(refused.closed);
+                assertNull(model[0].baseRig);
+            });
+        } finally {
+            runner.runOnMainSync(() -> model[0].onCleared());
+        }
     }
 
     @Test public void delayedEventsCannotReachReplacement() {
