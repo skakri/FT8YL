@@ -102,7 +102,8 @@ public final class PathMuf {
                 double incidence = incidence(elevation);
                 double offset = R * (Math.PI / 2 - elevation - incidence) / hop;
                 double secD = 1 / Math.cos(incidence);
-                double modeMuf = Double.POSITIVE_INFINITY, modeLoss = 0, exposure = 0;
+                // P.533 equation 27 assigns 2 dB per intermediate ground reflection.
+                double modeMuf = Double.POSITIVE_INFINITY, modeLoss = 2.0 * (n - 1), exposure = 0;
                 for (int i = 0; i < n; i++) {
                     double fraction = (i + 0.5) / n;
                     projection.inverse(x * fraction, y * fraction, point);

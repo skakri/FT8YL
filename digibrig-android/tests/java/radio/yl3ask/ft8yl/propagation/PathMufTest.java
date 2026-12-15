@@ -132,6 +132,7 @@ public class PathMufTest {
         PathMuf.Evaluator extra = new PathMuf.Evaluator(projection, affected, 3.573);
         normal.support(-9000, 0);
         extra.support(-9000, 0);
+        check(normal.loss >= 4, "three hops include two ground reflections");
         check(normal.hops == 3 && extra.hops == 3, "unexpected mode " + normal.hops + "/" + extra.hops);
         near(extra.loss - normal.loss, 0.5 / Math.cos(PathMuf.incidence(PathMuf.elevation(3000))) * Math.pow(7 / 3.573, 1.5),
                 1e-7, "interior crossing absorption");
