@@ -2,8 +2,7 @@ package radio.yl3ask.ft8yl;
 
 import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 /**
- * Shared globals. mainContext is a potential memory leak, to be fixed later.
- * mainContext
+ * Shared globals. The application context comes from AppContext.
  * 2025/7/1 added uptime logging
  */
 
@@ -138,12 +137,7 @@ public class GeneralVariables {
     public static int flexMaxRfPower=10;//Flex max RF power
     public static int flexMaxTunePower=10;//Flex max tune power
 
-    private Context mainContext;
     public static CallsignDatabase callsignDatabase = null;
-
-    public void setMainContext(Context context) {
-        mainContext = context;
-    }
 
     //public static double maxDist = 0;//max distance
 
@@ -170,7 +164,8 @@ public class GeneralVariables {
 	private static final long MIN_LOG_INTERVAL_MS = 3000; // minimum log interval: 3 s
 	private static final Map<String, Long> throttledLogMap = new HashMap<>();
 	
-	public static SseServer sseServer;// SSE server instance
+	// Started and stopped with the radio session; log calls from any thread tolerate null.
+	public static volatile SseServer sseServer;
 	
 	public static int qsoCnt=0; //worked-before count
 	
@@ -249,20 +244,6 @@ public class GeneralVariables {
     //QSO records, successful and not
     public static QslRecordList qslRecordList = new QslRecordList();
 
-    //leak warning suppressed: the Application Context shouldn't leak
-    @SuppressLint("StaticFieldLeak")
-    private static GeneralVariables generalVariables = null;
-
-    public static GeneralVariables getInstance() {
-        if (generalVariables == null) {
-            generalVariables = new GeneralVariables();
-        }
-        return generalVariables;
-    }
-
-    public static Context getMainContext() {
-        return GeneralVariables.getInstance().mainContext;
-    }
 
 
     public static final int QUERY_FREQ_TIMEOUT = 2000;//frequency polling interval, 2 s
@@ -713,8 +694,9 @@ public class GeneralVariables {
      * @return the string
      */
     public static String getStringFromResource(int id) {
-        if (getMainContext() != null) {
-            return getMainContext().getString(id);
+        Context context = AppContext.getContext();
+        if (context != null) {
+            return context.getString(id);
         } else {
             return "";
         }
@@ -1158,7 +1140,7 @@ public class GeneralVariables {
 	
 	// Clear the log file
     public static void clearLogFile() {
-        File logFile = new File(getMainContext().getFilesDir(), LOG_FILE_NAME);
+        File logFile = new File(AppContext.getContext().getFilesDir(), LOG_FILE_NAME);
         try (FileWriter writer = new FileWriter(logFile, false)) { // false = overwrite
             // overwriting empties the file
             writer.write("");

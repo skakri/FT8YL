@@ -41,17 +41,17 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
         }
 
         try {
-            String fullLog = GeneralVariables.readErrorLog(context);
+            // ErrorActivity reads the log itself: a path, unlike the full log, always fits an Intent.
             Intent intent = new Intent(context, ErrorActivity.class);
-            intent.putExtra("error_message", fullLog);
+            intent.putExtra("error_log_path", new java.io.File(context.getFilesDir(), "ft8tw_log.txt").getAbsolutePath());
             intent.putExtra("error_title", context.getString(radio.yl3ask.ft8yl.R.string.error_title));
+            intent.putExtra("debug", "0");
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (Throwable t) {
             Log.e(TAG, "Failed to start ErrorActivity", t);
         }
 
-        // Close the app to avoid a crash loop
         android.os.Process.killProcess(android.os.Process.myPid());
         System.exit(1);
     }

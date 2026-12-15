@@ -131,7 +131,6 @@ import androidx.fragment.app.Fragment;
 import radio.yl3ask.ft8yl.ui.ConfigFragment;
 
 public class MainActivity extends AppCompatActivity {
-	private Thread.UncaughtExceptionHandler defaultHandler;
 	
 	
     private BluetoothStateBroadcastReceive mReceive;
@@ -175,8 +174,6 @@ public class MainActivity extends AppCompatActivity {
 		
 		//initUiBootPhase();     // new "first block": never touch ViewModel / Recorder / Timer before this; up to here the app only sets its look
 		
-		// save the system's original handler first
-        defaultHandler = Thread.getDefaultUncaughtExceptionHandler();
 
 		super.onCreate(savedInstanceState);
 		recreated = savedInstanceState != null;
@@ -390,8 +387,7 @@ public class MainActivity extends AppCompatActivity {
 		
 		LogExt.d("BOOT", ">>> startMainProgram() ENTER <<<");
 		
-		LogExt.d("BOOT", "2) initRuntimeEnvironment");
-		initRuntimeEnvironment(); 	// process-wide runtime environment
+		// Process-wide setup (logging, crash handling) belongs to AppContext, servers to the session.
 		
 		LogExt.d("BOOT", "3) initSystemServices");
 		initSystemServices(); 		// Android system service components
@@ -547,145 +543,6 @@ public class MainActivity extends AppCompatActivity {
     }
 	
 	
-	//// initRuntimeEnvironment Remark:
-	// Initialize the process-wide runtime environment.
-	// Only global, one-time settings unrelated to UI / ViewModel,
-	// i.e. Log / Crash Handler / SSE Server / system flags (KEEP_SCREEN_ON).
-	// OK: Log, crash handler, SSE server, system flags (KEEP_SCREEN_ON), global Context / Locale / Region
-	// Not OK: touching Views, creating the ViewModel, registering observers.
-	//// anything touching Window / Insets / DecorView does not belong here
-	
-	private static void deleteTree(java.io.File file) {
-		java.io.File[] children = file.listFiles();
-		if (children != null) for (java.io.File child : children) deleteTree(child);
-		//noinspection ResultOfMethodCallIgnored: best effort, the files are only leftovers
-		file.delete();
-	}
-
-	private void initRuntimeEnvironment(){
-		
-		// init logging
-		GeneralVariables.initLogFile(getApplicationContext()); //open the log file
-
-		// The osmdroid map is gone: drop its copied tile file and its tile cache.
-		java.io.File cache = getCacheDir(), files = getFilesDir();
-		new Thread(() -> {
-			deleteTree(new java.io.File(cache, "nightUSGS4Layer.sqlite"));
-			deleteTree(new java.io.File(files, "osmdroid"));
-		}, "old-map-cleanup").start();
-		
-		
-		// Start the SSE server
-		if (GeneralVariables.sseServer == null) {
-			GeneralVariables.sseServer = new SseServer(SseServer.DEFAULT_PORT);
-		}
-		
-		
-		// global crash handler
-        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
-			// capture the problem
-
-			try {
-				// build the string as cheaply as possible
-				StringWriter sw = new StringWriter();
-				throwable.printStackTrace(new PrintWriter(sw));
-				String stack = sw.toString();
-
-				// append only (no read)
-				GeneralVariables.writeErrorLog(
-					AppContext.getContext(),
-					"\n" + System.currentTimeMillis() + "\n" + stack
-				);
-
-				// start ErrorActivity only once
-				Intent intent = new Intent(
-					AppContext.getContext(),
-					ErrorActivity.class
-				);
-				intent.putExtra(
-					"error_log_path",
-					new File(
-						AppContext.getContext().getFilesDir(),
-						"ft8tw_log.txt"
-					).getAbsolutePath()
-				);
-				intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-				AppContext.getContext().startActivity(intent);
-
-			} catch (Throwable ignored) {
-				// never throw from here
-			}
-
-			// exit immediately (no postDelayed)
-			android.os.Process.killProcess(android.os.Process.myPid());
-			System.exit(10);
-			
-			// prepare to shut down the radio
-			//	// release PTT
-			//}
-
-			try {
-				// read the full log file (including history)
-				String fullLog = GeneralVariables.readErrorLog(AppContext.getContext());
-				
-				File f = new File(AppContext.getContext().getFilesDir(), "ft8tw_log.txt");
-				String filePath = f.getAbsolutePath();
-
-				// write the log to a file
-				FileOutputStream fos = null;
-				try {
-					fos = new FileOutputStream(filePath);
-					fos.write(fullLog.getBytes());
-				} catch (IOException e) {
-					Log.e(TAG, "Failed to write the error log: " + e.getMessage());
-				} finally {
-					if (fos != null) {
-						try {
-							fos.close();
-						} catch (IOException e) {
-							// ignore close failure
-						}
-					}
-				}
-
-				// pass the file path to ErrorActivity
-				Intent intent = new Intent(AppContext.getContext(), ErrorActivity.class);
-				intent.putExtra("error_log_path", filePath);  // path only
-				intent.putExtra("error_title", AppContext.getContext().getString(R.string.error_title));
-				//intent.putExtra("error_message", fullLog /* or throwable.toString() */);
-				intent.putExtra("debug", "0");
-				intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-				AppContext.getContext().startActivity(intent);
-			} catch (Throwable t) {
-				// if starting ErrorActivity fails too, just exit
-			}
-
-            // exit the app to avoid hanging
-			
-			// don't kill the process right after starting ErrorActivity
-			Handler handler = new Handler(Looper.getMainLooper());
-			handler.postDelayed(() -> {
-				// make sure ErrorActivity is shown
-				android.os.Process.killProcess(android.os.Process.myPid());
-				System.exit(1);
-			}, 300); // 300 ms is safe in practice
-
-			//finishAffinity();   // finish all Activities
-			
-        });
-
-		//fullscreen
-        //getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
-
-		// simulate a crash
-		
-		
-		//global Context / locale
-		GeneralVariables.getInstance().setMainContext(getApplicationContext());
-
-	}
-	
-	    
 	// initSystemServices() Remark: Android system service components.
 	// Initialize Android system service components:
 	// USB / Bluetooth / BroadcastReceiver / post-permission resources.

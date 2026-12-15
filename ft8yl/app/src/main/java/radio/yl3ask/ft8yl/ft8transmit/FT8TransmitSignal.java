@@ -613,7 +613,7 @@ public class FT8TransmitSignal {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
 			try {
 				AudioManager audioManager =
-					(AudioManager) GeneralVariables.getMainContext()
+					(AudioManager) radio.yl3ask.ft8yl.AppContext.getContext()
 						.getSystemService(Context.AUDIO_SERVICE);
 				if (audioManager != null) {
 					StringBuilder deviceLog = new StringBuilder("Audio out:");

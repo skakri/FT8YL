@@ -382,7 +382,7 @@ public class MyCallingFragment extends Fragment {
 					if( (GeneralVariables.controlMode == ControlMode.CAT) &&
 					    (GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) &&
 						(!GeneralVariables.btListen) ){
-							mainViewModel.connectBluetoothRig(GeneralVariables.getMainContext(),GeneralVariables.btName);
+							mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(),GeneralVariables.btName);
 						}
 					//(UtcTimer.getNowSequential()  )%2, -33)
 					if( mainViewModel.ft8TransmitSignal.isCallingCQ() )

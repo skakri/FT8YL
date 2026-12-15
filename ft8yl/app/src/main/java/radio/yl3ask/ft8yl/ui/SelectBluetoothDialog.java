@@ -140,7 +140,7 @@ public class SelectBluetoothDialog extends DeviceSelectionDialog {
                             GeneralVariables.getStringFromResource(R.string.select_bluetooth_device)
                             ,holder.device.device.getName()));
 					// Connect
-                    mainViewModel.connectBluetoothRig(GeneralVariables.getMainContext(), holder.device.device);
+                    mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(), holder.device.device);
 					/*  Return the Bluetooth device name */
 					if (listener != null) {
 						listener.onBluetoothSelected(holder.device.device.getName());// return the device name

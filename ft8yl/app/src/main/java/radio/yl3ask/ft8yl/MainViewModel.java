@@ -505,6 +505,7 @@ public class MainViewModel extends AndroidViewModel {
 
     //log management HTTP server
     private  LogHttpServer httpServer;
+    private SseServer sseServer;
 
     public Context getContext() {
 		//return getApplication().getApplicationContext();
@@ -870,7 +871,9 @@ public class MainViewModel extends AndroidViewModel {
         });
         ft8TransmitSignal.mutableIsTransmitting.observeForever(transmittingObserver);
 	
-        // Start the HTTP log server
+        // The log web server and its SSE event stream live as long as this session.
+        sseServer = new SseServer(SseServer.DEFAULT_PORT);
+        GeneralVariables.sseServer = sseServer;
         httpServer = new LogHttpServer(this, LogHttpServer.DEFAULT_PORT);
         try {
             httpServer.start(30000); // 30 s socket read timeout so slow phone-browser uploads aren't cut off (default 5 s)
@@ -2351,6 +2354,12 @@ public class MainViewModel extends AndroidViewModel {
         if (hamRecorder != null) hamRecorder.stopRecord();
         sendWaveDataThreadPool.shutdown();
         pttExecutor.shutdown();
+        // Free the ports now: a replacement session may start its servers before cleanup ends.
+        if (httpServer != null) httpServer.stop();
+        if (sseServer != null) {
+            if (GeneralVariables.sseServer == sseServer) GeneralVariables.sseServer = null;
+            sseServer.stop();
+        }
         sessionCleanup.execute(this::closeConnections);
         super.onCleared();
     }
@@ -2367,7 +2376,6 @@ public class MainViewModel extends AndroidViewModel {
         try {
             disconnectRig();
         } finally {
-            if (httpServer != null) httpServer.stop();
             handler.post(() -> {
                 ft8TransmitSignal = null;
                 UiUtcClockTimer = null;

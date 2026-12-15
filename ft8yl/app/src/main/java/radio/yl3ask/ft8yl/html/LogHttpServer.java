@@ -1077,7 +1077,7 @@ public class LogHttpServer extends NanoHTTPD {
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.rig_name)
                 , RigNameList.getInstance(
-                        GeneralVariables.getMainContext()).getRigNameByIndex(GeneralVariables.modelNo).modelName);
+                        radio.yl3ask.ft8yl.AppContext.getContext()).getRigNameByIndex(GeneralVariables.modelNo).modelName);
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_mark_message)

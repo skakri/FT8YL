@@ -51,7 +51,7 @@ public class BluetoothStateBroadcastReceive extends BroadcastReceiver {
                 //if(headset == BluetoothProfile.STATE_CONNECTED){
                 //if(a2dp==BluetoothProfile.STATE_CONNECTED){
                     //mainViewModel.setBlueToothOn(); 
-					//mainViewModel.connectBluetoothRig(GeneralVariables.getMainContext(),GeneralVariables.btName);
+					//mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(),GeneralVariables.btName);
                 }else {
 						mainViewModel.setBlueToothOff();
                 }

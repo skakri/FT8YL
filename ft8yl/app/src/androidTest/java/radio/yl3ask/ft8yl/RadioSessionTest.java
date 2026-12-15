@@ -53,6 +53,11 @@ public class RadioSessionTest {
         MainActivity first = resumed(null);
         await("Session startup", () -> app.session != null && Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
         RadioSession original = app.session;
+        // The process owns crash handling; the session owns its log servers.
+        SseServer firstSse = GeneralVariables.sseServer;
+        assertNotNull("session did not start its SSE server", firstSse);
+        assertTrue(firstSse.isAlive());
+        assertTrue(Thread.getDefaultUncaughtExceptionHandler() instanceof radio.yl3ask.ft8yl.utils.CrashHandler);
         // A timer restart invalidates in-flight decodes even if the listener object survives.
         java.lang.reflect.Field field = original.model.ft8SignalListener.getClass()
                 .getDeclaredField("timerGeneration");
@@ -81,6 +86,8 @@ public class RadioSessionTest {
         runner.runOnMainSync(() -> {
             assertSame(original.model, RadioSession.model(second));
             assertEquals("Rotation reset capture", beforeRotation, generation.get());
+            assertSame("recreation started another SSE server", firstSse, GeneralVariables.sseServer);
+            assertTrue(Thread.getDefaultUncaughtExceptionHandler() instanceof radio.yl3ask.ft8yl.utils.CrashHandler);
             second.moveTaskToBack(true);
         });
         await("Background", () -> second.getLifecycle().getCurrentState() == Lifecycle.State.CREATED);
@@ -112,6 +119,8 @@ public class RadioSessionTest {
             assertTrue("Service blocked the main thread",
                     android.os.SystemClock.elapsedRealtime() - start < 1500);
             assertFalse(original.model.coreInitialized.getValue());
+            assertFalse("a cleared session kept its SSE port", firstSse.isAlive());
+            assertNull(GeneralVariables.sseServer);
             app.startActivity(launch);
             resumed(null);
             runner.runOnMainSync(() -> {
@@ -126,11 +135,17 @@ public class RadioSessionTest {
         assertNull("a cleared session still hands out its transmitter", original.model.transmitter.get());
         MainActivity replacement = resumed(null);
         MainViewModel replacementModel = app.session.model;
+        SseServer replacementSse = GeneralVariables.sseServer;
+        assertNotNull(replacementSse);
+        assertNotSame(firstSse, replacementSse);
+        assertTrue("replacement session could not bind its SSE port", replacementSse.isAlive());
         runner.runOnMainSync(replacement::finish);
         await("Replacement destruction", replacement::isDestroyed);
         runner.runOnMainSync(() -> app.stopService(new Intent(app, FT8ForegroundService.class)));
         await("Replacement shutdown", () -> app.session == null);
         assertNull(replacementModel.transmitter.get());
+        assertNull(GeneralVariables.sseServer);
+        assertFalse(replacementSse.isAlive());
         assertFalse("shutdown leaves the recorder running", replacementModel.hamRecorder.isRunning());
         assertFalse(GeneralVariables.mutablePower.hasObservers());
         assertFalse(GeneralVariables.mutableVolumePercent.hasObservers());
