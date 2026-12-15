@@ -19,6 +19,7 @@ enum Loss {
     None,
     TenPackets,
     Outage(Duration),
+    SlowStart { packets: usize },
 }
 
 // Delay both directions without serializing packets. Start counting large
@@ -36,6 +37,7 @@ async fn relay(
     let mut armed = false;
     let mut index = 0;
     let mut outage_end = None;
+    let mut uplink = Instant::now();
     loop {
         let next = queue
             .front()
@@ -63,7 +65,21 @@ async fn relay(
                     }
                     server
                 };
-                queue.push_back((Instant::now()+DELAY, dest, buf[..size].to_vec()));
+                let mut due = Instant::now() + DELAY;
+                if let Loss::SlowStart { packets } = loss {
+                    // Queue the uplink only. Return ACKs must be able to pass it.
+                    if dest == server && armed {
+                        due = due.max(uplink);
+                        if size > 800 && index <= packets {
+                            due += Duration::from_millis(30);
+                        }
+                        uplink = due;
+                    }
+                    let position = queue.partition_point(|(at, _, _)| *at <= due);
+                    queue.insert(position, (due, dest, buf[..size].to_vec()));
+                } else {
+                    queue.push_back((due, dest, buf[..size].to_vec()));
+                }
             }
         }
     }
@@ -78,6 +94,24 @@ fn samples(sequence: u32) -> [u8; PCM_BYTES] {
         x ^= x << 5;
         x as u8
     })
+}
+
+// Earliest uninterrupted playback, measured from the first scheduled send.
+// This is an optimistic bound: no device, control round trip or clock error.
+fn earliest_start(arrivals: &[Duration], depth: usize) -> Duration {
+    arrivals
+        .iter()
+        .enumerate()
+        .fold(arrivals[depth - 1], |start, (i, at)| {
+            start.max(at.saturating_sub(FRAME * i as u32))
+        })
+}
+
+#[test]
+fn startup_requires_both_prefill_and_continuous_delivery() {
+    let times = [25, 30, 35, 430, 435].map(Duration::from_millis);
+    assert_eq!(earliest_start(&times, 2), Duration::from_millis(400));
+    assert_eq!(earliest_start(&times, 5), Duration::from_millis(435));
 }
 
 async fn trial(reliable: bool, drop_at: usize, loss: Loss) {
@@ -158,6 +192,18 @@ async fn trial(reliable: bool, drop_at: usize, loss: Loss) {
         "reliable={reliable} drop_at={drop_at} missing={missing} late[40,80,120,160]={late:?} max_lag={max_lag:?}"
     );
     if reliable {
+        let times = arrivals.map(Option::unwrap);
+        let budget = Duration::from_millis(250);
+        let rejected = times
+            .iter()
+            .enumerate()
+            .position(|(i, at)| *at > times[0] + FRAME * i as u32 + budget);
+        let starts = [12, 24, 48].map(|depth| earliest_start(&times, depth));
+        println!(
+            "startup loss={loss:?} first_deadline_rejection={rejected:?} frame24={:?} earliest[12,24,48]={starts:?} advance_for_250ms={:?}",
+            times[23],
+            starts[1].saturating_sub(budget)
+        );
         let path = client.connection.stats().path;
         let (index, gap) = arrivals
             .windows(2)
@@ -184,6 +230,20 @@ async fn trial(reliable: bool, drop_at: usize, loss: Loss) {
     } else {
         assert!(missing > 0);
     }
+}
+
+#[tokio::test]
+#[ignore = "real-time loopback loss experiment"]
+async fn compare_startup_delivery() {
+    timeout(Duration::from_secs(30), async {
+        tokio::join!(
+            trial(true, 0, Loss::None),
+            trial(true, 0, Loss::SlowStart { packets: 16 }),
+            trial(true, 0, Loss::SlowStart { packets: 32 }),
+        );
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test]

@@ -56,3 +56,25 @@ same arrival trace. Results depend on host scheduling. The test uses the Android
 variable-size compressed packets. A separate test checks compressed frames,
 subsequent transmissions and reconnects. The loss simulation
 does not model the sound card, adaptive playout, cancellation or radio timing.
+
+## Slow uplink at startup
+
+Run `cargo test --locked --test tx_loss compare_startup_delivery -- --ignored --nocapture`.
+The relay queues the first 16 or 32 large uplink packets at 30 ms per packet,
+then releases the backlog. ACKs travel independently. These synthetic profiles
+exercise congestion without deliberate loss. Packet boundaries depend on QUIC.
+
+The receiver keeps reading after the first hypothetical router rejection so
+the same trace can be evaluated at several buffer depths. For frame arrival
+times measured from the first scheduled send, the earliest continuous playback
+start at depth N is the larger of the Nth arrival and the largest value of
+`arrival[i] - i * 10 ms` over all zero-based frame indices. This uses hindsight.
+The excess over the sender's 250 ms drain allowance is a lower bound on how
+much earlier delivery would need to begin to preserve the original end time.
+It excludes audio device latency, control exchanges, and scheduling overhead.
+The router checks a separate deadline relative to the first received frame.
+Moving the same trace earlier cannot change that relative deadline.
+
+TX01 requires an armed epoch. A future prebuffer protocol would need a separate
+inactive queue, bound to the session and a single expiring slot, with explicit
+activation after verification and discard on cancellation or disconnect.
