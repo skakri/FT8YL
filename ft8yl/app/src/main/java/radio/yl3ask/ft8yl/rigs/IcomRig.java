@@ -10,6 +10,7 @@ import android.util.Log;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
+import radio.yl3ask.ft8yl.connector.BaseRigConnector;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.ControlMode;
 
@@ -19,8 +20,9 @@ import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import radio.yl3ask.ft8yl.icom.IComPacketTypes;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 
-import java.util.Timer;
-import java.util.TimerTask;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import radio.yl3ask.ft8yl.LogExt;
 
@@ -40,13 +42,11 @@ public class IcomRig extends CivRig {
     private int swr = 0;
     private boolean alcMaxAlert = false;
     private boolean swrAlert = false;
-    private Timer meterTimer;//Timer for meter polling
-
-    private boolean oldVersion=false;//For old radios that may not support SWR queries
-    //private boolean isPttOn = false;
-	
-	
-	
+    private final ScheduledExecutorService radioCommands;
+    private final boolean supportsMeters;
+    private final Object meterLock = new Object();
+    private ScheduledFuture<?> meterPoll;
+    private long meterGeneration;
 
 	// BV6LC 2025/11/16 added SWR reading
 	private int swrInt=0;
@@ -190,34 +190,60 @@ public class IcomRig extends CivRig {
         return "ICOM series";
     }
 
-    public void startMeterTimer() {
-        meterTimer = new Timer();
-        meterTimer.scheduleAtFixedRate(new TimerTask() {
-            @Override
-            public void run() {
-                if (isPttOn() && !oldVersion) {//Measure while PTT is pressed, and not on old radios
-					
-					GeneralVariables.sendToSSE(TAG , "D", "➡️sendCivData getSWRState");
-                    sendCivData(IcomRigConstant.getSWRState(ctrAddress, getCivAddress()));
-					
-					GeneralVariables.sendToSSE(TAG , "D", "➡️sendCivData getALCState");
-                    sendCivData(IcomRigConstant.getALCState(ctrAddress, getCivAddress()));
-                }
-            }
-        }, 0, IComPacketTypes.METER_TIMER_PERIOD_MS);
+    @Override public void setConnector(BaseRigConnector connector) {
+        synchronized (meterLock) {
+            stopMeters();
+            super.setConnector(connector);
+            if (!supportsMeters || !connector.isConnected()) return;
+            long generation = meterGeneration;
+            meterPoll = radioCommands.scheduleWithFixedDelay(
+                    () -> pollMeters(connector, generation), 0,
+                    IComPacketTypes.METER_TIMER_PERIOD_MS, TimeUnit.MILLISECONDS);
+        }
     }
 
+    private void pollMeters(BaseRigConnector connector, long generation) {
+        synchronized (meterLock) {
+            if (!meterConnected(connector, generation) || !isPttOn()) return;
+            GeneralVariables.sendToSSE(TAG, "D", "➡️sendCivData getSWRState");
+            connector.sendData(IcomRigConstant.getSWRState(ctrAddress, getCivAddress()));
+            if (!meterConnected(connector, generation) || !isPttOn()) return;
+            GeneralVariables.sendToSSE(TAG, "D", "➡️sendCivData getALCState");
+            connector.sendData(IcomRigConstant.getALCState(ctrAddress, getCivAddress()));
+        }
+    }
+
+    private boolean meterConnected(BaseRigConnector connector, long generation) {
+        if (generation != meterGeneration) return false;
+        if (connector.isConnected()) return true;
+        // Login failure and UDP errors can close Wi-Fi without onDisconnecting().
+        stopMeters();
+        return false;
+    }
+
+    private void stopMeters() {
+        meterGeneration++;
+        if (meterPoll != null) meterPoll.cancel(false);
+        meterPoll = null;
+    }
+
+    @Override public void onDisconnecting() {
+        synchronized (meterLock) {
+            stopMeters();
+        }
+        super.onDisconnecting();
+    }
 
     public String getFrequencyStr() {
         return BaseRigOperation.getFrequencyStr(getFreq());
     }
 
 
-    public IcomRig(int civAddress,boolean newRig) {
+    public IcomRig(int civAddress, boolean newRig, ScheduledExecutorService radioCommands) {
         LogExt.d(TAG, "IcomRig: Create.");
-        this.oldVersion = !newRig;
+        this.supportsMeters = newRig;
+        this.radioCommands = radioCommands;
 		super.SendtoSSE("➡️ setCivAddress:"+civAddress );
         setCivAddress(civAddress);
-        startMeterTimer();
     }
 }

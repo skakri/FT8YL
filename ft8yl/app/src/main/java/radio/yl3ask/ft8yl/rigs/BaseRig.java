@@ -28,7 +28,7 @@ public abstract class BaseRig {
     private OnRigStateChanged onRigStateChanged;//Callback when radio state changes
     private int civAddress;//CI-V address
     private int baudRate;//Baud rate
-    private boolean isPttOn=false;//Whether PTT is on
+    private volatile boolean isPttOn; // Also read by the meter worker.
     private BaseRigConnector connector = null;//Radio connection object
 	
 

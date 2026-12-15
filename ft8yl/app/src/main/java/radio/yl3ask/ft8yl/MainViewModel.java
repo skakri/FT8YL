@@ -2301,7 +2301,7 @@ public class MainViewModel extends AndroidViewModel {
                 case InstructionSet.ICOM:
                 case InstructionSet.ICOM_756:
                     baseRig = new IcomRig(GeneralVariables.civAddress,
-                            GeneralVariables.instructionSet == InstructionSet.ICOM);
+                            GeneralVariables.instructionSet == InstructionSet.ICOM, radioCommands);
                     break;
                 case InstructionSet.FLEX_NETWORK:
                     baseRig = new FlexNetworkRig();
