@@ -256,12 +256,13 @@ public class AzimuthalMapView extends View {
         invalidate();
     }
 
-    public void setForecastDetail(@Nullable int[] argb, int size, float leftKm, float topKm, float cellKm) {
+    public void setForecastDetail(@Nullable int[] argb, int width, int height, float leftKm, float topKm, float cellKm) {
         if (argb == null) {
             cells = null;
         } else {
-            if (cells == null || cells.getWidth() != size) cells = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            cells.setPixels(argb, 0, size, 0, 0, size, size);
+            if (cells == null || cells.getWidth() != width || cells.getHeight() != height)
+                cells = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            cells.setPixels(argb, 0, width, 0, 0, width, height);
         }
         cellsLeftKm = leftKm;
         cellsTopKm = topKm;
@@ -269,21 +270,13 @@ public class AzimuthalMapView extends View {
         invalidate();
     }
 
-    /**
-     * The square of the km plane worth computing a cell layer for: the view's area, or the whole
-     * disc when that is smaller. {leftKm, topKm, sideKm}; null before the first draw.
-     */
+    /** Uncovered viewport in km as center X, center Y, width and height. */
     @Nullable
     public float[] visibleKm() {
-        if (frame == null) return null;
-        float rim = (float) AzimuthalProjection.RIM_KM;
-        float halfW = visibleWidth() / 2f / frame.pxPerKm, halfH = getHeight() / 2f / frame.pxPerKm;
-        float side = Math.min(2 * rim, 2 * Math.max(halfW, halfH));
-        float centerX = (middleX() - frame.centerX) / frame.pxPerKm;
-        float centerY = (frame.centerY - getHeight() / 2f) / frame.pxPerKm;
-        float left = Math.max(-rim, Math.min(rim - side, centerX - side / 2));
-        float top = Math.min(rim, Math.max(-rim + side, centerY + side / 2));
-        return new float[]{left, top, side};
+        if (frame == null || frame.pxPerKm <= 0 || getHeight() == 0) return null;
+        return new float[]{(middleX() - frame.centerX) / frame.pxPerKm,
+                (frame.centerY - getHeight() / 2f) / frame.pxPerKm,
+                visibleWidth() / frame.pxPerKm, getHeight() / frame.pxPerKm};
     }
 
     /** Called once zooming and panning have paused, e.g. to recompute a cell layer for the new view. */
@@ -507,9 +500,9 @@ public class AzimuthalMapView extends View {
             // colours through them or applying the tint twice over open cells.
             float left = frame.centerX + cellsLeftKm * frame.pxPerKm;
             float top = frame.centerY - cellsTopKm * frame.pxPerKm;
-            float side = cells.getWidth() * cellsKm * frame.pxPerKm;
+            float scale = cellsKm * frame.pxPerKm;
             canvas.save();
-            canvas.clipOutRect(left, top, left + side, top + side);
+            canvas.clipOutRect(left, top, left + cells.getWidth() * scale, top + cells.getHeight() * scale);
         }
         drawCells(canvas, frame, forecast, -rim, rim, 2 * rim / forecast.getWidth());
         if (cells != null) {
@@ -518,7 +511,7 @@ public class AzimuthalMapView extends View {
         }
     }
 
-    /** A square grid of cells on the km plane, smoothed and clipped to the disc. */
+    /** A grid of square cells on the km plane, smoothed and clipped to the disc. */
     private void drawCells(Canvas canvas, MapFrame frame, Bitmap grid, float leftKm, float topKm, float cellKm) {
         // Bitmap pixels to km (rows from north), then km to the screen.
         shadeMatrix.setScale(cellKm, -cellKm);

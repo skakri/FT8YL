@@ -173,6 +173,18 @@ public class PathMufTest {
             renderer.render(projection, storm, 7.074, 67, 67, parallel, -12000, 11000, 350);
             check(java.util.Arrays.equals(reference, parallel), "parallel raster changed pixels");
 
+            MufShade.Window landscape = new MufShade.Window(0, 0, 23450, 10800, 67);
+            check(landscape.width == 67 && landscape.height == 33, "landscape crop");
+            int[] crop = new int[landscape.width * landscape.height];
+            renderer.render(projection, storm, 7.074, 67, 33, crop, landscape.left, landscape.top, landscape.cell);
+            var square = new int[reference.length];
+            MufShade.compute(projection, storm, 7.074, 67, square, -11725, 11725, 350);
+            check(java.util.Arrays.equals(crop, java.util.Arrays.copyOfRange(square, 17 * 67, 50 * 67)),
+                    "landscape pixels");
+            MufShade.Window edge = new MufShade.Window(19000, 0, 6000, 16000, 320);
+            near(edge.left + edge.width * edge.cell, (float) AzimuthalProjection.RIM_KM, 0.01, "east edge");
+            check(edge.left <= 16000 && edge.width > 0, "edge coverage");
+
             // Supersede a large render and immediately reuse the same pool.
             var coordinator = java.util.concurrent.Executors.newSingleThreadExecutor();
             try {

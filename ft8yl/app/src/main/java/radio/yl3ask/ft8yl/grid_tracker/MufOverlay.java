@@ -163,9 +163,9 @@ final class MufOverlay {
         }
         float[] window = view.visibleKm();
         if (window == null || displayedHz != GeneralVariables.band) return;
-        if (window[2] >= (float) (2 * AzimuthalProjection.RIM_KM)) {
+        if (Math.max(window[2], window[3]) >= (float) (2 * AzimuthalProjection.RIM_KM)) {
             cancelDetail();
-            view.setForecastDetail(null, 0, 0, 0, 0);
+            view.setForecastDetail(null, 0, 0, 0, 0, 0);
             return;
         }
         if (java.util.Arrays.equals(window, detailWindow)) return;
@@ -175,13 +175,15 @@ final class MufOverlay {
         PathMuf.Conditions conditions = displayedConditions;
         long hz = displayedHz;
         refinement = worker.submit(() -> {
-            int[] pixels = new int[DETAIL_SIZE * DETAIL_SIZE];
-            float cell = window[2] / DETAIL_SIZE;
-            raster.render(projection, conditions, hz / 1e6, DETAIL_SIZE, DETAIL_SIZE, pixels, window[0], window[1], cell);
+            MufShade.Window patch = new MufShade.Window(window[0], window[1], window[2], window[3], DETAIL_SIZE);
+            int[] pixels = new int[patch.width * patch.height];
+            raster.render(projection, conditions, hz / 1e6, patch.width, patch.height, pixels,
+                    patch.left, patch.top, patch.cell);
             main.post(() -> {
                 if (ticket != detailGeneration || projection != view.getProjection()
                         || hz != GeneralVariables.band || conditions != displayedConditions) return;
-                view.setForecastDetail(pixels, DETAIL_SIZE, window[0], window[1], cell);
+                view.setForecastDetail(pixels, patch.width, patch.height,
+                        (float) patch.left, (float) patch.top, patch.cell);
             });
         });
     }

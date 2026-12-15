@@ -45,6 +45,18 @@ public class ForecastTest {
                 android.util.Log.i("ForecastTest", "serial_ms=" + serial / 1000000
                         + " parallel_ms=" + elapsed / 1000000);
                 assertArrayEquals(map, parallel);
+
+                MufShade.Window portrait = new MufShade.Window(0, 0, 14800, 32000, 320);
+                assertEquals(150, portrait.width);
+                assertEquals(320, portrait.height);
+                int[] crop = new int[portrait.width * portrait.height];
+                start = System.nanoTime();
+                renderer.render(p, conditions, 7.074, portrait.width, portrait.height, crop,
+                        portrait.left, portrait.top, portrait.cell);
+                android.util.Log.i("ForecastTest", "portrait_ms=" + (System.nanoTime() - start) / 1000000);
+                for (int row = 0; row < portrait.height; row++)
+                    for (int col = 0; col < portrait.width; col++)
+                        assertEquals(map[row * 320 + col + 85], crop[row * portrait.width + col]);
             }
             int[] pixel = new int[1];
             MufShade.compute(p, conditions, 7.074, 1, pixel, -2955, -945, 10);

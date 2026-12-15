@@ -44,6 +44,28 @@ public final class MufShade {
         rows(projection, conditions, mhz, size, size, argb, leftKm, topKm, cell, new AtomicInteger());
     }
 
+    /** Crop the original square in whole cells so panning keeps the same sample locations.
+     * Keep a one-cell border for bilinear filtering on the short axis. */
+    public static final class Window {
+        public final int width, height;
+        public final double left, top;
+        public final float cell;
+
+        public Window(float centerX, float centerY, float spanX, float spanY, int size) {
+            float rim = (float) AzimuthalProjection.RIM_KM;
+            float side = Math.max(spanX, spanY);
+            cell = side / size;
+            float west = Math.max(-rim, Math.min(rim - side, centerX - side / 2));
+            float north = Math.min(rim, Math.max(-rim + side, centerY + side / 2));
+            int x = Math.max(0, (int) Math.floor((centerX - spanX / 2 - west) / cell) - 1);
+            int y = Math.max(0, (int) Math.floor((north - centerY - spanY / 2) / cell) - 1);
+            width = Math.min(size, (int) Math.ceil((centerX + spanX / 2 - west) / cell) + 1) - x;
+            height = Math.min(size, (int) Math.ceil((north - centerY + spanY / 2) / cell) + 1) - y;
+            left = west + x * (double) cell;
+            top = north - y * (double) cell;
+        }
+    }
+
     /** Owned by the map. Only the background coordinator waits for the raster. */
     public static final class Renderer implements AutoCloseable {
         private final ThreadPoolExecutor pool;
