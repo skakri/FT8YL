@@ -47,14 +47,29 @@ final class SpaceWeather {
         return Drap.current(read(absorption), now);
     }
 
-    String kp(long now) {
+    static final class Kp {
+        final double value;
+        final int hour;
+
+        Kp(double value, int hour) {
+            this.value = value;
+            this.hour = hour;
+        }
+
+        @Override public String toString() {
+            return String.format(Locale.US, "Kp %.1f (%02d UTC)%s", value, hour,
+                    value >= 5 ? " storm adjustment" : "");
+        }
+    }
+
+    Kp kp(long now) {
         return parseKp(read(planetary), now);
     }
 
-    // NOAA reports three-hour intervals. Show the index as context, without rescaling CCIR.
-    static String parseKp(String data, long now) {
+    // Reject stale, future and unobserved values before applying any storm adjustment.
+    static Kp parseKp(String data, long now) {
         long latest = now - 6 * 3600_000L;
-        String label = null;
+        Kp latestKp = null;
         try {
             JSONArray rows = new JSONArray(data);
             for (int i = 0; i < rows.length(); i++) {
@@ -71,14 +86,13 @@ final class SpaceWeather {
                 long stamp = time.toInstant(ZoneOffset.UTC).toEpochMilli();
                 if (stamp > latest && stamp <= now) {
                     latest = stamp;
-                    label = String.format(Locale.US, "Kp %.1f (%02d UTC)%s", kp, time.getHour(),
-                            kp >= 5 ? " storm, lower confidence" : "");
+                    latestKp = new Kp(kp, time.getHour());
                 }
             }
         } catch (JSONException ignored) {
             return null;
         }
-        return label;
+        return latestKp;
     }
 
     boolean update() {

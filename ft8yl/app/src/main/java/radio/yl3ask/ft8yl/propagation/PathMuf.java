@@ -1,16 +1,14 @@
 package radio.yl3ask.ft8yl.propagation;
 
 import radio.yl3ask.ft8yl.map.AzimuthalProjection;
-import radio.yl3ask.ft8yl.map.Geodesy;
 import radio.yl3ask.ft8yl.map.Sun;
 
 /**
  * Whether a frequency can be used on the path from the QTH to a point, by the median ionosphere.
  *
- * <p>MUF: up to {@link #MAX_HOP_KM} the path is one F2 hop reflected at its midpoint; longer paths
- * take several equal hops, judged at the reflection points of the first and last hop (as ITU-R
- * P.533 does). At each, MUF(d) = foF2 sec(i), with the incidence angle i for hop length d at the
- * height that makes sec(i) at 3000 km equal M(3000)F2, so MUF(3000) = foF2 M(3000)F2 holds.
+ * <p>Compare equal-length F2 modes on the short path. The weakest reflection
+ * limits the mode MUF. Sum absorption at every hop, including interior hops.
+ * An azimuthal equidistant map radius follows the great circle from the station.
  *
  * <p>Absorption, an estimate: quiet-day D layer loss per hop after George and Bradley,
  * 677.2 sec(i100) I / ((f + 1.2)^1.98 + 10.2) dB with I = (1 + 0.0037 R12) cos(0.881 chi)^1.3
@@ -21,6 +19,7 @@ public final class PathMuf {
     public static final double MAX_HOP_KM = 4_000;
     /** Absorption above which the path is marginal, and above which closed. */
     public static final double LOSS_OPEN_DB = 30, LOSS_MARGINAL_DB = 45;
+    private static final int MAX_HOPS = 8;
     /** Above the median MUF by up to this factor the band still opens on some days. */
     public static final double MARGINAL_FACTOR = 1.15;
     private static final double R = AzimuthalProjection.EARTH_RADIUS_KM;
@@ -31,10 +30,16 @@ public final class PathMuf {
     public static final class Conditions {
         final Ionosphere ionosphere;
         final Drap drap; // may be null
-        final double r12;
+        final double r12, disturbance;
         final double[] subsolar;
 
         public Conditions(Ionosphere ionosphere, Drap drap, double r12, long utcMillis) {
+            this(ionosphere, drap, r12, utcMillis, Double.NaN);
+        }
+
+        public Conditions(Ionosphere ionosphere, Drap drap, double r12, long utcMillis, double kp) {
+            // Kp is planetary. Use a bounded confidence adjustment, not a local foF2 measurement.
+            disturbance = Double.isFinite(kp) ? ramp(kp, 4, 9) : 0;
             this.ionosphere = ionosphere;
             this.drap = drap;
             this.r12 = r12;
@@ -42,34 +47,95 @@ public final class PathMuf {
         }
     }
 
-    /** MUF in MHz and total absorption in dB for {@code mhz} on the path; written to {@code out}. */
+    /** ITU-R P.533-14 section 3.6 curve with approximate 0.85/1.15
+     * decile ratios. Estimates F2 support only, before absorption or fading. */
+    public static double probability(double mhz, double medianMuf) {
+        if (medianMuf <= 0) return 0;
+        double ratio = mhz / medianMuf;
+        double tail = 0.8 / (1 + Math.abs(ratio - 1) / (MARGINAL_FACTOR - 1));
+        return Math.max(0, Math.min(1, ratio <= 1 ? 1.3 - tail : tail - 0.3));
+    }
+
+    private static double ramp(double x, double low, double high) {
+        double t = Math.max(0, Math.min(1, (x - low) / (high - low)));
+        return t * t * (3 - 2 * t);
+    }
+
+    /** Reuse one evaluator per raster. All mutable scratch storage belongs to its worker. */
+    public static final class Evaluator {
+        private final AzimuthalProjection projection;
+        private final Conditions conditions;
+        private final double mhz, quietScale;
+        private final double[] point = new double[2];
+        double muf, loss;
+        int hops;
+
+        public Evaluator(AzimuthalProjection projection, Conditions conditions, double mhz) {
+            this.projection = projection;
+            this.conditions = conditions;
+            this.mhz = mhz;
+            quietScale = 677.2 * (1 + 0.0037 * conditions.r12) / (Math.pow(mhz + 1.2, 1.98) + 10.2);
+        }
+
+        /** Relative support after loss and geometry. Modes share the same
+         * ionosphere, so take the best score rather than multiplying odds. */
+        public double support(double x, double y) {
+            double distance = Math.hypot(x, y);
+            if (distance > AzimuthalProjection.RIM_KM) return 0;
+            int first = Math.max(1, (int) Math.ceil(distance / MAX_HOP_KM));
+            double best = -1;
+            modes: for (int n = first; n <= MAX_HOPS && best < 1; n++) {
+                double hop = Math.max(50, distance) / n;
+                // Fade out near the range limit instead of abruptly dropping a mode.
+                double geometry = 1 - ramp(hop, 3200, MAX_HOP_KM);
+                if (geometry <= best) continue;
+                double secD = secant(hop, 100);
+                double modeMuf = Double.POSITIVE_INFINITY, modeLoss = 0, exposure = 0;
+                for (int i = 0; i < n; i++) {
+                    double fraction = (i + 0.5) / n;
+                    projection.inverse(x * fraction, y * fraction, point);
+                    double lat = point[0], lon = point[1];
+                    Ionosphere ion = conditions.ionosphere;
+                    double height = heightFor(ion.m3000(lat, lon));
+                    double hopMuf = ion.foF2(lat, lon) * secant(hop, height);
+                    modeMuf = Math.min(modeMuf, hopMuf);
+                    // Each additional hop can only decrease the limiting MUF
+                    // and increase absorption. Avoid scoring dominated modes.
+                    if (geometry * probability(mhz, modeMuf) <= best) continue modes;
+                    double chi = 90 - Sun.elevationDeg(lat, lon, conditions.subsolar);
+                    double cos = Math.cos(Math.toRadians(0.881 * chi));
+                    if (chi < 102 && cos > 0) modeLoss += secD * quietScale * Math.pow(cos, 1.3);
+                    if (conditions.drap != null) {
+                        double ratio = conditions.drap.mhzAt(lat, lon) / mhz;
+                        modeLoss += secD * ratio * Math.sqrt(ratio);
+                    }
+                    if (best >= 0 && modeLoss >= LOSS_MARGINAL_DB) continue modes;
+                    if (conditions.disturbance > 0)
+                        exposure = Math.max(exposure, ramp(Math.abs(ion.magneticLatitude(lat, lon)), 45, 70));
+                }
+                double absorption = 1 - ramp(modeLoss, LOSS_OPEN_DB, LOSS_MARGINAL_DB);
+                double storm = 1 - conditions.disturbance * (0.10 + 0.40 * exposure);
+                double score = probability(mhz, modeMuf) * geometry * absorption * storm;
+                if (score > best) {
+                    best = score;
+                    muf = modeMuf;
+                    loss = modeLoss;
+                    hops = n;
+                }
+            }
+            return best;
+        }
+    }
+
+    /** Selected mode MUF in MHz and total loss in dB. */
     public static void evaluate(Conditions c, double lat1, double lon1, double lat2, double lon2,
                                 double mhz, double[] out) {
-        double distance = Math.max(50, Geodesy.distanceKm(lat1, lon1, lat2, lon2));
-        int hops = (int) Math.max(1, Math.ceil(distance / MAX_HOP_KM));
-        double hop = distance / hops;
-        double[][] points = hops == 1
-                ? new double[][]{Geodesy.intermediate(lat1, lon1, lat2, lon2, 0.5)}
-                : new double[][]{Geodesy.intermediate(lat1, lon1, lat2, lon2, hop / 2 / distance),
-                        Geodesy.intermediate(lat1, lon1, lat2, lon2, 1 - hop / 2 / distance)};
-        double muf = Double.MAX_VALUE, loss = 0;
-        double secD = secant(hop, 100);
-        double quietScale = 677.2 * secD * (1 + 0.0037 * c.r12) / (Math.pow(mhz + 1.2, 1.98) + 10.2);
-        for (double[] p : points) {
-            double foF2 = c.ionosphere.foF2(p[0], p[1]);
-            double height = heightFor(c.ionosphere.m3000(p[0], p[1]));
-            muf = Math.min(muf, foF2 * secant(hop, height));
-            double chi = 90 - Sun.elevationDeg(p[0], p[1], c.subsolar);
-            double cosine = Math.cos(Math.toRadians(0.881 * chi));
-            double hopLoss = chi < 102 && cosine > 0 ? quietScale * Math.pow(cosine, 1.3) : 0;
-            if (c.drap != null) {
-                double haf = c.drap.mhzAt(p[0], p[1]);
-                hopLoss += secD * Math.pow(haf / mhz, 1.5);
-            }
-            loss += hopLoss * hops / points.length;
-        }
-        out[0] = muf;
-        out[1] = loss;
+        AzimuthalProjection projection = new AzimuthalProjection(lat1, lon1);
+        projection.forward(lat2, lon2, out);
+        Evaluator evaluator = new Evaluator(projection, c, mhz);
+        evaluator.support(out[0], out[1]);
+        out[0] = evaluator.muf;
+        out[1] = evaluator.loss;
     }
 
     public static State state(double mhz, double muf, double lossDb) {
