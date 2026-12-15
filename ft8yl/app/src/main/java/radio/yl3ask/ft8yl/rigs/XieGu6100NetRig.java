@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl.rigs;
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.Ft8Message;
@@ -68,7 +69,7 @@ public class XieGu6100NetRig extends BaseRig {
     }
 
     @Override
-    public void sendWaveData(Ft8Message message) {//Send audio data to the radio, for network mode
+    public void sendWaveData(Ft8Message message, AudioDelivery delivery) {//Send audio data to the radio, for network mode
         if (getConnector() != null) {//Pass the generated audio data to the Connector,
             //If ft8cns, send a91 packets
             if (GeneralVariables.instructionSet == InstructionSet.XIEGU_6100_FT8CNS){
@@ -86,7 +87,7 @@ public class XieGu6100NetRig extends BaseRig {
                         , 12000,GeneralVariables.isFT4);//Radio TX audio sample rate here is 12000		
 						
 						
-                getConnector().sendWaveData(data);
+                getConnector().sendWaveData(data, delivery);
             }
         }
     }

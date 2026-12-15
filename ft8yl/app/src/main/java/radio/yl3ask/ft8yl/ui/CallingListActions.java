@@ -61,8 +61,7 @@ final class CallingListActions {
             mainViewModel.ft8TransmitSignal.setActivated(true);
             synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); }
         }
-        mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
-                , -1, message.extraInfo);
+        mainViewModel.ft8TransmitSignal.replyTo(message);
         mainViewModel.ft8TransmitSignal.transmitNow();
     }
 

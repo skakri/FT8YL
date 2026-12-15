@@ -1,4 +1,5 @@
 package radio.yl3ask.ft8yl.icom;
+
 /**
  * Base class for the control stream.
  *
@@ -6,6 +7,7 @@ package radio.yl3ask.ft8yl.icom;
  * @date 2023-08-26
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.util.Log;
 
 import java.net.DatagramPacket;
@@ -207,8 +209,8 @@ public class ControlUdp extends IcomUdpBase {
      *
      * @param data data
      */
-    public void sendWaveData(float[] data) {
-        audioUdp.sendTxAudioData(data);
+    public void sendWaveData(float[] data, AudioDelivery delivery) {
+        audioUdp.sendTxAudioData(data, delivery);
     }
 
     /**

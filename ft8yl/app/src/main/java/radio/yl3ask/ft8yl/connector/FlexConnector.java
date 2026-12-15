@@ -264,9 +264,9 @@ public class FlexConnector extends BaseRigConnector {
     }
 
     @Override
-    public void sendWaveData(float[] data) {
+    public void sendWaveData(float[] data, AudioDelivery delivery) {
         //Log.e(TAG, "sendWaveData: flexConnector:"+data.length );
-        flexRadio.sendWaveData(data);
+        flexRadio.sendWaveData(data, delivery);
     }
 
     @Override

@@ -3,6 +3,31 @@
 Completed QSOs are logged automatically. The **QSO Logs** tab lists them with
 filters, and lets you edit and delete entries.
 
+## When a contact is logged
+
+FT8YL needs both a signal report received from the selected station and a
+report sent to it during this contact. Opening a message preview or selecting
+73 by hand cannot supply a missing report.
+
+| What happens after the reports | What FT8YL does |
+| --- | --- |
+| The station sends you RRR, RR73 or 73 | Logs once. A failed courtesy 73 leaves the log intact. |
+| You receive an R-report and successfully send RR73 | Logs once without waiting for another 73. A repeated R-report can prompt another RR73. |
+| You send plain RRR | Waits for the station's acknowledgment, normally 73. |
+| A slot is missed, a send is cancelled, or playback fails | Leaves the send unconfirmed. Check the exchange before adding a contact manually. |
+| You select another contact | Ignores late results from the previous one, even if you pick the same callsign again. |
+
+For USB and Bluetooth, success requires a full audio write and the playback
+end marker. Digibrig must finish the send without error. Network audio
+requires successful local socket writes for the whole waveform. None of these
+can prove the other station heard you. The FT8CNS A91 command has no playback
+confirmation in FT8YL, so review those contacts manually. Unconfirmed network
+transmissions appear in the diagnostic log.
+
+These are FT8YL's automatic logging choices. For the operating conventions,
+see the [WSJT-X User Guide, Making QSOs](https://wsjt.sourceforge.io/wsjtx-doc/wsjtx-main-2.7.0.html)
+and the [FT8 Operating Guide, section 9.16](https://k0pir.us/wp-content/uploads/2018/04/FT8_Hinson_tips_for_HF_DXers.pdf#page=23).
+
 ## Export and import
 
 Export and import go through the app's built-in web page. Open the log export in the

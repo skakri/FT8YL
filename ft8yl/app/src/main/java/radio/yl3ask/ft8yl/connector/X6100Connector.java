@@ -206,8 +206,8 @@ public class X6100Connector extends BaseRigConnector {
     }
 
     @Override
-    public void sendWaveData(float[] data) {
-        xieguRadio.sendWaveData(data);
+    public void sendWaveData(float[] data, AudioDelivery delivery) {
+        xieguRadio.sendWaveData(data, delivery);
     }
 
 

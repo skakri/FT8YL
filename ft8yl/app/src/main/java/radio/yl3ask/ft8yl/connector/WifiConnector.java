@@ -1,4 +1,5 @@
 package radio.yl3ask.ft8yl.connector;
+
 /**
  * Base class for network connectors.
  * Note: mostly compatible with ICom network mode, but some audio packets differ and are Int, they need converting to Float
@@ -29,9 +30,9 @@ public class WifiConnector extends BaseRigConnector{
     }
 
     @Override
-    public void sendWaveData(float[] data) {
+    public void sendWaveData(float[] data, AudioDelivery delivery) {
         if (wifiRig.opened) {
-            wifiRig.sendWaveData(data);
+            wifiRig.sendWaveData(data, delivery);
         }
     }
 

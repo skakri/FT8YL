@@ -10,19 +10,19 @@ final class CandidateQueue {
     private final List<Caller> callers = new ArrayList<>();
 
     static final class Caller {
-        final String station, grid, text;
+        final String station, extraInfo, text;
         final int order, sequence, snr;
         final float frequency;
         private long heard;
 
         Caller(String station, int order, float frequency, int sequence, int snr,
-               String grid, String text, long heard) {
+               String extraInfo, String text, long heard) {
             this.station = station;
             this.order = order;
             this.frequency = frequency;
             this.sequence = sequence;
             this.snr = snr;
-            this.grid = grid;
+            this.extraInfo = extraInfo;
             this.text = text;
             this.heard = heard;
         }

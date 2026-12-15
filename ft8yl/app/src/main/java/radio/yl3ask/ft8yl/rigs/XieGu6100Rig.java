@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl.rigs;
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import static radio.yl3ask.ft8yl.GeneralVariables.QUERY_FREQ_TIMEOUT;
 import static radio.yl3ask.ft8yl.GeneralVariables.START_QUERY_FREQ_DELAY;
 
@@ -171,7 +172,7 @@ public class XieGu6100Rig extends CivRig {
 
 
     @Override
-    public void sendWaveData(Ft8Message message) {//Send audio data to the radio, for network mode
+    public void sendWaveData(Ft8Message message, AudioDelivery delivery) {//Send audio data to the radio, for network mode
         if (getConnector() != null) {//Pass the generated audio data to the Connector,
             //If ft8cns, send a91 packets
             if (GeneralVariables.instructionSet == InstructionSet.XIEGU_6100_FT8CNS){
@@ -195,7 +196,7 @@ public class XieGu6100Rig extends CivRig {
                     setPTT(false);
                     return;
                 }
-                getConnector().sendWaveData(data);
+                getConnector().sendWaveData(data, delivery);
             }
         }
     }

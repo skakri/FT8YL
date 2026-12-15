@@ -1,4 +1,5 @@
 package radio.yl3ask.ft8yl.icom;
+
 /**
  * Thin UDP protocol wrapper
  *
@@ -6,6 +7,7 @@ package radio.yl3ask.ft8yl.icom;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.util.Log;
 
 import java.io.IOException;
@@ -43,13 +45,21 @@ public class IcomUdpClient {
     }
 
     public void sendData(byte[] data, String ip, int port) throws UnknownHostException {
+        sendData(data, ip, port, null);
+    }
+
+    public synchronized void sendData(byte[] data, String ip, int port, AudioDelivery delivery)
+            throws UnknownHostException {
         if (!activated) return;
 
         InetAddress address = InetAddress.getByName(ip);
         sendDataThreadPool.execute(() -> {
             try {
                 DatagramSocket socket = sendSocket;
-                if (socket != null) socket.send(new DatagramPacket(data, data.length, address, port));
+                if (socket != null) {
+                    socket.send(new DatagramPacket(data, data.length, address, port));
+                    if (delivery != null) delivery.packetSent();
+                }
             } catch (IOException e) {
                 Log.e(TAG, "IComUdpClient: " + e.getMessage());
                 if (onUdpEvents != null) onUdpEvents.OnUdpSendIOException(e);

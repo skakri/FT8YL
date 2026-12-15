@@ -1,4 +1,5 @@
 package radio.yl3ask.ft8yl.icom;
+
 /**
  * Icom radio operation in WiFi mode.
  *
@@ -6,6 +7,7 @@ package radio.yl3ask.ft8yl.icom;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -109,8 +111,8 @@ public abstract class WifiRig {
         controlUdp.sendCivData(data);
     }
 
-    public void sendWaveData(float[] data){//Send audio data to the radio
-        controlUdp.sendWaveData(data);
+    public void sendWaveData(float[] data, AudioDelivery delivery){//Send audio data to the radio
+        controlUdp.sendWaveData(data, delivery);
     }
 
     /**

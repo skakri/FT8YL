@@ -1,10 +1,12 @@
 package radio.yl3ask.ft8yl.icom;
+
 /**
  * Handles the Icom audio stream, extends AudioUdp.
  * @author BGY70Z
  * @date 2023-08-26
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -24,8 +26,8 @@ public class IcomAudioUdp extends AudioUdp {
 
 
     @Override
-    public void sendTxAudioData(float[] audioData) {
-        if (audioData==null) return;
+    public void sendTxAudioData(float[] audioData, AudioDelivery delivery) {
+        if (audioData == null || audioData.length == 0) return;
 
         short[] temp=new short[audioData.length];
         //Incoming audio is LPCM, 32-bit float, 12000Hz
@@ -39,14 +41,16 @@ public class IcomAudioUdp extends AudioUdp {
                 x = -1.0f;
             temp[i] = (short)  (x * 32767.0);
         }
-        doTXThreadPool.execute(new DoTXAudioRunnable(this, temp, txGeneration.incrementAndGet()));
+        doTXThreadPool.execute(new DoTXAudioRunnable(this, temp, txGeneration.incrementAndGet(), delivery));
     }
     private static class DoTXAudioRunnable implements Runnable{
         final IcomAudioUdp icomAudioUdp;
         final short[] audioData; // LPCM 16-bit, 12000 Hz
         final int generation;
+        final AudioDelivery delivery;
 
-        DoTXAudioRunnable(IcomAudioUdp icomAudioUdp, short[] audioData, int generation) {
+        DoTXAudioRunnable(IcomAudioUdp icomAudioUdp, short[] audioData, int generation, AudioDelivery delivery) {
+            this.delivery = delivery;
             this.icomAudioUdp = icomAudioUdp;
             this.audioData = audioData;
             this.generation = generation;
@@ -54,7 +58,7 @@ public class IcomAudioUdp extends AudioUdp {
 
         @Override
         public void run() {
-            if (audioData==null) return;
+            if (audioData == null || audioData.length == 0) return;
 
             final int partialLen = IComPacketTypes.TX_BUFFER_SIZE * 2;//Packet length
             //Convert to bytes, little-endian
@@ -63,12 +67,16 @@ public class IcomAudioUdp extends AudioUdp {
             //Silence is sent first: the check in the i loop handles leading silence, the check in the j loop sends trailing silence
             byte[] audioPacket = new byte[partialLen];
             // Absolute 20 ms schedule: sleeping per packet would drift, spinning burns a core.
+            int packets = (audioData.length + IComPacketTypes.TX_BUFFER_SIZE - 1) / IComPacketTypes.TX_BUFFER_SIZE;
+            // The first four packets are silence. Each iteration builds the next payload.
+            delivery.expect(packets);
             long nextPacket = System.nanoTime();
             for (int i = 0; i < (audioData.length / IComPacketTypes.TX_BUFFER_SIZE) + 8; i++) {//6 extra periods, 3 before and 3+ after
                 if (!icomAudioUdp.isPttOn || icomAudioUdp.txGeneration.get() != generation) break;
 
                 icomAudioUdp.sendTrackedPacket(IComPacketTypes.AudioPacket.getTxAudioPacket(audioPacket
-                        , (short) 0, icomAudioUdp.localId, icomAudioUdp.remoteId, icomAudioUdp.innerSeq));
+                        , (short) 0, icomAudioUdp.localId, icomAudioUdp.remoteId, icomAudioUdp.innerSeq),
+                        i >= 4 && i < 4 + packets ? delivery : null);
                 icomAudioUdp.innerSeq++;
 
                 Arrays.fill(audioPacket,(byte)0x00);

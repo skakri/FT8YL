@@ -125,7 +125,7 @@ public class BaseRigConnector {
     }
 
 
-    public void sendWaveData(float[] data){
+    public void sendWaveData(float[] data, AudioDelivery delivery){
         //Reserved for network connectors to send the audio stream
     }
     public void sendFt8A91(byte[] a91,float baseFreq){

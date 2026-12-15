@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl.rigs;
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import androidx.lifecycle.MutableLiveData;
 
 import radio.yl3ask.ft8yl.Ft8Message;
@@ -119,7 +120,7 @@ public abstract class BaseRig {
     }
 
     /** Builds this message's waveform at the rig's network sample rate and hands it to the connector. */
-    public void sendWaveData(Ft8Message message) {
+    public void sendWaveData(Ft8Message message, AudioDelivery delivery) {
         int rate = networkAudioSampleRate();
         if (rate == 0 || getConnector() == null) return;
         float[] data = radio.yl3ask.ft8yl.Ft8DecodedMessage.generateFt8(message, message.freq_hz, rate,
@@ -128,7 +129,7 @@ public abstract class BaseRig {
             setPTT(false);
             return;
         }
-        getConnector().sendWaveData(data);
+        getConnector().sendWaveData(data, delivery);
     }
 
     public long getFreq() {

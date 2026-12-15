@@ -9,6 +9,11 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
+import android.media.AudioTrack;
+import android.os.SystemClock;
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
+import radio.yl3ask.ft8yl.connector.ConnectMode;
+import radio.yl3ask.ft8yl.radio.RadioController;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
@@ -28,6 +33,10 @@ public final class QsoSequencerTest {
     private static final List<QSLRecord> logged = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> { error.printStackTrace(); System.exit(1); });
+        completionAcrossLinks();
+        incompleteExchanges();
+        networkDelivery();
         selectionDuringDecode();
         sessionIsolation();
         staleFinalAfterReselection();
@@ -61,7 +70,7 @@ public final class QsoSequencerTest {
      */
     private static void localKeyIsCheckedAgainstItsSlot() throws Exception {
         fresh();
-        GeneralVariables.connectMode = radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE;
+        GeneralVariables.connectMode = ConnectMode.USB_CABLE;
         Ft8Message sending = rx(DX, ME, "-07", 0), other = rx(DX, ME, "RR73", 0);
         java.lang.reflect.Field current = FT8TransmitSignal.class.getDeclaredField("currentMessage");
         current.setAccessible(true);
@@ -90,6 +99,7 @@ public final class QsoSequencerTest {
         expect(1, DX, "DL1ABC YL3ASK KO26");
 
         parse(rx(ME, DX, "-10", -7));
+        sent(3);
         expect(3, DX, "DL1ABC YL3ASK R-07");
         check(logged.isEmpty(), "logged before RR73");
 
@@ -136,6 +146,7 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "+03", -2));
+        sent(3);
         expect(3, DX, "DL1ABC YL3ASK R-02");
         parse(rx(ME, DX, "RRR", -2));
         expect(5, DX, "DL1ABC YL3ASK 73");
@@ -148,6 +159,7 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7));
+        sent(3);
         parse(rx(ME, DX, "73", -7));
         expect(6, "CQ", "CQ YL3ASK KO26");
         check(logged.size() == 1, "73 must log the QSO, got " + logged.size());
@@ -167,6 +179,7 @@ public final class QsoSequencerTest {
         check(signal.waitingCount() == 0, "answered caller left in the queue");
         check(signal.noReplyCount() == 0, "reply counter not reset");
 
+        sent(2);
         parse(rx(ME, DX, "R-09", -11));
         expect(4, DX, "DL1ABC YL3ASK RR73");
         // Logging after our RR73 happens on transmit, not here.
@@ -183,6 +196,7 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
+        sent(3);
         expect(3, DX, "DL1ABC YL3ASK R-07");
         check(signal.waitingCount() == 1, "second caller not queued");
 
@@ -285,6 +299,7 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7));
+        sent(3);
         parse(rx(ME, DX, "RR73", -7));
         parse(rx(ME, DX, "RR73", -7));
         parse(rx(ME, DX, "RR73", -7));
@@ -403,6 +418,7 @@ public final class QsoSequencerTest {
             signal.setActivated(true);
             signal.callToCallSign(DX, 0, true, -5, 1200);
             parse(rx(ME, DX, "-10", -7));
+            sent(3);
             parse(rx(ME, DX, "RR73", -8));
             for (int attempt = 1; attempt <= 4; attempt++) {
                 long tx = (2L * attempt - 1) * slot;
@@ -434,6 +450,7 @@ public final class QsoSequencerTest {
             signal.setActivated(true);
             signal.callToCallSign(DX, 0, true, -5, 1200);
             parse(rx(ME, DX, "-10", -7));
+            sent(3);
             parse(rx(ME, DX, "RR73", -8));
             finish73(15000);
             Ft8Message repeated = rx(ME, DX, "73".equals(change) ? "73" : "RR73", -7);
@@ -464,6 +481,7 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7));
+        sent(3);
         parse(rx(ME, DX, "RR73", -8));
         CountDownLatch lookup = new CountDownLatch(1);
         CountDownLatch resume = new CountDownLatch(1);
@@ -514,6 +532,188 @@ public final class QsoSequencerTest {
         expect(2, DX, "DL1ABC YL3ASK -12");
     }
 
+    private static void sent(int order) throws Exception {
+        Ft8Message sent = signal.getFunctionCommand(order);
+        sent.band = GeneralVariables.band;
+        var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
+                int.class, boolean.class, long.class, int.class, Long.class);
+        method.setAccessible(true);
+        method.invoke(signal, sent, order, false, field("selection"),
+                ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get(), null);
+    }
+
+    private static boolean failSend;
+    private static final RadioController controller = new RadioController(new RadioController.Backend() {
+        public RadioController.State read(boolean preparing) {
+            long hz = GeneralVariables.band;
+            return new RadioController.State(1, 1, hz, hz, RadioController.Split.OFF);
+        }
+        public void writeTx(RadioController.State route, long hz) { throw new AssertionError(); }
+    });
+
+    private static void play(int order, boolean fail) throws Exception {
+        failSend = fail;
+        Ft8Message msg = signal.getFunctionCommand(order);
+        msg.band = GeneralVariables.band;
+        msg.modifier = GeneralVariables.toModifier;
+        msg.freq_hz = txTone();
+        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+            signal.prestageDigibrig();
+            PreparedWaveforms waveforms = (PreparedWaveforms) field("preparedWaveforms");
+            var key = FT8TransmitSignal.class.getDeclaredMethod("waveformKey", Ft8Message.class, float.class, boolean.class);
+            key.setAccessible(true);
+            Object expected = key.invoke(null, msg, msg.freq_hz, GeneralVariables.isFT4);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (waveforms.get(expected, msg.freq_hz) == null) {
+                check(System.nanoTime() < deadline, "waveform unavailable");
+                Thread.sleep(1);
+            }
+        }
+        signal.setTransmitting(true);
+        var play = FT8TransmitSignal.class.getDeclaredMethod("playFT8Signal", Ft8Message.class,
+                int.class, boolean.class, long.class, float.class, RadioController.Plan.class);
+        play.setAccessible(true);
+        AudioTrack.shortWrite = fail;
+        AudioTrack.latest = null;
+        SystemClock.tick = 15000;
+        try {
+            play.invoke(signal, msg, order, false, field("selection"), msg.freq_hz, null);
+            if (!fail && AudioTrack.latest != null) {
+                AudioTrack.latest.finish();
+                AudioTrack.latest.finish();
+            }
+        } finally {
+            SystemClock.tick = 0;
+            AudioTrack.shortWrite = failSend = false;
+        }
+    }
+
+    private static void completionAcrossLinks() throws Exception {
+        int initial = GeneralVariables.connectMode;
+        for (int link : new int[]{ConnectMode.USB_CABLE, ConnectMode.BLUE_TOOTH,
+                ConnectMode.NETWORK, ConnectMode.DIGIBRIG}) {
+            GeneralVariables.connectMode = link;
+            fresh();
+            signal.setActivated(true);
+            signal.resetToCQ();
+            int before = GeneralVariables.qsoCnt;
+            parse(rx(ME, DX, "JO62", -12));
+            play(2, false);
+            parse(rx(ME, DX, "R-09", -11), rx(ME, "OH2XYZ", "KP20", -15));
+            signal.setActivated(false);
+            signal.doTransmit();
+            check(logged.isEmpty() && GeneralVariables.qsoCnt == before, "skipped final logged " + link);
+            signal.setActivated(true);
+            play(4, true);
+            check(logged.isEmpty() && GeneralVariables.qsoCnt == before, "failed RR73 logged " + link);
+            signal.setActivated(true);
+            play(4, false);
+            check(logged.size() == 1 && GeneralVariables.qsoCnt == before + 1, "sent RR73 missing " + link);
+            check(logged.get(0).getSendReport() == -12 && logged.get(0).getReceivedReport() == -9,
+                    "reports must come from the exchange");
+            parse(rx(ME, DX, "R-09", -10));
+            play(4, false);
+            parse(rx(ME, DX, "73", -10));
+            expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
+            check(logged.size() == 1 && GeneralVariables.qsoCnt == before + 1, "duplicate RR73 " + link);
+
+            fresh();
+            signal.setActivated(true);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            parse(rx(ME, DX, "-10", -7));
+            play(3, false);
+            parse(rx(ME, DX, "RR73", -8));
+            parse(rx(ME, DX, "RR73", -8));
+            play(5, true);
+            check(logged.size() == 1 && GeneralVariables.qsoCnt == before + 2, "courtesy failure " + link);
+
+            fresh();
+            signal.setActivated(true);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            signal.selectMessage(5);
+            play(5, false);
+            check(logged.isEmpty() && GeneralVariables.qsoCnt == before + 2, "manual 73 logged " + link);
+        }
+        GeneralVariables.connectMode = initial;
+    }
+
+    private static void incompleteExchanges() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15), rx(ME, "K1ABC", "FN31", -8));
+        check(signal.waitingCount() == 2, "missing queued callers");
+        signal.callToCallSign("OH2XYZ", 0, true, -15, 1200);
+        check(signal.waitingCount() == 1, "selection should remove only its own candidate");
+        parse(rx(ME, "OH2XYZ", "-05", -7));
+        sent(3);
+        long dial = GeneralVariables.band;
+        GeneralVariables.band += 1000;
+        parse(rx(ME, "OH2XYZ", "RR73", -7));
+        GeneralVariables.band = dial;
+        check(logged.isEmpty(), "acknowledgment from a different dial logged");
+
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        GeneralVariables.transmitMessages.add(rx(DX, ME, "R+12", 0));
+        parse(rx(ME, DX, "-10", -7));
+        expect(3, DX, "DL1ABC YL3ASK R-07");
+        parse(rx(ME, DX, "RR73", -8));
+        check(logged.isEmpty(), "preview or old history substituted for a missed report");
+
+        fresh();
+        signal.resetToCQ();
+        parse(rx(ME, DX, "JO62", -12));
+        sent(2);
+        parse(rx(ME, DX, "R-09", -11));
+        Ft8Message finalMessage = signal.getFunctionCommand(4);
+        finalMessage.band = GeneralVariables.band;
+        long revision = (long) field("selection");
+        int playback = ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get();
+        var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
+                int.class, boolean.class, long.class, int.class, Long.class);
+        method.setAccessible(true);
+        signal.setTransmitting(false);
+        method.invoke(signal, finalMessage, 4, false, revision, playback, null);
+        check(logged.isEmpty(), "cancelled playback logged");
+        finalMessage.extraInfo = "RRR";
+        method.invoke(signal, finalMessage, 4, false, revision, playback + 1, null);
+        parse(rx("OH2XYZ", DX, "73", -8));
+        check(logged.isEmpty(), "plain RRR or unrelated acknowledgment logged");
+        parse(rx(ME, DX, "73", -8));
+        check(logged.size() == 1, "directed acknowledgment after plain RRR ignored");
+        signal.callToCallSign("OH2XYZ", 0, true, -5, 1200);
+        finalMessage.extraInfo = "RR73";
+        method.invoke(signal, finalMessage, 4, false, revision, playback + 1, null);
+        check(logged.size() == 1, "late callback changed a replacement contact");
+    }
+
+    private static void networkDelivery() throws Exception {
+        var flex = new radio.yl3ask.ft8yl.flex.RadioUdpClient(0);
+        var icom = new radio.yl3ask.ft8yl.icom.IcomUdpClient();
+        try (var socket = new java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))) {
+            socket.setSoTimeout(3000);
+            AudioDelivery delivery = new AudioDelivery();
+            delivery.expect(2);
+            byte[] data = {42};
+            flex.sendData(data, "127.0.0.1", socket.getLocalPort(), delivery);
+            check(!delivery.complete(), "inactive socket counted");
+            flex.setActivated(true);
+            icom.setActivated(true);
+            flex.sendData(data, "127.0.0.1", socket.getLocalPort(), delivery);
+            var packet = new java.net.DatagramPacket(new byte[1], 1);
+            socket.receive(packet);
+            check(!delivery.complete(), "partial delivery counted");
+            icom.sendData(data, "127.0.0.1", socket.getLocalPort(), delivery);
+            socket.receive(packet);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (!delivery.complete() && System.nanoTime() < deadline) Thread.sleep(1);
+            check(delivery.complete(), "socket writes were not counted");
+        } finally {
+            flex.setActivated(false);
+            icom.setActivated(false);
+        }
+    }
+
     private static void fresh() {
         GeneralVariables.myCallsign = ME;
         GeneralVariables.setMyMaidenheadGrid("KO26");
@@ -527,7 +727,22 @@ public final class QsoSequencerTest {
         logged.clear();
         OnDoTransmitted transmitted = (OnDoTransmitted) Proxy.newProxyInstance(
                 OnDoTransmitted.class.getClassLoader(), new Class<?>[]{OnDoTransmitted.class},
-                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "onPrepareDigibrigTransmit":
+                            return controller.prepare((long) args[0], (int) args[1], RadioController.Policy.FIXED_DIAL);
+                        case "onTransmitDigibrig":
+                            if (failSend) throw new java.io.IOException("simulated failure");
+                            break;
+                        case "onTransmitByWifi":
+                            AudioDelivery delivery = (AudioDelivery) args[1];
+                            delivery.expect(2);
+                            delivery.packetSent();
+                            if (!failSend) delivery.packetSent();
+                            break;
+                    }
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
         signal = new FT8TransmitSignal(new DatabaseOpr(), transmitted, logged::add);
         GeneralVariables.ft8TransmitSignal = signal;
         check(signal.sequential == 1, "transmitter should start in slot 1");

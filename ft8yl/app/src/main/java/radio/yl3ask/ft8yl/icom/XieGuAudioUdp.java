@@ -1,4 +1,5 @@
 package radio.yl3ask.ft8yl.icom;
+
 /**
  * Handles the Xiegu audio stream, extends AudioUdp.
  *
@@ -6,6 +7,7 @@ package radio.yl3ask.ft8yl.icom;
  * @date 2023-08-26
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -27,8 +29,8 @@ public class XieGuAudioUdp extends AudioUdp {
     //private byte[] data;
 
     @Override
-    public void sendTxAudioData(float[] audioData) {
-        if (audioData == null) return;
+    public void sendTxAudioData(float[] audioData, AudioDelivery delivery) {
+        if (audioData == null || audioData.length == 0) return;
 
         short[] temp = new short[audioData.length];//12000
         //Incoming audio is LPCM, 32-bit float, 12000Hz
@@ -43,7 +45,7 @@ public class XieGuAudioUdp extends AudioUdp {
                 temp[i] = (short) (x * 32767.0);
         }
 
-        audioRunnable.setAudioData(temp);
+        audioRunnable.setAudioData(temp, delivery);
         //doTXAudioRunnable.audioData = temp;
         //doTXThreadPool.execute(doTXAudioRunnable);
     }
@@ -70,6 +72,8 @@ public class XieGuAudioUdp extends AudioUdp {
         private final byte[] audioPacket = new byte[partialLen * 2];
         private final byte[] ft8Audio = new byte[15 * IComPacketTypes.AUDIO_SAMPLE_RATE * 2];//15 s, sample rate * 2 (16-bit, so 2x)
         private int index = 0;
+        private int audioBytes;
+        private AudioDelivery delivery;
         XieGuAudioUdp audioUdp;
         private boolean isRunning = true;
 
@@ -79,7 +83,11 @@ public class XieGuAudioUdp extends AudioUdp {
             Log.e(TAG, "AudioRunnable: create runnable");
         }
 
-        public void setAudioData(short[] audioData) {
+        public synchronized void setAudioData(short[] audioData, AudioDelivery delivery) {
+            audioBytes = audioData.length * 2;
+            delivery.expect((audioBytes + audioPacket.length - 1) / audioPacket.length);
+            this.delivery = delivery;
+            java.util.Arrays.fill(ft8Audio, (byte) 0);
             for (int i = 0; i < audioData.length; i++) {
                 System.arraycopy(IComPacketTypes.shortToBigEndian((short)
                                 (audioData[i]
@@ -94,15 +102,18 @@ public class XieGuAudioUdp extends AudioUdp {
         public void run() {
             while (isRunning) {
                 long now = System.currentTimeMillis() - 1;//Get current time
-                if (audioUdp.isPttOn) {
-                    System.arraycopy(ft8Audio, index, audioPacket, 0, audioPacket.length);
-                    index = index + partialLen * 2;
-                    if (index >= ft8Audio.length) index = 0;
+                AudioDelivery packet = null;
+                synchronized (this) {
+                    if (audioUdp.isPttOn) {
+                        System.arraycopy(ft8Audio, index, audioPacket, 0, audioPacket.length);
+                        packet = delivery;
+                        index += audioPacket.length;
+                        if (index >= audioBytes) delivery = null;
+                        if (index >= ft8Audio.length) index = 0;
+                    }
                 }
-
-
-                audioUdp.sendTrackedPacket(IComPacketTypes.AudioPacket.getTxAudioPacket(audioPacket
-                        , (short) 0, audioUdp.localId, audioUdp.remoteId, audioUdp.innerSeq));
+                audioUdp.sendTrackedPacket(IComPacketTypes.AudioPacket.getTxAudioPacket(audioPacket,
+                        (short) 0, audioUdp.localId, audioUdp.remoteId, audioUdp.innerSeq), packet);
                 audioUdp.innerSeq++;
                 while (isRunning) {
                     if (System.currentTimeMillis() - now >= 21) {//20 ms period

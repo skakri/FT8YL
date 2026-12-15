@@ -5,12 +5,13 @@ package radio.yl3ask.ft8yl.ft8transmit;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import radio.yl3ask.ft8yl.Ft8Message;
 
 public interface OnDoTransmitted {
     void onBeforeTransmit(Ft8Message message,int functionOder);
     void onAfterTransmit(Ft8Message message, int functionOder);
-    void onTransmitByWifi(Ft8Message message);
+    void onTransmitByWifi(Ft8Message message, AudioDelivery delivery);
     void onPrestageDigibrig(long receiveHz, int audioHz);
     default boolean validatesTransmitRf() { return false; }
     radio.yl3ask.ft8yl.radio.RadioController.Plan onPrepareLocalTransmit(long receiveHz, float audioHz) throws java.io.IOException;

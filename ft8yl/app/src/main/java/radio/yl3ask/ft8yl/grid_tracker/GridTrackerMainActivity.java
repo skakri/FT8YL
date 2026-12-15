@@ -846,8 +846,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
                 }
                 //Call the sender
-                mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getFromCallTransmitCallsign()
-                        , -1, ft8Message.extraInfo);
+                mainViewModel.ft8TransmitSignal.replyTo(ft8Message);
                 mainViewModel.ft8TransmitSignal.transmitNow();
                 break;
 

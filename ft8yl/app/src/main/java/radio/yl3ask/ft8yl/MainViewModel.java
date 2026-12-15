@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl;
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 import radio.yl3ask.ft8yl.digibrig.HamlibModels;
 import radio.yl3ask.ft8yl.hamlib.HamlibRig;
@@ -844,16 +845,12 @@ public class MainViewModel extends AndroidViewModel {
             }
 
             @Override
-            public void onTransmitByWifi(Ft8Message msg) {
-                if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-                    if (baseRig != null) {
-                        if (baseRig.isConnected()) {
-                            //send network packets on the thread pool
-                            final BaseRig rig = baseRig;
-                            sendWaveDataThreadPool.execute(() -> { if (rig != null) rig.sendWaveData(msg); });
-                        }
-                    }
-                }
+            public void onTransmitByWifi(Ft8Message msg, AudioDelivery delivery) {
+                BaseRig rig = baseRig;
+                if (GeneralVariables.connectMode != ConnectMode.NETWORK || rig == null || !rig.isConnected()) return;
+                sendWaveDataThreadPool.execute(() -> {
+                    if (baseRig == rig && rig.isConnected()) rig.sendWaveData(msg, delivery);
+                });
             }
 
         }, new OnTransmitSuccess() {//on a successful QSO

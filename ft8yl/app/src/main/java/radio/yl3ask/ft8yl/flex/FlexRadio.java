@@ -1,10 +1,12 @@
 package radio.yl3ask.ft8yl.flex;
+
 /**
  * Flex operations: commands over TCP, data streams over UDP.
  * @author BGY70Z
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.annotation.SuppressLint;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -452,9 +454,11 @@ public class FlexRadio {
      */
     /** Bumped per transmission: a stream from a cancelled transmission stops when a new one starts. */
     private final java.util.concurrent.atomic.AtomicInteger txGeneration = new java.util.concurrent.atomic.AtomicInteger();
-    public void sendWaveData(float[] data) {
+    public void sendWaveData(float[] data, AudioDelivery delivery) {
         final int generation = txGeneration.incrementAndGet();
+        if (data == null || data.length == 0) return;
         float[] temp = new float[data.length * 2];
+        delivery.expect((temp.length + 255) / 256);
         //Convert to stereo, 24000 sample rate
         for (int i = 0; i < data.length; i++) {
             temp[i * 2] = data[i];
@@ -483,17 +487,9 @@ public class FlexRadio {
                     float[] voice=new float[256];//Stereo, 240*2
 
 
-                    //for (int j = 0; j <3 ; j++) {
-                        for (int i = 0; i < voice.length; i++) {
-                            voice[i] = temp[count];
-                            count++;
-                            if (count > temp.length) break;
-                        }
-
-                        //byte[] send = vita.audioDataToVita(packetCount, streamTxId,0x534c2d, voice);
-                        //daxTxAudioStreamId=0x0084000001&0x00000000ffffffff;
-                        //Log.e(TAG, String.format("run: daxTxAudioStreamId:0x%X",daxTxAudioStreamId) );
-                        //daxTxAudioStreamId,0x534c0123,
+                    int length = Math.min(voice.length, temp.length - count);
+                    System.arraycopy(temp, count, voice, 0, length);
+                    count += length;
                         vita.streamId=daxTxAudioStreamId;
                         vita.classId = 0x534c0123;
                         vita.classId64 = 0x00001c2d534c0123L;
@@ -501,7 +497,7 @@ public class FlexRadio {
                         packetCount++;
                         try {
                             //Log.e(TAG, String.format("run: send ip:%s, port:%d",ip,4993) );
-                            streamClient.sendData(send, ip, 4993);
+                            streamClient.sendData(send, ip, 4993, delivery);
                         } catch (UnknownHostException e) {
                             throw new RuntimeException(e);
                         }

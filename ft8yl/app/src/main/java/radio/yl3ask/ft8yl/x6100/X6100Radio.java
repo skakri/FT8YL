@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl.x6100;
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import static radio.yl3ask.ft8yl.flex.VITA.XIEGU_METER_CLASS_ID;
 import static radio.yl3ask.ft8yl.flex.VITA.XIEGU_METER_Stream_Id;
 import static radio.yl3ask.ft8yl.flex.VITA.XIEGU_PING_CLASS_ID;
@@ -720,7 +721,9 @@ public class X6100Radio {
      */
     /** Bumped per transmission: a stream from a cancelled transmission stops when a new one starts. */
     private final java.util.concurrent.atomic.AtomicInteger txGeneration = new java.util.concurrent.atomic.AtomicInteger();
-    public void sendWaveData(float[] data) {
+    public void sendWaveData(float[] data, AudioDelivery delivery) {
+        if (data == null || data.length == 0) return;
+        delivery.expect((data.length + frames - 1) / frames);
         final int generation = txGeneration.incrementAndGet();
         Log.d(TAG, String.format("send wav data,len:%d....", data.length));
         short[] temp = new short[data.length];
@@ -764,7 +767,7 @@ public class X6100Radio {
                     System.arraycopy(temp, count, payload, 0, temp.length - count);
                     count = temp.length;
                 }
-                streamClient.sendData(vita.audioShortDataToVita(vita.packetCount, payload), rig_ip, stream_port);
+                streamClient.sendData(vita.audioShortDataToVita(vita.packetCount, payload), rig_ip, stream_port, delivery);
                 nextPacket += period * 1_000_000L;
                 java.util.concurrent.locks.LockSupport.parkNanos(nextPacket - System.nanoTime());
                 a++;

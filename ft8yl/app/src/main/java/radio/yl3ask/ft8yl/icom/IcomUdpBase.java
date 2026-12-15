@@ -1,4 +1,5 @@
 package radio.yl3ask.ft8yl.icom;
+
 /**
  * Thin UDP stream wrapper.
  *
@@ -6,6 +7,7 @@ package radio.yl3ask.ft8yl.icom;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -383,11 +385,15 @@ public class IcomUdpBase {
      * @param data packet
      */
     public synchronized void sendTrackedPacket(byte[] data) {
+        sendTrackedPacket(data, null);
+    }
+
+    protected synchronized void sendTrackedPacket(byte[] data, AudioDelivery delivery) {
         try {
             lastSentTime = System.currentTimeMillis();
             System.arraycopy(IComPacketTypes.shortToBigEndian(trackedSeq), 0
                     , data, 6, 2);//Write the sequence number into the data
-            udpClient.sendData(data, rigIp, rigPort);
+            udpClient.sendData(data, rigIp, rigPort, delivery);
             txSeqBuffer.add(trackedSeq, data);
             trackedSeq++;
         } catch (UnknownHostException e) {

@@ -1,10 +1,12 @@
 package radio.yl3ask.ft8yl.flex;
+
 /**
  * Simple UDP wrapper for data streams
  * @author BGY70Z
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.util.Log;
 
 import java.io.IOException;
@@ -35,6 +37,11 @@ public class RadioUdpClient {
     }
 
     public synchronized void sendData(byte[] data, String ip,int port) throws UnknownHostException {
+        sendData(data, ip, port, null);
+    }
+
+    public synchronized void sendData(byte[] data, String ip, int port, AudioDelivery delivery)
+            throws UnknownHostException {
         if (!activated) return;
         //Log.e(TAG, "sendData: "+byteToStr(data) );
         //Log.e(TAG, String.format("sendData: ip: %s,port:%d ",ip,port) );
@@ -42,7 +49,10 @@ public class RadioUdpClient {
         sendDataThreadPool.execute(() -> {
             try {
                 DatagramSocket socket = sendSocket;
-                if (socket != null) socket.send(new DatagramPacket(data, data.length, address, port));
+                if (socket != null) {
+                    socket.send(new DatagramPacket(data, data.length, address, port));
+                    if (delivery != null) delivery.packetSent();
+                }
             } catch (IOException e) {
                 Log.e(TAG, "run: " + e.getMessage());
             }
