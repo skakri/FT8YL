@@ -107,7 +107,7 @@ public final class PathMuf {
     public static final class Evaluator {
         private final AzimuthalProjection projection;
         private final Conditions conditions;
-        private final double mhz, quietScale;
+        private final double mhz, quietScale, sinDecl, cosDecl;
         private final double[] point = new double[2];
         double muf, loss;
         int hops;
@@ -126,12 +126,18 @@ public final class PathMuf {
             this.projection = projection;
             this.conditions = conditions;
             this.mhz = mhz;
+            double decl = Math.toRadians(conditions.subsolar[0]);
+            sinDecl = Math.sin(decl);
+            cosDecl = Math.cos(decl);
             quietScale = 677.2 * (1 + 0.0037 * conditions.r12) / (Math.pow(mhz + 1.2, 1.98) + 10.2);
         }
 
         private double verticalLoss(double x, double y, double fraction) {
             projection.inverse(x * fraction, y * fraction, point);
-            double chi = 90 - Sun.elevationDeg(point[0], point[1], conditions.subsolar);
+            double phi = Math.toRadians(point[0]);
+            double delta = Math.toRadians(point[1] - conditions.subsolar[1]);
+            double dot = Math.sin(phi) * sinDecl + Math.cos(phi) * cosDecl * Math.cos(delta);
+            double chi = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot))));
             double quiet = chi >= 102 ? 0 : quietScale * Math.pow(Math.cos(Math.toRadians(0.881 * chi)), 1.3);
             if (conditions.drap == null) return quiet;
             double ratio = conditions.drap.mhzAt(point[0], point[1]) / mhz;
@@ -159,10 +165,6 @@ public final class PathMuf {
             double best = -1;
             modes: for (int n = first; n <= MAX_HOPS && best < 1; n++) {
                 double hop = Math.max(50, distance) / n;
-                double elevation = elevation(hop);
-                double incidence = incidence(elevation);
-                double offset = R * (Math.PI / 2 - elevation - incidence) / hop;
-                double secD = 1 / Math.cos(incidence);
                 // P.533 equation 27 assigns 2 dB per intermediate ground reflection.
                 double modeMuf = Double.POSITIVE_INFINITY, modeLoss = 2.0 * (n - 1), exposure = 0;
                 for (int i = 0; i < n; i++) {
@@ -175,12 +177,19 @@ public final class PathMuf {
                     // Each additional hop can only decrease the limiting MUF
                     // and increase absorption. Avoid scoring dominated modes.
                     if (probability(mhz, modeMuf, lower, upper) <= best) continue modes;
+                    if (conditions.disturbance > 0)
+                        exposure = Math.max(exposure, ramp(Math.abs(ion.magneticLatitude(lat, lon)), 45, 70));
+                }
+                // Only trace both crossings once all reflection points pass.
+                double elevation = elevation(hop);
+                double incidence = incidence(elevation);
+                double offset = R * (Math.PI / 2 - elevation - incidence) / hop;
+                double secD = 1 / Math.cos(incidence);
+                for (int i = 0; i < n; i++) {
                     // Both vertical loss estimates describe a round trip.
                     modeLoss += 0.5 * secD * (verticalLoss(x, y, (i + offset) / n)
                             + verticalLoss(x, y, (i + 1 - offset) / n));
                     if (best >= 0 && modeLoss >= LOSS_MARGINAL_DB) continue modes;
-                    if (conditions.disturbance > 0)
-                        exposure = Math.max(exposure, ramp(Math.abs(ion.magneticLatitude(lat, lon)), 45, 70));
                 }
                 double absorption = 1 - ramp(modeLoss, LOSS_OPEN_DB, LOSS_MARGINAL_DB);
                 double storm = 1 - conditions.disturbance * (0.10 + 0.40 * exposure);
