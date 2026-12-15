@@ -11,7 +11,7 @@ import radio.yl3ask.ft8yl.map.Sun;
  * An azimuthal equidistant map radius follows the great circle from the station.
  *
  * <p>Absorption, an estimate: quiet-day D layer loss per hop after George and Bradley,
- * 677.2 sec(i100) I / ((f + 1.2)^1.98 + 10.2) dB with I = (1 + 0.0037 R12) cos(0.881 chi)^1.3
+ * 677.2 sec(i90) I / ((f + 1.2)^1.98 + 10.2) dB with I = (1 + 0.0037 R12) cos(0.881 chi)^1.3
  * at the solar zenith angle chi, plus flare and proton absorption from D-RAP (1 dB at its
  * frequency for a vertical round trip, scaled by the NOAA 1.5 power law).
  */
@@ -77,6 +77,15 @@ public final class PathMuf {
             quietScale = 677.2 * (1 + 0.0037 * conditions.r12) / (Math.pow(mhz + 1.2, 1.98) + 10.2);
         }
 
+        private double verticalLoss(double x, double y, double fraction) {
+            projection.inverse(x * fraction, y * fraction, point);
+            double chi = 90 - Sun.elevationDeg(point[0], point[1], conditions.subsolar);
+            double quiet = chi >= 102 ? 0 : quietScale * Math.pow(Math.cos(Math.toRadians(0.881 * chi)), 1.3);
+            if (conditions.drap == null) return quiet;
+            double ratio = conditions.drap.mhzAt(point[0], point[1]) / mhz;
+            return quiet + ratio * Math.sqrt(ratio);
+        }
+
         /** Relative support after loss and geometry. Modes share the same
          * ionosphere, so take the best score rather than multiplying odds. */
         public double support(double x, double y) {
@@ -89,7 +98,10 @@ public final class PathMuf {
                 // Fade out near the range limit instead of abruptly dropping a mode.
                 double geometry = 1 - ramp(hop, 3200, MAX_HOP_KM);
                 if (geometry <= best) continue;
-                double secD = secant(hop, 100);
+                double elevation = elevation(hop);
+                double incidence = incidence(elevation);
+                double offset = R * (Math.PI / 2 - elevation - incidence) / hop;
+                double secD = 1 / Math.cos(incidence);
                 double modeMuf = Double.POSITIVE_INFINITY, modeLoss = 0, exposure = 0;
                 for (int i = 0; i < n; i++) {
                     double fraction = (i + 0.5) / n;
@@ -102,13 +114,9 @@ public final class PathMuf {
                     // Each additional hop can only decrease the limiting MUF
                     // and increase absorption. Avoid scoring dominated modes.
                     if (geometry * probability(mhz, modeMuf) <= best) continue modes;
-                    double chi = 90 - Sun.elevationDeg(lat, lon, conditions.subsolar);
-                    double cos = Math.cos(Math.toRadians(0.881 * chi));
-                    if (chi < 102 && cos > 0) modeLoss += secD * quietScale * Math.pow(cos, 1.3);
-                    if (conditions.drap != null) {
-                        double ratio = conditions.drap.mhzAt(lat, lon) / mhz;
-                        modeLoss += secD * ratio * Math.sqrt(ratio);
-                    }
+                    // Both vertical loss estimates describe a round trip.
+                    modeLoss += 0.5 * secD * (verticalLoss(x, y, (i + offset) / n)
+                            + verticalLoss(x, y, (i + 1 - offset) / n));
                     if (best >= 0 && modeLoss >= LOSS_MARGINAL_DB) continue modes;
                     if (conditions.disturbance > 0)
                         exposure = Math.max(exposure, ramp(Math.abs(ion.magneticLatitude(lat, lon)), 45, 70));
@@ -142,6 +150,16 @@ public final class PathMuf {
         if (mhz <= muf && lossDb <= LOSS_OPEN_DB) return State.OPEN;
         if (mhz <= muf * MARGINAL_FACTOR && lossDb <= LOSS_MARGINAL_DB) return State.MARGINAL;
         return State.CLOSED;
+    }
+
+    // P.533 §5.2 reference ray to 300 km, crossing the D layer at 90 km.
+    static double elevation(double hopKm) {
+        double angle = hopKm / (2 * R);
+        return Math.atan2(Math.cos(angle) - R / (R + 300), Math.sin(angle));
+    }
+
+    static double incidence(double elevation) {
+        return Math.asin(R * Math.cos(elevation) / (R + 90));
     }
 
     /** sec of the incidence angle at {@code heightKm} for a hop of {@code hopKm} over a sphere. */

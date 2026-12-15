@@ -63,7 +63,7 @@ public class PathMufTest {
         check(PathMuf.state(28.074, out[0], out[1]) == PathMuf.State.CLOSED, "10 m open on a winter night");
 
         PathMuf.evaluate(day, riga[0], riga[1], rome[0], rome[1], 3.573, out);
-        check(PathMuf.state(3.573, out[0], out[1]) == PathMuf.State.CLOSED, "80 m at noon not absorbed: " + out[1] + " dB");
+        check(PathMuf.state(3.573, out[0], out[1]) == PathMuf.State.MARGINAL, "80 m at noon not absorbed: " + out[1] + " dB");
         PathMuf.evaluate(dark, riga[0], riga[1], rome[0], rome[1], 3.573, out);
         check(out[1] == 0 && PathMuf.state(3.573, out[0], out[1]) == PathMuf.State.OPEN,
                 "80 m at night: muf " + out[0] + " loss " + out[1]);
@@ -93,10 +93,10 @@ public class PathMufTest {
             double quiet = out[1];
             PathMuf.evaluate(flaring, riga[0], riga[1], rome[0], rome[1], frequency, out);
             double ratio = 30 / frequency;
-            near(out[1] - quiet, PathMuf.secant(distance, 100) * ratio * Math.sqrt(ratio), 1e-8, "D-RAP scale");
+            near(out[1] - quiet, 1 / Math.cos(PathMuf.incidence(PathMuf.elevation(distance))) * ratio * Math.sqrt(ratio), 1e-8, "D-RAP scale");
         }
         PathMuf.evaluate(flaring, riga[0], riga[1], rome[0], rome[1], 7.074, out);
-        check(out[1] > PathMuf.LOSS_MARGINAL_DB, "flare did not close 40 m");
+        check(out[1] > PathMuf.LOSS_OPEN_DB, "flare did not weaken 40 m");
         near(PathMuf.probability(8.5, 10), 0.9, 1e-10, "lower decile");
         near(PathMuf.probability(10, 10), 0.5, 1e-10, "median");
         near(PathMuf.probability(11.5, 10), 0.1, 1e-10, "upper decile");
@@ -117,9 +117,9 @@ public class PathMufTest {
         double quiet = new PathMuf.Evaluator(projection, dark, 3.573).support(0, 2000);
         double disturbed = new PathMuf.Evaluator(projection, storm, 3.573).support(0, 2000);
         check(disturbed < quiet && disturbed >= 0, "Kp does not reduce polar support");
-        // A three-hop, 9000 km path. Only the middle reflection lies in the absorbing strip.
+        // A three-hop, 9000 km path. Only the outbound crossing of the middle hop lies in the absorbing strip.
         double[] middle = new double[2];
-        projection.inverse(-4500, 0, middle);
+        projection.inverse(-3600, 0, middle);
         StringBuilder strip = new StringBuilder("#\n     -180 -90 0 90 180\n");
         for (int lat = 90; lat >= -90; lat--) {
             String v = Math.abs(lat - middle[0]) < 1 ? " 7" : " 0";
@@ -133,8 +133,8 @@ public class PathMufTest {
         normal.support(-9000, 0);
         extra.support(-9000, 0);
         check(normal.hops == 3 && extra.hops == 3, "unexpected mode " + normal.hops + "/" + extra.hops);
-        near(extra.loss - normal.loss, PathMuf.secant(3000, 100) * Math.pow(7 / 3.573, 1.5),
-                1e-7, "interior reflection absorption");
+        near(extra.loss - normal.loss, 0.5 / Math.cos(PathMuf.incidence(PathMuf.elevation(3000))) * Math.pow(7 / 3.573, 1.5),
+                1e-7, "interior crossing absorption");
         System.out.println("Path MUF passed");
     }
 }
