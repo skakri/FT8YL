@@ -45,9 +45,8 @@ public final class RadioController {
             throw new IOException("Temporary simplex tuning unavailable");
         }
         /** Backends that must switch VFOs can check, write and verify in a single visit.
-         * Return false only if unsupported. Mark the write before sending it, in case the ACK is lost. */
-        default boolean changeSplitDial(State original, long temporary, boolean restoring,
-                                        Runnable markWrite) throws IOException { return false; }
+         * Return false only if unsupported. */
+        default boolean changeSplitDial(State original, long temporary) throws IOException { return false; }
     }
 
     public static final class Plan {
@@ -123,7 +122,7 @@ public final class RadioController {
     }
 
     /**
-     * begin() wrote the temporary TX dial and could not confirm the original back: only then is a
+     * begin() wrote the temporary Fake It dial and could not confirm the original back: only then is a
      * later {@link #restoreDial} ours to do. A failure before any write is a plain IOException,
      * since the dial may since be the operator's.
      */
@@ -145,13 +144,13 @@ public final class RadioController {
             Attempt attempt = new Attempt(plan);
             try {
                 boolean change = plan.txDialHz != plan.state.txHz;
-                if (change && plan.state.split == Split.ON && radio.changeSplitDial(
-                        plan.state, plan.txDialHz, false, () -> attempt.wrote = true)) return attempt;
+                if (change && plan.state.split == Split.ON
+                        && radio.changeSplitDial(plan.state, plan.txDialHz)) return attempt;
                 if (!plan.state.sameState(radio.read(false)))
                     throw new IOException("Radio route or dial changed before transmit");
                 if (change) {
-                    attempt.wrote = true;
                     if (plan.policy == Policy.FAKE_IT) {
+                        attempt.wrote = true;
                         radio.writeSimplex(plan.txDialHz);
                     } else {
                         radio.writeTx(plan.state, plan.txDialHz);
@@ -201,27 +200,18 @@ public final class RadioController {
     }
 
     /**
-     * Put back the original TX dial if the radio still shows the temporary one on the
+     * Put back a Fake It receive dial if the radio still shows the temporary one on the
      * original route. Works from any controller of the same radio, e.g. after a reconnect.
+     * A split TX dial is left as is: under Center Tone it is ours and every transmission rewrites it.
      */
     public void restoreDial(State original, long temporaryHz) throws IOException {
         synchronized (radio) {
-            if (temporaryHz == original.txHz) return;
-            if (original.split == Split.ON && radio.changeSplitDial(original, temporaryHz, true, () -> {})) return;
+            if (original.split != Split.OFF || temporaryHz == original.rxHz) return;
             State current = radio.read(false);
-            if (!original.sameRoute(current)) return;
-            if (original.split == Split.OFF) {
-                if (current.rxHz != temporaryHz) return;
-                radio.writeSimplex(original.rxHz);
-                if (!original.sameState(radio.read(false)))
-                    throw new IOException("Original receive dial could not be restored");
-                return;
-            }
-            if (current.rxHz != original.rxHz) return;
-            if (current.txHz != temporaryHz) return;
-            radio.writeTx(original, original.txHz);
+            if (!original.sameRoute(current) || current.rxHz != temporaryHz) return;
+            radio.writeSimplex(original.rxHz);
             if (!original.sameState(radio.read(false)))
-                throw new IOException("Original transmit dial could not be restored");
+                throw new IOException("Original receive dial could not be restored");
         }
     }
 

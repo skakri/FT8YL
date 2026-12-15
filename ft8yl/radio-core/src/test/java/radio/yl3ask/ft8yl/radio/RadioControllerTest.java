@@ -24,15 +24,19 @@ public final class RadioControllerTest {
             reads++;
             return state;
         }
-        @Override public void writeSimplex(long hz) {
+        @Override public void writeSimplex(long hz) throws IOException {
             writes++;
             hz += dialError;
             dialError = 0;
             state = switchSplit ? new State(1, 2, hz, TX, Split.ON) : new State(state.rxVfo, state.rxVfo, hz, hz, Split.OFF, state.rxMode, state.rxMode);
+            lostAcknowledgement();
         }
         @Override public void writeTx(State route, long hz) throws IOException {
             writes++;
             state = new State(route.rxVfo, route.txVfo, route.rxHz, hz, route.split);
+            lostAcknowledgement();
+        }
+        private void lostAcknowledgement() throws IOException {
             if (rejectNextWrite) {
                 rejectNextWrite = false;
                 failReads = failReadsAfterReject;
@@ -111,20 +115,20 @@ public final class RadioControllerTest {
             check(center.rfHz == RX + 700.25, "centered split RF");
             check(rig.state.txHz == TX, "temporary write before begin");
             radio.transmit(center, () -> check(rig.state.txHz == 7073000, "centered split dial"));
-            check(rig.state.txHz == TX, "restore after transmit");
+            check(rig.state.txHz == 7073000, "the next transmission rewrites the TX dial, so leave it");
+            int centered = rig.writes;
+            radio.transmit(radio.prepare(RX, 700, Policy.CENTER_TONE), () -> {});
+            check(rig.writes == centered, "an unchanged centered dial needs no write");
 
-            RadioController.Plan canceled = radio.prepare(RX, 700, Policy.CENTER_TONE);
-            rejects(() -> radio.transmit(canceled, () -> { throw new IOException("Canceled"); }));
-            check(rig.state.txHz == TX, "restore after cancellation");
-
+            rig.state = new State(rxVfo, txVfo, RX, TX, Split.ON);
             RadioController.Plan partial = radio.prepare(RX, 700, Policy.CENTER_TONE);
             rig.rejectNextWrite = true;
-            rejects(() -> radio.begin(partial));
-            check(rig.state.txHz == TX, "restore after lost acknowledgement");
-
-            RadioController.Plan changed = radio.prepare(RX, 700, Policy.CENTER_TONE);
-            radio.transmit(changed, () -> rig.state = new State(rxVfo, txVfo, RX, TX + 100, Split.ON));
-            check(rig.state.txHz == TX + 100, "front panel was overwritten");
+            try {
+                radio.begin(partial);
+                throw new AssertionError("begin accepted a lost write");
+            } catch (RadioController.DialUncertainException uncertain) {
+                throw new AssertionError("a split TX dial has nothing to restore");
+            } catch (IOException expected) { }
 
             RadioController.Plan swapped = radio.prepare(RX, 700, Policy.FIXED_DIAL);
             rig.state = new State(txVfo, rxVfo, RX, TX + 100, Split.ON);
@@ -144,19 +148,19 @@ public final class RadioControllerTest {
         check(rig.state.rxVfo == 2 && rig.state.txHz == delayed.txDialHz,
                 "a changed route must not be restored using the old VFOs");
 
-        rig.state = new State(1, 2, RX, TX, Split.ON);
-        RadioController.Plan unanswered = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        rig.state = new State(1, 0, RX, 0, Split.OFF);
+        RadioController.Plan unanswered = radio.prepare(RX, 700, Policy.FAKE_IT);
         RadioController.Attempt retry = radio.begin(unanswered);
         rig.failReads = 1;
         rejects(retry::close);
-        check(rig.state.txHz == unanswered.txDialHz, "failed restore leaves the temporary dial");
+        check(rig.state.rxHz == unanswered.txDialHz, "failed restore leaves the temporary dial");
         retry.close();
-        check(rig.state.txHz == TX, "a failed restore can be retried");
+        check(rig.state.rxHz == RX, "a failed restore can be retried");
 
-        RadioController.Plan orphaned = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        RadioController.Plan orphaned = radio.prepare(RX, 700, Policy.FAKE_IT);
         radio.begin(orphaned);
         new RadioController(rig).restoreDial(orphaned.state, orphaned.txDialHz);
-        check(rig.state.txHz == TX, "a new session restores an orphaned temporary dial");
+        check(rig.state.rxHz == RX, "a new session restores an orphaned temporary dial");
 
         // begin() failing before any write is not ours to undo: the operator may have tuned the TX
         // dial to exactly the planned temporary frequency.
@@ -174,18 +178,18 @@ public final class RadioControllerTest {
         }
 
         // A write whose acknowledgement is lost, and a restore that cannot be confirmed: uncertain.
-        rig.state = new State(1, 2, RX, TX, Split.ON);
-        RadioController.Plan lost = radio.prepare(RX, 700, Policy.CENTER_TONE);
+        rig.state = new State(1, 0, RX, 0, Split.OFF);
+        RadioController.Plan lost = radio.prepare(RX, 700, Policy.FAKE_IT);
         rig.rejectNextWrite = true;
         rig.failReadsAfterReject = 1;
         try {
             radio.begin(lost);
             throw new AssertionError("begin accepted a lost write");
         } catch (RadioController.DialUncertainException uncertain) {
-            check(uncertain.plan == lost && rig.state.txHz == lost.txDialHz, "uncertain dial not reported with its plan");
+            check(uncertain.plan == lost && rig.state.rxHz == lost.txDialHz, "uncertain dial not reported with its plan");
         }
         radio.restoreDial(lost.state, lost.txDialHz);
-        check(rig.state.txHz == TX, "an uncertain dial is restored on the next try");
+        check(rig.state.rxHz == RX, "an uncertain dial is restored on the next try");
 
         rig.state = new State(0, 0, RX, 0, Split.UNKNOWN);
         rejects(() -> radio.prepare(RX, 700, Policy.FIXED_DIAL));

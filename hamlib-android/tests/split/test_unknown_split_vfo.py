@@ -50,6 +50,7 @@ public class SplitUnknownTest {
   catch(IOException expected){check(expected.getMessage().contains("Select"),expected.getMessage());}
   for(int rx:new int[]{1,2}) {
    int tx=3-rx;
+   HamlibNative.dial[1]=HamlibNative.dial[2]=7074000;
    rig.selectVfo(rx);
    rig.setSplit(true,tx);
    var state=rig.read(false);
@@ -62,18 +63,18 @@ public class SplitUnknownTest {
     check(HamlibNative.switches==count+2 && HamlibNative.selected==rx && HamlibNative.split,"one TX visit");
     check(HamlibNative.dial[rx]==7074000 && HamlibNative.dial[tx]==7073000,"only TX dial changed");
    }
-   check(HamlibNative.switches==count+4 && HamlibNative.dial[tx]==7074000 && HamlibNative.selected==rx,"one restore visit");
-   var stale=rig.controller().prepare(7074000,700,Policy.CENTER_TONE);
+   check(HamlibNative.switches==count+2 && HamlibNative.dial[tx]==7073000 && HamlibNative.selected==rx,"no restore visit");
+   var stale=rig.controller().prepare(7074000,2700,Policy.CENTER_TONE);
    HamlibNative.dial[tx]++;
    try {rig.controller().begin(stale);throw new AssertionError("accepted changed TX");}
-   catch(IOException expected){check(HamlibNative.dial[tx]==7074001 && HamlibNative.selected==rx,"preserve changed TX");}
-   HamlibNative.dial[tx]--;
+   catch(IOException expected){check(HamlibNative.dial[tx]==7073001 && HamlibNative.selected==rx,"preserve changed TX");}
    rig.setSplit(false,rx);
    count=HamlibNative.switches;
    rig.controller().transmit(rig.controller().prepare(7074000,700,Policy.FAKE_IT),
-       () -> check(HamlibNative.dial[rx]==7073000 && HamlibNative.dial[tx]==7074000,"Fake It active dial"));
+       () -> check(HamlibNative.dial[rx]==7073000 && HamlibNative.dial[tx]==7073001,"Fake It active dial"));
    check(HamlibNative.switches==count && HamlibNative.dial[rx]==7074000,"Fake It zero switches");
   }
+  HamlibNative.dial[1]=HamlibNative.dial[2]=7074000;
   HamlibNative.keepSplit=true;
   HamlibNative.split=false;
   HamlibNative.selected=2;
@@ -85,7 +86,7 @@ public class SplitUnknownTest {
   connected.read(false);
   var centered=connected.controller().prepare(7074000,700,Policy.CENTER_TONE);
   connected.controller().transmit(centered, () -> check(HamlibNative.split,"split retained"));
-  check(HamlibNative.splitWrites==writes+1,"no split writes during validation, keying or restore");
+  check(HamlibNative.splitWrites==writes+1,"no split writes during validation or keying");
   HamlibNative.split=false;
   try {connected.controller().prepare(7074000,700,Policy.CENTER_TONE);throw new AssertionError("silent fallback to simplex");}
   catch(IOException expected){check(!HamlibNative.split,"no automatic split change in prepare");}

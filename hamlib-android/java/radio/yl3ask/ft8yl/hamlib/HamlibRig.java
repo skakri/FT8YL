@@ -236,7 +236,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         if (singleAddress) {
             RadioController.State route = new RadioController.State(rxVfo, txVfo, rxHz, 0,
                     RadioController.Split.ON, rxMode, "");
-            return visitOther(route, 0, 0, false, () -> {});
+            return visitOther(route, 0, 0);
         }
         long txHz;
         String txMode;
@@ -258,25 +258,20 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
 
     @Override public synchronized boolean changeSplitDial(RadioController.State original,
-            long temporary, boolean restoring, Runnable markWrite) throws IOException {
+            long temporary) throws IOException {
         if (!singleAddress) return false;
         RadioController.State active = readActivePanel();
-        if (restoring && active.rxVfo == 0)
-            throw new IOException("Select the original RX VFO before restoring the TX dial");
         if (!active.sameRoute(original) || active.rxHz != original.rxHz
-                || (!restoring && !active.rxMode.equals(original.rxMode))) {
-            if (restoring) return true;
+                || !active.rxMode.equals(original.rxMode))
             throw new IOException("Receive route changed before transmit");
-        }
-        visitOther(original, restoring ? temporary : original.txHz,
-                restoring ? original.txHz : temporary, restoring, markWrite);
+        visitOther(original, original.txHz, temporary);
         return true;
     }
 
     /** Read/check/write the other dial while it is explicitly selected. Hamlib's fallback
      * for split writes can reselect RX before sending the frequency on A/B rigs. */
-    private RadioController.State visitOther(RadioController.State route, long expected, long target,
-            boolean restoring, Runnable markWrite) throws IOException {
+    private RadioController.State visitOther(RadioController.State route, long expected, long target)
+            throws IOException {
         long rig = checkedHandle();
         if (!canSetSplit() || route.rxVfo == 0 || route.txVfo != opposite(route.rxVfo))
             throw new IOException("Cannot restore this split route");
@@ -290,15 +285,12 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             hz = getFrequency();
             mode = HamlibNative.getMode(rig, false);
             if (target > 0) {
-                if (hz != expected || (!restoring && !route.txMode.equals(mode))) {
-                    if (!restoring) throw new IOException("Transmit dial or mode changed");
-                } else {
-                    markWrite.run();
-                    setFrequency(target);
-                    hz = getFrequency();
-                    if (hz != target || !mode.equals(HamlibNative.getMode(rig, false)))
-                        throw new IOException("Transmit dial or mode did not match");
-                }
+                if (hz != expected || !route.txMode.equals(mode))
+                    throw new IOException("Transmit dial or mode changed");
+                setFrequency(target);
+                hz = getFrequency();
+                if (hz != target || !mode.equals(HamlibNative.getMode(rig, false)))
+                    throw new IOException("Transmit dial or mode did not match");
             }
         } catch (IOException error) {
             failure = error;
@@ -313,7 +305,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
                 failure.addSuppressed(error);
             }
         }
-        if (!restoring && !route.rxMode.isEmpty() && !route.rxMode.equals(HamlibNative.getMode(rig, false)))
+        if (!route.rxMode.isEmpty() && !route.rxMode.equals(HamlibNative.getMode(rig, false)))
             throw new IOException("Receive mode changed during split operation");
         lastSplitRead = new RadioController.State(route.rxVfo, route.txVfo, route.rxHz, hz,
                 route.split, route.rxMode, mode);
@@ -322,7 +314,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
 
     @Override public synchronized void writeTx(RadioController.State route, long hz) throws IOException {
         if (singleAddress) {
-            visitOther(route, route.txHz, hz, false, () -> {});
+            visitOther(route, route.txHz, hz);
             return;
         }
         try {
