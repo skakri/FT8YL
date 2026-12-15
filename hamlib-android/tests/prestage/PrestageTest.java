@@ -77,6 +77,14 @@ public final class PrestageTest {
         HamlibCatSession.beforeKey = null;
         check(cat.keyed == 1, "invalidation immediately before key did not stop PTT");
 
+        var unconfirmed = connector.prepareHamlibTransmit(rx, 1000);
+        DigibrigNative.failReceipt = true;
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, unconfirmed, progress -> { }, READY));
+        DigibrigNative.failReceipt = false;
+        check(!DigibrigNative.pending && cat.keyed == 1, "unconfirmed audio keyed or retained");
+        var tooLong = connector.prepareHamlibTransmit(rx, 1000);
+        fails(() -> connector.transmitHamlib(new float[1500 * 480], 1f, 0, tooLong, progress -> { }, READY));
+        check(!DigibrigNative.pending && cat.keyed == 1, "audio extending beyond the slot keyed PTT");
         var rejectedTx = connector.prepareHamlibTransmit(rx, 1000);
         fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, rejectedTx, progress -> { },
                 action -> { throw new IOException("Radio configuration changed"); }));

@@ -128,6 +128,7 @@ pub struct ControlSender {
 }
 pub struct ControlReceiver(quinn::RecvStream);
 struct PendingAudio {
+    confirmed: bool,
     epoch: u64,
     started: time::Instant,
     stream: quinn::SendStream,
@@ -282,11 +283,38 @@ impl AudioSender {
         })
         .await??;
         self.pending = Some(PendingAudio {
+            confirmed: false,
             epoch,
             started,
             stream,
         });
         Ok(())
+    }
+
+    /// Only this connection's server-initiated bidirectional streams carry
+    /// receipts. Consume stale receipts from cancelled attempts within the
+    /// same absolute budget. Wait before acquiring the PTT lease.
+    pub async fn confirm_prefix(&mut self) -> Result<()> {
+        let pending = self.pending.as_mut().context("no staged TX audio")?;
+        let limit = pending.started + std::time::Duration::from_millis(1500);
+        anyhow::ensure!(
+            time::Instant::now() < limit,
+            "staged audio confirmation expired"
+        );
+        time::timeout_at(limit, async {
+            loop {
+                let (_, mut ack) = self.connection.accept_bi().await?;
+                let mut receipt = [0; 12];
+                ack.read_exact(&mut receipt).await?;
+                anyhow::ensure!(receipt[..4] == wire::TX_READY, "invalid staged TX receipt");
+                if receipt[4..] == pending.stream.id().index().to_be_bytes() {
+                    pending.confirmed = true;
+                    return Ok(());
+                }
+            }
+        })
+        .await
+        .context("staged audio not confirmed before keying")?
     }
 
     pub fn discard_pending(&mut self) {
@@ -303,6 +331,7 @@ impl AudioSender {
             .context("missing epoch")?
             .load(Ordering::Acquire);
         let mut pending = self.pending.take().context("no staged TX audio")?;
+        anyhow::ensure!(pending.confirmed, "unconfirmed TX prefix");
         anyhow::ensure!(current == pending.epoch, "staged TX window changed");
         let limit = pending.started + std::time::Duration::from_millis(2500);
         anyhow::ensure!(time::Instant::now() < limit, "staged TX expired");

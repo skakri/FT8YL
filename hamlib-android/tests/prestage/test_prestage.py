@@ -126,6 +126,10 @@ STUBS = {
                 if (pending || p.length != 48 * 960) throw new AssertionError("invalid prefix");
                 pending = true;
             }
+            static boolean failReceipt;
+            public static void confirmPrefix(long h) throws IOException {
+                if (failReceipt) throw new IOException("missing receipt");
+            }
             public static void activateAudio(long h) throws IOException {
                 if (!pending) throw new AssertionError("missing prefix");
                 pending = false;

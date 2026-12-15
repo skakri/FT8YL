@@ -20,6 +20,7 @@ public final class DigibrigNative {
     /** How far ahead of air time the router accepts TX audio, in ms; 0 on older routers. */
     public static native int txLeadMillis(long handle) throws IOException;
     public static native void stageAudio(long handle, byte[] prefix) throws IOException;
+    public static native void confirmPrefix(long handle) throws IOException;
     public static native void activateAudio(long handle) throws IOException;
     public static native void discardPendingAudio(long handle) throws IOException;
     /** Returns the generation of an acknowledged router release lease. */

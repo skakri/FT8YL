@@ -523,7 +523,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                     private int sentSamples;
                     private static final int PREFIX_FRAMES = 48;
                     private boolean staged;
-                    private long stagedAt;
+                    private long stagedAt, slotMillis;
+                    private final long playbackMillis = ((samples.length + 479L) / 480) * 10
+                            + TransmitAudio.DRAIN_NANOS / 1_000_000;
                     private radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal stagedTx;
 
                     @Override public boolean hasWatchdog() throws IOException {
@@ -556,6 +558,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                         trace.sample();
                         stagedAt = System.nanoTime();
                         stagedTx = tx;
+                        slotMillis = slot;
                         DigibrigNative.stageAudio(session, prefix);
                         staged = true;
                         long verifyStart = System.nanoTime();
@@ -570,6 +573,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                             if (attempt == null || verifyMs > 500)
                                 logTrace(cat, attempt == null ? "verify failed" : "verify slow", verifyStart);
                         }
+                        DigibrigNative.confirmPrefix(session);
+                        android.util.Log.i(TAG, "TX prefix confirmed after "
+                                + (System.nanoTime() - stagedAt) / 1_000_000 + " ms");
                         long wait = TxSlotTiming.waitBeforeKey(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot,
                                 radio.yl3ask.ft8yl.GeneralVariables.transmitDelay, pttDelayMillis);
                         if (wait > 1900) throw new IOException("Configured transmit delay is too long for this slot");
@@ -592,6 +598,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                                     || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4)
                                 throw new IOException("Transmit slot is no longer safe; wait for the next slot");
                             if ((System.nanoTime() - stagedAt) / 1_000_000 + pttDelayMillis >= 2500
+                                    || elapsed + pttDelayMillis + playbackMillis > slot
                                     || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential || elapsed > 1900)
                                 throw new SlotMissedException();
                             if (!tx.matchesTxAudioOffset(prepared.audioHz))
@@ -604,6 +611,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                                 || radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != stagedTx
                                 || !stagedTx.isActivated() || !stagedTx.isTransmitting())
                             throw new IOException("Transmission cancelled before playback");
+                        long elapsed = Math.floorMod(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slotMillis);
+                        if (elapsed + playbackMillis > slotMillis
+                                || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != stagedTx.sequential)
+                            throw new SlotMissedException();
                         DigibrigNative.activateAudio(session);
                         staged = false;
                         sentSamples = PREFIX_FRAMES * TransmitAudio.FRAME_SAMPLES;

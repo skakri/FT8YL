@@ -290,6 +290,17 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_stageAudi
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_confirmPrefix(
+    env: EnvUnowned<'_>, _: JClass<'_>, id: jlong,
+) {
+    jni_call(env, |_| -> Result<()> {
+        let client = client(id)?;
+        let mut audio = lock(&client.audio_send, "audio sender")?;
+        client.runtime.block_on(audio.confirm_prefix())
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_activateAudio(
     env: EnvUnowned<'_>, _: JClass<'_>, id: jlong,
 ) {

@@ -386,6 +386,9 @@ async fn staged_audio_needs_an_armed_window_and_resumes_at_frame_48() {
         let mut data = vec![0; prefix.len()];
         input.read_exact(&mut data).await.unwrap();
         assert_eq!(data, prefix);
+        receipt(&rx, &cancelled).await;
+        receipt(&rx, &input).await;
+        audio.confirm_prefix().await.unwrap();
         client.control_send.arm_teardown().await.unwrap();
         assert!(audio.send(&samples(48)).await.is_err());
         audio.activate().await.unwrap();
@@ -404,6 +407,111 @@ async fn staged_audio_needs_an_armed_window_and_resumes_at_frame_48() {
         drop(input);
         audio.stage(&prefix).await.unwrap();
         assert!(audio.activate().await.is_err());
+    })
+    .await
+    .unwrap();
+}
+
+async fn receipt(router: &quinn::Connection, input: &quinn::RecvStream) {
+    let (mut out, _) = router.open_bi().await.unwrap();
+    out.write_all(&ft8yl_digibrig_transport::wire::TX_READY)
+        .await
+        .unwrap();
+    out.write_u64(input.id().index()).await.unwrap();
+    out.finish().unwrap();
+}
+
+/// Simulate the time between verification starting and the first audio tick.
+/// The mock control reader consumes arm requests without operating any hardware.
+async fn staged_trial(packets: usize, preparation_ms: u64) {
+    use ft8yl_digibrig_transport::wire;
+    let identity = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
+    let cert = identity.cert.der().clone();
+    let key = PrivatePkcs8KeyDer::from(identity.signing_key.serialize_der());
+    let local = "127.0.0.1:0".parse().unwrap();
+    let server = transport::server_endpoint(local, cert.clone(), key.into()).unwrap();
+    let socket = UdpSocket::bind(local).await.unwrap();
+    let proxy = socket.local_addr().unwrap();
+    let (arm, start) = tokio::sync::oneshot::channel();
+    let relay = tokio::spawn(relay(
+        socket,
+        server.local_addr().unwrap(),
+        start,
+        0,
+        Loss::SlowStart { packets },
+    ));
+    let (mut client, rx) = connect(&server, proxy, cert, true).await;
+    let prefix: Vec<_> = (0..wire::TX_PREFIX_FRAMES as u32)
+        .flat_map(samples)
+        .collect();
+    arm.send(()).unwrap();
+    let start = Instant::now();
+    let target = start + Duration::from_millis(preparation_ms);
+    let (activation, activated) = tokio::sync::oneshot::channel();
+    let send = async {
+        client.audio_send.stage(&prefix).await.unwrap();
+        client.audio_send.confirm_prefix().await.unwrap();
+        sleep_until(target - Duration::from_millis(100)).await;
+        client.control_send.arm_teardown().await.unwrap();
+        let target = Instant::now() + Duration::from_millis(100);
+        activation.send(target).unwrap();
+        sleep_until(target).await;
+        client.audio_send.activate().await.unwrap();
+        for i in wire::TX_PREFIX_FRAMES..FRAMES {
+            let at = (5 * (i - wire::TX_PREFIX_FRAMES)).max((10 * i).saturating_sub(2000));
+            sleep_until(target + Duration::from_millis(at as u64)).await;
+            client.audio_send.send(&samples(i as u32)).await.unwrap();
+        }
+    };
+    let receive = async {
+        let mut input = rx.accept_uni().await.unwrap();
+        assert_eq!(
+            input.read_u32().await.unwrap(),
+            u32::from_be_bytes(wire::TX_STAGED)
+        );
+        assert_eq!(input.read_u64().await.unwrap(), 1);
+        let mut data = vec![0; prefix.len()];
+        input.read_exact(&mut data).await.unwrap();
+        assert_eq!(data, prefix);
+        let ready = start.elapsed();
+        receipt(&rx, &input).await;
+        let actual = activated.await.unwrap();
+        assert_eq!(
+            input.read_u16().await.unwrap(),
+            u16::from_be_bytes(wire::TX_ACTIVATE)
+        );
+        let go = Instant::now();
+        let mut late = 0;
+        for i in wire::TX_PREFIX_FRAMES..FRAMES {
+            let mut packet = vec![0; input.read_u16().await.unwrap() as usize];
+            input.read_exact(&mut packet).await.unwrap();
+            if go.elapsed() > FRAME * i as u32 {
+                late += 1;
+            }
+            let (seq, pcm) = protocol::decode_audio(&packet).unwrap();
+            assert_eq!(seq as usize, i);
+            assert_eq!(pcm, samples(seq));
+        }
+        println!(
+            "TX02 packets={packets} preparation_ms={preparation_ms} prefix_ready={ready:?} start_shift={:?} activation_delay={:?} late={late}",
+            actual.duration_since(target),
+            go.duration_since(actual)
+        );
+    };
+    tokio::join!(send, receive);
+    relay.abort();
+}
+
+#[tokio::test]
+#[ignore = "real-time staged PCM loopback experiment"]
+async fn compare_staged_startup() {
+    timeout(Duration::from_secs(30), async {
+        tokio::join!(
+            staged_trial(0, 500),
+            staged_trial(16, 500),
+            staged_trial(32, 500),
+            staged_trial(32, 1000)
+        );
     })
     .await
     .unwrap();

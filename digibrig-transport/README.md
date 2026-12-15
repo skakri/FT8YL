@@ -78,3 +78,20 @@ Moving the same trace earlier cannot change that relative deadline.
 TX01 requires an armed epoch. A future prebuffer protocol would need a separate
 inactive queue, bound to the session and a single expiring slot, with explicit
 activation after verification and discard on cancellation or disconnect.
+
+## Staged TX02
+
+Android uploads 48 frames (480 ms of mono S16LE PCM at 48 kHz) while verifying
+the CAT route. It waits up to 1.5 s from staging for a TXOK receipt identifying
+the exact QUIC stream. The router holds the prefix inactive for at most 2.5 s.
+After verification, PTT acknowledgment and the configured delay, GO releases
+the prefix. The remaining framed audio begins at sequence 48. Staging and
+confirmation do not grant a PTT lease. Android requires staged TX support for
+this path. PC audio datagrams remain independent.
+
+Run `cargo test --locked --test tx_loss compare_staged_startup -- --ignored --nocapture`
+to compare uplink queues. The experiment uses a mock control reader and a
+100 ms wait after arming. The reported start shift is extra time spent before
+activation. Activation delay measures the path from the scheduled GO to its
+arrival. Late frames are counted against playback starting at GO. These
+measurements exclude device latency, real CAT exchanges and slot eligibility.
