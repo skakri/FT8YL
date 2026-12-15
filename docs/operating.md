@@ -83,3 +83,12 @@ in the Map menu. Spots come live from PSK Reporter by Philip Gladstone, through
 the mqtt.pskreporter.info feed by Tom Fanning M0LTE.
 
 The map works offline.
+
+### Unattended listening
+
+After 30 minutes with the screen off, FT8YL asks whether to keep listening.
+Choose **Continue 30 min** or **Keep listening overnight** for this session.
+Without a response the radio session closes five minutes later. If the battery
+falls to 15% or less while unplugged with the screen off, the five-minute
+warning applies even during overnight listening. Unlock the phone or connect
+power to clear the low-battery warning. Allow notifications to see the prompts.

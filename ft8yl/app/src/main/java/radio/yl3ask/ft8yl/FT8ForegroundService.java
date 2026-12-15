@@ -22,7 +22,21 @@ public class FT8ForegroundService extends LifecycleService {
     private RadioSession session;
     private static final String CHANNEL = "radio_session";
     private static final String STOP_TX = BuildConfig.APPLICATION_ID + ".STOP_TX";
-    private static final int ID = 802;
+    private static final int ID = 802, WARNING_ID = 803;
+    private static final String WARNING_CHANNEL = "listening_timeout";
+    private static final String CONTINUE = BuildConfig.APPLICATION_ID + ".CONTINUE_LISTENING";
+    private static final String OVERNIGHT = BuildConfig.APPLICATION_ID + ".LISTEN_OVERNIGHT";
+    private final ListeningTimeout timeout = new ListeningTimeout();
+    private ListeningTimeout.State warning = ListeningTimeout.State.NONE;
+    private boolean lowBattery;
+    private final android.content.BroadcastReceiver battery = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) {
+            int level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            lowBattery = level >= 0 && scale > 0 && 100L * level <= 15L * scale
+                    && intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) == 0;
+        }
+    };
     private static volatile FT8ForegroundService instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Status incoming;
@@ -63,10 +77,55 @@ public class FT8ForegroundService extends LifecycleService {
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
+            if (session == null || checkTimeout()) return;
             updateNotification();
             handler.postDelayed(this, 1000);
         }
     };
+
+    private Notification.Action listeningAction(String action, int label) {
+        Intent intent = new Intent(this, FT8ForegroundService.class).setAction(action);
+        PendingIntent pending = PendingIntent.getService(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Action.Builder(null, getString(label), pending).build();
+    }
+
+    private boolean checkTimeout() {
+        MainViewModel vm = session.model;
+        boolean unattended = (!getSystemService(android.os.PowerManager.class).isInteractive()
+                || (warning != ListeningTimeout.State.NONE && getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()))
+                && (vm.baseRig != null || (vm.hamRecorder != null && vm.hamRecorder.isRunning()));
+        ListeningTimeout.State next = timeout.tick(SystemClock.elapsedRealtime(), unattended, lowBattery);
+        if (next == warning) return false;
+        warning = next;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.cancel(WARNING_ID);
+        if (next == ListeningTimeout.State.STOP) {
+            android.util.Log.i("FT8YL", "Closing unattended radio session");
+            if (vm.ft8TransmitSignal != null) vm.ft8TransmitSignal.setActivated(false);
+            // An activity must not resume with a model cleared by service shutdown.
+            for (android.app.ActivityManager.AppTask task :
+                    getSystemService(android.app.ActivityManager.class).getAppTasks()) {
+                android.content.ComponentName base = task.getTaskInfo().baseActivity;
+                if (base != null && base.getClassName().equals(MainActivity.class.getName()))
+                    task.finishAndRemoveTask();
+            }
+            stopSelf();
+            return true;
+        }
+        if (next == ListeningTimeout.State.NONE) return false;
+        boolean low = next == ListeningTimeout.State.LOW;
+        Notification.Builder prompt = new Notification.Builder(this, WARNING_CHANNEL)
+                .setSmallIcon(R.drawable.lucide_radio_tower)
+                .setContentTitle(getString(low ? R.string.listen_low : R.string.listen_ask))
+                .setContentText(getString(low ? R.string.listen_charge : R.string.listen_timeout))
+                .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE))
+                .setTimeoutAfter(300_000);
+        if (!low) prompt.addAction(listeningAction(CONTINUE, R.string.listen_continue))
+                .addAction(listeningAction(OVERNIGHT, R.string.listen_overnight));
+        manager.notify(WARNING_ID, prompt.build());
+        return false;
+    }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -75,6 +134,10 @@ public class FT8ForegroundService extends LifecycleService {
             channel.setDescription("Receive and transmit status while FT8YL is running");
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
         }
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel(WARNING_CHANNEL, getString(R.string.listen_channel),
+                        NotificationManager.IMPORTANCE_DEFAULT));
+        registerReceiver(battery, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         session = ((AppContext) getApplication()).session;
         instance = this;
         lastStatus = status();
@@ -87,6 +150,12 @@ public class FT8ForegroundService extends LifecycleService {
         if (session == null) {
             stopSelf(startId);
             return START_NOT_STICKY;
+        }
+        if (intent != null && (CONTINUE.equals(intent.getAction()) || OVERNIGHT.equals(intent.getAction()))) {
+            if (timeout.respond(OVERNIGHT.equals(intent.getAction()))) {
+                warning = ListeningTimeout.State.NONE;
+                getSystemService(NotificationManager.class).cancel(WARNING_ID);
+            }
         }
         if (intent != null && STOP_TX.equals(intent.getAction())) {
             MainViewModel vm = session.model;
@@ -218,6 +287,8 @@ public class FT8ForegroundService extends LifecycleService {
     }
 
     @Override public void onDestroy() {
+        unregisterReceiver(battery);
+        getSystemService(NotificationManager.class).cancel(WARNING_ID);
         handler.removeCallbacksAndMessages(null);
         if (instance == this) instance = null;
         if (session != null) session.close();

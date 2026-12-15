@@ -629,4 +629,11 @@ TX volume:%7$d%%"</string>
     <string name="tracker_map_spots">PSK Reporter spots</string>
     <string name="tracker_spots_credit">Spots: PSK Reporter by Philip Gladstone, live from mqtt.pskreporter.info by Tom Fanning M0LTE</string>
     <string name="g90_acc_compatibility">G90 ACC compatibility (Phone)\nUSB and AM → USB-D, LSB → LSB-D</string>
+    <string name="listen_channel">Unattended listening</string>
+    <string name="listen_low">Battery at 15% or less</string>
+    <string name="listen_charge">Connect power or open FT8YL within 5 minutes to keep listening.</string>
+    <string name="listen_ask">Keep listening?</string>
+    <string name="listen_timeout">FT8YL will disconnect in 5 minutes.</string>
+    <string name="listen_continue">Continue 30 min</string>
+    <string name="listen_overnight">Keep listening overnight</string>
 </resources>
