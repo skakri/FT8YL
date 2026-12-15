@@ -74,9 +74,10 @@ impl Receiver {
     }
 }
 
-// After a delayed burst, drain to the target on this tick. Keeping the
-// normal two-frame margin then makes the drift controller speed up even
-// when both devices have exactly the same sample rate.
+// A stalled receiver can recover into 40 ms packet bursts. After the first
+// render leave three ticks plus one lookahead packet for the next burst.
+// Keep the usual two-frame margin on regular ticks and avoid an extra
+// margin on top of a large adaptive target during catch-up.
 pub fn render_tick(
     rx: &mut Receiver,
     decimator: &mut Decimator,
@@ -84,7 +85,11 @@ pub fn render_tick(
     limit: usize,
 ) {
     rx.monitor.clear();
-    let margin = if rx.stalled { 0 } else { 2 };
+    let margin = if rx.stalled {
+        (3 + rx.lookahead).saturating_sub(rx.target_frames()).min(2)
+    } else {
+        2
+    };
     for _ in 0..limit {
         if !render_frame(rx, decimator, output) {
             break;
@@ -152,6 +157,47 @@ fn render_frame(rx: &mut Receiver, decimator: &mut Decimator, output: &mut Vec<f
 mod tests {
     use super::Decimator;
     use std::f64::consts::PI;
+
+    #[test]
+    fn four_frame_bursts_recover_at_both_capture_rates() {
+        for hz in [12_000, 48_000] {
+            let mut rx = super::Receiver::with_capacity(true, 512);
+            rx.set_rate(hz);
+            let mut filter = Decimator::default();
+            let mut out = Vec::new();
+            // The adaptive target falls to two after 60 seconds without loss.
+            // Delay one burst, then deliver four consecutive packets every 40 ms.
+            let mut sequence = 0;
+            let mut baseline = 0;
+            let mut paused = 0;
+            let mut delivered: usize = 0;
+            for tick in 0..18300 {
+                if tick < 6100 || (tick >= 6108 && tick % 4 == 0) {
+                    while sequence <= tick {
+                        rx.push(sequence, &[1; digirig_bridge::PCM_BYTES]);
+                        sequence += 1;
+                    }
+                }
+                out.clear();
+                super::render_tick(&mut rx, &mut filter, &mut out, 100);
+                if tick >= 6300 {
+                    delivered += out.len();
+                }
+                if tick == 6299 {
+                    baseline = rx.stats().rebuffering;
+                } else if tick >= 6300 && out.is_empty() {
+                    paused += 1;
+                }
+            }
+            // Allow one frame of clock correction across two minutes.
+            assert!(paused <= 1, "{hz} Hz paused for {paused} ticks");
+            assert!(rx.stats().rebuffering - baseline <= 1);
+            assert!(delivered.abs_diff(120 * 12_000) <= 120);
+            assert_eq!(rx.stats().resyncs, 0);
+            assert_eq!(rx.stats().late, 0);
+            assert_eq!(rx.stats().missing, 0);
+        }
+    }
 
     #[test]
     fn rate_switch_drops_old_queue_and_keeps_real_time() {
