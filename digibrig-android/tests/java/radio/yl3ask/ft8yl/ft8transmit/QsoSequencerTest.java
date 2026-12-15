@@ -37,6 +37,8 @@ public final class QsoSequencerTest {
         twoCallersAnswerOurCq();
         silentStationKeepsBeingCalledWithoutALimit();
         repeatedRr73IsLoggedOnce();
+        repeatFinalBeforeNewQso();
+        finalRetryExpires();
         ownSlotAndForcedSlotAreIgnored();
         hiddenCallerIsNotQueued();
         followedStationEndingAnotherQsoGetsAFreshCall();
@@ -355,6 +357,83 @@ public final class QsoSequencerTest {
                 "1 hour hide window");
         check(GeneralVariables.hiddenUntilExpired(0, 86_399_999L, 4) && !GeneralVariables.hiddenUntilExpired(0, 86_400_000L, 4),
                 "today hide window");
+    }
+
+    private static void finish73(long slot) throws Exception {
+        Ft8Message sent = signal.getFunctionCommand(5);
+        sent.band = GeneralVariables.band;
+        sent.utcTime = slot - 90; // realistic early TX callback, before the slot boundary
+        var method = FT8TransmitSignal.class.getDeclaredMethod("finishFinal73",
+                int.class, String.class, boolean.class, Ft8Message.class);
+        method.setAccessible(true);
+        method.invoke(signal, 5, DX, false, sent);
+        expect(6, "CQ", "CQ YL3ASK KO26");
+    }
+
+    private static void repeatFinalBeforeNewQso() throws Exception {
+        for (int slot : new int[]{15000, 7500}) {
+            fresh();
+            GeneralVariables.isFT4 = slot == 7500;
+            GeneralVariables.noReplyLimit = 4;
+            GeneralVariables.autoFollowCQ = true;
+            signal.setActivated(true);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            parse(rx(ME, DX, "-10", -7));
+            parse(rx(ME, DX, "RR73", -8));
+            for (int attempt = 1; attempt <= 4; attempt++) {
+                long tx = (2L * attempt - 1) * slot;
+                finish73(tx);
+                UtcTimer.now = tx + 2 * slot - 500;
+                Ft8Message repeated = rx(ME, DX, "RR73", -8);
+                Ft8Message other = rx("CQ", "RM8CZ", "KO85", -3);
+                repeated.utcTime = other.utcTime = tx + slot;
+                parse(other, repeated, repeated);
+                if (attempt < 4) {
+                    expect(5, DX, "DL1ABC YL3ASK 73");
+                    check((Boolean) field("saveQso"), "retry must not log again");
+                    parse(repeated);
+                    expect(5, DX, "DL1ABC YL3ASK 73");
+                } else {
+                    expect(1, "RM8CZ", "RM8CZ YL3ASK KO26");
+                }
+            }
+            check(logged.size() == 1, "duplicate QSO from retries");
+            signal.setActivated(false);
+            UtcTimer.now = 0;
+            GeneralVariables.isFT4 = false;
+        }
+    }
+
+    private static void finalRetryExpires() throws Exception {
+        for (String change : new String[]{"gap", "band", "manual", "stop", "other", "73", "missed"}) {
+            fresh();
+            signal.setActivated(true);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            parse(rx(ME, DX, "-10", -7));
+            parse(rx(ME, DX, "RR73", -8));
+            finish73(15000);
+            Ft8Message repeated = rx(ME, DX, "73".equals(change) ? "73" : "RR73", -7);
+            repeated.utcTime = "gap".equals(change) ? 60000 : 30000;
+            UtcTimer.now = repeated.utcTime + 14500;
+            if ("band".equals(change)) repeated.band++;
+            if ("other".equals(change)) repeated.callsignTo = "K1ABC";
+            if ("manual".equals(change)) signal.callToCallSign("RM8CZ", 0, true, -6, 1250);
+            if ("stop".equals(change)) {
+                signal.setActivated(false);
+                signal.setActivated(true);
+            }
+            parse(repeated);
+            if ("missed".equals(change)) {
+                expect(5, DX, "DL1ABC YL3ASK 73");
+                UtcTimer.now = 75000;
+                signal.doTransmit();
+            }
+            if ("manual".equals(change)) expect(1, "RM8CZ", "RM8CZ YL3ASK KO26");
+            else expect(6, "CQ", "CQ YL3ASK KO26");
+            check(logged.size() == 1, change + " changed log count");
+            signal.setActivated(false);
+            UtcTimer.now = 0;
+        }
     }
 
     private static void fresh() {

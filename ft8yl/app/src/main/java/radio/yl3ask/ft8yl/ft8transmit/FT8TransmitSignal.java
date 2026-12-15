@@ -150,6 +150,9 @@ public class FT8TransmitSignal {
 	
 	private final QsoSequencer sequencer = new QsoSequencer();
 
+    private volatile FinalMessageCompletion.Reply lastFinal;
+    private volatile FinalMessageCompletion.Reply selectedRetry;
+
     private final OnDoTransmitted onDoTransmitted;//usually used to turn PTT on/off
     
 	
@@ -255,6 +258,12 @@ public class FT8TransmitSignal {
 			GeneralVariables.log(TAG, "TX skipped: the previous transmission has not finished (isTransmitting=true)");
             return;
         }
+        FinalMessageCompletion.Reply retry = selectedRetry;
+        if (retry != null && !eligibleRetry(retry)) {
+            resetToCQ();
+            mutableFunctionOrder.postValue(functionOrder);
+            return;
+        }
         //check for blacklisted frequencies (WSPR-2); frequency = rig frequency + audio frequency
         if ((onDoTransmitted == null || !onDoTransmitted.validatesTransmitRf())
                 && BaseRigOperation.checkIsWSPR2(
@@ -305,6 +314,7 @@ public class FT8TransmitSignal {
 			return;
 		}
 
+        lastFinal = selectedRetry = null;
         Log.d(TAG, "Preparing TX data (setTransmit)...");
         if (GeneralVariables.checkFun1(toMaidenheadGrid)) {
             this.toMaidenheadGrid = toMaidenheadGrid;
@@ -556,7 +566,7 @@ public class FT8TransmitSignal {
                 onDoTransmitted.onBeforeTransmit(msg, sentOrder);
                 if ((sentOrder == 4 || sentOrder == 5) && !saveQso
                         && isSameTransmitTarget(sentOrder, sentTarget)) doComplete();
-                finishFinal73(sentOrder, sentTarget, sentFreeText);
+                finishFinal73(sentOrder, sentTarget, sentFreeText, msg);
             } catch (java.io.IOException | RuntimeException error) {
                 if (error instanceof DigibrigConnector.OffsetChangedException && error.getSuppressed().length == 0) {
                     Log.i(TAG, "Skipped Digibrig TX slot after the audio offset changed");
@@ -745,7 +755,7 @@ public class FT8TransmitSignal {
                 if (localPlan != null)
                     lastTransmitFrequency = new TransmittedFrequency(sentTarget, Math.round(localPlan.rfHz));
                 afterPlayAudio();
-                finishFinal73(sentOrder, sentTarget, sentFreeText);
+                finishFinal73(sentOrder, sentTarget, sentFreeText, msg);
             }
 
             @Override
@@ -800,14 +810,50 @@ public class FT8TransmitSignal {
                 && sentTarget.equals(toCallsign.callsign);
     }
 
-    private void finishFinal73(int sentOrder, String sentTarget, boolean sentFreeText) {
+    private static int slotDuration(boolean ft4) {
+        return ft4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
+    }
+
+    private boolean eligibleRetry(FinalMessageCompletion.Reply reply) {
+        return reply != null && activated && !transmitFreeText && !GeneralVariables.phoneMode
+                && reply.eligible(UtcTimer.getSystemTime(), GeneralVariables.band,
+                        slotDuration(GeneralVariables.isFT4), sequential, GeneralVariables.noReplyLimit);
+    }
+
+    private void finishFinal73(int sentOrder, String sentTarget, boolean sentFreeText, Ft8Message sent) {
         String currentTarget = toCallsign == null ? null : toCallsign.callsign;
         if (FinalMessageCompletion.shouldReturnToCq(sentOrder, sentTarget, sentFreeText,
                 functionOrder, currentTarget)) {
+            FinalMessageCompletion.Reply retry = selectedRetry;
+            int attempts = retry == null ? 1 : retry.sent + 1;
             removeQueuedCandidate(sentTarget);
             resetToCQ();
+            if (activated) lastFinal = new FinalMessageCompletion.Reply(sentTarget, sent.band,
+                    sent.getSlotStartUtc(), slotDuration(sent.signalFormat == FT8Common.FT4_MODE), attempts);
             mutableFunctionOrder.postValue(functionOrder);
         }
+    }
+
+    // A repeat is a courtesy reply for an already logged QSO. It never enters the caller queue.
+    private boolean retryFinal73(ArrayList<Ft8Message> messages) {
+        FinalMessageCompletion.Reply previous = lastFinal;
+        if (previous == null || !eligibleRetry(previous) || functionOrder != 6
+                || toCallsign == null || !"CQ".equals(toCallsign.callsign)) return false;
+        for (Ft8Message m : messages) {
+            if (!previous.matches(m.getCallsignFrom(), GeneralVariables.checkIsMyCallsign(m.getCallsignTo()),
+                    m.extraInfo == null ? null : m.extraInfo.trim(), m.band, m.getSlotStartUtc(),
+                    slotDuration(m.signalFormat == FT8Common.FT4_MODE))) continue;
+            if (lastFinal != previous || GeneralVariables.forceOnce || !eligibleRetry(previous)
+                    || GeneralVariables.checkIsExcludeCallsign(previous.station)
+                    || GeneralVariables.isHiddenCallsign(previous.station)) return false;
+            setTransmit(new TransmitCallsign(0, 0, previous.station, m.freq_hz, m.getSequence(), m.snr),
+                    5, "");
+            saveQso = true;
+            selectedRetry = previous;
+            LogExt.d(TAG, "Repeated RR73 from " + previous.station + ", 73 attempt " + (previous.sent + 1));
+            return true;
+        }
+        return false;
     }
 
     private void finishDigibrigTransmission() {
@@ -917,6 +963,7 @@ public class FT8TransmitSignal {
      * @param order order
      */
     public void setCurrentFunctionOrder(int order) {
+        lastFinal = selectedRetry = null;
         functionOrder = order;
         for (int i = 0; i < functionList.size(); i++) {
             functionList.get(i).setCurrentOrder(order);
@@ -1219,6 +1266,9 @@ public class FT8TransmitSignal {
 						GeneralVariables.failCallSignList.remove(msg.getCallsignFrom());
 					}
 
+					// A followed station's closing message must not bypass the final-reply limit.
+					if (FunOrder == 4 && "RR73".equalsIgnoreCase(msg.extraInfo.trim())
+							&& GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())) continue;
 					score = sequencer.score(msg, FunOrder, snrInt, grid, myGrid, myCallSign);
 					if (GeneralVariables.autoFollowCQ && score > 0 && score > highestScore) {
 						highestScore = score;
@@ -1295,6 +1345,14 @@ public class FT8TransmitSignal {
 		}	
 		
 		
+        // A duplicate decode cannot schedule another response. Discard a retry that missed its slot.
+        if (selectedRetry != null) {
+            if (eligibleRetry(selectedRetry)) return;
+            resetToCQ();
+        }
+        if (retryFinal73(messages)) return;
+        lastFinal = null;
+
 		// Decide the next step now that the decode has been read.
 		if (toCallsign != null)
 		{
@@ -1407,6 +1465,7 @@ public class FT8TransmitSignal {
         if (activated) prestageDigibrig();
         if (!this.activated) {//force transmit off
             setTransmitting(false);
+            cancelFinalRetry();
         }
         mutableIsActivated.postValue(activated);
     }
@@ -1488,6 +1547,7 @@ public class FT8TransmitSignal {
      * Reset the report for the other station to -100;
      */
     public void resetTargetReport() {
+        lastFinal = selectedRetry = null;
         receiveTargetReport = -100;
         sentTargetReport = -100;
 		send73=false;
@@ -1602,7 +1662,16 @@ public class FT8TransmitSignal {
         prestageDigibrig();
     }
 
+    private void cancelFinalRetry() {
+        lastFinal = null;
+        if (selectedRetry != null) {
+            resetToCQ();
+            mutableFunctionOrder.postValue(functionOrder);
+        }
+    }
+
     public void setTransmitFreeText(boolean transmitFreeText) {
+        if (transmitFreeText) cancelFinalRetry();
         
 		this.transmitFreeText = transmitFreeText;
         prestageDigibrig();
@@ -1721,10 +1790,12 @@ public class FT8TransmitSignal {
 						, msg.getMessageText()));
 					
 					
+            FinalMessageCompletion.Reply retry = selectedRetry;
+            int attempt = retry == null ? GeneralVariables.noReplyCount + 1 : retry.sent + 1;
 			LogExt.d(TAG ,  " TX start Ord:"+transmitSignal.functionOrder+String.format(" TX:(%.0fHz) %s Cnt=%d/%d"
                     //, GeneralVariables.getBaseFrequency()
 					, currentTxFrequency
-                    , msg.getMessageText() ,GeneralVariables.noReplyCount+1 , GeneralVariables.noReplyLimit) );
+                    , msg.getMessageText() ,attempt, GeneralVariables.noReplyLimit) );
 			
 			//mutableSequential.postValue(toCallsign.sequential^1);//notify the transmit sequence changed
 			
