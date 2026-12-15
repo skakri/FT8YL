@@ -95,3 +95,20 @@ to compare uplink queues. The experiment uses a mock control reader and a
 activation. Activation delay measures the path from the scheduled GO to its
 arrival. Late frames are counted against playback starting at GO. These
 measurements exclude device latency, real CAT exchanges and slot eligibility.
+
+### Mobile field test on 2026-12-15
+
+FT8YL `31da9ce` and Digibrig `5381247b02` completed eight consecutive FT8
+Slot 1 transmissions over mobile data. The slots started between 05:13:45
+and 05:17:15 UTC. An earlier cancelled Slot 0 attempt is excluded.
+
+The router received and rendered all 10,112 frames (1,264 per transmission).
+The phone confirmed the prefix in 410–505 ms. The minimum sampled playback
+reserve was 470 ms. At the longest arrival gap (119 ms), the queue held
+1,900 ms of audio. QUIC declared 10 packets lost across the connection
+during these transmissions. The router logged eight PTT release writes
+and no lease expirations.
+
+Peak sampled smoothed RTT was 52 ms. This run did not reproduce the earlier
+2.4 s RTT spike. The measurements cover router playback and serial writes.
+They cannot establish RF quality or the exact time the radio unkeyed.
