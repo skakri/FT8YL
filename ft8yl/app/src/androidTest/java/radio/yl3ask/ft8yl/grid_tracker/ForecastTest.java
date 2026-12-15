@@ -11,6 +11,31 @@ import static org.junit.Assert.*;
 
 public class ForecastTest {
     private static final long NOW = Instant.parse("2026-12-15T05:45:00Z").toEpochMilli();
+    @Test public void auroraCoordinatesWrapAndExpire() {
+        StringBuilder json = new StringBuilder("{\"Observation Time\":\"2026-12-15T05:40:00Z\","
+                + "\"Forecast Time\":\"2026-12-15T06:10:00Z\",\"coordinates\":[");
+        for (int lon = 0; lon < 360; lon++) {
+            for (int lat = -90; lat <= 90; lat++) {
+                if (lon != 0 || lat != -90) json.append(',');
+                json.append('[').append(lon).append(',').append(lat).append(',')
+                        .append(lon == 359 && lat == 60 ? 40 : 0).append(']');
+            }
+        }
+        String text = json.append("]}").toString();
+        AuroraForecast model = AuroraForecast.parse(text, NOW);
+        assertNotNull(model);
+        assertEquals(40, model.intensity(60, -1), 0);
+        assertEquals(10, model.intensity(59.5, -0.5), 0);
+        assertEquals(0, model.intensity(-90, -180), 0);
+        assertEquals(0, model.intensity(90, 180), 0);
+        int[] pixels = model.render(new AzimuthalProjection(60, -1), 5);
+        assertTrue((pixels[12] >>> 24) > 0);
+        assertEquals(0, pixels[0]);
+        assertNull(AuroraForecast.parse(text, model.expires));
+        assertNull(AuroraForecast.parse(text, NOW - 600000));
+        assertNull(AuroraForecast.parse(text.substring(0, text.length() - 15), NOW));
+        assertNull(AuroraForecast.parse(text.replace("[0,-90,0]", "[0,-89,0]"), NOW));
+    }
 
     @Test public void onlyRecentObservedKpReachesTheModel() {
         String rows = "[{\"time_tag\":\"2026-12-15T03:00:00\",\"Kp\":5.67,\"station_count\":8},"
