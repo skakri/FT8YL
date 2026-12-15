@@ -43,7 +43,7 @@ public final class DigibrigPairingDialog extends DialogFragment {
     private EditText address;
     private Spinner discovered;
     private Spinner radioModel;
-    private CheckBox digitalMode, g90Acc;
+    private CheckBox g90Acc;
     private List<HamlibModels.Model> models;
     private ArrayAdapter<String> addresses;
     private DigibrigDiscovery discovery;
@@ -104,11 +104,6 @@ public final class DigibrigPairingDialog extends DialogFragment {
                 g90Acc.setVisibility(View.GONE);
             }
         });
-        digitalMode = new CheckBox(requireContext());
-        digitalMode.setText("Use USB data mode");
-        digitalMode.setChecked(requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
-                .getBoolean(HamlibModels.DIGITAL_MODE, true));
-        layout.addView(digitalMode);
         status = new TextView(requireContext());
         status.setText("Searching for Digibrig on the LAN…");
         layout.addView(status);
@@ -195,7 +190,6 @@ public final class DigibrigPairingDialog extends DialogFragment {
         final int modelId = models.get(modelIndex).id;
         final boolean isG90 = models.get(modelIndex).isG90();
         final boolean compatibility = g90Acc.isChecked();
-        final boolean useDigitalMode = digitalMode.isChecked();
         String typed = address.getText().toString().trim();
         String discoveredAddress = (String) discovered.getSelectedItem();
         if ((certificateUri == null) != (tokenUri == null)) {
@@ -231,7 +225,7 @@ public final class DigibrigPairingDialog extends DialogFragment {
                     if (!isAdded()) return;
                     android.content.SharedPreferences.Editor config = app.getSharedPreferences(HamlibModels.PREFERENCES, 0).edit();
                     if (isG90) config.putBoolean(HamlibModels.G90_ACC, compatibility);
-                    config.putBoolean(HamlibModels.DIGITAL_MODE, useDigitalMode).apply();
+                    config.apply();
                     completed = true;
                     ((Listener) getParentFragment()).onDigibrigPairing(endpoint, material, modelId);
                     dismiss();

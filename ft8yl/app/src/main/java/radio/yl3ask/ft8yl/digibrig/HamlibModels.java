@@ -12,7 +12,6 @@ import radio.yl3ask.ft8yl.hamlib.HamlibRig;
 public final class HamlibModels {
     public static final String PREFERENCES = "digibrig_hamlib";
     public static final String MODEL_ID = "model_id";
-    public static final String DIGITAL_MODE = "digital_mode";
     public static final String G90_ACC = "g90_acc_compatibility";
     private HamlibModels() { }
 
