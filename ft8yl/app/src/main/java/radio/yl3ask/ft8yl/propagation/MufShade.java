@@ -8,7 +8,16 @@ import radio.yl3ask.ft8yl.map.AzimuthalProjection;
  * rim. Same layout as the night shade, so the map draws both the same way.
  */
 public final class MufShade {
-    public static final int OPEN = 0x5522c55e, MARGINAL = 0x40f5b70b;
+    // Interpolate opacity as well as hue so weak support fades into the map.
+    static int colour(double support) {
+        if (!(support > 0)) return 0;
+        double t = Math.max(0, Math.min(1, (support - 0.30) / 0.50));
+        int alpha = (int) Math.round(85 * Math.sqrt(Math.min(1, support)));
+        int red = (int) Math.round(245 - 211 * t);
+        int green = (int) Math.round(183 + 14 * t);
+        int blue = (int) Math.round(11 + 83 * t);
+        return (alpha << 24) | (red << 16) | (green << 8) | blue;
+    }
 
     private MufShade() { }
 
@@ -22,20 +31,13 @@ public final class MufShade {
     /** A square window of the km plane: west edge {@code leftKm}, north edge {@code topKm}. */
     public static void compute(AzimuthalProjection projection, PathMuf.Conditions conditions,
                                double mhz, int size, int[] argb, double leftKm, double topKm, double cell) {
-        double[] latLon = new double[2], result = new double[2];
+        PathMuf.Evaluator evaluator = new PathMuf.Evaluator(projection, conditions, mhz);
         for (int row = 0; row < size; row++) {
             if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
             double y = topKm - (row + 0.5) * cell;
             for (int col = 0; col < size; col++) {
                 double x = leftKm + (col + 0.5) * cell;
-                int colour = 0;
-                if (projection.inverse(x, y, latLon)) {
-                    PathMuf.evaluate(conditions, projection.centerLat(), projection.centerLon(),
-                            latLon[0], latLon[1], mhz, result);
-                    PathMuf.State state = PathMuf.state(mhz, result[0], result[1]);
-                    colour = state == PathMuf.State.OPEN ? OPEN : state == PathMuf.State.MARGINAL ? MARGINAL : 0;
-                }
-                argb[row * size + col] = colour;
+                argb[row * size + col] = colour(evaluator.support(x, y));
             }
         }
     }

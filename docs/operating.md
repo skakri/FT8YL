@@ -67,14 +67,19 @@ rim. Rings mark distance and spokes mark headings; night and twilight are shaded
 - The Map button picks outlines (land and borders) or plain (rings only), and turns
   day/night shading and the MUF overlay on or off.
 
-The MUF overlay shows where your dial frequency should reach from your grid now:
-green where the path's maximum usable frequency is above it and absorption is low,
-amber where it is marginal, nothing where it is closed (including the skip zone
-around you). It is a model, not a measurement: the CCIR median ionosphere for this
-month, hour and the forecast solar flux, so on a given day the real edge can be
-15 to 25% higher or lower. Daytime D-layer absorption is estimated, and solar
-flares and proton events come from NOAA's D-RAP. Sporadic E is not predicted.
-The line at the bottom says which solar flux and D-RAP time were used.
+The MUF overlay estimates short-path support from your grid at the dial
+frequency. Green indicates stronger support and amber weaker support. Clear
+areas have little or no modeled support. The colors cannot tell you the
+probability of decoding a signal.
+
+The model compares up to eight equal-length F2 hops and shows the strongest
+configuration. It uses the CCIR median ionosphere for the month, hour and
+solar flux. The [ITU-R P.533 section 3.6](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.533-14-201908-I%21%21PDF-E.pdf)
+probability curve uses approximate MUF deciles at 85% and 115% of the median.
+Each hop contributes daytime absorption and, when available, NOAA D-RAP
+absorption. Elevated Kp reduces support most at high magnetic latitudes.
+The storm and loss weights are estimates. Missing or stale Kp leaves the
+estimate unadjusted. Sporadic E is outside the model.
 
 PSK Reporter spots show what is actually being heard right now on your band and
 mode: a cyan dot where a station reported hearing you, a grey dot where a station

@@ -2,6 +2,7 @@ package radio.yl3ask.ft8yl.propagation;
 
 import java.io.FileInputStream;
 import radio.yl3ask.ft8yl.map.Geodesy;
+import radio.yl3ask.ft8yl.map.AzimuthalProjection;
 
 public class PathMufTest {
     private static void near(double actual, double expected, double tolerance, String what) {
@@ -96,6 +97,44 @@ public class PathMufTest {
         }
         PathMuf.evaluate(flaring, riga[0], riga[1], rome[0], rome[1], 7.074, out);
         check(out[1] > PathMuf.LOSS_MARGINAL_DB, "flare did not close 40 m");
+        near(PathMuf.probability(8.5, 10), 0.9, 1e-10, "lower decile");
+        near(PathMuf.probability(10, 10), 0.5, 1e-10, "median");
+        near(PathMuf.probability(11.5, 10), 0.1, 1e-10, "upper decile");
+        check(MufShade.colour(0) == 0 && MufShade.colour(1) == 0x5522c55e, "overlay endpoints");
+        check(MufShade.colour(0.45) != MufShade.colour(0.55), "continuous colour");
+
+        AzimuthalProjection projection = new AzimuthalProjection(riga[0], riga[1]);
+        PathMuf.Evaluator forecast = new PathMuf.Evaluator(projection, dark, 7.074);
+        for (int km = 4000; km <= 20000; km += 4000) {
+            double before = forecast.support(1 - km, 0);
+            double after = forecast.support(-1 - km, 0);
+            near(before, after, 0.01, "support at hop boundary " + km);
+            check(forecast.hops * PathMuf.MAX_HOP_KM >= km + 1, "overlong hop");
+        }
+        check(forecast.support(21000, 0) == 0, "outside projection");
+
+        PathMuf.Conditions storm = new PathMuf.Conditions(dark.ionosphere, null, sun.r12, night, 8);
+        double quiet = new PathMuf.Evaluator(projection, dark, 3.573).support(0, 2000);
+        double disturbed = new PathMuf.Evaluator(projection, storm, 3.573).support(0, 2000);
+        check(disturbed < quiet && disturbed >= 0, "Kp does not reduce polar support");
+        // A three-hop, 9000 km path. Only the middle reflection lies in the absorbing strip.
+        double[] middle = new double[2];
+        projection.inverse(-4500, 0, middle);
+        StringBuilder strip = new StringBuilder("#\n     -180 -90 0 90 180\n");
+        for (int lat = 90; lat >= -90; lat--) {
+            String v = Math.abs(lat - middle[0]) < 1 ? " 7" : " 0";
+            strip.append(lat).append(" |").append(v.repeat(5)).append('\n');
+        }
+        Drap band = Drap.parse(strip.toString());
+        check(band != null, "absorption strip");
+        PathMuf.Conditions affected = new PathMuf.Conditions(dark.ionosphere, band, sun.r12, night);
+        PathMuf.Evaluator normal = new PathMuf.Evaluator(projection, dark, 3.573);
+        PathMuf.Evaluator extra = new PathMuf.Evaluator(projection, affected, 3.573);
+        normal.support(-9000, 0);
+        extra.support(-9000, 0);
+        check(normal.hops == 3 && extra.hops == 3, "unexpected mode " + normal.hops + "/" + extra.hops);
+        near(extra.loss - normal.loss, PathMuf.secant(3000, 100) * Math.pow(7 / 3.573, 1.5),
+                1e-7, "interior reflection absorption");
         System.out.println("Path MUF passed");
     }
 }

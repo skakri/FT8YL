@@ -27,13 +27,13 @@ import radio.yl3ask.ft8yl.propagation.SolarIndex;
 /**
  * The MUF overlay on the tracker map: where the dial frequency is usable from our grid, by the
  * CCIR median ionosphere for this month and solar flux, with daytime D layer absorption estimated
- * and flare/proton absorption from NOAA's D-RAP. Kp provides storm context.
+ * and flare/proton absorption from NOAA's D-RAP. Kp moderates support on disturbed paths.
  */
 final class MufOverlay {
     private static final long REFRESH_MS = 5 * 60_000L;
     /** F10.7 when no forecast has ever been fetched. */
     private static final double DEFAULT_F107 = 120;
-    private static final int SIZE = 160;
+    private static final int SIZE = 256, DETAIL_SIZE = 320;
 
     private final Context context;
     private final AzimuthalMapView view;
@@ -169,13 +169,13 @@ final class MufOverlay {
         PathMuf.Conditions conditions = displayedConditions;
         long hz = displayedHz;
         refinement = worker.submit(() -> {
-            int[] pixels = new int[SIZE * SIZE];
-            float cell = window[2] / SIZE;
-            MufShade.compute(projection, conditions, hz / 1e6, SIZE, pixels, window[0], window[1], cell);
+            int[] pixels = new int[DETAIL_SIZE * DETAIL_SIZE];
+            float cell = window[2] / DETAIL_SIZE;
+            MufShade.compute(projection, conditions, hz / 1e6, DETAIL_SIZE, pixels, window[0], window[1], cell);
             main.post(() -> {
                 if (ticket != detailGeneration || projection != view.getProjection()
                         || hz != GeneralVariables.band || conditions != displayedConditions) return;
-                view.setForecastDetail(pixels, SIZE, window[0], window[1], cell);
+                view.setForecastDetail(pixels, DETAIL_SIZE, window[0], window[1], cell);
             });
         });
     }
@@ -196,7 +196,7 @@ final class MufOverlay {
             Double f107 = weather.flux(utc.get(Calendar.YEAR), month);
             SolarIndex sun = new SolarIndex(f107 == null ? DEFAULT_F107 : f107);
             Drap drap = weather.drap(now);
-            String kp = weather.kp(now);
+            SpaceWeather.Kp kp = weather.kp(now);
             if (Thread.currentThread().isInterrupted()) return;
             long time = now / REFRESH_MS;
             if (ionosphere == null || time != modelTime || modelFlux != sun.f107) {
@@ -204,10 +204,11 @@ final class MufOverlay {
                 modelTime = time;
                 modelFlux = sun.f107;
             }
-            PathMuf.Conditions conditions = new PathMuf.Conditions(ionosphere, drap, sun.r12, now);
+            PathMuf.Conditions conditions = new PathMuf.Conditions(ionosphere, drap, sun.r12, now,
+                    kp == null ? Double.NaN : kp.value);
             int[] argb = new int[SIZE * SIZE];
             MufShade.compute(projection, conditions, mhz, SIZE, argb);
-            String legend = String.format(Locale.US, "%.3f MHz short-path forecast: green likely, amber marginal. SFI %.0f%s, %s, %s",
+            String legend = String.format(Locale.US, "%.3f MHz short-path support · green stronger, amber weaker. SFI %.0f%s, %s, %s",
                     mhz, sun.f107, f107 == null ? " assumed" : " forecast",
                     drap == null ? "no D-RAP" : "D-RAP " + drap.validAt.substring(11)
                             + (drap.sensorWarning ? " (sensor warning)" : ""),
