@@ -110,7 +110,8 @@ public final class DigibrigConnector extends BaseRigConnector {
         final AtomicLong maxReadGap = new AtomicLong();
         long lastRenderAt, maxRenderGap;
         final PlayoutClock clock = new PlayoutClock();
-        long statsDueAt;
+        long statsDueAt, statsStartedAt, decoderSamples;
+        int emptyTicks, largestBlock;
         long[] lastStats;
 
         ReceiveStream(long session) { this.session = session; }
@@ -266,13 +267,21 @@ public final class DigibrigConnector extends BaseRigConnector {
         long readGap = stream.maxReadGap.getAndSet(0);
         long renderGap = stream.maxRenderGap;
         stream.maxRenderGap = 0;
+        long elapsed = now - stream.statsStartedAt;
+        long delivered = stream.decoderSamples;
+        int empty = stream.emptyTicks, largest = stream.largestBlock;
+        stream.statsStartedAt = now;
+        stream.decoderSamples = 0;
+        stream.emptyTicks = stream.largestBlock = 0;
         if (last == null) return;
         long missing = stats[0] - last[0], late = stats[1] - last[1], resyncs = stats[2] - last[2],
                 refills = stats[3] - last[3];
         if (resyncs > 0 || missing > 0 || late > 0 || refills > 0)
-            android.util.Log.w(TAG, "Receive audio in the last second: " + missing + " frames missing (silence), "
-                    + late + " late (dropped), " + refills + " refill frames (skipped), "
+            android.util.Log.w(TAG, "Receive audio: " + missing + " frames missing (silence), "
+                    + late + " late (dropped), " + refills + " refill waits, "
                     + resyncs + " resyncs (backlog dropped, timeline shifted)"
+                    + " window_ms=" + elapsed + " decoder_samples_12k=" + delivered
+                    + " empty_ticks=" + empty + " max_block_samples=" + largest
                     + " max_read_gap_ms=" + readGap + " max_render_gap_ms=" + renderGap
                     + " read_age_ms=" + (lastRead == 0 ? -1 : Math.max(0, now - lastRead)));
     }
@@ -294,6 +303,9 @@ public final class DigibrigConnector extends BaseRigConnector {
             float[] samples = DigibrigNative.renderAudio(session, monitor != null);
             int decoded = monitor == null ? samples.length : samples.length / 5;
             stream.clock.rendered(now, decoded);
+            stream.decoderSamples += decoded;
+            if (decoded == 0) stream.emptyTicks++;
+            stream.largestBlock = Math.max(stream.largestBlock, decoded);
             if (now >= stream.statsDueAt) logReceiveLoss(stream, now);
             if (samples.length == 0) return; // the buffer is refilling; nothing to deliver
             // Keep decoder timing continuous without feeding it TX leakage.
