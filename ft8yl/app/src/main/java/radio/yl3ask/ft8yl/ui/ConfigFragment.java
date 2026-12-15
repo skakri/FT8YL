@@ -1194,7 +1194,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         boolean started = mainViewModel.connectDigibrig(address, pairing);
         if (started) {
             writeConfig("connectMode", String.valueOf(ConnectMode.DIGIBRIG));
-            GeneralVariables.mutableconnectMode.postValue(ConnectMode.DIGIBRIG);
         }
         setConnectMode();
     }
@@ -1248,15 +1247,15 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                     return;
                 }
                 if (buttonId == binding.cableConnectRadioButton.getId()) {
-                    GeneralVariables.connectMode = ConnectMode.USB_CABLE;
+                    GeneralVariables.setConnectMode(ConnectMode.USB_CABLE);
 					
 					//neralVariables.hasShownUsbSelectDialog = false;  // let the user choose USB
 					//inViewModel.getUsbDevice(); // trigger device selection
 					
                 } else if (buttonId == binding.bluetoothConnectRadioButton.getId()) {
-                    GeneralVariables.connectMode = ConnectMode.BLUE_TOOTH;
+                    GeneralVariables.setConnectMode(ConnectMode.BLUE_TOOTH);
                 }else if (buttonId==binding.networkConnectRadioButton.getId()){
-                    GeneralVariables.connectMode=ConnectMode.NETWORK;
+                    GeneralVariables.setConnectMode(ConnectMode.NETWORK);
                 }
 				
                 if (previousMode == ConnectMode.DIGIBRIG
@@ -1276,7 +1275,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				}
 				
 				
-				GeneralVariables.mutableconnectMode.postValue(GeneralVariables.connectMode);
 				if (GeneralVariables.connectMode == ConnectMode.USB_CABLE) {
 					if (!mainViewModel.isRigConnected()) {
 						mainViewModel.getUsbDevice();

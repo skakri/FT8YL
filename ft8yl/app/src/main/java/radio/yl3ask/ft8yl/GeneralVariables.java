@@ -69,14 +69,14 @@ public class GeneralVariables {
     private static final String TAG = "GeneralVariables";
     /** How the app names itself to other software: PSKReporter, HTTP User-Agent, ADIF. */
     public static final String APP_NAME = "FT8YL";
-    public static String VERSION = BuildConfig.VERSION_NAME;
+    public static final String VERSION = BuildConfig.VERSION_NAME;
     /** ADIF file header naming this app (PROGRAMID / PROGRAMVERSION). */
     public static String adifHeader() {
         return APP_NAME + " ADIF Export\n<PROGRAMID:" + APP_NAME.length() + ">" + APP_NAME
                 + "\n<PROGRAMVERSION:" + VERSION.length() + ">" + VERSION + "\n<eoh>\n";
     }
-    public static String BUILD_DATE = BuildConfig.apkBuildTime; // build time
-    public static int MESSAGE_COUNT = 3000; // maximum number of cached messages
+    public static final String BUILD_DATE = BuildConfig.apkBuildTime; // build time
+    public static final int MESSAGE_COUNT = 3000; // maximum number of cached messages
     public static boolean saveSWLMessage=false; // save decoded messages
     public static boolean saveSWL_QSO=false;//save QSOs found in decoded messages
 	public static boolean enableWavelog=false; // upload each logged QSO to Wavelog
@@ -108,7 +108,6 @@ public class GeneralVariables {
 	public static final MutableLiveData<Integer> mutableDarkModeSetting = new MutableLiveData<>();
 	
 	
-	public static HamRecorder hamRecorder; 
 	
 	public static MutableLiveData<Boolean> mutableIsFT4 = new MutableLiveData<>(false); // observe isFT4
 	
@@ -131,7 +130,6 @@ public class GeneralVariables {
 	
 	public static MutableLiveData<Float> mutableSwr = new MutableLiveData<>(); // SWR value
 	
-	public static Float Swr=0f;   // SWR while transmitting
 	//public static Float Power=0f; // power while transmitting
 	public static final MutableLiveData<Float> mutablePower = new MutableLiveData<>(0f);
 	
@@ -180,61 +178,6 @@ public class GeneralVariables {
 	//public static int qsoFilterMode=0; //worked-before filter, 0: forever 1: last Value days 2: last Value hours
 	//public static int qsoFilterValue=0; //worked-before filter value
 	
-	
-	/*
-	// messages for the monitor
-	// message record class
-    public static class MonitorMessageRecord {
-        private long timestamp;
-        private String message;
-        
-        public MonitorMessageRecord(long timestamp, String message) {
-            this.timestamp = timestamp;
-            this.message = message;
-        }
-        
-        public long getTimestamp() {
-            return timestamp;
-        }
-        
-        public String getMessage() {
-            return message;
-        }
-        
-        @Override
-        public String toString() {
-            return "MessageRecord{timestamp=" + timestamp + ", message='" + message + "'}";
-        }
-    }
-	
-	// message list
-    private static List<MonitorMessageRecord> monitorMessageQueue = new ArrayList<>();
-	
-	/**
-     * Add a message to the list (with the current timestamp)
-     * @param message message to add
-     */
-	/* 
-    public static void addMonitorMessage(String message) {
-        long currentTimestamp = System.currentTimeMillis();
-        MonitorMessageRecord record = new MonitorMessageRecord(currentTimestamp, message);
-        monitorMessageQueue.add(record);
-    }
-	*/
-	/**
-     * Take the oldest record (FIFO)
-     * @return the oldest MessageRecord, or null if empty
-     */
-	 
-	/* 
-    public static MonitorMessageRecord getEarliestMessage() {
-        if (monitorMessageQueue.isEmpty()) {
-            return null;
-        }
-        // remove and return the first (oldest) record
-        return monitorMessageQueue.remove(0);
-    }
-	*/
 	
 	private static final SimpleDateFormat timeFormatter = new SimpleDateFormat("HH:mm:ss", Locale.US);
 	static {
@@ -322,8 +265,8 @@ public class GeneralVariables {
     }
 
 
-    public static int QUERY_FREQ_TIMEOUT = 2000;//frequency polling interval, 2 s
-    public static int START_QUERY_FREQ_DELAY = 2000;//delay before frequency polling starts
+    public static final int QUERY_FREQ_TIMEOUT = 2000;//frequency polling interval, 2 s
+    public static final int START_QUERY_FREQ_DELAY = 2000;//delay before frequency polling starts
 
     public static final int DEFAULT_LAUNCH_SUPERVISION = 15 * 60 * 1000;//default TX supervision, 15 min (the options have 15 min but no 10 min)
     private static String myMaidenheadGrid = "";
@@ -439,15 +382,15 @@ public class GeneralVariables {
 	
 	public static void setSwl(float swl) {
         mutableSwr.postValue(swl);
-        GeneralVariables.Swr = swl;
     }
 	
 
 	
 	
-	public static void setConnetMode(Integer mode){
-		mutableconnectMode.postValue(connectMode); // set the initial value
-		GeneralVariables.connectMode=mode;
+	/** Set the connection mode, then publish it, so observers receive the new value. */
+	public static void setConnectMode(int mode){
+		connectMode = mode;
+		mutableconnectMode.postValue(mode);
 	}
 
 	public static String getWavelogUrl() {

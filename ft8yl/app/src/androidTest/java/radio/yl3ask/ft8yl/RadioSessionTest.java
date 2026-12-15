@@ -124,12 +124,13 @@ public class RadioSessionTest {
         await("Replacement startup", () -> Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
         assertNull(original.model.ft8TransmitSignal);
         MainActivity replacement = resumed(null);
+        MainViewModel replacementModel = app.session.model;
         runner.runOnMainSync(replacement::finish);
         await("Replacement destruction", replacement::isDestroyed);
         runner.runOnMainSync(() -> app.stopService(new Intent(app, FT8ForegroundService.class)));
         await("Replacement shutdown", () -> app.session == null);
         assertNull(GeneralVariables.ft8TransmitSignal);
-        assertNull(GeneralVariables.hamRecorder);
+        assertFalse("shutdown leaves the recorder running", replacementModel.hamRecorder.isRunning());
         assertFalse(GeneralVariables.mutablePower.hasObservers());
         assertFalse(GeneralVariables.mutableVolumePercent.hasObservers());
     }

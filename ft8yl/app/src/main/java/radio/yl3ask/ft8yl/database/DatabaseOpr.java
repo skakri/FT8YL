@@ -1960,7 +1960,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
 				// get the default connection mode
 				if (name.equalsIgnoreCase("connectMode")) {
-					GeneralVariables.connectMode = result.equals("") ? ConnectMode.USB_CABLE : Integer.parseInt(result);
+					GeneralVariables.setConnectMode(result.equals("") ? ConnectMode.USB_CABLE : Integer.parseInt(result));
                 }
 				// get the Bluetooth device name
 				if (name.equalsIgnoreCase("btName")) {

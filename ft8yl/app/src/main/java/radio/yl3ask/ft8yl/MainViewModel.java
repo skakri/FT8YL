@@ -530,7 +530,6 @@ public class MainViewModel extends AndroidViewModel {
         if (spectrumListener != null) spectrumListener.close();
         hamRecorder = new HamRecorder(null);
 		
-		GeneralVariables.hamRecorder = hamRecorder;
 		
         
 		// Select the configured source before starting the recorder.
@@ -2003,7 +2002,7 @@ public class MainViewModel extends AndroidViewModel {
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();
         long generation = connectionGeneration.get();
-        GeneralVariables.connectMode = ConnectMode.DIGIBRIG;
+        GeneralVariables.setConnectMode(ConnectMode.DIGIBRIG);
         GeneralVariables.controlMode = ControlMode.CAT;
         selectSplitProfile("digibrig/" + address, model);
         connectedModel = model;
@@ -2400,7 +2399,6 @@ public class MainViewModel extends AndroidViewModel {
         }
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
-        if (GeneralVariables.hamRecorder == hamRecorder) GeneralVariables.hamRecorder = null;
         sendWaveDataThreadPool.shutdown();
         pttExecutor.shutdown();
         sessionCleanup.execute(this::closeConnections);

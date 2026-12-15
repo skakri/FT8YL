@@ -704,7 +704,6 @@ public class MainActivity extends AppCompatActivity {
 			registerReceiver(usbReceiver, filter);
 		}
 
-		GeneralVariables.setConnetMode(GeneralVariables.connectMode);
 		if( GeneralVariables.controlMode == ControlMode.CAT && 
 			GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) {
 			registerBluetoothReceiver();//register the Bluetooth action broadcast (BV6LC 2025/1/5 change
