@@ -25,50 +25,24 @@ import java.io.IOException;
  */
 public class BluetoothRigConnector extends BaseRigConnector implements ServiceConnection, BluetoothSerialListener {
     private enum Connected {False, Pending, True}
-    private static BluetoothRigConnector connector=null;
-
-    public static BluetoothRigConnector getInstance(Context context, String address, int controlMode){
-        if (connector!=null){
-            if (!connector.getDeviceAddress().equals(address)) {
-                if (connector.connected== Connected.True) {
-                    connector.socketDisconnect();
-                }
-                connector.setDeviceAddress(address);
-                connector.socketConnect();
-            }
-
-            return connector;
-        }else {
-            return new BluetoothRigConnector(context,address,controlMode);
-        }
-    }
 
     private static final String TAG = "BluetoothRigConnector";
     //private static ServiceConnection connection;
     private boolean initialStart = true;
     private volatile BluetoothSerialService service = null;
     private volatile Connected connected = Connected.False;
-    private String deviceAddress;
+    private final String deviceAddress;
     private Context context;
 
 
     public BluetoothRigConnector(Context context, String address, int controlMode) {
         super(controlMode);
-        connector=this;
         deviceAddress = address;
         this.context = context;
 
         context.stopService(new Intent(context, BluetoothSerialService.class));
         context.bindService(new Intent(context, BluetoothSerialService.class), this, Context.BIND_AUTO_CREATE);
 
-    }
-
-    public String getDeviceAddress() {
-        return deviceAddress;
-    }
-
-    public void setDeviceAddress(String deviceAddress) {
-        this.deviceAddress = deviceAddress;
     }
 
     @Override
@@ -135,14 +109,14 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
      */
     public void socketConnect() {
         try {
-			if(connector.connected==Connected.False){
+			if(connected==Connected.False){
 				ToastMessage.show(String.format(
 						GeneralVariables.getStringFromResource(R.string.connect_bluetooth_spp) //Connecting to Bluetooth serial port
 						,deviceAddress));
 			}
             BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
             BluetoothDevice device = bluetoothAdapter.getRemoteDevice(deviceAddress);
-            Log.d(TAG, "connecting..."+connector.connected);
+            Log.d(TAG, "connecting..."+connected);
             connected = Connected.Pending;
             BluetoothSerialSocket socket = new BluetoothSerialSocket(context, device);
             service.connect(socket);

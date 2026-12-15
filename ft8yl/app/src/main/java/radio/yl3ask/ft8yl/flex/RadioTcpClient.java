@@ -19,22 +19,12 @@ import java.util.concurrent.Executors;
 
 public class RadioTcpClient {
     private static final String TAG = "RadioTcpClient";
-    private static RadioTcpClient radioTcpClient = null;
     private String ip;
     private int port;
     public static final int MAX_BUFFER_SIZE=1024 * 32;
 
     // One writer thread: commands go out whole and in order (PTT off must not be lost or reordered).
     private final ExecutorService sendByteThreadPool = Executors.newSingleThreadExecutor();
-
-    public static RadioTcpClient getInstance() {
-        if (radioTcpClient == null) {
-            synchronized (RadioTcpClient.class) {
-                radioTcpClient = new RadioTcpClient();
-            }
-        }
-        return radioTcpClient;
-    }
 
     private Socket mSocket;
     private OutputStream mOutputStream;
