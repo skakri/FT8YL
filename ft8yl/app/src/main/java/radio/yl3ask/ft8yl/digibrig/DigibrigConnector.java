@@ -10,6 +10,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Digibrig CAT and PCM transport. Audio still needs playout and sample-rate conversion. */
 public final class DigibrigConnector extends BaseRigConnector {
@@ -78,6 +79,9 @@ public final class DigibrigConnector extends BaseRigConnector {
         final long session;
         final long openedAt = android.os.SystemClock.uptimeMillis();
         volatile long lastPacketAt;
+        // The reader publishes completed gaps. The render thread drains them once per window.
+        final AtomicLong maxReadGap = new AtomicLong();
+        long lastRenderAt, maxRenderGap;
         final PlayoutClock clock = new PlayoutClock();
         long statsDueAt;
         long[] lastStats;
@@ -209,7 +213,10 @@ public final class DigibrigConnector extends BaseRigConnector {
             boolean first = true;
             while (active.get() && handle == session) {
                 DigibrigNative.bufferAudio(session);
+                long previous = stream.lastPacketAt;
                 stream.lastPacketAt = android.os.SystemClock.uptimeMillis();
+                if (previous != 0)
+                    stream.maxReadGap.accumulateAndGet(stream.lastPacketAt - previous, Math::max);
                 if (first) {
                     android.util.Log.i(TAG, "Receiving Digibrig audio datagrams");
                     first = false;
@@ -227,13 +234,19 @@ public final class DigibrigConnector extends BaseRigConnector {
         long[] stats = DigibrigNative.receiveStats(stream.session);
         long[] last = stream.lastStats;
         stream.lastStats = stats;
+        long lastRead = stream.lastPacketAt;
+        long readGap = stream.maxReadGap.getAndSet(0);
+        long renderGap = stream.maxRenderGap;
+        stream.maxRenderGap = 0;
         if (last == null) return;
         long missing = stats[0] - last[0], late = stats[1] - last[1], resyncs = stats[2] - last[2],
                 refills = stats[3] - last[3];
         if (resyncs > 0 || missing > 0 || late > 0 || refills > 0)
             android.util.Log.w(TAG, "Receive audio in the last second: " + missing + " frames missing (silence), "
                     + late + " late (dropped), " + refills + " refill frames (skipped), "
-                    + resyncs + " resyncs (backlog dropped, timeline shifted)");
+                    + resyncs + " resyncs (backlog dropped, timeline shifted)"
+                    + " max_read_gap_ms=" + readGap + " max_render_gap_ms=" + renderGap
+                    + " read_age_ms=" + (lastRead == 0 ? -1 : Math.max(0, now - lastRead)));
     }
 
     private void renderAudio(long session) {
@@ -246,6 +259,9 @@ public final class DigibrigConnector extends BaseRigConnector {
                 throw new IOException("No receive audio packets for 5 seconds");
             long now = android.os.SystemClock.uptimeMillis();
             if (!stream.clock.due(now)) return;
+            if (stream.lastRenderAt != 0)
+                stream.maxRenderGap = Math.max(stream.maxRenderGap, now - stream.lastRenderAt);
+            stream.lastRenderAt = now;
             float[] samples = DigibrigNative.renderAudio(session);
             stream.clock.rendered(now, samples.length);
             if (now >= stream.statsDueAt) logReceiveLoss(stream, now);

@@ -8,7 +8,9 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.SystemClock;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -149,13 +151,23 @@ public final class PanadapterView extends LinearLayout {
             }
             source = link;
             Object owner = subscription;
+            long requested = SystemClock.uptimeMillis();
             stream.execute(() -> {
                 try {
+                    long started = SystemClock.uptimeMillis();
                     byte[] row = link.spectrumRow(true);
+                    long ready = SystemClock.uptimeMillis();
                     post(() -> {
                         if (subscription != owner) return;
                         if (!model.isTransmitAudioActive() && model.receiveDigibrig() == link
-                                && GeneralVariables.band == frequency) plot.append(row);
+                                && GeneralVariables.band == frequency) {
+                            long delivered = SystemClock.uptimeMillis();
+                            // Report delays of at least three row periods, before drawing.
+                            if (delivered - requested >= 3 * Plot.ROW_MS)
+                                Log.i("Digibrig", "Spectrum delay worker_ms=" + (started - requested)
+                                        + " read_ms=" + (ready - started) + " ui_ms=" + (delivered - ready));
+                            plot.append(row);
+                        }
                         run();
                     });
                 } catch (IOException error) {
