@@ -27,9 +27,10 @@ public class ForecastTest {
     @Test public void detailedRasterUsesSamePathAtSamePoint() throws Exception {
         android.content.res.AssetManager assets =
                 InstrumentationRegistry.getInstrumentation().getTargetContext().getAssets();
-        try (InputStream a = assets.open("ccir.bin"); InputStream b = assets.open("modip.bin")) {
+        try (InputStream a = assets.open("ccir.bin"); InputStream b = assets.open("modip.bin");
+             InputStream d = assets.open("p1239.bin")) {
             SolarIndex sun = new SolarIndex(121);
-            Ionosphere ion = new Ionosphere(Ccir.read(a), Modip.read(b), sun, 12, 5.75);
+            Ionosphere ion = new Ionosphere(Ccir.read(a), Modip.read(b), new MufDeciles(d), sun, 12, 5.75);
             PathMuf.Conditions conditions = new PathMuf.Conditions(ion, null, sun.r12, NOW, 2);
             AzimuthalProjection p = new AzimuthalProjection(56.9375, 24.041667);
             int[] map = new int[320 * 320];

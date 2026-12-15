@@ -75,9 +75,15 @@ probability of decoding a signal.
 The model compares up to eight equal-length F2 hops and shows the strongest
 configuration. It uses the CCIR median ionosphere for the month, hour and
 solar flux. The [ITU-R P.533 section 3.6](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.533-14-201908-I%21%21PDF-E.pdf)
-probability curve uses approximate MUF deciles at 85% and 115% of the median.
-Each hop contributes daytime absorption and, when available, NOAA D-RAP
-absorption. Elevated Kp reduces support most at high magnetic latitudes.
+probability curve uses [P.1239](https://www.itu.int/rec/R-REC-P.1239/en)
+deciles for the path midpoint's latitude, local time, season and solar activity.
+The midpoint ionosphere limits the length of each hop to at most 4,000 km.
+A change in the minimum hop count can produce a visible arc on the map.
+
+Each hop samples daylight and available NOAA D-RAP absorption at both
+90 km crossings. Each intermediate ground reflection adds 2 dB of loss.
+The map uses the same simplified F2 model even beyond 9,000 km, where
+P.533 uses a separate field-strength model. Elevated Kp reduces support most at high magnetic latitudes.
 The storm and loss weights are estimates. Missing or stale Kp leaves the
 estimate unadjusted. Sporadic E is outside the model.
 

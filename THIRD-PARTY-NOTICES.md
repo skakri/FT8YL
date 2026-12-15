@@ -176,6 +176,7 @@ licence listed.
 | Lucide icons | ISC | Copyright (c) Lucide Contributors | https://lucide.dev |
 | cty.dat country data | Free to distribute | Jim Reisert AD1C | https://www.country-files.com |
 | Natural Earth land and borders (grid tracker map) | Public domain | Natural Earth | https://www.naturalearthdata.com |
+| P.1239 decile factors (p1239.bin) | ITU-R implementation terms | ITU-R Study Group 3 | [P.533 reference data and terms](https://github.com/ITU-R-Study-Group-3/ITU-R-HF/tree/82017594a1c6cacfaa7e86954c4ae7b3a5825a3d), packed by tools/map/p1239.c |
 | CCIR foF2 / M(3000)F2 maps, via PyIRI and IRI (MUF overlay) | MIT (PyIRI); IRI licence | victoriyaforsythe (PyIRI); International Reference Ionosphere | https://github.com/victoriyaforsythe/PyIRI, https://irimodel.org; see assets/third-party/ccir/LICENSE |
 | NOAA SWPC solar cycle forecast and D-RAP (downloaded, MUF overlay) | US Government work | NOAA Space Weather Prediction Center | https://www.swpc.noaa.gov |
 | PSK Reporter spots (live, grid tracker map) | Free to use under the feed's terms | PSK Reporter by Philip Gladstone; MQTT feed by Tom Fanning M0LTE | https://pskreporter.info, https://www.mqtt.pskreporter.info — credited on the map |

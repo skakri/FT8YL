@@ -37,9 +37,10 @@ fn path_muf_geometry_absorption_and_data() {
         "PathMufTest",
         &[
             "propagation/Ccir.java", "propagation/Modip.java", "propagation/SolarIndex.java",
-            "propagation/Drap.java", "propagation/Ionosphere.java", "propagation/PathMuf.java", "propagation/MufShade.java",
+            "propagation/MufDeciles.java", "propagation/Drap.java", "propagation/Ionosphere.java", "propagation/PathMuf.java", "propagation/MufShade.java",
             "map/AzimuthalProjection.java", "map/Geodesy.java", "map/Sun.java",
         ],
-        &[&assets.join("ccir.bin"), &assets.join("modip.bin"), &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/p533.csv")],
+        &[&assets.join("ccir.bin"), &assets.join("modip.bin"),
+          &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/p533.csv"), &assets.join("p1239.bin")],
     );
 }

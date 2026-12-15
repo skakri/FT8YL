@@ -20,6 +20,7 @@ import radio.yl3ask.ft8yl.propagation.Ccir;
 import radio.yl3ask.ft8yl.propagation.Drap;
 import radio.yl3ask.ft8yl.propagation.Ionosphere;
 import radio.yl3ask.ft8yl.propagation.Modip;
+import radio.yl3ask.ft8yl.propagation.MufDeciles;
 import radio.yl3ask.ft8yl.propagation.MufShade;
 import radio.yl3ask.ft8yl.propagation.PathMuf;
 import radio.yl3ask.ft8yl.propagation.SolarIndex;
@@ -54,6 +55,7 @@ final class MufOverlay {
     private double modelFlux;
     private Ccir ccir;
     private Modip modip;
+    private MufDeciles deciles;
 
     MufOverlay(Context context, AzimuthalMapView view) {
         this.context = context.getApplicationContext();
@@ -183,9 +185,10 @@ final class MufOverlay {
     private void compute(long request, AzimuthalProjection projection, long hz) {
         double mhz = hz / 1e6;
         try {
-            if (ccir == null || modip == null) {
+            if (ccir == null || modip == null || deciles == null) {
                 try (InputStream in = context.getAssets().open("ccir.bin")) { ccir = Ccir.read(in); }
                 try (InputStream in = context.getAssets().open("modip.bin")) { modip = Modip.read(in); }
+                try (InputStream in = context.getAssets().open("p1239.bin")) { deciles = new MufDeciles(in); }
             }
             long now = System.currentTimeMillis();
             Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US);
@@ -200,7 +203,7 @@ final class MufOverlay {
             if (Thread.currentThread().isInterrupted()) return;
             long time = now / REFRESH_MS;
             if (ionosphere == null || time != modelTime || modelFlux != sun.f107) {
-                ionosphere = new Ionosphere(ccir, modip, sun, month, hours);
+                ionosphere = new Ionosphere(ccir, modip, deciles, sun, month, hours);
                 modelTime = time;
                 modelFlux = sun.f107;
             }

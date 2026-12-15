@@ -49,12 +49,12 @@ public final class PathMuf {
         }
     }
 
-    /** ITU-R P.533-14 section 3.6 curve with approximate 0.85/1.15
-     * decile ratios. Estimates F2 support only, before absorption or fading. */
-    public static double probability(double mhz, double medianMuf) {
+    /** ITU-R P.533-14 equations 9 and 10, before loss and Kp weighting. */
+    static double probability(double mhz, double medianMuf, double lower, double upper) {
         if (medianMuf <= 0) return 0;
         double ratio = mhz / medianMuf;
-        double tail = 0.8 / (1 + Math.abs(ratio - 1) / (MARGINAL_FACTOR - 1));
+        double width = ratio < 1 ? 1 - lower : upper - 1;
+        double tail = 0.8 / (1 + Math.abs(ratio - 1) / width);
         return Math.max(0, Math.min(1, ratio <= 1 ? 1.3 - tail : tail - 0.3));
     }
 
@@ -150,6 +150,9 @@ public final class PathMuf {
             Ionosphere ion = conditions.ionosphere;
             double limit = maxHop(ion.m3000(point[0], point[1]), ion.foF2(point[0], point[1]),
                     foE(point[0], point[1], conditions));
+            double localHour = ion.utHours + point[1] / 15;
+            double lower = ion.deciles.lookup(ion.month, conditions.r12, point[0], localHour, false);
+            double upper = ion.deciles.lookup(ion.month, conditions.r12, point[0], localHour, true);
             int first = Math.max(1, (int) Math.ceil(distance / limit));
             boundaryDistance = Math.abs(distance - Math.max(1, Math.round(distance / limit)) * limit);
             if (first > MAX_HOPS) return 0;
@@ -171,7 +174,7 @@ public final class PathMuf {
                     modeMuf = Math.min(modeMuf, hopMuf);
                     // Each additional hop can only decrease the limiting MUF
                     // and increase absorption. Avoid scoring dominated modes.
-                    if (probability(mhz, modeMuf) <= best) continue modes;
+                    if (probability(mhz, modeMuf, lower, upper) <= best) continue modes;
                     // Both vertical loss estimates describe a round trip.
                     modeLoss += 0.5 * secD * (verticalLoss(x, y, (i + offset) / n)
                             + verticalLoss(x, y, (i + 1 - offset) / n));
@@ -181,7 +184,7 @@ public final class PathMuf {
                 }
                 double absorption = 1 - ramp(modeLoss, LOSS_OPEN_DB, LOSS_MARGINAL_DB);
                 double storm = 1 - conditions.disturbance * (0.10 + 0.40 * exposure);
-                double score = probability(mhz, modeMuf) * absorption * storm;
+                double score = probability(mhz, modeMuf, lower, upper) * absorption * storm;
                 if (score > best) {
                     best = score;
                     muf = modeMuf;

@@ -4,12 +4,18 @@ package radio.yl3ask.ft8yl.propagation;
 public final class Ionosphere {
     private static final int STEP = 5, ROWS = 180 / STEP + 1, COLS = 360 / STEP + 1;
     private final Modip modip;
+    final MufDeciles deciles;
+    final int month;
+    final double utHours;
     private final float[] foF2 = new float[ROWS * COLS];
     private final float[] m3000 = new float[ROWS * COLS];
 
     /** {@code month} 1-12, {@code utHours} 0-24. */
-    public Ionosphere(Ccir ccir, Modip modip, SolarIndex sun, int month, double utHours) {
+    public Ionosphere(Ccir ccir, Modip modip, MufDeciles deciles, SolarIndex sun, int month, double utHours) {
         this.modip = modip;
+        this.deciles = deciles;
+        this.month = month;
+        this.utHours = utHours;
         for (int r = 0; r < ROWS; r++) {
             double lat = -90 + r * STEP;
             for (int c = 0; c < COLS; c++) {

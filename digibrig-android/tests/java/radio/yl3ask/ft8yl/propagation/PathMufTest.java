@@ -19,6 +19,23 @@ public class PathMufTest {
         try (FileInputStream in = new FileInputStream(args[0])) { ccir = Ccir.read(in); }
         try (FileInputStream in = new FileInputStream(args[1])) { modip = Modip.read(in); }
 
+        MufDeciles deciles;
+        try (FileInputStream in = new FileInputStream(args[3])) { deciles = new MufDeciles(in); }
+        // Output from tools/map/p1239.c (ITU MUFVariability).
+        double[][] expected = {{0.755, 1.285, 0.731884058}, {0.7275, 1.2225, 0.5},
+                {0.7625, 1.2325, 0.259398496}};
+        for (int i = 0; i < 3; i++) {
+            double hour = i == 0 ? -0.25 : 12.25;
+            int month = 1 + 3 * i, ssn = 25 + 50 * i;
+            double lower = deciles.lookup(month, ssn, 56.25, hour, false);
+            double upper = deciles.lookup(month, ssn, 56.25, hour, true);
+            near(lower, expected[i][0], 1e-8, "ITU lower");
+            near(upper, expected[i][1], 1e-8, "ITU upper");
+            near(PathMuf.probability(9 + i, 10, lower, upper), expected[i][2], 1e-8, "ITU support");
+            near(deciles.lookup((month + 5) % 12 + 1, ssn, -56.25, hour + 24, true),
+                    upper, 1e-8, "southern season");
+        }
+
         // ITU C reference uses radius 6371.009 km vs the map's 6371.393 km.
         var rows = java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[2]));
         check(rows.size() == 10, "P.533 fixture count");
@@ -65,8 +82,8 @@ public class PathMufTest {
         double[] riga = {56.95, 24.11}, rome = {41.9, 12.5}, out = new double[2];
         long noon = 1797076800000L;              // 2026-12-12 12:00 UTC
         long night = noon - 9 * 3600_000L;       // 03:00 UTC
-        PathMuf.Conditions day = new PathMuf.Conditions(new Ionosphere(ccir, modip, sun, 12, 12), null, sun.r12, noon);
-        PathMuf.Conditions dark = new PathMuf.Conditions(new Ionosphere(ccir, modip, sun, 12, 3), null, sun.r12, night);
+        PathMuf.Conditions day = new PathMuf.Conditions(new Ionosphere(ccir, modip, deciles, sun, 12, 12), null, sun.r12, noon);
+        PathMuf.Conditions dark = new PathMuf.Conditions(new Ionosphere(ccir, modip, deciles, sun, 12, 3), null, sun.r12, night);
 
         PathMuf.evaluate(day, riga[0], riga[1], rome[0], rome[1], 14.074, out);
         double dayMuf = out[0];
@@ -110,9 +127,9 @@ public class PathMufTest {
         }
         PathMuf.evaluate(flaring, riga[0], riga[1], rome[0], rome[1], 7.074, out);
         check(out[1] > PathMuf.LOSS_OPEN_DB, "flare did not weaken 40 m");
-        near(PathMuf.probability(8.5, 10), 0.9, 1e-10, "lower decile");
-        near(PathMuf.probability(10, 10), 0.5, 1e-10, "median");
-        near(PathMuf.probability(11.5, 10), 0.1, 1e-10, "upper decile");
+        near(PathMuf.probability(8.5, 10, 0.85, 1.15), 0.9, 1e-10, "lower decile");
+        near(PathMuf.probability(10, 10, 0.85, 1.15), 0.5, 1e-10, "median");
+        near(PathMuf.probability(11.5, 10, 0.85, 1.15), 0.1, 1e-10, "upper decile");
         check(MufShade.colour(0) == 0 && MufShade.colour(1) == 0x5522c55e, "overlay endpoints");
         check(MufShade.colour(0.45) != MufShade.colour(0.55), "continuous colour");
 
