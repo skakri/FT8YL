@@ -40,6 +40,7 @@ import java.util.Objects;
 import java.util.Locale;
 
 import radio.yl3ask.ft8yl.LogExt;
+import radio.yl3ask.ft8yl.SseServer;
 import org.nanohttpd.protocols.http.IHTTPSession;
 import org.nanohttpd.protocols.http.NanoHTTPD;
 import org.nanohttpd.protocols.http.request.Method;
@@ -301,7 +302,7 @@ public class LogHttpServer extends NanoHTTPD {
         } else if (uri.equalsIgnoreCase("DEBUG")) {//debug info
             msg = HTML_STRING(showDebug());
         } else if (uri.equalsIgnoreCase("DEBUG_MONITOR")) {//debug monitor
-            msg = HTML_STRING(monitor(session));
+            msg = HTML_STRING(SseServer.SSEClient());
         } else if (uri.equalsIgnoreCase("SHOWHASH")) {//callsign hash table
             msg = HTML_STRING(showCallsignHash());
         } else if (uri.equalsIgnoreCase("NEWMESSAGE")) {//messages in the current cycle
@@ -1196,24 +1197,6 @@ public class LogHttpServer extends NanoHTTPD {
         result.append(GeneralVariables.qslRecordList.toHTML());
         result.append("</td></tr>\n");
         HtmlContext.tableEnd(result).append("\n");
-
-        return result.toString();
-    }
-
-/**
-     * Show live messages
-     *
-     * @return html
-     */
-    @SuppressLint("DefaultLocale")
-    private String monitor(IHTTPSession session) {
-		
-		String SSEIp=GeneralVariables.getLocalIpAddress();
-		
-        StringBuilder result = new StringBuilder();
-        result.append( GeneralVariables.sseServer.SSEClient() );
-		
-        //HtmlContext.tableKeyRow(result, false, "UTC"
 
         return result.toString();
     }

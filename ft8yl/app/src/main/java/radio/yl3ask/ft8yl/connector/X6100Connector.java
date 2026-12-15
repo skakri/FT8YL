@@ -36,7 +36,7 @@ public class X6100Connector extends BaseRigConnector {
 
     private OnWaveDataReceived onWaveDataReceived;
 
-    private BaseRig baseRig;
+    private volatile BaseRig baseRig;
     private boolean streamIsOn =false;
 
     public float maxTXPower=10.0f;
@@ -181,9 +181,7 @@ public class X6100Connector extends BaseRigConnector {
 
             @Override
             public void onConnectionClosed(RadioTcpClient tcpClient) {
-                if (baseRig.getOnRigStateChanged()!=null) {
-                    baseRig.getOnRigStateChanged().onDisconnected();
-                }
+                getOnConnectorStateChanged().onDisconnected();
             }
         });
 
