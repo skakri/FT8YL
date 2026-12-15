@@ -19,6 +19,17 @@ public class PathMufTest {
         try (FileInputStream in = new FileInputStream(args[0])) { ccir = Ccir.read(in); }
         try (FileInputStream in = new FileInputStream(args[1])) { modip = Modip.read(in); }
 
+        // ITU C reference uses radius 6371.009 km vs the map's 6371.393 km.
+        var rows = java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[2]));
+        check(rows.size() == 10, "P.533 fixture count");
+        for (String line : rows.subList(1, rows.size())) {
+            double[] v = java.util.Arrays.stream(line.split(",")).mapToDouble(Double::parseDouble).toArray();
+            double elevation = PathMuf.elevation(v[0]);
+            near(elevation, v[4], 0.00002, "ITU elevation " + v[0]);
+            near(PathMuf.incidence(elevation), v[5], 0.00002, "ITU incidence " + v[0]);
+            near(PathMuf.maxHop(v[1], v[2], v[3]), v[6], 1e-7, "ITU range " + v[1]);
+        }
+
         // Hop geometry: the height derived from M(3000)F2 gives sec(i) = M(3000)F2 at 3000 km.
         for (double m = 2.4; m <= 4.0; m += 0.2) near(PathMuf.secant(3000, PathMuf.heightFor(m)), m, 1e-6, "M3000 " + m);
         check(PathMuf.maxHop(4, 8, 3) < 4000, "dynamic F2 range");

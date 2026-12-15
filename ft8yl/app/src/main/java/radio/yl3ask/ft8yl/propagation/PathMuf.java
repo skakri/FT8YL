@@ -43,7 +43,8 @@ public final class PathMuf {
             this.ionosphere = ionosphere;
             this.drap = drap;
             this.r12 = r12;
-            flux = 63.7 + 0.728 * r12 + 0.00089 * r12 * r12;
+            double ssn = Math.min(160, r12);
+            flux = 63.7 + 0.728 * ssn + 0.00089 * ssn * ssn;
             this.subsolar = Sun.subsolarPoint(utcMillis);
         }
     }
