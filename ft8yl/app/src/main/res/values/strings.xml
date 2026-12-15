@@ -410,7 +410,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="none_std_msg">NonStd Call</string>
     <string name="not_concerned_about_CQ">No auto CQ</string>
     <string name="null_task_html">Task not exist!</string>
-    <string name="offset_time_sec">%.1f Secs</string>
     <string name="ok_confirmed">OK</string>
     <string name="network_model_unavailable">This radio has no network server of its own. Connect it with Digibrig, or by USB.</string>
     <string name="network_selection_changed">Radio selection changed. Select the radio again.</string>
@@ -508,7 +507,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="telemetry">Telemetry</string>
     <string name="test">Test</string>
     <string name="testing">Testing...</string>
-    <string name="timeOffset">Time offset</string>
+    <string name="timeOffset">Clock sync</string>
     <string name="time_sync_fail_detail">Time sync failed: %1$s</string>
     <string name="time_sync_ok">Time synced.</string>
     <string name="timeoffset_help">timeoffset_en.txt</string>

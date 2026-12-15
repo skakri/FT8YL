@@ -22,7 +22,6 @@ public class IntChoiceAdapterTest {
             assertEquals(2, IntChoiceAdapter.parity(context).getPosition(-1));
             assertEquals(2, IntChoiceAdapter.baudRates().getPosition(-1));
             assertEquals(190, IntChoiceAdapter.delays(context).getValue(19));
-            assertEquals(-75, IntChoiceAdapter.utcOffsets(context).getValue(0));
             assertEquals(30, IntChoiceAdapter.replyLimits(context).getValue(30));
             IntChoiceAdapter supervision = IntChoiceAdapter.supervision(context);
             for (int i = 0; i < supervision.getCount(); i++)

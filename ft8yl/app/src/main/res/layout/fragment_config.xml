@@ -30,7 +30,6 @@
           <ImageButton style="@style/SettingsIcon" android:id="@id/timeOffsetImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-          <Spinner style="@style/SettingsSpinner" android:id="@id/utcTimeOffsetSpinner" android:dropDownWidth="match_parent" android:spinnerMode="dropdown" android:layout_width="0dp" android:layout_weight="1" />
           <Button style="@style/SettingsAction" android:id="@id/synTImeButton" android:text="@string/config_Syn_time" android:layout_width="0dp" android:layout_weight="1" />
         </LinearLayout>
       </LinearLayout>

@@ -164,9 +164,6 @@ final class TimeSync implements AutoCloseable {
 
     private static void applyOffset(int delay) {
         UtcTimer.setTotalDelay(delay);
-        int slot = GeneralVariables.isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND
-                : FT8Common.FT8_SLOT_TIME_MILLISECOND;
-        UtcTimer.ChgsyncTime(delay % slot);
     }
 
     static long gpsUtcMillis(Location fix, long nowNanos) {

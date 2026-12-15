@@ -942,7 +942,6 @@
     <id name="utcDelayLayout" />
     <id name="utcDelayText" />
     <id name="utcProgressBar" />
-    <id name="utcTimeOffsetSpinner" />
     <id name="vertical_only" />
     <id name="viewPager" />
     <id name="visible" />

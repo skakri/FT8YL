@@ -1,3 +1,3 @@
-Local clock offset:
-In FT8, all stations start TX/RX at each 0/15/45/60 seconds, which require accurate time synchronization.
-FT8YL will automatically sync time via internet. When internet is not available, you can adjust the local clock by changing this local clock offset.
+Clock sync:
+In FT8 and FT4 all stations start each transmission at the slot boundary, so the clock must be accurate to within about a second.
+FT8YL syncs its clock from GPS or the internet when it starts. Tap Sync to sync again, for example after moving to a place with GPS or a network.

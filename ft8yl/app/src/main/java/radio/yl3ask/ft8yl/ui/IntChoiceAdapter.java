@@ -61,11 +61,6 @@ final class IntChoiceAdapter extends TextChoiceAdapter {
         return new IntChoiceAdapter(values, IntStream.of(values).mapToObj(format).toArray(String[]::new), 0, false);
     }
 
-    static IntChoiceAdapter utcOffsets(Context context) {
-        return range(IntStream.range(0, 30).map(i -> i * 5 - 75).toArray(),
-                v -> context.getString(R.string.offset_time_sec, v / 10f));
-    }
-
     static IntChoiceAdapter delays(Context context) {
         return range(IntStream.range(0, 20).map(i -> i * 10).toArray(),
                 v -> context.getString(R.string.milliseconds, v));

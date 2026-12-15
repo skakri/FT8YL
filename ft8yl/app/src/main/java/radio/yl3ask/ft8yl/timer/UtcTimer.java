@@ -40,10 +40,8 @@ public class UtcTimer {
     private final OnUtcTimer onUtcTimer;
 
 
-    // Both are written on the main thread by time sync. delay is the offset within a slot, which only
-    // the settings screen reads. total_delay, minutes included, is what getSystemTime adds for every
+    // Written on the main thread by time sync. getSystemTime adds it, minutes included, for every
     // timer, decode and TX worker; each reads it once per call.
-    public static volatile int delay = 0;
     public static volatile int total_delay = 0;
     private volatile boolean running = false;
 
@@ -231,11 +229,6 @@ public class UtcTimer {
 			}
 		});
 	}
-
-	public static void ChgsyncTime(int trueDelay)  // Modify BV6LC
-		{
-			UtcTimer.delay = trueDelay ;//clock offset
-		}
 
     public interface AfterSyncTime {
         void doAfterSyncTimer(int secTime);

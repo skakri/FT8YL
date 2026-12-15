@@ -135,7 +135,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			public void onChanged(Long offset) {
 				// Reset the Spinner when the ViewModel reports an offset change
 				//
-				setUtcTimeOffsetSpinner();
 			}
 	
 		});
@@ -346,7 +345,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 
         //Time offset
-        setUtcTimeOffsetSpinner();
 
         //Baud rate list
         setBauRateSpinner();
@@ -767,34 +765,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 bauRateSpinnerAdapter.getPosition(rigName.bauRate));
     }
 
-    /**
-     * Set up the UTC offset spinner
-     */
-    private void setUtcTimeOffsetSpinner() {
-		
-        IntChoiceAdapter adapter = IntChoiceAdapter.utcOffsets(requireContext());
-
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                binding.utcTimeOffsetSpinner.setAdapter(adapter);
-                adapter.notifyDataSetChanged();
-                binding.utcTimeOffsetSpinner.setSelection((UtcTimer.delay / 100 + 75) / 5);
-            }
-        });
-        binding.utcTimeOffsetSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-                UtcTimer.delay = i * 500 - 7500;//set delay
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> adapterView) {
-
-            }
-        });
-
-    }
 
 	/**
 	 * A logbook's bulk upload: a period spinner (today, this month, this year, all) and a button
