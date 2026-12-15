@@ -221,8 +221,8 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             if (preparing) throw new IOException("Select RX and TX VFOs again to establish split");
             return new RadioController.State(rxVfo, 0, rxHz, 0, RadioController.Split.ON, rxMode, "");
         }
-        // The pre-stage builds audio only. begin() always checks the real TX dial and mode
-        // before any write or PTT, including when the planned dial needs no adjustment.
+        // Without direct reads, preparation reuses the TX dial from our last visit instead of
+        // switching VFOs again. begin() still checks the route, RX dial and modes before PTT.
         if (preparing && singleAddress && cachedPanel && cached != null && cached.rxVfo == rxVfo
                 && cached.txVfo == txVfo && cached.rxHz == rxHz && cached.rxMode.equals(rxMode)) {
             lastSplitRead = cached;
@@ -276,8 +276,9 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         return true;
     }
 
-    /** Read/check/write the other dial while it is explicitly selected. Hamlib's fallback
-     * for split writes can reselect RX before sending the frequency on A/B rigs. */
+    /** Read/check/write the other dial: directly where the radio allows it, otherwise while it
+     * is explicitly selected. Hamlib's fallback for split writes can reselect RX before sending
+     * the frequency on A/B rigs. */
     private RadioController.State visitOther(RadioController.State route, long expected, long target)
             throws IOException {
         long rig = checkedHandle();

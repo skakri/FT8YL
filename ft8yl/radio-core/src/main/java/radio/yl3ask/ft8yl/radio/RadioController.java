@@ -44,7 +44,7 @@ public final class RadioController {
         default void writeSimplex(long hz) throws IOException {
             throw new IOException("Temporary simplex tuning unavailable");
         }
-        /** Backends that must switch VFOs can check, write and verify in a single visit.
+        /** Backends that reach the TX VFO themselves can check, write and verify it in one step.
          * Return false only if unsupported. */
         default boolean changeSplitDial(State original, long temporary) throws IOException { return false; }
         /** The state to confirm just before keying. A radio that must switch VFOs to read the TX dial
