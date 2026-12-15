@@ -39,6 +39,9 @@ final class MufOverlay {
     private final Context context;
     private final AzimuthalMapView view;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "muf-overlay"));
+    // Leave CPU time for the UI, radio and decoder even on high-core-count phones.
+    private final MufShade.Renderer raster = new MufShade.Renderer(
+            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 1)));
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService downloads = Executors.newSingleThreadExecutor();
     private final SpaceWeather weather;
@@ -93,6 +96,7 @@ final class MufOverlay {
         view.setOnViewportSettled(null);
         downloads.shutdownNow();
         worker.shutdownNow();
+        raster.close();
     }
 
     private void cancel() {
@@ -173,7 +177,7 @@ final class MufOverlay {
         refinement = worker.submit(() -> {
             int[] pixels = new int[DETAIL_SIZE * DETAIL_SIZE];
             float cell = window[2] / DETAIL_SIZE;
-            MufShade.compute(projection, conditions, hz / 1e6, DETAIL_SIZE, pixels, window[0], window[1], cell);
+            raster.render(projection, conditions, hz / 1e6, DETAIL_SIZE, DETAIL_SIZE, pixels, window[0], window[1], cell);
             main.post(() -> {
                 if (ticket != detailGeneration || projection != view.getProjection()
                         || hz != GeneralVariables.band || conditions != displayedConditions) return;
@@ -210,7 +214,8 @@ final class MufOverlay {
             PathMuf.Conditions conditions = new PathMuf.Conditions(ionosphere, drap, sun.r12, now,
                     kp == null ? Double.NaN : kp.value);
             int[] argb = new int[SIZE * SIZE];
-            MufShade.compute(projection, conditions, mhz, SIZE, argb);
+            double rim = AzimuthalProjection.RIM_KM;
+            raster.render(projection, conditions, mhz, SIZE, SIZE, argb, -rim, rim, 2 * rim / SIZE);
             String legend = String.format(Locale.US, "%.3f MHz short-path support · green stronger, amber weaker. SFI %.0f%s, %s, %s",
                     mhz, sun.f107, f107 == null ? " assumed" : " forecast",
                     drap == null ? "no D-RAP" : "D-RAP " + drap.validAt.substring(11)

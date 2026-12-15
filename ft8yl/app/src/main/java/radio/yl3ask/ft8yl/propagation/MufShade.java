@@ -1,5 +1,15 @@
 package radio.yl3ask.ft8yl.propagation;
 
+import java.util.Collections;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import radio.yl3ask.ft8yl.map.AzimuthalProjection;
 
 /**
@@ -31,13 +41,54 @@ public final class MufShade {
     /** A square window of the km plane: west edge {@code leftKm}, north edge {@code topKm}. */
     public static void compute(AzimuthalProjection projection, PathMuf.Conditions conditions,
                                double mhz, int size, int[] argb, double leftKm, double topKm, double cell) {
+        rows(projection, conditions, mhz, size, size, argb, leftKm, topKm, cell, new AtomicInteger());
+    }
+
+    /** Owned by the map. Only the background coordinator waits for the raster. */
+    public static final class Renderer implements AutoCloseable {
+        private final ThreadPoolExecutor pool;
+
+        public Renderer(int threads) {
+            pool = new ThreadPoolExecutor(threads, threads, 15, TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(), r -> new Thread(r, "muf-raster"));
+            pool.allowCoreThreadTimeOut(true);
+        }
+
+        public void render(AzimuthalProjection projection, PathMuf.Conditions conditions, double mhz,
+                           int width, int height, int[] argb, double leftKm, double topKm, double cell) {
+            AtomicInteger next = new AtomicInteger();
+            Callable<Void> task = () -> {
+                rows(projection, conditions, mhz, width, height, argb, leftKm, topKm, cell, next);
+                return null;
+            };
+            try {
+                // invokeAll cancels unfinished stripes when the coordinator is interrupted.
+                for (Future<Void> result : pool.invokeAll(Collections.nCopies(pool.getCorePoolSize(), task)))
+                    result.get();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                throw new CancellationException();
+            } catch (ExecutionException failed) {
+                throw new IllegalStateException("MUF raster failed", failed.getCause());
+            }
+        }
+
+        @Override public void close() {
+            pool.shutdown();
+        }
+    }
+
+    private static void rows(AzimuthalProjection projection, PathMuf.Conditions conditions, double mhz,
+                             int width, int height, int[] argb, double leftKm, double topKm, double cell,
+                             AtomicInteger next) {
+        // Rows near the rim are much cheaper. Claim them dynamically, with private path scratch.
         PathMuf.Evaluator evaluator = new PathMuf.Evaluator(projection, conditions, mhz);
-        for (int row = 0; row < size; row++) {
-            if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+        for (int row; (row = next.getAndIncrement()) < height;) {
+            if (Thread.currentThread().isInterrupted()) throw new CancellationException();
             double y = topKm - (row + 0.5) * cell;
-            for (int col = 0; col < size; col++) {
+            for (int col = 0; col < width; col++) {
                 double x = leftKm + (col + 0.5) * cell;
-                argb[row * size + col] = colour(evaluator.cellSupport(x, y, cell));
+                argb[row * width + col] = colour(evaluator.cellSupport(x, y, cell));
             }
         }
     }

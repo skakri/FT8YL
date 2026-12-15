@@ -34,7 +34,18 @@ public class ForecastTest {
             PathMuf.Conditions conditions = new PathMuf.Conditions(ion, null, sun.r12, NOW, 2);
             AzimuthalProjection p = new AzimuthalProjection(56.9375, 24.041667);
             int[] map = new int[320 * 320];
+            long start = System.nanoTime();
             MufShade.compute(p, conditions, 7.074, 320, map, -16000, 16000, 100);
+            long serial = System.nanoTime() - start;
+            int[] parallel = new int[map.length];
+            try (MufShade.Renderer renderer = new MufShade.Renderer(3)) {
+                start = System.nanoTime();
+                renderer.render(p, conditions, 7.074, 320, 320, parallel, -16000, 16000, 100);
+                long elapsed = System.nanoTime() - start;
+                android.util.Log.i("ForecastTest", "serial_ms=" + serial / 1000000
+                        + " parallel_ms=" + elapsed / 1000000);
+                assertArrayEquals(map, parallel);
+            }
             int[] pixel = new int[1];
             MufShade.compute(p, conditions, 7.074, 1, pixel, -2955, -945, 10);
             assertNotEquals(0, pixel[0]);

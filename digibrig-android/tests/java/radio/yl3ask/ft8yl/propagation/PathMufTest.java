@@ -167,6 +167,31 @@ public class PathMufTest {
         check(normal.hops == 3 && extra.hops == 3, "unexpected mode " + normal.hops + "/" + extra.hops);
         near(extra.loss - normal.loss, 0.5 / Math.cos(PathMuf.incidence(PathMuf.elevation(3000))) * Math.pow(7 / 3.573, 1.5),
                 1e-7, "interior crossing absorption");
+        try (MufShade.Renderer renderer = new MufShade.Renderer(4)) {
+            int[] reference = new int[67 * 67], parallel = new int[reference.length];
+            MufShade.compute(projection, storm, 7.074, 67, reference, -12000, 11000, 350);
+            renderer.render(projection, storm, 7.074, 67, 67, parallel, -12000, 11000, 350);
+            check(java.util.Arrays.equals(reference, parallel), "parallel raster changed pixels");
+
+            // Supersede a large render and immediately reuse the same pool.
+            var coordinator = java.util.concurrent.Executors.newSingleThreadExecutor();
+            try {
+                var started = new java.util.concurrent.CountDownLatch(1);
+                var stale = coordinator.submit(() -> {
+                    started.countDown();
+                    renderer.render(projection, day, 14.074, 1024, 1024, new int[1024 * 1024],
+                            -16000, 16000, 30);
+                });
+                started.await();
+                check(stale.cancel(true), "stale render already finished");
+                int[] next = new int[reference.length];
+                coordinator.submit(() -> renderer.render(projection, storm, 7.074, 67, 67, next,
+                        -12000, 11000, 350)).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                check(java.util.Arrays.equals(reference, next), "render after cancellation");
+            } finally {
+                coordinator.shutdownNow();
+            }
+        }
         System.out.println("Path MUF passed");
     }
 }
