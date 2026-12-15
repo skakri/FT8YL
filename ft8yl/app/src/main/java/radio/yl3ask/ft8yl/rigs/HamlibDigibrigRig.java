@@ -15,8 +15,11 @@ public final class HamlibDigibrigRig extends BaseRig {
     private final Object modeLock = new Object();
     private boolean disconnected;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
-    public HamlibDigibrigRig(int address, String modelName) {
+    private final java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter;
+    public HamlibDigibrigRig(int address, String modelName,
+                             java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter) {
         this.modelName = modelName;
+        this.transmitter = transmitter;
         setCivAddress(address);
         worker.scheduleWithFixedDelay(this::poll, 2, 2, TimeUnit.SECONDS);
     }
@@ -27,8 +30,8 @@ public final class HamlibDigibrigRig extends BaseRig {
     private void poll() {
         try {
             if (!isConnected() || isPttOn() || !modeReady) return;
-            if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
-                    && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive()) return;
+            radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx = transmitter.get();
+            if (tx != null && tx.isTransmitAudioActive()) return;
             DigibrigConnector current = connector();
             if (!current.receiveCatSettled()) return;
             radio.yl3ask.ft8yl.hamlib.HamlibRig rig = current.hamlibRig();

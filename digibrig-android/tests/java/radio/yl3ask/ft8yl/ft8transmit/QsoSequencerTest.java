@@ -758,7 +758,6 @@ public final class QsoSequencerTest {
                     return method.getReturnType() == boolean.class ? false : null;
                 });
         signal = new FT8TransmitSignal(new DatabaseOpr(), transmitted, logged::add);
-        GeneralVariables.ft8TransmitSignal = signal;
         check(signal.sequential == 1, "transmitter should start in slot 1");
     }
 

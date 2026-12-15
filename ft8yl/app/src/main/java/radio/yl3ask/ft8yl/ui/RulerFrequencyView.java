@@ -146,6 +146,13 @@ public class RulerFrequencyView extends View {
         canvas.drawRect(x(pixelsPerHz, safeStart + offsetHz), top, x(pixelsPerHz, safeEnd + offsetHz), bottom, zonePaint);
     }
 
+    private java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter = () -> null;
+
+    /** The session whose transmission this view draws. */
+    public void setTransmitter(java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter) {
+        this.transmitter = transmitter;
+    }
+
     /**
      * While transmitting, a waterfall of the sent audio under the zones, newest symbol at the top,
      * where it lands on the air: behind the transmit band when sent through split or Fake It,
@@ -153,7 +160,7 @@ public class RulerFrequencyView extends View {
      */
     private void drawSentAudio(Canvas canvas, float pixelsPerHz, int half) {
         radio.yl3ask.ft8yl.spectrum.TxSpectrogram tx = radio.yl3ask.ft8yl.spectrum.TxSpectrogram.current();
-        radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal signal = GeneralVariables.ft8TransmitSignal;
+        radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal signal = transmitter.get();
         boolean transmitting = signal != null && signal.isTransmitAudioActive();
         if (transmitting) postInvalidateDelayed(tx == null ? 100 : tx.symbolMs / 2);
         if (tx == null || !transmitting) return;

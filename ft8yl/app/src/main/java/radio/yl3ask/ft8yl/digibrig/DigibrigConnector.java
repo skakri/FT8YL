@@ -150,13 +150,19 @@ public final class DigibrigConnector extends BaseRigConnector {
         return last != 0 && android.os.SystemClock.uptimeMillis() - last < withinMs;
     }
 
+    /** This session's transmitter; prepared plans and staged audio belong to the one that asked. */
+    private final java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter;
+    private radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal preparedFor; // guarded by this
+
     public boolean isRetryingConnection() {
         return active.get() && !isConnected();
     }
 
     public DigibrigConnector(int controlMode, String address, byte[] certificate, String token,
-                              int baud, int modelId, int civAddress, AudioListener audioListener, Runnable onAuthenticated, Runnable onSessionLost) {
+                              int baud, int modelId, int civAddress, AudioListener audioListener, Runnable onAuthenticated, Runnable onSessionLost,
+                              java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter) {
         super(controlMode);
+        this.transmitter = transmitter;
         this.address = address;
         this.certificate = certificate.clone();
         this.token = token;
@@ -312,9 +318,8 @@ public final class DigibrigConnector extends BaseRigConnector {
             if (now >= stream.statsDueAt) logReceiveLoss(stream, now);
             if (samples.length == 0) return; // the buffer is refilling; nothing to deliver
             // Keep decoder timing continuous without feeding it TX leakage.
-            if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
-                    && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive())
-                java.util.Arrays.fill(samples, 0f);
+            radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal sending = transmitter.get();
+            if (sending != null && sending.isTransmitAudioActive()) java.util.Arrays.fill(samples, 0f);
             if (!active.get() || handle != session) return;
             if (monitor != null && phoneMonitor == monitor)
                 monitor.onAudioFrame(java.util.Arrays.copyOfRange(samples, decoded, samples.length));
@@ -407,8 +412,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                 if (request == null) { drainingPrestage = false; return; }
             }
             try {
-                radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx =
-                        radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal;
+                radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx = transmitter.get();
                 if (active.get() && handle == request.session && tx != null && tx.isActivated()
                         && !tx.isTransmitAudioActive())
                     // Off the slot's critical path: also put back radio settings that went missing.
@@ -440,12 +444,14 @@ public final class DigibrigConnector extends BaseRigConnector {
         final long session;
         final long generation;
         final HamlibCatSession cat;
+        final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx = transmitter.get();
         synchronized (this) {
             session = handle;
             cat = hamlibCat;
             if (!active.get() || session == 0 || cat == null) throw new IOException("Digibrig disconnected");
-            PreparedTransmitCache.Entry cached = preparedCache.reuse(
-                    session, cat, receiveHz, audioHz, android.os.SystemClock.elapsedRealtime());
+            // A plan belongs to the transmitter it was prepared for, even if dial and mode still match.
+            PreparedTransmitCache.Entry cached = preparedFor == tx ? preparedCache.reuse(
+                    session, cat, receiveHz, audioHz, android.os.SystemClock.elapsedRealtime()) : null;
             if (cached != null) return cached.plan;
             preparedCache.invalidate();
             generation = preparedCache.generation();
@@ -469,10 +475,11 @@ public final class DigibrigConnector extends BaseRigConnector {
             if (radio.yl3ask.ft8yl.rigs.BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))
                 throw new IOException("Transmit RF is in the WSPR segment");
             synchronized (this) {
-                if (!active.get() || handle != session || hamlibCat != cat || !preparedCache.publish(
-                        generation, session, cat, receiveHz, audioHz, plan,
+                if (!active.get() || handle != session || hamlibCat != cat || transmitter.get() != tx
+                        || !preparedCache.publish(generation, session, cat, receiveHz, audioHz, plan,
                         android.os.SystemClock.elapsedRealtime()))
                     throw new IOException("Digibrig state changed during transmit preparation");
+                preparedFor = tx;
             }
             preparedOk = true;
             return plan;
@@ -590,8 +597,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                         return DigibrigNative.txLeadMillis(session);
                     }
                     @Override public void key() throws IOException {
-                        radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx =
-                                radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal;
+                        radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx = transmitter.get();
                         boolean ft4 = radio.yl3ask.ft8yl.GeneralVariables.isFT4;
                         long slot = ft4 ? 7500L : 15000L;
                         if (!active.get() || handle != session || hamlibCat != cat
@@ -651,7 +657,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                                     || !preparedCache.isCurrent(keyGeneration)
                                     || Thread.currentThread().isInterrupted() || tx == null || !tx.isActivated()
                                     || !tx.isTransmitting()
-                                    || radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != tx
+                                    || transmitter.get() != tx
                                     || radio.yl3ask.ft8yl.GeneralVariables.band != receiveHz
                                     || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4)
                                 throw new IOException("Transmit slot is no longer safe; wait for the next slot");
@@ -666,7 +672,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                     }
                     @Override public int activatePrefix() throws IOException {
                         if (!active.get() || handle != session || Thread.currentThread().isInterrupted()
-                                || radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != stagedTx
+                                || transmitter.get() != stagedTx
                                 || !stagedTx.isActivated() || !stagedTx.isTransmitting())
                             throw new IOException("Transmission cancelled before playback");
                         long elapsed = Math.floorMod(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slotMillis);

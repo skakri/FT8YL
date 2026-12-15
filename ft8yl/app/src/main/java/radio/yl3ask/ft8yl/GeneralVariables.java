@@ -118,7 +118,6 @@ public class GeneralVariables {
 	   new Handler(Looper.getMainLooper()).post(() -> {
 			   mutableIsFT4.setValue(value);
 	   });
-	   //GeneralVariables.ft8TransmitSignal.restartUtcTimer();
     }
 	
 	
@@ -172,9 +171,6 @@ public class GeneralVariables {
 	private static final Map<String, Long> throttledLogMap = new HashMap<>();
 	
 	public static SseServer sseServer;// SSE server instance
-	// Assigned on the main thread when a session starts and cleared when it ends; connectors and
-	// listeners read it from their own threads and must tolerate null.
-	public static volatile FT8TransmitSignal ft8TransmitSignal = null;
 	
 	public static int qsoCnt=0; //worked-before count
 	

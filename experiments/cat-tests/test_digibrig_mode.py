@@ -8,8 +8,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 STUBS = {
     "android/util/Log.java": "package android.util; public class Log { public static int w(String t,String m,Throwable e){return 0;} }",
-    "radio/yl3ask/ft8yl/GeneralVariables.java": "package radio.yl3ask.ft8yl; public class GeneralVariables { public static final Signal ft8TransmitSignal=new Signal(); public static class Signal { public boolean isTransmitAudioActive(){return false;} } }",
-    "radio/yl3ask/ft8yl/rigs/BaseRig.java": "package radio.yl3ask.ft8yl.rigs; public class BaseRig { private radio.yl3ask.ft8yl.connector.BaseRigConnector c; private volatile long hz; public void setCivAddress(int x){} public radio.yl3ask.ft8yl.connector.BaseRigConnector getConnector(){return c;} public void setConnector(radio.yl3ask.ft8yl.connector.BaseRigConnector x){c=x;} public long getFreq(){return hz;} public void setFreq(long h){hz=h;} public boolean isPttOn(){return false;} public boolean isConnected(){return false;} public void setUsbModeToRig(){} public void setFreqToRig(){} public void onReceiveData(byte[] b){} public void readFreqFromRig(){} public String getName(){return \"\";} public void onDisconnecting(){} }",
+    "radio/yl3ask/ft8yl/ft8transmit/FT8TransmitSignal.java": "package radio.yl3ask.ft8yl.ft8transmit; public class FT8TransmitSignal { public boolean isTransmitAudioActive(){return false;} }",
+    "radio/yl3ask/ft8yl/rigs/BaseRig.java": "package radio.yl3ask.ft8yl.rigs; public class BaseRig { private radio.yl3ask.ft8yl.connector.BaseRigConnector c; private volatile long hz; public void setCivAddress(int x){} public radio.yl3ask.ft8yl.connector.BaseRigConnector getConnector(){return c;} public void setConnector(radio.yl3ask.ft8yl.connector.BaseRigConnector x){c=x;} public long getFreq(){return hz;} public void setFreq(long h){hz=h;} public boolean isPttOn(){return false;} public boolean isConnected(){return false;} public void setUsbModeToRig(){} public void onReceiveData(byte[] b){} public void readFreqFromRig(){} public String getName(){return \"\";} public void onDisconnecting(){} }",
     "radio/yl3ask/ft8yl/hamlib/HamlibRig.java": "package radio.yl3ask.ft8yl.hamlib; public class HamlibRig { public long getFrequency(){return 7074000;} }",
     "radio/yl3ask/ft8yl/connector/BaseRigConnector.java": "package radio.yl3ask.ft8yl.connector; public class BaseRigConnector { public boolean isConnected(){return true;} }",
     "radio/yl3ask/ft8yl/digibrig/DigibrigConnector.java": "package radio.yl3ask.ft8yl.digibrig; import radio.yl3ask.ft8yl.hamlib.HamlibRig; public class DigibrigConnector extends radio.yl3ask.ft8yl.connector.BaseRigConnector { private final HamlibRig rig=new HamlibRig(); public volatile int checks; public volatile boolean settled=true; public boolean receiveCatSettled(){checks++;return settled;} public HamlibRig hamlibRig()throws java.io.IOException{return rig;} }",
@@ -17,7 +17,7 @@ STUBS = {
 public class ModeTest {
  static void expectRefused(HamlibDigibrigRig r,String when){ try { r.runIfModeReady(()->{}); } catch(java.io.IOException expected){ return; } throw new AssertionError("key allowed "+when); }
  public static void main(String[] args)throws Exception {
-  HamlibDigibrigRig r=new HamlibDigibrigRig(0x70,"G90"); DigibrigConnector link=new DigibrigConnector(); r.setConnector(link);
+  HamlibDigibrigRig r=new HamlibDigibrigRig(0x70,"G90",radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal::new); DigibrigConnector link=new DigibrigConnector(); r.setConnector(link);
   if(r.isModeReady())throw new AssertionError("ready before initial state"); expectRefused(r,"before initial state");
   r.readInitialState(); if(!r.isModeReady())throw new AssertionError("not ready after initial state");
   boolean[] ran={false}; r.runIfModeReady(()->ran[0]=true); if(!ran[0])throw new AssertionError("ready key did not run");

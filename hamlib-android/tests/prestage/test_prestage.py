@@ -39,10 +39,8 @@ STUBS = {
         }
     """,
     "radio/yl3ask/ft8yl/GeneralVariables.java": """package radio.yl3ask.ft8yl;
-        import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
         public class GeneralVariables {
             public static boolean isFT4; public static int transmitDelay; public static long band = 7074000;
-            public static FT8TransmitSignal ft8TransmitSignal = new FT8TransmitSignal();
         }
     """,
     "radio/yl3ask/ft8yl/ft8transmit/FT8TransmitSignal.java": """package radio.yl3ask.ft8yl.ft8transmit;

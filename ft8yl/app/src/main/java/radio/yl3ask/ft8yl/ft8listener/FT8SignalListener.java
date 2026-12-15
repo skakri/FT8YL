@@ -66,7 +66,12 @@ public class FT8SignalListener {
                          OnGetVoiceDataDone onCheckpoint, OnGetVoiceDataDone onDone);
     }
 
-    public FT8SignalListener(DatabaseOpr db, OnFt8Listen onFt8Listen) {
+    private final java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter;
+
+    public FT8SignalListener(DatabaseOpr db,
+                             java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter,
+                             OnFt8Listen onFt8Listen) {
+        this.transmitter = transmitter;
         //this.hamRecorder = hamRecorder;
         this.onFt8Listen = onFt8Listen;
         this.db = db;
@@ -104,7 +109,7 @@ public class FT8SignalListener {
     private void captureSlot(long utc, long captureUtc, long ticket, long slot, boolean scheduledFt4) {
         if (timerGeneration.get() != ticket || !slotCaptureGate.claim(ticket, utc, slot)) return;
         LogExt.d(TAG, "Receive capture " + UtcTimer.getTimeStr(utc));
-        final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal transmit = GeneralVariables.ft8TransmitSignal;
+        final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal transmit = transmitter.get();
         if (transmit == null || timerGeneration.get() != ticket) return;
         transmit.mutableSequential.postValue(transmit.sequential);
 

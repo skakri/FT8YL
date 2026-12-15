@@ -179,6 +179,7 @@ public class SpectrumFragment extends Fragment {
             binding.columnarView.showFrequencyGuide(-1);
         });
         mainViewModel.listening.observe(getViewLifecycleOwner(), active -> updateOperatingControls());
+        binding.rulerFrequencyView.setTransmitter(mainViewModel.transmitter);
         StateFlows.observe(getViewLifecycleOwner(), mainViewModel.radioPanel, radio -> {
             binding.rulerFrequencyView.setRadioPanel(radio);
             updateWaterfallDial();

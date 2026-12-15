@@ -129,7 +129,11 @@ public class SpectrumListener {
     private long frameNumber;
     private long annotationNumber;
 
-    public SpectrumListener(HamRecorder recorder, BooleanSupplier receiveInput) {
+    private final java.util.function.Supplier<FT8TransmitSignal> transmitter;
+
+    public SpectrumListener(HamRecorder recorder, BooleanSupplier receiveInput,
+                            java.util.function.Supplier<FT8TransmitSignal> transmitter) {
+        this.transmitter = transmitter;
         this.receiveInput = receiveInput;
         this.recorder = recorder;
         monitor = recorder.getVoiceData(HOP_MS, false, new OnGetVoiceDataDone() {
@@ -156,7 +160,7 @@ public class SpectrumListener {
 
     private void advanceDuringSilence() {
         if (frameNumber == 0) return;
-        FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
+        FT8TransmitSignal tx = transmitter.get();
         boolean transmitting = tx != null && tx.isTransmitAudioActive();
         long now = SystemClock.elapsedRealtime();
         if (transmitting) {
@@ -178,7 +182,7 @@ public class SpectrumListener {
     private void onAudio(float[] chunk, int remaining) {
         long now = SystemClock.elapsedRealtime();
         long arrival = now - remaining * 1000L / FT8Common.SAMPLE_RATE;
-        FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
+        FT8TransmitSignal tx = transmitter.get();
         boolean transmitting = tx != null && tx.isTransmitAudioActive();
         long context = GeneralVariables.receiveContext.get();
         ReceiveSpectrum mode = GeneralVariables.receiveSpectrum;
@@ -274,7 +278,7 @@ public class SpectrumListener {
 
     private void addFrame(float[] window, long utc, long dial, ReceiveSpectrum mode, int slotDuration,
                           long capturedAt, long context, boolean halfRate) {
-        FT8TransmitSignal tx = GeneralVariables.ft8TransmitSignal;
+        FT8TransmitSignal tx = transmitter.get();
         if (tx != null && tx.isTransmitAudioActive()) {
             lastTxAt = SystemClock.elapsedRealtime();
             return;

@@ -373,7 +373,9 @@ public class MainViewModel extends AndroidViewModel {
 
     public HamRecorder hamRecorder;//recorder
     public FT8SignalListener ft8SignalListener;//listens for and decodes FT8 signals
-    public FT8TransmitSignal ft8TransmitSignal; // Available until the session finishes disconnecting.
+    public volatile FT8TransmitSignal ft8TransmitSignal; // Available until the session finishes disconnecting.
+    /** This session's transmitter for workers and views; null once the session is cleared. */
+    public final java.util.function.Supplier<FT8TransmitSignal> transmitter = () -> cleared ? null : ft8TransmitSignal;
 
     /** Null-safe: the signal is cleared with the ViewModel while observers may still run. */
     public boolean isTransmitAudioActive() {
@@ -571,7 +573,7 @@ public class MainViewModel extends AndroidViewModel {
 		}
 		
 		
-        ft8SignalListener = new FT8SignalListener(databaseOpr, new OnFt8Listen() {
+        ft8SignalListener = new FT8SignalListener(databaseOpr, transmitter, new OnFt8Listen() {
             @Override
             public void beforeListen(long utc) {
                 if (!GeneralVariables.phoneMode) mutableIsDecoding.postValue(true);
@@ -688,7 +690,7 @@ public class MainViewModel extends AndroidViewModel {
         });
 
         //spectrum listener
-        spectrumListener = new SpectrumListener(hamRecorder, this::hasReceiveInput);
+        spectrumListener = new SpectrumListener(hamRecorder, this::hasReceiveInput, transmitter);
 
 
         //create the transmitter; callbacks: before TX, after TX, after QSL
@@ -877,7 +879,6 @@ public class MainViewModel extends AndroidViewModel {
         }
 		
         // A capture at the slot boundary reads transmit state immediately.
-        GeneralVariables.ft8TransmitSignal = ft8TransmitSignal;
         ft8SignalListener.startListen();
 		
 		
@@ -2000,7 +2001,7 @@ public class MainViewModel extends AndroidViewModel {
         GeneralVariables.controlMode = ControlMode.CAT;
         selectSplitProfile("digibrig/" + address, model);
         connectedModel = model;
-        baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString());
+        baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString(), transmitter);
         hamRecorder.setDataFromLan();
         mutableIsFlexRadio.postValue(false);
         radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
@@ -2027,7 +2028,7 @@ public class MainViewModel extends AndroidViewModel {
                             GeneralVariables.receiveContext.incrementAndGet();
                             if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
                             if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
-                        });
+                        }, transmitter);
         connector.setTxPolicy(txPolicy);
         connector.setReceiveRate(GeneralVariables.phoneMode ? 48000 : digitalReceiveRate());
         baseRig.setControlMode(ControlMode.CAT);
@@ -2389,7 +2390,6 @@ public class MainViewModel extends AndroidViewModel {
             ft8TransmitSignal.setActivated(false);
             ft8TransmitSignal.mutableIsTransmitting.removeObserver(transmittingObserver);
             ft8TransmitSignal.dispose();
-            if (GeneralVariables.ft8TransmitSignal == ft8TransmitSignal) GeneralVariables.ft8TransmitSignal = null;
         }
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
