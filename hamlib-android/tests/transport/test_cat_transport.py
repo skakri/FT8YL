@@ -61,6 +61,7 @@ with tempfile.TemporaryDirectory(prefix="ft8yl-cat-transport-") as tmp:
         files.append(str(path))
     for name in [
         "connector/BaseRigConnector.java",
+        "connector/AudioDelivery.java",
         "connector/OnConnectorStateChanged.java",
         "connector/CableConnector.java",
         "connector/HardwarePttLine.java",
