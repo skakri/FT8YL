@@ -14,6 +14,10 @@ final class HamlibNative {
  static int selected=1, switches;
  static long[] dial={0,7074000,7074000};
  static boolean directFrequency(long h){return !single;}
+ static boolean directOther; static boolean directOtherVfo(long h){return directOther;}
+ static long otherFrequency(long h)throws IOException{return dial[3-selected];}
+ static void setOtherFrequency(long h,long f)throws IOException{dial[3-selected]=f;}
+ static String otherMode(long h)throws IOException{return mode;}
  static long hz=7074000; static boolean split=true, dropSplitOnWrite; static String mode="USB";
  static String[] listModels(){return new String[0];} static byte[] capturePttOff(long h)throws IOException{return new byte[0];}
  static void setDirectPtt(long h,boolean on)throws IOException{} static void pttReleasedExternally(long h){} static long openRig(int m,String e,int c,PrivateSerialBridge.SerialWriter w)throws IOException{return 1;}
@@ -78,6 +82,22 @@ public class SplitUnknownTest {
        () -> check(HamlibNative.dial[rx]==7073000 && HamlibNative.dial[tx]==7075001,"Fake It active dial"));
    check(HamlibNative.switches==count && HamlibNative.dial[rx]==7074000,"Fake It zero switches");
   }
+  HamlibNative.dial[1]=HamlibNative.dial[2]=7074000;
+  // The G90 reads and writes the other VFO directly: nothing switches VFOs, and keying reads the real TX dial.
+  HamlibNative.directOther=true;
+  HamlibRig direct=new HamlibRig(1,"/dev/fake",-1);
+  direct.selectVfo(1);
+  direct.setSplit(true,2);
+  int before=HamlibNative.switches;
+  var directPlan=direct.controller().prepare(7074000,700,Policy.CENTER_TONE);
+  check(HamlibNative.dial[2]==7073000 && HamlibNative.dial[1]==7074000,"direct write of the TX dial");
+  HamlibNative.dial[2]++;
+  try {direct.controller().begin(directPlan);throw new AssertionError("keyed over a front-panel TX change");}
+  catch(IOException expected){check(HamlibNative.dial[2]==7073001,"preserve a front-panel TX change");}
+  HamlibNative.dial[2]--;
+  direct.controller().begin(direct.controller().prepare(7074000,700,Policy.CENTER_TONE)).close();
+  check(HamlibNative.switches==before && HamlibNative.selected==1 && HamlibNative.split,"no VFO switches with direct access");
+  HamlibNative.directOther=false;
   HamlibNative.dial[1]=HamlibNative.dial[2]=7074000;
   HamlibNative.keepSplit=true;
   HamlibNative.split=false;

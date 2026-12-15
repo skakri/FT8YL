@@ -24,7 +24,8 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         long rig = checkedHandle();
         long observed = HamlibNative.getVfo(rig);
         singleAddress = observed == 0 && listVfos().length == 2;
-        cachedPanel = observed == 0 || !HamlibNative.directFrequency(rig);
+        cachedPanel = !HamlibNative.directOtherVfo(rig)
+                && (observed == 0 || !HamlibNative.directFrequency(rig));
         return singleAddress ? selectedRx : observed;
     }
 
@@ -193,7 +194,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         return read(false, ReadScope.TUNE);
     }
 
-    /** Display only. On the G90 even reading the other dial can disable split and switch VFOs. */
+    /** Display only. A single-address radio without direct reads must switch VFOs to read the other dial. */
     public synchronized RadioController.State readActivePanel() throws IOException {
         return read(false, ReadScope.ACTIVE_PANEL);
     }
@@ -222,7 +223,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         }
         // The pre-stage builds audio only. begin() always checks the real TX dial and mode
         // before any write or PTT, including when the planned dial needs no adjustment.
-        if (preparing && singleAddress && cached != null && cached.rxVfo == rxVfo
+        if (preparing && singleAddress && cachedPanel && cached != null && cached.rxVfo == rxVfo
                 && cached.txVfo == txVfo && cached.rxHz == rxHz && cached.rxMode.equals(rxMode)) {
             lastSplitRead = cached;
             return cached;
@@ -254,7 +255,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         return lastSplitRead;
     }
 
-    /** On the G90 the TX dial comes from our last visit: re-reading it would switch VFOs at the slot start. */
+    /** Without direct reads the TX dial comes from our last visit: re-reading it would switch VFOs at the slot start. */
     @Override public synchronized RadioController.State readBeforeKey() throws IOException {
         RadioController.State state = read(false, ReadScope.ACTIVE_PANEL);
         return state.split != RadioController.Split.ON || state.txHz > 0 ? state : read(false);
@@ -283,6 +284,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         if (!canSetSplit() || route.rxVfo == 0 || route.txVfo != opposite(route.rxVfo))
             throw new IOException("Cannot restore this split route");
         lastSplitRead = null;
+        if (HamlibNative.directOtherVfo(rig)) return directOther(rig, route, expected, target);
         long hz;
         String mode;
         IOException failure = null;
@@ -314,6 +316,21 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         }
         if (!route.rxMode.isEmpty() && !route.rxMode.equals(HamlibNative.getMode(rig, false)))
             throw new IOException("Receive mode changed during split operation");
+        lastSplitRead = new RadioController.State(route.rxVfo, route.txVfo, route.rxHz, hz,
+                route.split, route.rxMode, mode);
+        return lastSplitRead;
+    }
+
+    private RadioController.State directOther(long rig, RadioController.State route, long expected, long target)
+            throws IOException {
+        long hz = HamlibNative.otherFrequency(rig);
+        String mode = HamlibNative.otherMode(rig);
+        if (target > 0) {
+            if (hz != expected || !route.txMode.equals(mode)) throw new IOException("Transmit dial or mode changed");
+            HamlibNative.setOtherFrequency(rig, target);
+            hz = HamlibNative.otherFrequency(rig);
+            if (hz != target) throw new IOException("Transmit dial did not match");
+        }
         lastSplitRead = new RadioController.State(route.rxVfo, route.txVfo, route.rxHz, hz,
                 route.split, route.rxMode, mode);
         return lastSplitRead;

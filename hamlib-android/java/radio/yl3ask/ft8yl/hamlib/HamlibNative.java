@@ -28,6 +28,11 @@ final class HamlibNative {
     static native String vfoName(long vfo);
     static native void selectVfo(long handle, long vfo) throws IOException;
     static native boolean directFrequency(long handle);
+    /** The G90's raw 0x25/0x26 0x01: the non-selected VFO without switching to it. */
+    static native boolean directOtherVfo(long handle);
+    static native long otherFrequency(long handle) throws IOException;
+    static native void setOtherFrequency(long handle, long hz) throws IOException;
+    static native String otherMode(long handle) throws IOException;
     static native int splitCapabilities(long handle);
     static native void setSplit(long handle, boolean enabled, long txVfo) throws IOException;
     static native void enableSplit(long handle, long txVfo) throws IOException;

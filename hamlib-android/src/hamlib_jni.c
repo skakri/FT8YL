@@ -449,3 +449,65 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_flushInput(
     RIG *rig = get_rig(handle);
     if (rig) rig_flush_force(HAMLIB_RIGPORT(rig), 1);
 }
+
+/* Exported by libhamlib's Icom backend; declared only in its private frame.h. */
+extern int icom_transaction(RIG *rig, int cmd, int subcmd, const unsigned char *payload,
+                            int payload_len, unsigned char *data, int *data_len);
+
+/*
+ * The G90 reads and writes the non-selected VFO with 0x25/0x26 0x01 (verified on hardware), but
+ * echoes the sub-byte as 0x00. Hamlib's own direct-VFO path then discards the reply and times
+ * out, so the 0x01 goes as payload here and the reply only has to match the command.
+ */
+JNIEXPORT jboolean JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_directOtherVfo(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    RIG *rig = get_rig(handle);
+    return rig && rig->caps->rig_model == RIG_MODEL_G90 ? JNI_TRUE : JNI_FALSE;
+}
+static int other_vfo(RIG *rig, int cmd, const unsigned char *payload, int length,
+                     unsigned char *reply, int *reply_length) {
+    if (!rig || rig->caps->rig_model != RIG_MODEL_G90) return -RIG_ENIMPL;
+    return icom_transaction(rig, cmd, -1, payload, length, reply, reply_length);
+}
+JNIEXPORT jlong JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_otherFrequency(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)cls;
+    const unsigned char other = 0x01;
+    unsigned char reply[64];
+    int length = 0;
+    int rc = other_vfo(get_rig(handle), 0x25, &other, 1, reply, &length);
+    if (rc == RIG_OK && (length != 7 || reply[0] != 0x25)) rc = -RIG_EPROTO;
+    if (rc != RIG_OK) { fail(env, "read other VFO", rc); return 0; }
+    jlong hz = 0;
+    for (int i = 6; i >= 2; --i) hz = hz * 100 + (reply[i] >> 4) * 10 + (reply[i] & 0x0f);
+    return hz;
+}
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setOtherFrequency(
+        JNIEnv *env, jclass cls, jlong handle, jlong hz) {
+    (void)cls;
+    unsigned char payload[6] = {0x01};
+    jlong rest = hz;
+    for (int i = 1; i < 6; ++i, rest /= 100)
+        payload[i] = (unsigned char)(((rest % 100) / 10) << 4 | (rest % 10));
+    unsigned char reply[64];
+    int length = 0;
+    int rc = hz <= 0 || rest ? -RIG_EINVAL
+            : other_vfo(get_rig(handle), 0x25, payload, 6, reply, &length);
+    if (rc == RIG_OK && (length != 1 || reply[0] != 0xfb)) rc = -RIG_ERJCTED;
+    if (rc != RIG_OK) fail(env, "set other VFO", rc);
+}
+JNIEXPORT jstring JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_otherMode(
+        JNIEnv *env, jclass cls, jlong handle) {
+    (void)cls;
+    const unsigned char other = 0x01;
+    unsigned char reply[64];
+    int length = 0;
+    int rc = other_vfo(get_rig(handle), 0x26, &other, 1, reply, &length);
+    if (rc == RIG_OK && (length < 4 || reply[0] != 0x26)) rc = -RIG_EPROTO;
+    if (rc != RIG_OK) { fail(env, "read other VFO mode", rc); return NULL; }
+    /* Reply: 26, VFO, mode, data, filter. Only modes FT8 can use are named. */
+    rmode_t mode = reply[2] == 0x00 ? (reply[3] ? RIG_MODE_PKTLSB : RIG_MODE_LSB)
+            : reply[2] == 0x01 ? (reply[3] ? RIG_MODE_PKTUSB : RIG_MODE_USB) : RIG_MODE_NONE;
+    return (*env)->NewStringUTF(env, mode == RIG_MODE_NONE ? "OTHER" : rig_strrmode(mode));
+}
