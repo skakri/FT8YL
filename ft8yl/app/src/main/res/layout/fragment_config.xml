@@ -107,6 +107,14 @@
           <RadioButton style="@style/SettingsRadio" android:id="@id/audio48kRadioButton" android:text="@string/audio_rate_48k" />
         </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
       </LinearLayout>
+      <LinearLayout style="@style/SettingsCard" android:id="@+id/digibrigRateCard">
+        <TextView style="@style/SettingsLabel" android:text="@string/digibrig_rate" android:labelFor="@id/digibrigRateGroup" />
+        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@+id/digibrigRateGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <RadioButton style="@style/SettingsRadio" android:id="@+id/digibrigRate12" android:text="@string/digibrig_rate_12" />
+          <RadioButton style="@style/SettingsRadio" android:id="@+id/digibrigRate48" android:text="@string/digibrig_rate_48" />
+        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <TextView style="@style/SettingsLabel" android:text="@string/digibrig_rate_hint" />
+      </LinearLayout>
       <TextView style="@style/SettingsHeading" android:id="@+id/sectionLogging" android:text="@string/settings_logging" android:accessibilityHeading="true" />
       <LinearLayout style="@style/SettingsCard" android:id="@id/swlOprLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">

@@ -4,6 +4,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::Ordering;
 
 use anyhow::{Context, Result, bail};
+use ciborium::cbor;
 use digirig_bridge::{self as protocol, Control};
 use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::time;
@@ -170,6 +171,21 @@ impl ControlReceiver {
 }
 
 impl ControlSender {
+    /// The pinned bridge predates the receive_rate command. Use the same
+    /// control framing and serialization as the handshake.
+    pub async fn receive_rate(&mut self, hz: u32) -> Result<()> {
+        anyhow::ensure!(matches!(hz, 12000 | 48000), "invalid receive rate");
+        let mut payload = Vec::new();
+        ciborium::into_writer(&cbor!({"type"=>"receive_rate","hz"=>hz})?, &mut payload)?;
+        self.stream.write_all(&protocol::CONTROL_MAGIC).await?;
+        self.stream.write_all(&[protocol::CONTROL_VERSION]).await?;
+        self.stream
+            .write_all(&(payload.len() as u32).to_be_bytes())
+            .await?;
+        self.stream.write_all(&payload).await?;
+        Ok(())
+    }
+
     /// Do not cancel a write mid-frame; close the connection on write failure.
     pub async fn send(&mut self, message: &Control) -> Result<()> {
         match message {
@@ -410,7 +426,36 @@ impl AudioSender {
     }
 }
 
+fn decode_capture(packet: &[u8]) -> Option<(u32, [u8; protocol::PCM_BYTES], usize)> {
+    if packet.len() == wire::RX12_BYTES && packet.starts_with(&wire::RX12) {
+        let sequence = u32::from_be_bytes(packet[4..8].try_into().ok()?);
+        let mut data = [0; protocol::PCM_BYTES];
+        data[..wire::RX12_SAMPLES * 2].copy_from_slice(&packet[8..]);
+        Some((sequence, data, wire::RX12_SAMPLES))
+    } else {
+        protocol::decode_audio(packet).map(|(seq, pcm)| (seq, pcm, protocol::FRAME_SAMPLES))
+    }
+}
+
+#[test]
+fn compact_and_full_rate_datagrams_are_self_describing() {
+    let mut packet = vec![0; wire::RX12_BYTES];
+    packet[..4].copy_from_slice(b"RX12");
+    packet[4..8].copy_from_slice(&123u32.to_be_bytes());
+    packet[247] = 81;
+    let (seq, data, count) = decode_capture(&packet).unwrap();
+    assert_eq!((seq, count, data[239]), (123, 120, 81));
+    assert!(decode_capture(&packet[..247]).is_none());
+    let full = protocol::encode_audio(124, &[7; protocol::PCM_BYTES]).unwrap();
+    assert_eq!(decode_capture(&full).unwrap().2, 480);
+}
+
 impl AudioReceiver {
+    pub async fn receive_capture(&self) -> Result<Option<(u32, [u8; protocol::PCM_BYTES], usize)>> {
+        let packet = self.0.read_datagram().await?;
+        Ok(decode_capture(&packet))
+    }
+
     pub async fn receive(&self) -> Result<Option<(u32, [u8; protocol::PCM_BYTES])>> {
         let packet = self.0.read_datagram().await?;
         Ok(protocol::decode_audio(&packet))

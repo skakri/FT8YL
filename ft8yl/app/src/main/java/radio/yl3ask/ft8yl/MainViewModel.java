@@ -1172,6 +1172,8 @@ public class MainViewModel extends AndroidViewModel {
         GeneralVariables.phoneMode = phone;
         GeneralVariables.receiveContext.incrementAndGet();
         phoneMode.setValue(phone);
+        DigibrigConnector link = receiveDigibrig();
+        if (changed && link != null) link.setReceiveRate(phone ? 48000 : digitalReceiveRate());
         if (phone) {
             ft8SignalListener.stopListen();
             mutableIsDecoding.postValue(false);
@@ -1197,6 +1199,17 @@ public class MainViewModel extends AndroidViewModel {
         }
     }
 
+    public int digitalReceiveRate() {
+        return application.getSharedPreferences("radio_modes", 0).getInt("digibrig_rx_hz", 12000);
+    }
+
+    public void setDigitalReceiveRate(int hz) {
+        if (hz != 12000 && hz != 48000) throw new IllegalArgumentException("Invalid audio rate");
+        application.getSharedPreferences("radio_modes", 0).edit().putInt("digibrig_rx_hz", hz).apply();
+        DigibrigConnector connector = receiveDigibrig();
+        if (connector != null && !GeneralVariables.phoneMode) connector.setReceiveRate(hz);
+    }
+
     public DigibrigConnector receiveDigibrig() {
         BaseRig rig = baseRig;
         BaseRigConnector connector = rig == null ? null : rig.getConnector();
@@ -1220,7 +1233,13 @@ public class MainViewModel extends AndroidViewModel {
     public void startListening() {
         if (!canListen()) return;
         monitoredRig = baseRig;
-        receiveMonitor.start(() -> {
+        DigibrigConnector link = receiveDigibrig();
+        if (link != null) link.setPhoneMonitor(samples -> {
+            if (monitoredRig != null && monitoredRig == baseRig && GeneralVariables.phoneMode)
+                receiveMonitor.offer(samples.length, samples);
+        });
+        receiveMonitor.start(link == null ? 12000 : 48000, () -> {
+            if (link != null) link.setPhoneMonitor(null);
             monitoredRig = null;
             listening.postValue(false);
             ToastMessage.show("Could not play radio audio");
@@ -1230,6 +1249,8 @@ public class MainViewModel extends AndroidViewModel {
 
     public void stopListening() {
         monitoredRig = null;
+        DigibrigConnector link = receiveDigibrig();
+        if (link != null) link.setPhoneMonitor(null);
         receiveMonitor.stop();
         listening.postValue(false);
     }
@@ -2065,7 +2086,10 @@ public class MainViewModel extends AndroidViewModel {
                         address, pairing.certificateDer(), pairing.token(),
                         GeneralVariables.baudRate, model.id,
                         model.usesCivAddress() ? GeneralVariables.civAddress : -1,
-                        samples -> receiveNetworkAudio(audioGeneration, samples.length, samples),
+                        samples -> {
+                            if (!cleared && audioGeneration == networkAudioGeneration.get())
+                                hamRecorder.doOnWaveDataReceived(samples.length, samples);
+                        },
                         () -> {
                             try {
                                 new radio.yl3ask.ft8yl.digibrig.PairingStore(application).save(address, pairing);
@@ -2081,6 +2105,7 @@ public class MainViewModel extends AndroidViewModel {
                             if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
                         });
         connector.setTxPolicy(txPolicy);
+        connector.setReceiveRate(GeneralVariables.phoneMode ? 48000 : digitalReceiveRate());
         baseRig.setControlMode(ControlMode.CAT);
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(connector);

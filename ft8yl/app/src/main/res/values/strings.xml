@@ -636,4 +636,8 @@ TX volume:%7$d%%"</string>
     <string name="listen_timeout">FT8YL will disconnect in 5 minutes.</string>
     <string name="listen_continue">Continue 30 min</string>
     <string name="listen_overnight">Keep listening overnight</string>
+    <string name="digibrig_rate">Digibrig receive audio</string>
+    <string name="digibrig_rate_12">12 kHz</string>
+    <string name="digibrig_rate_48">48 kHz</string>
+    <string name="digibrig_rate_hint">FT8 and FT4 use the selected rate. Phone mode always uses 48 kHz.</string>
 </resources>

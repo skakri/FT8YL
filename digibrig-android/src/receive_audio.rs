@@ -1,75 +1,20 @@
-//! Fixed-ratio, streaming 48 kHz to 12 kHz decimation for the FT8 decoder.
-//! The low-pass filter removes frequencies that would alias into the FT8 band.
-
-use std::f64::consts::PI;
-
-use digirig_bridge::{FRAME_SAMPLES, playout::Playout};
-
-const TAPS: usize = 127;
-const RATIO: usize = 4;
-const CUTOFF_HZ: f64 = 4_800.0;
-
-pub struct Decimator {
-    coefficients: [f32; TAPS],
-    history: [f32; TAPS],
-    position: usize,
-    phase: usize,
-}
-
-impl Default for Decimator {
-    fn default() -> Self {
-        let mut coefficients = [0.0; TAPS];
-        let center = (TAPS - 1) as f64 / 2.0;
-        let cutoff = CUTOFF_HZ / f64::from(digirig_bridge::SAMPLE_RATE);
-        for (i, coefficient) in coefficients.iter_mut().enumerate() {
-            let offset = i as f64 - center;
-            let ideal = if offset == 0.0 {
-                2.0 * cutoff
-            } else {
-                (2.0 * PI * cutoff * offset).sin() / (PI * offset)
-            };
-            let phase = 2.0 * PI * i as f64 / (TAPS - 1) as f64;
-            let blackman = 0.42 - 0.5 * phase.cos() + 0.08 * (2.0 * phase).cos();
-            *coefficient = (ideal * blackman) as f32;
-        }
-        let sum: f32 = coefficients.iter().sum();
-        for coefficient in &mut coefficients {
-            *coefficient /= sum;
-        }
-        Self {
-            coefficients,
-            history: [0.0; TAPS],
-            position: 0,
-            phase: 0,
-        }
-    }
-}
-
-impl Decimator {
-    pub fn process(&mut self, samples: &[i16], output: &mut Vec<f32>) {
-        for &sample in samples {
-            self.history[self.position] = sample as f32 / 32768.0;
-            self.position = (self.position + 1) % TAPS;
-            self.phase = (self.phase + 1) % RATIO;
-            if self.phase != 0 {
-                continue;
-            }
-            let mut sum = 0.0;
-            let mut index = self.position;
-            for &coefficient in &self.coefficients {
-                index = (index + TAPS - 1) % TAPS;
-                sum += coefficient * self.history[index];
-            }
-            output.push(sum);
-        }
-    }
-}
+//! Network RX with clock recovery at the selected wire rate.
+pub use crate::decimator::Decimator;
+use digirig_bridge::{
+    FRAME_SAMPLES, PCM_BYTES, clock_recovery::ClockRecovery, jitter::JitterBuffer,
+};
 
 /// RX is a continuous numbered stream. The shared TX playout forgets its sequence
 /// after 30 refill ticks. Freeze it while waiting for packets so it can conceal
 /// each actual hole once, including after a long network stall.
 pub struct Receiver {
-    inner: Playout,
+    inner: JitterBuffer,
+    clock: ClockRecovery,
+    frame: [u8; PCM_BYTES],
+    position: usize,
+    pub samples: usize,
+    pub monitor: Vec<f32>,
+    pub monitoring: bool,
     waiting: bool,
     waits: u64,
     lookahead: usize,
@@ -79,7 +24,13 @@ pub struct Receiver {
 impl Receiver {
     pub fn with_capacity(correct: bool, capacity: usize) -> Self {
         Self {
-            inner: Playout::with_capacity(correct, capacity),
+            inner: JitterBuffer::with_capacity(capacity),
+            clock: ClockRecovery::default(),
+            frame: [0; PCM_BYTES],
+            position: FRAME_SAMPLES,
+            samples: FRAME_SAMPLES,
+            monitor: Vec::new(),
+            monitoring: false,
             waiting: true,
             waits: 0,
             lookahead: usize::from(correct),
@@ -87,10 +38,24 @@ impl Receiver {
         }
     }
 
+    pub fn set_rate(&mut self, hz: usize) {
+        if self.samples == hz / 100 {
+            return;
+        }
+        self.samples = hz / 100;
+        self.inner.reset();
+        self.clock = ClockRecovery::default();
+        self.position = self.samples;
+        self.waiting = true;
+        self.stalled = false;
+    }
+
     pub fn push(&mut self, sequence: u32, pcm: &[u8]) {
         let before = self.inner.stats().resyncs;
         self.inner.push(sequence, pcm);
         if self.inner.stats().resyncs != before {
+            self.position = self.samples;
+            self.clock = ClockRecovery::default();
             self.waiting = true;
         }
     }
@@ -118,6 +83,7 @@ pub fn render_tick(
     output: &mut Vec<f32>,
     limit: usize,
 ) {
+    rx.monitor.clear();
     let margin = if rx.stalled { 0 } else { 2 };
     for _ in 0..limit {
         if !render_frame(rx, decimator, output) {
@@ -144,12 +110,41 @@ fn render_frame(rx: &mut Receiver, decimator: &mut Decimator, output: &mut Vec<f
     let missing = playout.stats().missing;
     let mut samples = [0_i16; FRAME_SAMPLES];
     let refills = playout.stats().rebuffering;
-    playout.render(&mut samples);
+    let size = rx.samples;
+    if rx.lookahead == 0 {
+        let frame = playout.next_frame().unwrap_or([0; PCM_BYTES]);
+        for (out, pair) in samples.iter_mut().zip(frame.chunks_exact(2)) {
+            *out = i16::from_le_bytes([pair[0], pair[1]]);
+        }
+    } else {
+        // The controller measures drift in 48 kHz sample units. Keep the
+        // physical buffer duration identical at both negotiated rates.
+        let queued = queued * FRAME_SAMPLES + (size - rx.position) * (FRAME_SAMPLES / size);
+        rx.clock
+            .update(queued, playout.target_frames() * FRAME_SAMPLES);
+        rx.clock.render(&mut samples[..size], || {
+            if rx.position == size {
+                rx.frame = playout.next_frame().unwrap_or([0; PCM_BYTES]);
+                rx.position = 0;
+            }
+            let i = rx.position * 2;
+            rx.position += 1;
+            i16::from_le_bytes([rx.frame[i], rx.frame[i + 1]])
+        });
+    }
     rx.waiting = playout.stats().missing != missing || playout.stats().rebuffering != refills;
     if playout.stats().rebuffering != refills {
         return false;
     }
-    decimator.process(&samples, output);
+    if size == FRAME_SAMPLES {
+        if rx.monitoring {
+            rx.monitor
+                .extend(samples.iter().map(|&s| s as f32 / 32768.0));
+        }
+        decimator.process(&samples, output);
+    } else {
+        output.extend(samples[..size].iter().map(|&s| s as f32 / 32768.0));
+    }
     true
 }
 
@@ -157,6 +152,35 @@ fn render_frame(rx: &mut Receiver, decimator: &mut Decimator, output: &mut Vec<f
 mod tests {
     use super::Decimator;
     use std::f64::consts::PI;
+
+    #[test]
+    fn rate_switch_drops_old_queue_and_keeps_real_time() {
+        let mut rx = super::Receiver::with_capacity(true, 512);
+        let mut output = Vec::new();
+        let mut filter = Decimator::default();
+        for seq in 0..4 {
+            rx.push(seq, &[0; 960]);
+        }
+        rx.set_rate(12000);
+        assert_eq!(rx.buffered_frames(), 0);
+        let mut frame = [0; 960];
+        for pair in frame[..240].chunks_exact_mut(2) {
+            pair.copy_from_slice(&16384i16.to_le_bytes());
+        }
+        for seq in 4..8 {
+            rx.push(seq, &frame);
+        }
+        super::render_tick(&mut rx, &mut filter, &mut output, 1);
+        assert_eq!(output, vec![0.5; 120]);
+        rx.set_rate(48000);
+        rx.monitoring = true;
+        for seq in 8..12 {
+            rx.push(seq, &[0; 960]);
+        }
+        super::render_tick(&mut rx, &mut filter, &mut output, 1);
+        assert_eq!(output.len(), 240);
+        assert_eq!(rx.monitor, vec![0.0; 480]);
+    }
 
     fn tone(hz: f64) -> Vec<i16> {
         (0..4800)

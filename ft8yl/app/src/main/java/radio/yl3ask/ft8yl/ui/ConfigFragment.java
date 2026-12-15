@@ -399,6 +399,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         setSpinnerOnItemSelected();
 
         SettingsSections.bind(binding, savedInstanceState);
+        binding.digibrigRateGroup.check(mainViewModel.digitalReceiveRate() == 48000
+                ? R.id.digibrigRate48 : R.id.digibrigRate12);
+        binding.digibrigRateGroup.setOnCheckedChangeListener((group, id) -> {
+            if (id == R.id.digibrigRate12 || id == R.id.digibrigRate48)
+                mainViewModel.setDigitalReceiveRate(id == R.id.digibrigRate48 ? 48000 : 12000);
+        });
         binding.keepScreenOnSwitch.setChecked(ScreenAwake.enabled(requireContext()));
         binding.keepScreenOnSwitch.setOnCheckedChangeListener((button, checked) ->
                 ScreenAwake.set(requireActivity(), checked));

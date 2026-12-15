@@ -32,8 +32,9 @@ public final class DigibrigNative {
     public static native byte[] readSerial(long handle) throws IOException;
     /** Receive one datagram into the adaptive jitter buffer; blocks. */
     public static native void bufferAudio(long handle) throws IOException;
-    /** Render 10 ms of 12 kHz mono float audio; call on a steady clock. */
-    public static native float[] renderAudio(long handle) throws IOException;
+    public static native void setReceiveRate(long handle, int hz) throws IOException;
+    /** Decoder samples first, followed by 4x as many 48 kHz samples if monitoring. */
+    public static native float[] renderAudio(long handle, boolean monitor) throws IOException;
     /** Smoothed RTT (us), congestion window (bytes), sent packets, declared losses, congestion events. */
     public static native long[] pathStats(long handle) throws IOException;
     /** Receive playout totals: missing frames, late frames, resyncs and refill frames. */

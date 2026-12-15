@@ -1,5 +1,6 @@
 //! Blocking JNI calls intended for separate Android worker threads.
 
+mod decimator;
 mod receive_audio;
 use std::{
     collections::HashMap,
@@ -571,6 +572,30 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_sendAudio
     })
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_setReceiveRate(
+    env: EnvUnowned<'_>, _: JClass<'_>, id: jlong, hz: jint,
+) {
+    jni_call(env, |_| -> Result<()> {
+        if !matches!(hz, 12000 | 48000) { bail!("invalid receive rate"); }
+        let client = client(id)?;
+        let mut state = lock(&client.control_send, "control sender")?;
+        let sent = client.runtime.block_on(async {
+            tokio::time::timeout(CONTROL_TIMEOUT, state.sender.receive_rate(hz as u32)).await
+        });
+        if !matches!(sent, Ok(Ok(()))) {
+            client.close(b"receive rate command failed");
+            bail!("receive rate command failed");
+        }
+        let mut rx = lock(&client.playout, "playout")?;
+        if rx.samples != hz as usize / 100 {
+            rx.set_rate(hz as usize);
+            *lock(&client.decimator, "audio filter")? = receive_audio::Decimator::default();
+        }
+        Ok(())
+    })
+}
+
 /// Read and enqueue a datagram. Call on one dedicated reader thread.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAudio(
@@ -581,10 +606,11 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_bufferAud
     jni_call(env, |_| -> Result<()> {
         let client = client(id)?;
         loop {
-            if let Some((sequence, pcm)) =
-                client.runtime.block_on(client.audio_receive.receive())?
+            if let Some((sequence, pcm, samples)) =
+                client.runtime.block_on(client.audio_receive.receive_capture())?
             {
                 let mut playout = lock(&client.playout, "playout")?;
+                if samples != playout.samples { continue; }
                 playout.push(sequence, &pcm);
                 return Ok(());
             }
@@ -640,6 +666,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
     env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
+    monitor: jboolean,
 ) -> jfloatArray {
     jni_call(env, |env| -> Result<jfloatArray> {
         let client = client(id)?;
@@ -653,7 +680,14 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_renderAud
         // One frame per 10 ms tick, plus any backlog beyond the target: after Android froze the
         // app, the queued audio reaches the decoder at once instead of lagging (and shifting DT)
         // until the 0.1% clock correction slowly drains it.
+        playout.monitoring = monitor != JNI_FALSE;
         receive_audio::render_tick(&mut playout, &mut decimator, &mut output, CATCH_UP_FRAMES);
+        // One JNI transfer. The decoder block is followed by four times
+        // as many full-band monitor samples only in Phone mode.
+        if playout.monitoring {
+            if playout.samples != protocol::FRAME_SAMPLES { output.clear(); }
+            output.extend_from_slice(&playout.monitor);
+        }
         let array = env.new_float_array(output.len())?;
         array.set_region(env, 0, &output)?;
         Ok(array.into_raw())

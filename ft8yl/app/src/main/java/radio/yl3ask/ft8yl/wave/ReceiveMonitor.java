@@ -6,20 +6,20 @@ import android.media.AudioTrack;
 import java.util.Arrays;
 import java.util.concurrent.ArrayBlockingQueue;
 
-/** Bounded playback of the same network PCM the waterfall receives. */
+/** Bounded playback of the network PCM at the monitor sample rate. */
 public final class ReceiveMonitor {
-    private static final int RATE = 12000;
-    private static final int FRAME = RATE / 100;
+
     private final ArrayBlockingQueue<float[]> queue = new ArrayBlockingQueue<>(8);
-    private final float[] frame = new float[FRAME];
+    private float[] frame;
     private int buffered;
     private volatile Thread worker;
 
-    public synchronized void start(Runnable failure) {
+    public synchronized void start(int rate, Runnable failure) {
         if (worker != null) return;
         queue.clear();
+        frame = new float[rate / 100];
         buffered = 0;
-        worker = new Thread(() -> play(failure), "radio-listen");
+        worker = new Thread(() -> play(rate, failure), "radio-listen");
         worker.start();
     }
 
@@ -33,19 +33,19 @@ public final class ReceiveMonitor {
     public synchronized void offer(int count, float[] samples) {
         if (worker == null) return;
         for (int offset = 0; offset < Math.min(count, samples.length);) {
-            int length = Math.min(FRAME - buffered, Math.min(count, samples.length) - offset);
+            int length = Math.min(frame.length - buffered, Math.min(count, samples.length) - offset);
             System.arraycopy(samples, offset, frame, buffered, length);
             buffered += length;
             offset += length;
-            if (buffered == FRAME) {
+            if (buffered == frame.length) {
                 if (queue.remainingCapacity() == 0) queue.poll();
-                queue.offer(Arrays.copyOf(frame, FRAME));
+                queue.offer(Arrays.copyOf(frame, frame.length));
                 buffered = 0;
             }
         }
     }
 
-    private void play(Runnable failure) {
+    private void play(int rate, Runnable failure) {
         Thread current = Thread.currentThread();
         AudioTrack track = null;
         try {
@@ -53,11 +53,11 @@ public final class ReceiveMonitor {
             track = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
                     .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
                             .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(Math.max(FRAME * 4 * 4, AudioTrack.getMinBufferSize(
-                            RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)))
+                    .setBufferSizeInBytes(Math.max((rate / 100) * 4 * 4, AudioTrack.getMinBufferSize(
+                            rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)))
                     .setTransferMode(AudioTrack.MODE_STREAM).build();
             track.play();
             while (worker == current) {

@@ -92,3 +92,14 @@ Without a response the radio session closes five minutes later. If the battery
 falls to 15% or less while unplugged with the screen off, the five-minute
 warning applies even during overnight listening. Unlock the phone or connect
 power to clear the low-battery warning. Allow notifications to see the prompts.
+
+### Digibrig receive audio
+
+In **Settings → Radio → Digibrig receive audio**, select 12 kHz (default)
+or 48 kHz for FT8 and FT4. The preference is sent to the router on connection,
+reconnection and live changes. Switching rates clears queued audio and may
+interrupt the current decode. The router filters before reducing the sample
+rate. The 12 kHz stream sends 120 samples every 10 ms instead of 480.
+Phone mode always requests 48 kHz and uses full-rate audio for listening.
+Returning to digital mode restores the saved selection. The decoder and
+waterfall always receive 12 kHz audio. Transmit audio is unchanged.

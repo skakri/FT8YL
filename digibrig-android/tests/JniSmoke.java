@@ -48,11 +48,24 @@ public class JniSmoke {
             for (int i = 0; i < 7; i++) DigibrigNative.bufferAudio(session);
             float peak = 0;
             for (int i = 0; i < 5; i++) {
-                float[] rendered = DigibrigNative.renderAudio(session);
+                float[] rendered = DigibrigNative.renderAudio(session, false);
                 if (rendered.length != 120) throw new AssertionError("Wrong sample rate");
                 for (float sample : rendered) peak = Math.max(peak, Math.abs(sample));
             }
-            if (DigibrigNative.renderAudio(session).length != 0) throw new AssertionError("Expected wait for lookahead");
+            if (DigibrigNative.renderAudio(session, false).length != 0) throw new AssertionError("Expected wait for lookahead");
+            try {
+                DigibrigNative.setReceiveRate(session, 44100);
+                throw new AssertionError("Invalid receive rate accepted");
+            } catch (java.io.IOException expected) { }
+            for (int rate : new int[]{12000, 48000}) {
+                DigibrigNative.setReceiveRate(session, rate);
+                for (int i = 0; i < 6; i++) DigibrigNative.bufferAudio(session);
+                float[] pcm = DigibrigNative.renderAudio(session, rate == 48000);
+                if (rate == 12000 && (pcm.length != 120 || pcm[119] != 0.5f))
+                    throw new AssertionError("Wrong 12 kHz decoder samples");
+                if (rate == 48000 && (pcm.length != 600 || pcm[599] != 0.5f))
+                    throw new AssertionError("Missing full-rate monitor samples");
+            }
             for (int expected : new int[]{23,249}) {
                 byte[] row = DigibrigNative.spectrumRow(session, true);
                 if (row.length != 16384 || (row[16383] & 255) != expected) throw new AssertionError("Wrong I/Q row");

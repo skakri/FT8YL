@@ -99,6 +99,32 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
                 )
                 .unwrap();
         }
+        for hz in [12000u16, 48000] {
+            let mut magic = [0; protocol::CONTROL_MAGIC.len()];
+            recv.read_exact(&mut magic).await.unwrap();
+            assert_eq!(magic, protocol::CONTROL_MAGIC);
+            let mut header = [0; 5];
+            recv.read_exact(&mut header).await.unwrap();
+            assert_eq!(header[0], protocol::CONTROL_VERSION);
+            let mut expected = b"\xa2\x64type\x6creceive_rate\x62hz\x19".to_vec();
+            expected.extend_from_slice(&hz.to_be_bytes());
+            assert_eq!(&header[1..], &(expected.len() as u32).to_be_bytes());
+            let mut payload = vec![0; expected.len()];
+            recv.read_exact(&mut payload).await.unwrap();
+            assert_eq!(payload, expected);
+            let samples = [0,64].repeat(480);
+            for seq in 14u32..20 {
+                let packet = if hz == 12000 {
+                    let mut packet = b"RX12".to_vec();
+                    packet.extend_from_slice(&seq.to_be_bytes());
+                    packet.extend_from_slice(&samples[..240]);
+                    packet
+                } else {
+                    protocol::encode_audio(seq + 6, &samples).unwrap()
+                };
+                connection.send_datagram(packet.into()).unwrap();
+            }
+        }
         let (mut rows, mut requests) = connection.accept_bi().await.unwrap();
         let mut magic = [0; 4];
         requests.read_exact(&mut magic).await.unwrap();

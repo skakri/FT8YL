@@ -55,6 +55,33 @@ public final class DigibrigConnector extends BaseRigConnector {
     private PrestageRequest pendingPrestage, runningPrestage;
     private boolean drainingPrestage;
     private final AudioListener audioListener;
+    private volatile AudioListener phoneMonitor;
+    private volatile int receiveHz = 12000;
+    private final Object rateLock = new Object();
+
+    public void setPhoneMonitor(AudioListener listener) { phoneMonitor = listener; }
+
+    public void setReceiveRate(int hz) {
+        if (hz != 12000 && hz != 48000) throw new IllegalArgumentException("Invalid receive rate");
+        receiveHz = hz;
+        long session = handle;
+        if (session == 0 || !active.get()) return;
+        try {
+            prestageExecutor.execute(() -> {
+                try { applyRate(session); }
+                catch (IOException error) { failSession(session, error); }
+            });
+        } catch (RejectedExecutionException closed) { /* Session ended. */ }
+    }
+
+    private void applyRate(long session) throws IOException {
+        synchronized (rateLock) {
+            if (!active.get() || handle != session) return;
+            int hz = receiveHz;
+            DigibrigNative.setReceiveRate(session, hz);
+            android.util.Log.i(TAG, "Requested Digibrig capture rate " + hz + " Hz");
+        }
+    }
     private final Runnable onAuthenticated;
     private final Runnable onSessionLost;
     private final AtomicBoolean active = new AtomicBoolean();
@@ -160,6 +187,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                     handle = opened;
                 }
                 DigibrigNative.setBaud(opened, baud);
+                applyRate(opened);
                 final long session = opened;
                 HamlibCatSession cat = new HamlibCatSession(session, error -> failSession(session, error));
                 synchronized (this) {
@@ -262,15 +290,21 @@ public final class DigibrigConnector extends BaseRigConnector {
             if (stream.lastRenderAt != 0)
                 stream.maxRenderGap = Math.max(stream.maxRenderGap, now - stream.lastRenderAt);
             stream.lastRenderAt = now;
-            float[] samples = DigibrigNative.renderAudio(session);
-            stream.clock.rendered(now, samples.length);
+            AudioListener monitor = phoneMonitor;
+            float[] samples = DigibrigNative.renderAudio(session, monitor != null);
+            int decoded = monitor == null ? samples.length : samples.length / 5;
+            stream.clock.rendered(now, decoded);
             if (now >= stream.statsDueAt) logReceiveLoss(stream, now);
             if (samples.length == 0) return; // the buffer is refilling; nothing to deliver
             // Keep decoder timing continuous without feeding it TX leakage.
             if (radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal != null
                     && radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal.isTransmitAudioActive())
                 java.util.Arrays.fill(samples, 0f);
-            if (active.get() && handle == session && audioListener != null) audioListener.onAudioFrame(samples);
+            if (!active.get() || handle != session) return;
+            if (monitor != null && phoneMonitor == monitor)
+                monitor.onAudioFrame(java.util.Arrays.copyOfRange(samples, decoded, samples.length));
+            if (audioListener != null)
+                audioListener.onAudioFrame(monitor == null ? samples : java.util.Arrays.copyOf(samples, decoded));
         } catch (IOException | RuntimeException error) {
             failSession(session, error);
         }
