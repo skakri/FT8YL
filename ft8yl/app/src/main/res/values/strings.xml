@@ -368,7 +368,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="log_mode">Mode : %s</string>
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
-    <string name="login_icom_help">Login to the ICom</string>
+    <string name="login_icom_help">Log in to the Icom radio or server</string>
     <string name="login_succeed">Login succeeded !</string>
     <string name="loging_failed">Login failed, invalid user name or password.</string>
     <string name="logo_image">FT8YL</string>
@@ -412,7 +412,10 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="null_task_html">Task not exist!</string>
     <string name="offset_time_sec">%.1f Secs</string>
     <string name="ok_confirmed">OK</string>
-    <string name="only_flex_supported">Now only the FlexRadio or ICom series is supported !</string>
+    <string name="network_model_unavailable">No network login for this model. Use USB with Hamlib or choose another model and tap Network.</string>
+    <string name="network_selection_changed">Radio selection changed. Select the radio again.</string>
+    <string name="login_legacy_icom_help">Enter the address and credentials of a compatible Icom network server connected to the radio.</string>
+    <string name="login_xiegu_help">Log in to a compatible Xiegu radio server.</string>
     <string name="operationBand">Frequency</string>
     <string name="operationBand_help">operationBand_en.txt</string>
     <string name="pass">Success!</string>

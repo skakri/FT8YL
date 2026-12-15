@@ -23,15 +23,15 @@ import android.widget.ImageButton;
 import androidx.annotation.NonNull;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.MainViewModel;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.icom.IComWifiRig;
-import radio.yl3ask.ft8yl.icom.XieGuWifiRig;
-import radio.yl3ask.ft8yl.rigs.InstructionSet;
+import radio.yl3ask.ft8yl.rigs.NetworkRoute;
 
 public class LoginIcomRadioDialog extends Dialog {
-    private static final String TAG = "LoginIcomRadioDialog";
-    private final MainViewModel mainViewModel;
+    private final NetworkRoute route;
+    private final Consumer<NetworkRoute> connect;
+    private final BiConsumer<String, String> save;
     private EditText inputIcomAddressEdit;
     private EditText inputIcomPortEdit;
     private EditText inputIcomUserNameEdit;
@@ -40,9 +40,12 @@ public class LoginIcomRadioDialog extends Dialog {
     private boolean passVisible = false;
 
 
-    public LoginIcomRadioDialog(@NonNull Context context, MainViewModel mainViewModel) {
+    public LoginIcomRadioDialog(@NonNull Context context, NetworkRoute route,
+                                Consumer<NetworkRoute> connect, BiConsumer<String, String> save) {
         super(context);
-        this.mainViewModel = mainViewModel;
+        this.connect = connect;
+        this.save = save;
+        this.route = route;
     }
 
     @SuppressLint("NotifyDataSetChanged")
@@ -62,32 +65,19 @@ public class LoginIcomRadioDialog extends Dialog {
         inputIcomUserNameEdit.setText(GeneralVariables.icomUserName);
         inputIcomPasswordEdit.setText(GeneralVariables.icomPassword);
         checkInput();
-        icomLoginButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-
-
-                if (GeneralVariables.instructionSet == InstructionSet.ICOM) {//ICOM radio
-                    ToastMessage.show(String.format(
-                            GeneralVariables.getStringFromResource(R.string.connect_icom_ip)
-                            , inputIcomAddressEdit.getText()));
-                    mainViewModel.connectWifiRig(new IComWifiRig(GeneralVariables.icomIp
-                                    , GeneralVariables.icomUdpPort
-                                    , GeneralVariables.icomUserName
-                                    , GeneralVariables.icomPassword));
-                } else if (GeneralVariables.instructionSet == InstructionSet.XIEGU_6100) {//Xiegu X6100
-                    ToastMessage.show(String.format(
-                            GeneralVariables.getStringFromResource(R.string.connect_xiegu_ip)
-                            , inputIcomAddressEdit.getText()));
-                    mainViewModel.connectWifiRig(new XieGuWifiRig(GeneralVariables.icomIp
-                                    , GeneralVariables.icomUdpPort
-                                    , GeneralVariables.icomUserName
-                                    , GeneralVariables.icomPassword));
-                }
-                dismiss();
+        android.widget.TextView help = findViewById(R.id.selectIcomHelpMessage);
+        if (route == NetworkRoute.LEGACY_ICOM) help.setText(R.string.login_legacy_icom_help);
+        if (route == NetworkRoute.XIEGU) help.setText(R.string.login_xiegu_help);
+        icomLoginButton.setOnClickListener(view -> {
+            if (route != NetworkRoute.forProfile(GeneralVariables.connectMode, GeneralVariables.instructionSet)) {
+                help.setText(R.string.network_selection_changed);
+                return;
             }
+            connect.accept(route);
+            int message = route == NetworkRoute.XIEGU ? R.string.connect_xiegu_ip : R.string.connect_icom_ip;
+            ToastMessage.show(getContext().getString(message, GeneralVariables.icomIp));
+            dismiss();
         });
-
 
         inputIcomAddressEdit.addTextChangedListener(new TextWatcher() {
             @Override
@@ -104,7 +94,7 @@ public class LoginIcomRadioDialog extends Dialog {
             public void afterTextChanged(Editable editable) {
                 checkInput();
                 GeneralVariables.icomIp = inputIcomAddressEdit.getText().toString().trim();
-                writeConfig("icomIp", inputIcomAddressEdit.getText().toString().trim());
+                save.accept("icomIp", inputIcomAddressEdit.getText().toString().trim());
             }
         });
 
@@ -123,7 +113,7 @@ public class LoginIcomRadioDialog extends Dialog {
             public void afterTextChanged(Editable editable) {
                 checkInput();
                 if (GeneralVariables.isInteger(inputIcomPortEdit.getText().toString().trim())) {
-                    writeConfig("icomPort", inputIcomPortEdit.getText().toString().trim());
+                    save.accept("icomPort", inputIcomPortEdit.getText().toString().trim());
                     GeneralVariables.icomUdpPort = Integer.parseInt(inputIcomPortEdit.getText().toString().trim());
                 }
             }
@@ -142,7 +132,7 @@ public class LoginIcomRadioDialog extends Dialog {
             @Override
             public void afterTextChanged(Editable editable) {
                 checkInput();
-                writeConfig("icomUserName", inputIcomUserNameEdit.getText().toString().trim());
+                save.accept("icomUserName", inputIcomUserNameEdit.getText().toString().trim());
                 GeneralVariables.icomUserName = inputIcomUserNameEdit.getText().toString().trim();
             }
         });
@@ -160,7 +150,7 @@ public class LoginIcomRadioDialog extends Dialog {
             @Override
             public void afterTextChanged(Editable editable) {
                 checkInput();
-                writeConfig("icomPassword", inputIcomPasswordEdit.getText().toString());
+                save.accept("icomPassword", inputIcomPasswordEdit.getText().toString());
                 GeneralVariables.icomPassword = inputIcomPasswordEdit.getText().toString();
             }
         });
@@ -188,16 +178,6 @@ public class LoginIcomRadioDialog extends Dialog {
                 && !inputIcomPasswordEdit.getText().toString().isEmpty()
                 && GeneralVariables.isInteger(inputIcomPortEdit.getText().toString().trim())
         );
-    }
-
-    /**
-     * Write a config value to the database
-     *
-     * @param KeyName key
-     * @param Value   value
-     */
-    private void writeConfig(String KeyName, String Value) {
-        mainViewModel.databaseOpr.writeConfig(KeyName, Value, null);
     }
 
     @Override

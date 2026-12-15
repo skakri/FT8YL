@@ -73,12 +73,8 @@ import radio.yl3ask.ft8yl.log.SWLQsoList;
 import radio.yl3ask.ft8yl.log.ThirdPartyService;
 import radio.yl3ask.ft8yl.rigs.BaseRig;
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
-import radio.yl3ask.ft8yl.rigs.FlexNetworkRig;
-import radio.yl3ask.ft8yl.rigs.IcomRig;
-import radio.yl3ask.ft8yl.rigs.InstructionSet;
+import radio.yl3ask.ft8yl.rigs.NetworkRoute;
 import radio.yl3ask.ft8yl.rigs.OnRigStateChanged;
-import radio.yl3ask.ft8yl.rigs.XieGu6100NetRig;
-import radio.yl3ask.ft8yl.rigs.XieGu6100Rig;
 import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
 import radio.yl3ask.ft8yl.timer.OnUtcTimer;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
@@ -2069,10 +2065,6 @@ public class MainViewModel extends AndroidViewModel {
         hamRecorder.setDataFromMic();
     }
 
-    /**
-     * Connect to an ICOM or Xiegu X6100 series rig over the network
-     * @param wifiRig ICOM or Xiegu rig in Wi-Fi mode
-     */
     /** Attach the selected radio's CAT rig to Digibrig. */
     public synchronized boolean connectDigibrig(String address,
             radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing) {
@@ -2134,7 +2126,9 @@ public class MainViewModel extends AndroidViewModel {
         return true;
     }
 
-    public void connectWifiRig(WifiRig wifiRig) {
+    public void connectWifiRig(NetworkRoute route) {
+        WifiRig wifiRig = route.login(GeneralVariables.icomIp, GeneralVariables.icomUdpPort,
+                GeneralVariables.icomUserName, GeneralVariables.icomPassword);
 		
 		// BV6LC 2025/5/30
 		disconnectRig();
@@ -2165,7 +2159,7 @@ public class MainViewModel extends AndroidViewModel {
         });
 
         iComWifiConnector.connect();
-        connectRig();//assign baseRig
+        connectRig(route);
         if (!networkRigReady(iComWifiConnector)) return;
 
         baseRig.setControlMode(GeneralVariables.controlMode);
@@ -2208,7 +2202,7 @@ public class MainViewModel extends AndroidViewModel {
             }
         });
         flexConnector.connect();
-        connectRig();
+        connectRig(NetworkRoute.FLEX);
         if (!networkRigReady(flexConnector)) return;
 
         baseRig.setOnRigStateChanged(onRigStateChanged);
@@ -2243,7 +2237,7 @@ public class MainViewModel extends AndroidViewModel {
 
 
         xieguConnector.connect();
-        connectRig();
+        connectRig(NetworkRoute.FT8CNS);
         if (!networkRigReady(xieguConnector)) return;
         xieguConnector.setBaseRig(baseRig);
         //receive data from the rig
@@ -2287,52 +2281,17 @@ public class MainViewModel extends AndroidViewModel {
             return true;
         }
         connector.disconnect();
-        ToastMessage.show("Select an Icom, Flex or Xiegu X6100 radio model for network connections");
+        ToastMessage.show(getStringFromResource(R.string.network_selection_changed));
         return false;
     }
 
-    public void connectRig() {
-		LogExt.d(TAG, "###   connectRig(): called");
-        baseRig = null;
-        //pick the rig type: ICOM, YAESU 2, YAESU 3
-
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-            switch (GeneralVariables.instructionSet) {
-                case InstructionSet.ICOM:
-                case InstructionSet.ICOM_756:
-                    baseRig = new IcomRig(GeneralVariables.civAddress,
-                            GeneralVariables.instructionSet == InstructionSet.ICOM, radioCommands);
-                    break;
-                case InstructionSet.FLEX_NETWORK:
-                    baseRig = new FlexNetworkRig();
-                    break;
-                case InstructionSet.XIEGU_6100_FT8CNS:
-                    baseRig = new XieGu6100NetRig(GeneralVariables.civAddress);
-                    break;
-                case InstructionSet.XIEGU_6100:
-                    baseRig = new XieGu6100Rig(GeneralVariables.civAddress);
-                    break;
-                default:
-                    break;
-            }
-        }
-
-        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG
-                || (GeneralVariables.instructionSet == InstructionSet.FLEX_NETWORK)
-                || ((GeneralVariables.instructionSet == InstructionSet.ICOM
-                || GeneralVariables.instructionSet==InstructionSet.XIEGU_6100
-                || GeneralVariables.instructionSet==InstructionSet.XIEGU_6100_FT8CNS)
-                && GeneralVariables.connectMode == ConnectMode.NETWORK)) {
-            hamRecorder.setDataFromLan();
-        } else {
-            hamRecorder.setDataFromMic();
-        }
-
-        mutableIsFlexRadio.postValue(GeneralVariables.instructionSet == InstructionSet.FLEX_NETWORK);
-        mutableIsXieguRadio.postValue(GeneralVariables.instructionSet == InstructionSet.XIEGU_6100_FT8CNS);
-
+    private void connectRig(NetworkRoute route) {
+        baseRig = route == NetworkRoute.forProfile(GeneralVariables.connectMode, GeneralVariables.instructionSet)
+                ? route.createRig(GeneralVariables.civAddress, radioCommands) : null;
+        if (baseRig != null) hamRecorder.setDataFromLan();
+        mutableIsFlexRadio.postValue(baseRig != null && route == NetworkRoute.FLEX);
+        mutableIsXieguRadio.postValue(baseRig != null && route == NetworkRoute.FT8CNS);
     }
-
 
     /**
      * Whether the rig is connected. Not connected if rigBaseClass isn't created or the serial port failed to connect

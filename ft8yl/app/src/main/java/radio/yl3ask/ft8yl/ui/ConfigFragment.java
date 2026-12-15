@@ -51,7 +51,7 @@ import radio.yl3ask.ft8yl.database.RigNameList;
 import radio.yl3ask.ft8yl.databinding.FragmentConfigBinding;
 import radio.yl3ask.ft8yl.log.ThirdPartyService;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
-import radio.yl3ask.ft8yl.rigs.InstructionSet;
+import radio.yl3ask.ft8yl.rigs.NetworkRoute;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 
 
@@ -1316,23 +1316,27 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				{
 				}
 
-                //-----Show network radios (currently Flex), -------------------
-                if (GeneralVariables.connectMode==ConnectMode.NETWORK){
-                    //Open the network radio list dialog
-                    if (GeneralVariables.instructionSet== InstructionSet.FLEX_NETWORK) {
-                        new SelectFlexRadioDialog(requireContext(), mainViewModel).show();
-                    }else if (GeneralVariables.instructionSet== InstructionSet.XIEGU_6100_FT8CNS) {
-                        new SelectXieguRadioDialog(requireContext(), mainViewModel).show();
-                    }
-                    else if(GeneralVariables.instructionSet== InstructionSet.ICOM
-                            ||GeneralVariables.instructionSet== InstructionSet.XIEGU_6100
-                            ||GeneralVariables.instructionSet== InstructionSet.XIEGUG90S) {
-                        new LoginIcomRadioDialog(requireContext(), mainViewModel).show();
-                    }else {
-                        ToastMessage.show(GeneralVariables.getStringFromResource(R.string.only_flex_supported));
+                if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
+                    NetworkRoute route = NetworkRoute.forProfile(GeneralVariables.connectMode,
+                            GeneralVariables.instructionSet);
+                    switch (route) {
+                        case FLEX:
+                            new SelectFlexRadioDialog(requireContext(), mainViewModel).show();
+                            break;
+                        case FT8CNS:
+                            new SelectXieguRadioDialog(requireContext(), mainViewModel).show();
+                            break;
+                        case ICOM:
+                        case LEGACY_ICOM:
+                        case XIEGU:
+                            new LoginIcomRadioDialog(requireContext(), route,
+                                    mainViewModel::connectWifiRig, ConfigFragment.this::writeConfig).show();
+                            break;
+                        case UNAVAILABLE:
+                            ToastMessage.show(getString(R.string.network_model_unavailable));
+                            break;
                     }
                 }
-
             }
         };
         binding.cableConnectRadioButton.setOnClickListener(listener);

@@ -62,10 +62,15 @@ settings first, then select it in FT8YL. It works like the USB serial connection
 
 ## Network radios
 
-With **Network** as the connection type the app connects to an Icom radio over the
-network (RS-BA1 protocol), a FlexRadio (SmartSDR) or a Xiegu X6100. The phone and the
-radio must be on the same network. Select the matching Icom, Flex or X6100 model,
-otherwise the connection is refused.
+Tap **Network** to show the radio model list. Choose the model, then tap **Network**
+again to open login or discovery. FlexRadio uses SmartSDR discovery. For Icom
+and Xiegu login, enter the address and credentials of a compatible server on
+the same network as the phone.
+
+A model in the list can require an external server for audio and control.
+For example, the older Icom IC-746 and IC-756 profiles use Icom network login
+through a compatible server. For a G90S connected by USB, select **USB** and
+choose the G90 in the Hamlib list. For a Digibrig connection, use **Digibrig**.
 
 ## Audio only (VOX)
 
