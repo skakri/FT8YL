@@ -37,6 +37,7 @@
   <string name="radio_fixed">Fixed</string>
   <string name="radio_center">Auto, center tone</string>
   <string name="radio_refresh">Read TX dial (switches VFOs)</string>
+  <string name="radio_reapply">Reapply radio settings</string>
   <string name="radio_route">VFO route</string>
   <string name="radio_choose_route">Choose RX / TX pair</string>
   <string name="radio_route_hint">Confirm the VFO pair before transmitting.</string>

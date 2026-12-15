@@ -439,15 +439,14 @@ public class MainViewModel extends AndroidViewModel {
                     || connectedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) {
                 validatedRadio = null;
                 SplitProfile profile = splitProfile;
+                if (connectedRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
+                    ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) connectedRig.getConnector()).setSettings(radio -> {
+                        if (profile != splitProfile) throw new java.io.IOException("Radio connection changed");
+                        return reapplySettings((radio.yl3ask.ft8yl.hamlib.HamlibRig) radio, profile);
+                    });
                 queueRouteCommand(rig -> {
                     if (profile != splitProfile) throw new java.io.IOException("Radio connection changed");
-                    txPolicy = profile.restore(rig);
-                    if (useG90Compatibility()) {
-                        applyReceiveMode(rig, application.getSharedPreferences("radio_modes", 0)
-                                .getString("phone", "USB"));
-                    } else {
-                        applyMgmMode(rig);
-                    }
+                    reapplySettings(rig, profile);
                 });
             }
             refreshRadioPanel();
@@ -1516,6 +1515,44 @@ public class MainViewModel extends AndroidViewModel {
             } finally {
                 if (panelRead) pendingPanelRead.compareAndSet(owner, null);
             }
+        });
+    }
+
+    /**
+     * Read the radio and put back what this connection needs: the saved VFO route, split and TX
+     * policy, the receive mode, and in split a TX VFO mode matching the receive mode. Only what
+     * differs is written. Runs on connect, from the radio panel, and before each prestaged
+     * transmission, so settings changed on the radio itself are restored while TX is enabled.
+     */
+    private RadioController.Policy reapplySettings(radio.yl3ask.ft8yl.hamlib.HamlibRig rig, SplitProfile profile)
+            throws java.io.IOException {
+        rig.takeAdjusted();
+        rig.forgetSelectedVfo();
+        RadioController.Policy policy = profile.restore(rig);
+        txPolicy = policy;
+        if (useG90Compatibility()) {
+            applyReceiveMode(rig, application.getSharedPreferences("radio_modes", 0).getString("phone", "USB"));
+        } else if (!GeneralVariables.phoneMode) {
+            applyMgmMode(rig);
+            // The transmit-mode check before keying still rejects a mode FT8 cannot use.
+            try { rig.matchTxMode(); }
+            catch (java.io.IOException error) { ToastMessage.show("Could not match the TX VFO mode: " + error.getMessage()); }
+        }
+        if (rig.takeAdjusted()) {
+            android.util.Log.i(TAG, "Radio settings restored");
+            ToastMessage.show("Radio settings restored");
+            GeneralVariables.receiveContext.incrementAndGet();
+            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+        }
+        return policy;
+    }
+
+    public void requestReapplySettings() {
+        SplitProfile profile = splitProfile;
+        if (profile == null) return;
+        queueRouteCommand(rig -> {
+            if (profile != splitProfile) throw new java.io.IOException("Radio connection changed");
+            reapplySettings(rig, profile);
         });
     }
 

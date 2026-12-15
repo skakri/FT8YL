@@ -46,6 +46,7 @@ public final class FreqDialog extends SettingsPanelDialog {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.radio_confirm, (dialog, which) -> model.confirmNetworkSimplex()).show());
         ui.refreshTx.setOnClickListener(v -> model.refreshSplitDial());
+        ui.reapply.setOnClickListener(v -> model.requestReapplySettings());
     }
 
     @Override protected void onStart() {
@@ -93,6 +94,7 @@ public final class FreqDialog extends SettingsPanelDialog {
         enabled(ui.confirmSimplex, idle);
         visible(ui.splitControls, state != null);
         if (state == null) return;
+        enabled(ui.reapply, idle);
 
         boolean rig = state.split == RadioController.Split.ON;
         boolean known = state.split != RadioController.Split.UNKNOWN;

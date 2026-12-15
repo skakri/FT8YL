@@ -33,11 +33,14 @@ final class HamlibNative {
     static native long otherFrequency(long handle) throws IOException;
     static native void setOtherFrequency(long handle, long hz) throws IOException;
     static native String otherMode(long handle) throws IOException;
+    /** USB, PKTUSB, LSB or PKTLSB, keeping the other VFO's filter. */
+    static native void setOtherMode(long handle, String mode) throws IOException;
     static native int splitCapabilities(long handle);
     static native void setSplit(long handle, boolean enabled, long txVfo) throws IOException;
     static native void enableSplit(long handle, long txVfo) throws IOException;
     static native long getSplitFrequency(long handle) throws IOException;
     static native void setSplitFrequency(long handle, long hz) throws IOException;
+    static native void setSplitMode(long handle, String mode) throws IOException;
     static native void flushInput(long handle);
     static native void pttReleasedExternally(long handle);
 }

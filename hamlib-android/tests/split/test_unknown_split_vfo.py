@@ -17,7 +17,9 @@ final class HamlibNative {
  static boolean directOther; static boolean directOtherVfo(long h){return directOther;}
  static long otherFrequency(long h)throws IOException{return dial[3-selected];}
  static void setOtherFrequency(long h,long f)throws IOException{dial[3-selected]=f;}
- static String otherMode(long h)throws IOException{return mode;}
+ static String txMode; static String otherMode(long h)throws IOException{return txMode==null?mode:txMode;}
+ static void setOtherMode(long h,String m)throws IOException{txMode=m;}
+ static void setSplitMode(long h,String m)throws IOException{txMode=m;}
  static long hz=7074000; static boolean split=true, dropSplitOnWrite; static String mode="USB";
  static String[] listModels(){return new String[0];} static byte[] capturePttOff(long h)throws IOException{return new byte[0];}
  static void setDirectPtt(long h,boolean on)throws IOException{} static void pttReleasedExternally(long h){} static long openRig(int m,String e,int c,PrivateSerialBridge.SerialWriter w)throws IOException{return 1;}
@@ -97,6 +99,19 @@ public class SplitUnknownTest {
   HamlibNative.dial[2]--;
   direct.controller().begin(direct.controller().prepare(7074000,700,Policy.CENTER_TONE)).close();
   check(HamlibNative.switches==before && HamlibNative.selected==1 && HamlibNative.split,"no VFO switches with direct access");
+  // Settings changed on the radio come back: TX VFO mode, then an A/B press that also dropped split.
+  direct.takeAdjusted();
+  HamlibNative.txMode="LSB";
+  direct.matchTxMode();
+  check(HamlibNative.mode.equals(HamlibNative.otherMode(1)) && direct.takeAdjusted(),"TX VFO mode matched to RX");
+  direct.matchTxMode();
+  check(!direct.takeAdjusted(),"a matching TX mode is not written again");
+  HamlibNative.selected=2;
+  HamlibNative.split=false;
+  direct.forgetSelectedVfo();
+  direct.configureRoute(1,2);
+  check(HamlibNative.selected==1 && HamlibNative.split && direct.takeAdjusted(),"saved route reapplied after an A/B press");
+  HamlibNative.txMode=null;
   HamlibNative.directOther=false;
   HamlibNative.dial[1]=HamlibNative.dial[2]=7074000;
   HamlibNative.keepSplit=true;

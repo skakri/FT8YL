@@ -30,6 +30,9 @@ public final class DigibrigConnector extends BaseRigConnector {
     private volatile HamlibCatSession hamlibCat;
     private volatile RadioController.Policy policy = RadioController.Policy.FIXED_DIAL;
 
+    private volatile RadioController.Settings settings;
+    public void setSettings(RadioController.Settings value) { settings = value; }
+
     public void setTxPolicy(RadioController.Policy value) {
         policy = value;
         invalidatePreparedTransmit();
@@ -355,7 +358,7 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     public RadioController.Plan prepareHamlibTransmit(long receiveHz, int audioHz) throws IOException {
         synchronized (preparationLock) {
-            return prepareHamlibTransmitSerial(receiveHz, audioHz);
+            return prepareHamlibTransmitSerial(receiveHz, audioHz, false);
         }
     }
 
@@ -408,7 +411,10 @@ public final class DigibrigConnector extends BaseRigConnector {
                         radio.yl3ask.ft8yl.GeneralVariables.ft8TransmitSignal;
                 if (active.get() && handle == request.session && tx != null && tx.isActivated()
                         && !tx.isTransmitAudioActive())
-                    prepareHamlibTransmit(request.receiveHz, request.audioHz);
+                    // Off the slot's critical path: also put back radio settings that went missing.
+                    synchronized (preparationLock) {
+                        prepareHamlibTransmitSerial(request.receiveHz, request.audioHz, true);
+                    }
             } catch (IOException | RuntimeException error) {
                 if (active.get()) {
                     android.util.Log.w(TAG, "Could not pre-stage CAT: " + error.getMessage());
@@ -429,7 +435,8 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     public void invalidatePreparedTransmit() { preparedCache.invalidate(); }
 
-    private RadioController.Plan prepareHamlibTransmitSerial(long receiveHz, int audioHz) throws IOException {
+    private RadioController.Plan prepareHamlibTransmitSerial(long receiveHz, int audioHz, boolean checkSettings)
+            throws IOException {
         final long session;
         final long generation;
         final HamlibCatSession cat;
@@ -455,6 +462,8 @@ public final class DigibrigConnector extends BaseRigConnector {
                     rig.controller().restoreDial(pending.state, pending.txDialHz);
                     unrestored = null;
                 }
+                RadioController.Settings check = settings;
+                if (checkSettings && check != null) policy = check.apply(rig);
                 plan = rig.controller().prepare(receiveHz, audioHz, policy);
             }
             if (radio.yl3ask.ft8yl.rigs.BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))

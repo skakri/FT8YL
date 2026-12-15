@@ -46,5 +46,6 @@
             <TextView android:id="@+id/rf" style="@style/SettingsSection" android:layout_width="wrap_content"
                 android:fontFamily="monospace" android:paddingStart="6dp" />
         </LinearLayout>
+        <Button android:id="@+id/reapply" style="@style/SettingsAction" android:text="@string/radio_reapply" />
     </LinearLayout>
 </LinearLayout>

@@ -52,6 +52,10 @@ public final class RadioController {
         default State readBeforeKey() throws IOException { return read(false); }
     }
 
+    /** The connection's saved radio settings, read back before each preparation: any that went
+     * missing on the radio are applied again. Returns the TX policy to plan with. */
+    public interface Settings { Policy apply(Backend radio) throws IOException; }
+
     public static final class Plan {
         public final State state;
         public final Policy policy;

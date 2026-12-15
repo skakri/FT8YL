@@ -511,3 +511,41 @@ JNIEXPORT jstring JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_otherMode(
             : reply[2] == 0x01 ? (reply[3] ? RIG_MODE_PKTUSB : RIG_MODE_USB) : RIG_MODE_NONE;
     return (*env)->NewStringUTF(env, mode == RIG_MODE_NONE ? "OTHER" : rig_strrmode(mode));
 }
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setOtherMode(
+        JNIEnv *env, jclass cls, jlong handle, jstring name) {
+    (void)cls;
+    const char *text = (*env)->GetStringUTFChars(env, name, NULL);
+    if (!text) return;
+    rmode_t mode = rig_parse_mode(text);
+    (*env)->ReleaseStringUTFChars(env, name, text);
+    int usb = mode == RIG_MODE_USB || mode == RIG_MODE_PKTUSB;
+    int data = mode == RIG_MODE_PKTUSB || mode == RIG_MODE_PKTLSB;
+    if (!usb && mode != RIG_MODE_LSB && mode != RIG_MODE_PKTLSB) {
+        fail(env, "set other VFO mode", -RIG_EINVAL);
+        return;
+    }
+    RIG *rig = get_rig(handle);
+    const unsigned char other = 0x01;
+    unsigned char reply[64];
+    int length = 0;
+    int rc = other_vfo(rig, 0x26, &other, 1, reply, &length);
+    if (rc == RIG_OK && (length < 5 || reply[0] != 0x26)) rc = -RIG_EPROTO;
+    if (rc == RIG_OK) {
+        /* VFO, mode, data, and the filter the VFO already uses. */
+        const unsigned char payload[4] = {0x01, usb ? 0x01 : 0x00, data ? 0x01 : 0x00, reply[4]};
+        rc = other_vfo(rig, 0x26, payload, 4, reply, &length);
+        if (rc == RIG_OK && (length != 1 || reply[0] != 0xfb)) rc = -RIG_ERJCTED;
+    }
+    if (rc != RIG_OK) fail(env, "set other VFO mode", rc);
+}
+JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setSplitMode(
+        JNIEnv *env, jclass cls, jlong handle, jstring name) {
+    (void)cls;
+    const char *text = (*env)->GetStringUTFChars(env, name, NULL);
+    if (!text) return;
+    rmode_t mode = rig_parse_mode(text);
+    (*env)->ReleaseStringUTFChars(env, name, text);
+    int rc = mode == RIG_MODE_NONE ? -RIG_EINVAL
+            : rig_set_split_mode(get_rig(handle), RIG_VFO_CURR, mode, RIG_PASSBAND_NOCHANGE);
+    if (rc != RIG_OK) fail(env, "set transmit mode", rc);
+}

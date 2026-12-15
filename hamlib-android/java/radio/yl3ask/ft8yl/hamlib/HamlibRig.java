@@ -61,8 +61,66 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         selectedRx = vfo;
     }
 
+    private boolean adjusted;
+
+    /** Whether a settings write reached the radio since the last call. */
+    public synchronized boolean takeAdjusted() {
+        boolean was = adjusted;
+        adjusted = false;
+        return was;
+    }
+
+    /** The G90 cannot report its selected VFO, and its A/B button changes it unseen.
+     * Forgetting ours makes {@link #configureRoute} select the RX VFO explicitly. */
+    public synchronized void forgetSelectedVfo() {
+        if (singleAddress) selectedRx = 0;
+        lastSplitRead = null;
+    }
+
+    /** In split, the TX VFO's mode follows the RX VFO's. Read like the panel, so a radio that
+     * must switch VFOs to see it is checked from our last visit instead of switching again. */
+    public synchronized void matchTxMode() throws IOException {
+        RadioController.State state = read(false, ReadScope.ACTIVE_PANEL);
+        if (state.split != RadioController.Split.ON || state.txVfo == 0 || state.rxMode.isEmpty()
+                || state.txMode.isEmpty() || state.txMode.equals(state.rxMode)) return;
+        writeTxMode(state, state.rxMode);
+        if (!state.rxMode.equals(read(false).txMode))
+            throw new IOException("TX VFO mode did not change to " + state.rxMode);
+    }
+
+    private void writeTxMode(RadioController.State route, String mode) throws IOException {
+        long rig = checkedHandle();
+        lastSplitRead = null;
+        adjusted = true;
+        if (HamlibNative.directOtherVfo(rig)) {
+            HamlibNative.setOtherMode(rig, mode);
+            return;
+        }
+        IOException failure = null;
+        try {
+            if (singleAddress) {
+                HamlibNative.selectVfo(rig, route.txVfo);
+                HamlibNative.setReceiveMode(rig, mode);
+            } else {
+                HamlibNative.setSplitMode(rig, mode);
+            }
+        } catch (IOException error) {
+            failure = error;
+            throw error;
+        } finally {
+            try {
+                if (singleAddress) HamlibNative.selectVfo(rig, route.rxVfo);
+                ensureSplit(route.rxHz, route.rxVfo, route.txVfo);
+            } catch (IOException error) {
+                if (failure == null) throw error;
+                failure.addSuppressed(error);
+            }
+        }
+    }
+
     public synchronized void setSplit(boolean on, long txVfo) throws IOException {
         lastSplitRead = null;
+        adjusted = true;
         long rx = receiveVfo();
         if (on && singleAddress) {
             long wanted = opposite(txVfo);
@@ -95,7 +153,10 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             setSplit(false, current.rxVfo);
             split = false;
         }
-        if (changeRx) selectVfo(rx);
+        if (changeRx) {
+            adjusted = true;
+            selectVfo(rx);
+        }
         if (tx != 0 && !split) setSplit(true, tx);
         RadioController.State confirmed = readActivePanel();
         if ((rx != 0 && confirmed.rxVfo != rx)
@@ -114,6 +175,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         if (mode.equals(HamlibNative.getMode(rig, false))) return;
         if (!java.util.Arrays.asList(receiveModes()).contains(mode))
             throw new IOException("Radio does not support " + mode);
+        adjusted = true;
         RadioController.State before = read(false);
         if (unknownSplitVfo(before)) {
             HamlibNative.setReceiveMode(rig, mode);
