@@ -18,7 +18,6 @@ import java.io.IOException;
 import java.security.InvalidParameterException;
 import java.util.Arrays;
 import java.util.UUID;
-import java.util.concurrent.Executors;
 
 public class BluetoothSerialSocket implements Runnable {
 
@@ -27,10 +26,10 @@ public class BluetoothSerialSocket implements Runnable {
     private final BroadcastReceiver disconnectBroadcastReceiver;
 
     private final Context context;
-    private BluetoothSerialListener listener;
+    private volatile BluetoothSerialListener listener;
     private final BluetoothDevice device;
-    private BluetoothSocket socket;
-    private boolean connected;
+    private volatile BluetoothSocket socket;
+    private volatile boolean connected;
 
     public BluetoothSerialSocket(Context context, BluetoothDevice device) {
         if(context instanceof Activity)
@@ -40,8 +39,8 @@ public class BluetoothSerialSocket implements Runnable {
         disconnectBroadcastReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if(listener != null)
-                    listener.onSerialIoError(new IOException("background disconnect"));
+                BluetoothSerialListener current = listener;
+                if (current != null) current.onSerialIoError(new IOException("background disconnect"));
                 disconnect(); // disconnect now, else would be queued until UI re-attached
             }
         };
@@ -57,81 +56,61 @@ public class BluetoothSerialSocket implements Runnable {
      */
     void connect(BluetoothSerialListener listener) throws IOException {
         this.listener = listener;
-        //context.registerReceiver(disconnectBroadcastReceiver, new IntentFilter(BluetoothConstants.INTENT_ACTION_DISCONNECT));
-		IntentFilter filter = new IntentFilter(BluetoothConstants.INTENT_ACTION_DISCONNECT);
-		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-			context.registerReceiver(disconnectBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-		} else {
-			context.registerReceiver(disconnectBroadcastReceiver, filter);
-		}
-				
-		
-		
-		
-        Executors.newCachedThreadPool().submit(this);
+        IntentFilter filter = new IntentFilter(BluetoothConstants.INTENT_ACTION_DISCONNECT);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(disconnectBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            context.registerReceiver(disconnectBroadcastReceiver, filter);
+        }
+        new Thread(this, "bluetooth-serial").start();
     }
 
-    void disconnect() {
-        listener = null; // ignore remaining data and errors
-        // connected = false; // run loop will reset connected
-        if(socket != null) {
-            try {
-                socket.close();
-            } catch (Exception ignored) {
-            }
+    synchronized void disconnect() {
+        listener = null;
+        connected = false;
+        if (socket != null) {
+            try { socket.close(); } catch (IOException ignored) { }
             socket = null;
         }
-        try {
-            context.unregisterReceiver(disconnectBroadcastReceiver);
-        } catch (Exception ignored) {
-        }
+        try { context.unregisterReceiver(disconnectBroadcastReceiver); }
+        catch (IllegalArgumentException ignored) { }
     }
 
     void write(byte[] data) throws IOException {
-        if (!connected)
-            throw new IOException("not connected");
-        socket.getOutputStream().write(data);
+        BluetoothSocket current = socket;
+        if (!connected || current == null) throw new IOException("not connected");
+        current.getOutputStream().write(data);
     }
 
     @SuppressLint("MissingPermission")
-    @Override
-    public void run() { // connect & read
-        try {
-            socket = device.createRfcommSocketToServiceRecord(BLUETOOTH_SPP);
-            socket.connect();
-            if(listener != null)
-                listener.onSerialConnect();
-        } catch (Exception e) {
-            if(listener != null)
-                listener.onSerialConnectError(e);
-            try {
-                socket.close();
-            } catch (Exception ignored) {
+    @Override public void run() {
+        BluetoothSerialListener owner = listener;
+        if (owner == null) return;
+        try (BluetoothSocket link = device.createRfcommSocketToServiceRecord(BLUETOOTH_SPP)) {
+            // Publish before blocking in connect so disconnect can always close the right socket.
+            synchronized (this) {
+                if (listener != owner) return;
+                socket = link;
             }
-            socket = null;
-            return;
-        }
-        connected = true;
-        try {
+            link.connect();
+            synchronized (this) {
+                if (listener != owner) return;
+                connected = true;
+            }
+            owner.onSerialConnect();
             byte[] buffer = new byte[1024];
-            int len;
-            //noinspection InfiniteLoopStatement
-            while (true) {
-                len = socket.getInputStream().read(buffer);
-                byte[] data = Arrays.copyOf(buffer, len);
-                if(listener != null)
-                    listener.onSerialRead(data);
+            while (listener == owner) {
+                int count = link.getInputStream().read(buffer);
+                if (count < 0) throw new IOException("Bluetooth serial stream closed");
+                owner.onSerialRead(Arrays.copyOf(buffer, count));
             }
-        } catch (Exception e) {
+        } catch (Exception error) {
+            if (listener == owner) {
+                if (connected) owner.onSerialIoError(error);
+                else owner.onSerialConnectError(error);
+            }
+        } finally {
             connected = false;
-            if (listener != null)
-                listener.onSerialIoError(e);
-            try {
-                socket.close();
-            } catch (Exception ignored) {
-            }
-            socket = null;
         }
     }
-
 }

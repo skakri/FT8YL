@@ -24,43 +24,47 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
     private enum Connected {False, Pending, True}
 
     private static final String TAG = "BluetoothRigConnector";
-    //private static ServiceConnection connection;
-    private boolean initialStart = true;
-    private volatile BluetoothSerialService service = null;
+    private volatile BluetoothSerialService service;
     private volatile Connected connected = Connected.False;
     private final String deviceAddress;
-    private Context context;
-
+    private final Context context;
+    private boolean bound;
+    private volatile boolean closed;
 
     public BluetoothRigConnector(Context context, String address, int controlMode) {
         super(controlMode);
         deviceAddress = address;
-        this.context = context;
-
-        context.stopService(new Intent(context, BluetoothSerialService.class));
-        context.bindService(new Intent(context, BluetoothSerialService.class), this, Context.BIND_AUTO_CREATE);
-
+        this.context = context.getApplicationContext();
     }
 
-    @Override
-    public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
-        service = ((BluetoothSerialService.SerialBinder) iBinder).getService();
-        service.attach(this);
-        if (initialStart) {
-            initialStart = false;
-            //getActivity().runOnUiThread(this::connect);
-            socketConnect();
+    @Override public synchronized void connect() {
+        if (closed || bound) return;
+        Intent intent = new Intent(context, BluetoothSerialService.class);
+        try {
+            bound = context.bindService(intent, this, Context.BIND_AUTO_CREATE);
+        } catch (SecurityException denied) {
+            getOnConnectorStateChanged().onRunError(denied.getMessage());
+            return;
         }
+        if (!bound) getOnConnectorStateChanged().onRunError("Cannot bind Bluetooth serial service");
+    }
+
+    @Override public synchronized void onServiceConnected(ComponentName componentName, IBinder iBinder) {
+        if (closed || !bound) return;
+        service = ((BluetoothSerialService.SerialBinder) iBinder).getService();
+        socketConnect();
     }
 
     @Override
-    public void onServiceDisconnected(ComponentName componentName) {
+    public synchronized void onServiceDisconnected(ComponentName componentName) {
+        if (closed) return;
         socketDisconnect();
         service = null;
     }
 
     @Override
     public void onSerialConnect() {
+        if (closed) return;
         Log.d(TAG, "onSerialConnect: connected");
         connected = Connected.True;
         getOnConnectorStateChanged().onConnected();
@@ -68,6 +72,7 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
 
     @Override
     public void onSerialConnectError(Exception e) {
+        if (closed) return;
         Log.e(TAG, "onSerialConnectError: " + e.getMessage());
         getOnConnectorStateChanged().onRunError(e.getMessage());
         socketDisconnect();
@@ -76,6 +81,7 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
 
     @Override
     public void onSerialRead(byte[] data) {
+        if (closed) return;
         if (data.length > 0) {
             //Log.d(TAG, "onSerialRead: " + BaseRig.byteToStr(data));
             radio.yl3ask.ft8yl.rigs.OnConnectReceiveData receiver = getOnConnectReceiveData();
@@ -87,38 +93,36 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
 
     @Override
     public void onSerialIoError(Exception e) {
+        if (closed) return;
         Log.e(TAG, "onSerialIoError: " + e.getMessage());
         getOnConnectorStateChanged().onRunError(e.getMessage());
         socketDisconnect();
     }
 
-    public void socketDisconnect() {
+    private synchronized void socketDisconnect() {
         connected = Connected.False;
+        if (service != null) service.disconnect();
         getOnConnectorStateChanged().onDisconnected();
-		if(service!=null)
-			service.disconnect();
-		else
-			Log.e(TAG,"!!!!---- Sock is null"); //BV6LC
     }
 
     /*
      * Serial + UI
      */
-    public void socketConnect() {
+    private synchronized void socketConnect() {
+        if (closed || service == null || connected == Connected.Pending) return;
         try {
             BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
             BluetoothDevice device = bluetoothAdapter.getRemoteDevice(deviceAddress);
             Log.d(TAG, "connecting..."+connected);
             connected = Connected.Pending;
             BluetoothSerialSocket socket = new BluetoothSerialSocket(context, device);
-            service.connect(socket);
+            service.connect(socket, this);
         } catch (Exception e) {
             onSerialConnectError(e);
         }
     }
 
     public void sendCommand(byte[] data) {
-        //Log.d(TAG, "sendCommand: "+BaseRig.byteToStr(data) );
         if (connected != Connected.True) {
             Log.e(TAG, "sendCommand: Bluetooth not connected");
             socketConnect();
@@ -126,7 +130,7 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
         }
 
         try {
-            service.write(data);
+            writeCat(data);
         } catch (IOException e) {
             getOnConnectorStateChanged().onRunError(e.getMessage());
         }
@@ -134,31 +138,26 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
 
     @Override
     public synchronized void sendData(byte[] data) {
-		 super.sendData(data);  
-         sendCommand(data);
+        super.sendData(data);
+        sendCommand(data);
     }
 
     @Override
     public synchronized void writeCat(byte[] data) throws IOException {
         BluetoothSerialService current = service;
         if (connected != Connected.True || current == null) throw new IOException("Bluetooth CAT disconnected");
+        current.write(data);
+    }
+
+    @Override public synchronized void disconnect() {
+        if (closed) return;
+        closed = true;
         try {
-            current.write(data);
-        } catch (NullPointerException disconnected) {
-            // Service teardown may clear its socket after the connected check.
-            throw new IOException("Bluetooth CAT disconnected during write", disconnected);
+            socketDisconnect();
+        } finally {
+            service = null;
+            if (bound) context.unbindService(this);
+            bound = false;
         }
-    }
-
-
-    @Override
-    public void connect() {
-        super.connect();
-        socketConnect();
-    }
-    @Override
-    public void disconnect() {
-        super.disconnect();
-        socketDisconnect();
     }
 }

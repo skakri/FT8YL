@@ -92,6 +92,8 @@ final class TransmitRadioBridge implements OnDoTransmitted {
         BaseRig rig = host.rig();
         if (rig == null) return;
         awaitPtt(ptt.submit(() -> {
+            if (host.rig() != rig)
+                throw new FT8TransmitSignal.KeySkipped("connection changed before audio setup");
             // btListen keeps the SCO channel so transmit audio reaches the radio over Bluetooth.
             if (needControlSco() && !GeneralVariables.btListen) host.stopSco();
             if (GeneralVariables.btListen) host.communicationMode(true);
@@ -130,7 +132,9 @@ final class TransmitRadioBridge implements OnDoTransmitted {
                 ToastMessage.show("The radio may still be transmitting: PTT release failed ("
                         + failure.getMessage() + "). Transmit is off; check the radio.");
             }
-            if (needControlSco() && !GeneralVariables.btListen) host.startSco();
+            // The release belongs to the old radio. The audio route belongs to the current one.
+            if (host.rig() != rig) return;
+            if (!ptt.isShutdown() && needControlSco() && !GeneralVariables.btListen) host.startSco();
             if (GeneralVariables.btListen) host.communicationMode(false);
         };
         // Closing: run the unkey here rather than drop it.

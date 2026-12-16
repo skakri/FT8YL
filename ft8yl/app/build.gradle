@@ -41,6 +41,7 @@ dependencies {
  implementation 'androidx.lifecycle:lifecycle-service:2.11.1'
  debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.14'
  androidTestImplementation 'androidx.test:runner:1.7.0'
+ androidTestImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0'
  implementation 'androidx.legacy:legacy-support-v4:1.0.0'
  implementation 'androidx.navigation:navigation-fragment:2.10.2'
  implementation 'androidx.navigation:navigation-ui:2.10.2'

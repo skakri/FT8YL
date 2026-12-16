@@ -125,6 +125,8 @@ public class MainViewModel extends AndroidViewModel {
     private boolean startupRequested;
     private boolean needsStationSetup;
     private volatile boolean cleared;
+    private final ConnectionJobs connectionJobs =
+            new ConnectionJobs(androidx.lifecycle.ViewModelKt.getViewModelScope(this));
 
     @androidx.annotation.MainThread
     void startAfterPermission() {
@@ -389,8 +391,8 @@ public class MainViewModel extends AndroidViewModel {
     //rig control method
     /** The band rows and the selected one; views render it, only requestReceiveDial tunes. */
     public final BandSelection bands = new BandSelection(ft4 -> OperationBand.load(getApplication(), ft4));
-	private boolean BT2isConnecting = false;  // tracks the current BT connection state
-	private boolean BTisDisConnecting = false;  // tracks the current BT connection state
+
+
 
     private SWLQsoList swlQsoList = new SWLQsoList();//SWL QSOs seen, to avoid duplicates
 	
@@ -752,28 +754,18 @@ public class MainViewModel extends AndroidViewModel {
 		
 		
         if (preferences().connectMode == ConnectMode.DIGIBRIG) {
-            new Thread(() -> {
-                try {
-                    radio.yl3ask.ft8yl.digibrig.PairingStore.SavedPairing saved =
-                            new radio.yl3ask.ft8yl.digibrig.PairingStore(application).load();
-                    if (saved == null) {
-                        ToastMessage.show("Select Digibrig and pair to reconnect");
-                        return;
-                    }
-                    handler.post(() -> {
-                        if (!cleared && preferences().connectMode == ConnectMode.DIGIBRIG && baseRig == null)
-                            connectDigibrig(saved.address, saved.material);
+            connectionJobs.restorePairing(
+                    () -> new radio.yl3ask.ft8yl.digibrig.PairingStore(application).load(),
+                    saved -> {
+                        if (cleared || preferences().connectMode != ConnectMode.DIGIBRIG || baseRig != null) return;
+                        if (saved == null) ToastMessage.show("Select Digibrig and pair to reconnect");
+                        else connectDigibrig(saved.address, saved.material);
+                    }, error -> {
+                        LogExt.e(TAG, "Could not restore Digibrig pairing", error);
+                        ToastMessage.show("Could not restore Digibrig pairing; select it again");
                     });
-                } catch (java.io.IOException error) {
-                    LogExt.e(TAG, "Could not restore Digibrig pairing", error);
-                    ToastMessage.show("Could not restore Digibrig pairing; select it again");
-                }
-            }, "digibrig-restore").start();
         }
-
-		
     }
-	
 
     public void setTransmitIsFreeText(boolean isFreeText) {
         if (ft8TransmitSignal != null) {
@@ -1300,7 +1292,7 @@ public class MainViewModel extends AndroidViewModel {
         if (GeneralVariables.phoneMode) { tune.run(); return; }
         requestedRig.setUsbModeToRig();
         // Some rigs require a delay between mode and frequency commands.
-        handler.postDelayed(tune, 800);
+        connectionJobs.delayRigCommand(tune);
     }
 
     public void setCivAddress() {
@@ -1343,49 +1335,54 @@ public class MainViewModel extends AndroidViewModel {
     public void connectCableRig(Context context, CableSerialPort.SerialPort port) {
         // USB keeps a chosen RTS or DTR PTT line; only VOX becomes CAT.
         int control = preferences().controlMode == ControlMode.VOX ? ControlMode.CAT : preferences().controlMode;
-        BaseRigConnector connector = connectHamlibLocal(
+        connectHamlibLocal(
                 "usb/" + port.vendorId + "/" + port.productId + "/" + port.portNum, control, null,
                 rig -> new CableConnector(context, port, preferences().baudRate, control, rig));
-        if (connector != null) connector.connect();
     }
 
     /**
      * The local Hamlib route shared by USB and Bluetooth: stop the old link, attach the transport,
-     * then read the radio once the rig reports ready. Returns the transport, or null if refused.
+     * then read the radio once the rig reports ready.
      */
-    private BaseRigConnector connectHamlibLocal(String profile, int control, Runnable beforeFirstRead,
+    private void connectHamlibLocal(String profile, int control, Runnable beforeFirstRead,
             java.util.function.Function<radio.yl3ask.ft8yl.rigs.HamlibLocalRig, BaseRigConnector> transport) {
+        if (cleared) return;
         if (isTransmitAudioActive()) {
             ToastMessage.show("Wait for transmission to end before connecting a radio");
-            return null;
+            return;
         }
         radio.yl3ask.ft8yl.digibrig.HamlibModels.Model model =
                 radio.yl3ask.ft8yl.digibrig.HamlibModels.resolve(radio.yl3ask.ft8yl.digibrig.HamlibModels.list(), preferences().hamlibModel);
         if (model == null) {
             ToastMessage.show("Select a Hamlib radio model in settings");
-            return null;
+            return;
         }
         if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
         disconnectRig();
         radio.yl3ask.ft8yl.rigs.HamlibLocalRig rig = new radio.yl3ask.ft8yl.rigs.HamlibLocalRig(
                 model.id, model.usesCivAddress() ? preferences().civAddress : -1,
                 model.toString(), control, new RigCallbacks(),
-                ready -> handler.post(() -> {
-                    if (cleared || baseRig != ready) return;
+                ready -> connectionJobs.start(() -> {
+                    if (cleared || baseRig != ready || !ready.isConnected()) return;
                     if (beforeFirstRead != null) beforeFirstRead.run();
                     ready.readFreqFromRig();
                 }),
-                lost -> handler.post(() -> { if (!cleared && baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
+                lost -> connectionJobs.start(() -> {
+                    if (cleared || baseRig != lost || lost.isConnected()) return;
+                    connectionJobs.disconnect();
+                    if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
+                }));
         panel.connected(profile, model);
         rig.setTxPolicy(panel.txPolicy());
         baseRig = rig;
         BaseRigConnector connector = transport.apply(rig);
         rig.attachTransport(connector);
         hamRecorder.setDataFromMic();
-        return connector;
+        connectionJobs.start(connector::connect);
     }
 
 	public synchronized void disconnectRig() {
+        connectionJobs.disconnect();
         synchronized (dial) {
             connectionGeneration.incrementAndGet();
             dial.reset();
@@ -1460,7 +1457,6 @@ public class MainViewModel extends AndroidViewModel {
         }
 	}
     public void connectBluetoothRig(Context context, BluetoothDevice device) {
-        // The Bluetooth connector connects once its service is bound.
         connectHamlibLocal("bluetooth/" + device.getAddress(), ControlMode.CAT, this::setBlueToothOn,
                 rig -> new BluetoothRigConnector(context, device.getAddress(), ControlMode.CAT));
     }
@@ -1468,6 +1464,7 @@ public class MainViewModel extends AndroidViewModel {
     /** Attach the selected radio's CAT rig to Digibrig. */
     public synchronized boolean connectDigibrig(String address,
             radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing) {
+        if (cleared) return false;
         if (ft8TransmitSignal != null && ft8TransmitSignal.isTransmitting()) {
             ToastMessage.show("Wait for transmission to end before connecting Digibrig");
             return false;
@@ -1521,11 +1518,12 @@ public class MainViewModel extends AndroidViewModel {
         baseRig.setOnRigStateChanged(new RigCallbacks());
         baseRig.setConnector(connector);
         LogExt.i(TAG, "Starting Digibrig session");
-        connector.connect();
+        connectionJobs.start(connector::connect);
         return true;
     }
 
     public void connectWifiRig(NetworkRoute route) {
+        if (cleared) return;
         Settings profile = preferences();
         WifiRig wifiRig = route.login(profile.icomIp, profile.icomUdpPort,
                 profile.icomUserName, profile.icomPassword);
@@ -1543,6 +1541,7 @@ public class MainViewModel extends AndroidViewModel {
 
     /** Connect to a FlexRadio found by SmartSDR discovery. */
     public void connectFlexRadioRig(Context context, FlexRadio flexRadio) {
+        if (cleared) return;
         long generation = startNetworkConnection();
         FlexConnector connector = new FlexConnector(context, flexRadio, ControlMode.CAT);
         connector.setOnWaveDataReceived((bufferLen, buffer) -> receiveNetworkAudio(generation, bufferLen, buffer));
@@ -1576,32 +1575,28 @@ public class MainViewModel extends AndroidViewModel {
             return;
         }
         if (hamRecorder != null) hamRecorder.setDataFromLan();
-        // Wi-Fi connectors expose transport state without a common connected callback.
-        long generation = connectionGeneration.get();
-        handler.post(new Runnable() {
-            @Override public void run() {
-                if (cleared || generation != connectionGeneration.get()) return;
-                if (connector.isConnected()) RadioLinkLocks.hold(application);
-                else RadioLinkLocks.release();
-                handler.postDelayed(this, 1000);
-            }
-        });
         rig.setControlMode(ControlMode.CAT);
         RigCallbacks callbacks = new RigCallbacks(true);
         rig.setOnRigStateChanged(callbacks);
         // Even a synchronous connect failure must reach the owner. Icom starts
         // meter polling in setConnector, once the transport has opened.
         connector.setOnRigStateChanged(callbacks);
-        try {
-            connector.connect();
-        } catch (RuntimeException error) {
-            LogExt.e(TAG, "Network connection failed", error);
-            callbacks.onRunError(error.getMessage());
-        }
-        rig.setConnector(connector);
-        handler.postDelayed(() -> {
-            if (callbacks.current() != null) rig.readFreqFromRig();
-        }, readDelayMs);
+        connectionJobs.network(() -> {
+            try {
+                connector.connect();
+            } catch (RuntimeException error) {
+                LogExt.e(TAG, "Network connection failed", error);
+                callbacks.onRunError(error.getMessage());
+            }
+            if (callbacks.current() == rig) rig.setConnector(connector);
+        }, readDelayMs, () -> {
+            if (callbacks.current() == rig) rig.readFreqFromRig();
+        }, () -> {
+            if (callbacks.current() != rig) return false;
+            if (connector.isConnected()) RadioLinkLocks.hold(application);
+            else RadioLinkLocks.release();
+            return true;
+        });
     }
 
     /**
@@ -1671,98 +1666,37 @@ public class MainViewModel extends AndroidViewModel {
     }
 
 
-    public void setBlueToothOn() {
-        AudioManager audioManager = (AudioManager) getContext()
-                .getSystemService(Context.AUDIO_SERVICE);
-		if(BT2isConnecting){
-			return;
-		}
-		else{
-			BT2isConnecting=true;
-		}
-        if (audioManager == null)
-		{
-			BT2isConnecting=false;
-			return;
-		}
-        if (!audioManager.isBluetoothScoAvailableOffCall()) {
-            //Bluetooth device doesn't support recording
+    private void setBlueToothOn() {
+        AudioManager audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) return;
+        if (!audio.isBluetoothScoAvailableOffCall()) {
             ToastMessage.show(getStringFromResource(R.string.does_not_support_recording));
         }
-
-        /*
-        Music playback uses MODE_NORMAL; for the loudspeaker just call audioManager.setSpeakerphoneOn(true).
-        For headset or earpiece, first set MODE_IN_CALL (before 3.0) or MODE_IN_COMMUNICATION (3.0+).
-         */
-		/*
-        audioManager.setMode(AudioManager.MODE_NORMAL);//178 ms
-        audioManager.setBluetoothScoOn(true);
-        audioManager.stopBluetoothSco();
-        audioManager.startBluetoothSco();//71 ms
-        audioManager.setSpeakerphoneOn(false);//enter headset mode
-		*/
-		// set call mode to prepare audio for Bluetooth SCO
-		//audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-		audioManager.setMode(AudioManager.MODE_NORMAL);
-		// stop any Bluetooth SCO already running
-		audioManager.stopBluetoothSco();
-		audioManager.setBluetoothScoOn(true);  // enable SCO
-		audioManager.startBluetoothSco();      // start the SCO connection
-		// delay the rest via Handler
-		handler.postDelayed(() -> {
-			// after the delay, turn the speaker off (headset mode)
-			audioManager.setSpeakerphoneOn(false);
-			// other operations as needed
-		}, 500); // 500 ms delay
-		// make sure the speaker is off (headset mode)
-        //audioManager.setSpeakerphoneOn(false);
-		
-        //entered Bluetooth headset mode
-        if(isBTConnected()) {
-			ToastMessage.show(getStringFromResource(R.string.bluetooth_headset_mode));
-		}
-		
-		GeneralVariables.btListen = true;
-		BT2isConnecting=false;
+        audio.setMode(AudioManager.MODE_NORMAL);
+        audio.stopBluetoothSco();
+        audio.setBluetoothScoOn(true);
+        audio.startBluetoothSco();
+        connectionJobs.settleSco(true, () -> audio.setSpeakerphoneOn(false));
+        if (isBTConnected()) ToastMessage.show(getStringFromResource(R.string.bluetooth_headset_mode));
+        GeneralVariables.btListen = true;
     }
 
     public void setBlueToothOff() {
-		//ToastMessage.show("Broken BT");
-		GeneralVariables.btListen = false;
-		if (BTisDisConnecting)
-			return;
-		BTisDisConnecting=true;
-        AudioManager audioManager = (AudioManager) getContext()
-                .getSystemService(Context.AUDIO_SERVICE);
-        if (audioManager == null) {
-			BTisDisConnecting=false;
-			return;
-		}
-		// stop Bluetooth SCO
-		if (audioManager.isBluetoothScoOn()) { //stop Bluetooth SCO audio before switching to normal mode; the order matters or the switch may fail
-			audioManager.stopBluetoothSco();
-			audioManager.setBluetoothScoOn(false);
-		}
-		// switch to normal mode
-		//audioManager.setMode(AudioManager.MODE_NORMAL);
-		//audioManager.setSpeakerphoneOn(true); // re-enable the phone speaker //leave headset mode
-		// delay via Handler so SCO fully stops
-		handler.postDelayed(() -> {
-			// back to normal mode
-			audioManager.setMode(AudioManager.MODE_NORMAL);
-		}, 5000); // 5 s delay
-				handler.postDelayed(() -> {
-			// back to normal mode
-			audioManager.setSpeakerphoneOn(true); // re-enable the phone speaker, leaving headset mode
-		}, 5000); // 5 s delay
-
-        //left Bluetooth headset mode
-		if(preferences().controlMode == ControlMode.CAT && preferences().connectMode==ConnectMode.BLUE_TOOTH) // only shown in Bluetooth mode
-			ToastMessage.show(getStringFromResource(R.string.bluetooth_Headset_mode_cancelled));
-		//GeneralVariables.btListen = false;
-		BTisDisConnecting=false;
+        if (cleared) return;
+        GeneralVariables.btListen = false;
+        AudioManager audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) return;
+        if (audio.isBluetoothScoOn()) {
+            audio.stopBluetoothSco();
+            audio.setBluetoothScoOn(false);
+        }
+        connectionJobs.settleSco(false, () -> {
+            audio.setMode(AudioManager.MODE_NORMAL);
+            audio.setSpeakerphoneOn(true);
+        });
+        if (preferences().controlMode == ControlMode.CAT && preferences().connectMode == ConnectMode.BLUE_TOOTH)
+            ToastMessage.show(getStringFromResource(R.string.bluetooth_Headset_mode_cancelled));
     }
-
 
     /**
      * Whether Bluetooth is connected
@@ -1791,22 +1725,18 @@ public class MainViewModel extends AndroidViewModel {
 
         BaseRig owner = baseRig;
         // A delayed clock write belongs only to the session that requested it.
-        handler.postDelayed(() -> {
+        connectionJobs.delayRigCommand(() -> {
             if (!cleared && owner != null && owner == baseRig && owner.isConnected()) {
                 owner.setTimeToRig(timeStr);
             }
-        }, 800);
+        });
     }
 	
 	
-	/**
-	 * Waits for the keying task until the slot's latest start (plus a little): a stalled CAT link
-	 * must not hold the transmit thread. A task still queued then does not key, as its own check
-	 * fails; one stuck mid-key is followed by the unkey the caller queues on failure.
-	 */
-	@Override
+    @Override
     protected void onCleared() {
         cleared = true;
+        connectionJobs.close();
         qth.close();
         pskSpotter.close();
         ready.setValue(false);

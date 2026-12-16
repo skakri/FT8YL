@@ -99,6 +99,22 @@ public class TransmitRadioBridgeTest {
         assertThrows(FT8TransmitSignal.KeySkipped.class, () -> bridge.onBeforeTransmit(message, 1));
         swap.join();
         assertFalse("the retired rig was keyed", rig.keyed);
+        assertEquals(0, host.scoOff.get());
+    }
+
+    @Test public void queuedReleaseUnkeysOldRigWithoutRoutingReplacementAudio() throws Exception {
+        CountDownLatch busy = new CountDownLatch(1);
+        bridge.ptt.execute(() -> {
+            try { busy.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        });
+        rig.keyed = true;
+        bridge.onAfterTransmit(message, 1);
+        host.rig = new Rig();
+        busy.countDown();
+        bridge.ptt.submit(() -> {}).get(5, TimeUnit.SECONDS);
+        assertFalse(rig.keyed);
+        assertEquals(0, host.scoOn.get());
     }
 
     @Test public void keyGivesUpAtTheLatestStart() {
@@ -136,6 +152,7 @@ public class TransmitRadioBridgeTest {
         bridge.shutdown();
         bridge.awaitRelease(2000);
         assertFalse("shutdown dropped the pending release", rig.keyed);
+        assertEquals("shutdown restarted SCO", 0, host.scoOn.get());
         rig.keyed = true;
         rig.releaseDelayMs = 0;
         bridge.onAfterTransmit(message, 1); // after shutdown the release runs here
