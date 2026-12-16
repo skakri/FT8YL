@@ -22,6 +22,7 @@ import android.os.Build;
 import android.util.Log;
 import radio.yl3ask.ft8yl.LogExt;
 
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
@@ -90,19 +91,25 @@ public class FT8TransmitSignal {
         }
     }
 
-    public MutableLiveData<TransmitCallsign> mutableToCallsign = new MutableLiveData<>();
+    private final MutableLiveData<TransmitCallsign> mutableToCallsignWriter = new MutableLiveData<>();
+
+    public final LiveData<TransmitCallsign> mutableToCallsign = mutableToCallsignWriter;
 
     private volatile int functionOrder = 6;
-    public MutableLiveData<Integer> mutableFunctionOrder = new MutableLiveData<>();//changes of the message order
+    private final MutableLiveData<Integer> mutableFunctionOrderWriter = new MutableLiveData<>();//changes of the message order
+    public final LiveData<Integer> mutableFunctionOrder = mutableFunctionOrderWriter;
     private volatile boolean activated = false;//whether transmitting is enabled
-    public MutableLiveData<Boolean> mutableIsActivated = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> mutableIsActivatedWriter = new MutableLiveData<>();
+    public final LiveData<Boolean> mutableIsActivated = mutableIsActivatedWriter;
     public volatile int sequential;//transmit sequence (slot)
-    public MutableLiveData<Integer> mutableSequential = new MutableLiveData<>();
+    private final MutableLiveData<Integer> mutableSequentialWriter = new MutableLiveData<>();
+    public final LiveData<Integer> mutableSequential = mutableSequentialWriter;
 	
 	// audio frequency for this transmission (not written back to settings)
 	private volatile float currentTxFrequency = -1;
 	/** The tone actually used: the base frequency, or the other station's when following it. */
-	public final MutableLiveData<Float> mutableTxFrequency = new MutableLiveData<>();
+	private final MutableLiveData<Float> mutableTxFrequencyWriter = new MutableLiveData<>();
+	public final LiveData<Float> mutableTxFrequency = mutableTxFrequencyWriter;
 
 	/** The station being worked when the operator last set the tone; its frequency is not followed. */
 	private volatile String toneSetFor;
@@ -120,7 +127,7 @@ public class FT8TransmitSignal {
 
 	private void useTxFrequency(float hz) {
 		currentTxFrequency = hz;
-		mutableTxFrequency.postValue(hz);
+		mutableTxFrequencyWriter.postValue(hz);
 	}
 
     private volatile boolean isTransmitting = false;
@@ -133,8 +140,10 @@ public class FT8TransmitSignal {
     private Thread digibrigTxThread;
     /** The worker setTransmitting(false) interrupted; a replacement waits for it to release PTT. */
     private Thread cancelledTxThread;
-    public MutableLiveData<Boolean> mutableIsTransmitting = new MutableLiveData<>();//whether transmitting
-    public MutableLiveData<String> mutableTransmittingMessage = new MutableLiveData<>();//current message content
+    private final MutableLiveData<Boolean> mutableIsTransmittingWriter = new MutableLiveData<>();//whether transmitting
+    public final LiveData<Boolean> mutableIsTransmitting = mutableIsTransmittingWriter;
+    private final MutableLiveData<String> mutableTransmittingMessageWriter = new MutableLiveData<>();//current message content
+    public final LiveData<String> mutableTransmittingMessage = mutableTransmittingMessageWriter;
 
     //public MutableLiveData<Integer> currentOrder = new MutableLiveData<>();//current message to transmit
 
@@ -160,7 +169,8 @@ public class FT8TransmitSignal {
 
 
     public ArrayList<FunctionOfTransmit> functionList = new ArrayList<>();
-    public MutableLiveData<ArrayList<FunctionOfTransmit>> mutableFunctions = new MutableLiveData<>();
+    private final MutableLiveData<ArrayList<FunctionOfTransmit>> mutableFunctionsWriter = new MutableLiveData<>();
+    public final LiveData<ArrayList<FunctionOfTransmit>> mutableFunctions = mutableFunctionsWriter;
 	
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	
@@ -189,7 +199,7 @@ public class FT8TransmitSignal {
 
     private final Observer<Float> powerObserver = power -> {
         if (power != null && currentMessage != null && power > 0) {
-            mutableTransmittingMessage.postValue(String.format(" (%.0fHz) %s (%.1fw)",
+            mutableTransmittingMessageWriter.postValue(String.format(" (%.0fHz) %s (%.1fw)",
                     currentTxFrequency, currentMessage.getMessageText(), power / 10.0f));
         }
     };
@@ -265,7 +275,7 @@ public class FT8TransmitSignal {
         if (GeneralVariables.phoneMode) return;
         //if (!activated) { if already transmitting, don't run again, to avoid OOM
 		
-		mutableSequential.postValue(sequential);//notify the transmit sequence changed
+		mutableSequentialWriter.postValue(sequential);//notify the transmit sequence changed
 		
 		if (!activated) {
 			ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tx_skip_not_activated));
@@ -298,7 +308,7 @@ public class FT8TransmitSignal {
 		
         doTransmitThreadPool.execute(doTransmitRunnable);
 		
-        mutableFunctions.postValue(functionList);
+        mutableFunctionsWriter.postValue(functionList);
     }
 
     public void replyTo(Ft8Message msg) {
@@ -331,10 +341,10 @@ public class FT8TransmitSignal {
         }
         functionOrder = order;
         updateTxFrequencyForCurrentState();
-        mutableToCallsign.postValue(target);
-        mutableSequential.postValue(sequential);
+        mutableToCallsignWriter.postValue(target);
+        mutableSequentialWriter.postValue(sequential);
         generateFun();
-        mutableFunctionOrder.postValue(order);
+        mutableFunctionOrderWriter.postValue(order);
     }
 
     @SuppressLint("DefaultLocale")
@@ -420,7 +430,7 @@ public class FT8TransmitSignal {
             functionList.get(i).setCurrentOrder(functionOrder);
         }
 		
-        mutableFunctions.postValue(functionList);
+        mutableFunctionsWriter.postValue(functionList);
         //setCurrentFunctionOrder(functionOrder);//set the current message
     }
 
@@ -754,7 +764,7 @@ public class FT8TransmitSignal {
             resetCqLocked();
             if (activated && logged) lastFinal = new FinalMessageCompletion.Reply(sentTarget, sent.band,
                     sent.getSlotStartUtc(), slotDuration(sent.signalFormat == FT8Common.FT4_MODE), attempts);
-            mutableFunctionOrder.postValue(functionOrder);
+            mutableFunctionOrderWriter.postValue(functionOrder);
         }
         prestageDigibrig();
     }
@@ -784,7 +794,7 @@ public class FT8TransmitSignal {
     private void finishDigibrigTransmission() {
         radio.yl3ask.ft8yl.spectrum.TxSpectrogram.clear();
         isTransmitting = false;
-        mutableIsTransmitting.postValue(false);
+        mutableIsTransmittingWriter.postValue(false);
     }
 
     private void afterPlayAudio() {
@@ -793,7 +803,7 @@ public class FT8TransmitSignal {
             onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
         }
         isTransmitting = false;
-        mutableIsTransmitting.postValue(false);
+        mutableIsTransmittingWriter.postValue(false);
         if (audioTrack != null) {
             audioTrack.release();
             audioTrack = null;
@@ -843,7 +853,7 @@ public class FT8TransmitSignal {
         lastFinal = selectedRetry = null;
         functionOrder = order;
         for (FunctionOfTransmit function : functionList) function.setCurrentOrder(order);
-        mutableFunctions.postValue(functionList);
+        mutableFunctionsWriter.postValue(functionList);
     }
 
     /**
@@ -1018,12 +1028,12 @@ public class FT8TransmitSignal {
             case ADVANCE:
                 noReplyCount = 0;
                 setOrderLocked(functionOrder);
-                mutableFunctionOrder.postValue(functionOrder);
+                mutableFunctionOrderWriter.postValue(functionOrder);
                 break;
             case KEEP_CALLING:
                 generateFun();
-                mutableToCallsign.postValue(toCallsign);
-                mutableFunctionOrder.postValue(functionOrder);
+                mutableToCallsignWriter.postValue(toCallsign);
+                mutableFunctionOrderWriter.postValue(functionOrder);
                 break;
             case RETURN_TO_CQ:
                 resetCqLocked();
@@ -1056,7 +1066,7 @@ public class FT8TransmitSignal {
             setTransmitting(false);
             cancelFinalRetry();
         }
-        mutableIsActivated.postValue(activated);
+        mutableIsActivatedWriter.postValue(activated);
     }
 
     public boolean isTransmitting() {
@@ -1104,7 +1114,12 @@ public class FT8TransmitSignal {
             if (onDoTransmitted != null && (hadAudio || (wasTransmitting && GeneralVariables.connectMode != ConnectMode.DIGIBRIG)))
                 onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
         }
-        mutableIsTransmitting.postValue(transmitting);
+        mutableIsTransmittingWriter.postValue(transmitting);
+    }
+
+    /** Publish the transmit slot again at each receive capture, for views that show it. */
+    public void announceSlot() {
+        mutableSequentialWriter.postValue(sequential);
     }
 
     public void restTransmittingAndChangeSeq() {
@@ -1309,15 +1324,15 @@ public class FT8TransmitSignal {
                     onDoTransmitted.onAfterTransmit(msg, order);
                 return;
             }
-            transmitSignal.mutableIsTransmitting.postValue(true);
+            transmitSignal.mutableIsTransmittingWriter.postValue(true);
 
 
 			// show the transmit message
 			//if(GeneralVariables.Power>0)
-			//	transmitSignal.mutableTransmittingMessage.postValue(String.format(" (%.0fHz) %s (%.1fw)"
+			//	transmitSignal.mutableTransmittingMessageWriter.postValue(String.format(" (%.0fHz) %s (%.1fw)"
 			//			, GeneralVariables.getBaseFrequency()
 			//else				
-				transmitSignal.mutableTransmittingMessage.postValue(String.format(" (%.0fHz) %s"
+				transmitSignal.mutableTransmittingMessageWriter.postValue(String.format(" (%.0fHz) %s"
 						//, GeneralVariables.getBaseFrequency()
 						, currentTxFrequency
 						, msg.getMessageText()));
@@ -1328,7 +1343,7 @@ public class FT8TransmitSignal {
 					, currentTxFrequency
                     , msg.getMessageText() ,attempt, GeneralVariables.noReplyLimit) );
 			
-			//mutableSequential.postValue(toCallsign.sequential^1);//notify the transmit sequence changed
+			//mutableSequentialWriter.postValue(toCallsign.sequential^1);//notify the transmit sequence changed
 			
 			GeneralVariables.SendtoSSE_field("cq",msg.getMessageText());	
 			GeneralVariables.SendtoSSE_field("maxretry",String.valueOf(GeneralVariables.noReplyLimit));			
@@ -1435,7 +1450,7 @@ public class FT8TransmitSignal {
 				transmitSlotTimer.stop();
 			}
 			sequential = (UtcTimer.getNowSequential() + 1) % 2;
-			mutableSequential.setValue(sequential);
+			mutableSequentialWriter.setValue(sequential);
 			timerSlotLen = slotLen;
 
 			transmitSlotTimer = new UtcTimer(slotLen, new OnUtcTimer() {

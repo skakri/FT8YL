@@ -204,9 +204,9 @@ public class MainViewModel extends AndroidViewModel {
 		databaseOpr = DatabaseOpr.getInstance(getContext(), "data.db");
 		// Resume online-log uploads left from earlier runs (Wavelog, QRZ).
 		radio.yl3ask.ft8yl.log.UploadQueue.start(getContext(), databaseOpr.getDb());
-		mutableIsDecoding.postValue(false);
-		mutableIsFlexRadio.setValue(false);
-		mutableFt8MessageList.setValue(decodes.snapshot());
+		mutableIsDecodingWriter.postValue(false);
+		mutableIsFlexRadioWriter.setValue(false);
+		mutableFt8MessageListWriter.setValue(decodes.snapshot());
 	}
 	
 	
@@ -254,7 +254,8 @@ public class MainViewModel extends AndroidViewModel {
      * Our transmission while on air, shown as the last row of the Decode and Calling lists.
      * When it ends it moves into both lists as a "Sent" row. Null when not transmitting.
      */
-    public final MutableLiveData<Ft8Message> transmitRow = new MutableLiveData<>();
+    private final MutableLiveData<Ft8Message> transmitRowWriter = new MutableLiveData<>();
+    public final LiveData<Ft8Message> transmitRow = transmitRowWriter;
     private final androidx.lifecycle.Observer<Boolean> transmittingObserver = on -> {
         if (Boolean.TRUE.equals(on)) showTransmitRow(); else finishTransmitRow();
     };
@@ -268,7 +269,7 @@ public class MainViewModel extends AndroidViewModel {
         row.utcTime = UtcTimer.getSystemTime();
         row.band = GeneralVariables.band;
         lastMapTransmission = row;
-        transmitRow.setValue(row);
+        transmitRowWriter.setValue(row);
         // ponytail: fixed safety net in case the end of transmission is never reported
         long slotMs = GeneralVariables.isFT4 ? 7500 : 15000;
         handler.postDelayed(() -> { if (transmitRow.getValue() == row) finishTransmitRow(); }, slotMs + 2000);
@@ -281,9 +282,9 @@ public class MainViewModel extends AndroidViewModel {
         row.transmitDoneAt = android.os.SystemClock.elapsedRealtime();
         decodes.add(row);
         calling.add(row);
-        transmitRow.setValue(null);
-        mutableFt8MessageList.setValue(decodes.snapshot());
-        mutableTransmitMessagesCount.setValue(1);
+        transmitRowWriter.setValue(null);
+        mutableFt8MessageListWriter.setValue(decodes.snapshot());
+        mutableTransmitMessagesCountWriter.setValue(1);
     }
 
     public LiveData<Boolean> getEarlyFt8RowsChanged() {
@@ -305,14 +306,21 @@ public class MainViewModel extends AndroidViewModel {
     public DatabaseOpr databaseOpr;//database for config and related data
 
 
-    public MutableLiveData<Integer> mutable_Decoded_Counter = new MutableLiveData<>();//total decoded count
+    private final MutableLiveData<Integer> mutable_Decoded_CounterWriter = new MutableLiveData<>();//total decoded count
+
+
+    public final LiveData<Integer> mutable_Decoded_Counter = mutable_Decoded_CounterWriter;
     public int currentDecodeCount = 0;//count decoded this time
-    public MutableLiveData<ArrayList<Ft8Message>> mutableFt8MessageList = new MutableLiveData<>();//message list
-    public MutableLiveData<Long> timerSec = new MutableLiveData<>();//current UTC time; update rate set by UtcTimer, about 100 ms when idle
-    public MutableLiveData<Boolean> mutableIsRecording = new MutableLiveData<>();//recording
-    public MutableLiveData<Boolean> mutableHamRecordIsRunning = new MutableLiveData<>();//HamRecord running
-    public MutableLiveData<Float> mutableTimerOffset = new MutableLiveData<>();//time offset of this slot
-    public MutableLiveData<Boolean> mutableIsDecoding = new MutableLiveData<>();//triggers marking in the spectrum view
+    private final MutableLiveData<ArrayList<Ft8Message>> mutableFt8MessageListWriter = new MutableLiveData<>();//message list
+    public final LiveData<ArrayList<Ft8Message>> mutableFt8MessageList = mutableFt8MessageListWriter;
+    private final MutableLiveData<Long> timerSecWriter = new MutableLiveData<>();//current UTC time; update rate set by UtcTimer, about 100 ms when idle
+    public final LiveData<Long> timerSec = timerSecWriter;
+    private final MutableLiveData<Boolean> mutableIsRecordingWriter = new MutableLiveData<>();//recording
+    public final LiveData<Boolean> mutableIsRecording = mutableIsRecordingWriter;
+    private final MutableLiveData<Float> mutableTimerOffsetWriter = new MutableLiveData<>();//time offset of this slot
+    public final LiveData<Float> mutableTimerOffset = mutableTimerOffsetWriter;
+    private final MutableLiveData<Boolean> mutableIsDecodingWriter = new MutableLiveData<>();//triggers marking in the spectrum view
+    public final LiveData<Boolean> mutableIsDecoding = mutableIsDecodingWriter;
     // Final receive batches only. Empty slots must also replace the previous map activity.
     private final MutableLiveData<ArrayList<Ft8Message>> mapDecodes = new MutableLiveData<>();
 
@@ -332,11 +340,13 @@ public class MainViewModel extends AndroidViewModel {
 
     public ArrayList<Ft8Message> currentMessages = null;//messages decoded this slot (drawn on the spectrum)
 
-    public MutableLiveData<Boolean> mutableIsFlexRadio = new MutableLiveData<>();//is a Flex radio
+    private final MutableLiveData<Boolean> mutableIsFlexRadioWriter = new MutableLiveData<>();//is a Flex radio
+
+    public final LiveData<Boolean> mutableIsFlexRadio = mutableIsFlexRadioWriter;
 
     private final QthLookup qth = new QthLookup(GeneralVariables.MESSAGE_COUNT,
             rows -> CallsignDatabase.getMessagesLocation(GeneralVariables.callsignDatabase.getDb(), rows),
-            handler::post, () -> mutableFt8MessageList.setValue(decodes.snapshot()));
+            handler::post, () -> mutableFt8MessageListWriter.setValue(decodes.snapshot()));
     /** Radio PTT I/O runs here in order: off the main thread, and a key can't overtake a pending unkey. */
 	
 	// decode duration (ms)
@@ -389,7 +399,12 @@ public class MainViewModel extends AndroidViewModel {
 	
 
 
-    public MutableLiveData<ArrayList<CableSerialPort.SerialPort>> mutableSerialPorts = new MutableLiveData<>();
+    private final MutableLiveData<ArrayList<CableSerialPort.SerialPort>> mutableSerialPortsWriter = new MutableLiveData<>();
+	
+	
+
+
+    public final LiveData<ArrayList<CableSerialPort.SerialPort>> mutableSerialPorts = mutableSerialPortsWriter;
     private ArrayList<CableSerialPort.SerialPort> serialPorts;//serial port list
     public volatile BaseRig baseRig;//rig
 	
@@ -470,7 +485,8 @@ public class MainViewModel extends AndroidViewModel {
 
     //message list for transmitting
     //public MutableLiveData<ArrayList<Ft8Message>> mutableTransmitMessages = new MutableLiveData<>();
-    public MutableLiveData<Integer> mutableTransmitMessagesCount = new MutableLiveData<>();
+    private final MutableLiveData<Integer> mutableTransmitMessagesCountWriter = new MutableLiveData<>(0);
+    public final LiveData<Integer> mutableTransmitMessagesCount = mutableTransmitMessagesCountWriter;
 
 
 
@@ -507,7 +523,7 @@ public class MainViewModel extends AndroidViewModel {
 	*/
 	
 	private void initAll() {
-        mutableIsDecoding.postValue(false);//decoding state
+        mutableIsDecodingWriter.postValue(false);//decoding state
         //create the recorder
         if (spectrumListener != null) spectrumListener.close();
         hamRecorder = new HamRecorder(null);
@@ -527,13 +543,12 @@ public class MainViewModel extends AndroidViewModel {
 		//GeneralVariables.sendToSSE(TAG ,":hamRecorder.startRecord();");
 		LogExt.d(TAG , "Call hamRecorder.startRecord()");
 
-        mutableIsFlexRadio.setValue(false);
+        mutableIsFlexRadioWriter.setValue(false);
 
         // timer for the clock display and UTC sync
         UiUtcClockTimer = new UtcTimer(1000, utc -> {
-            timerSec.postValue(utc);
-            mutableIsRecording.postValue(hamRecorder.isRunning());
-            mutableHamRecordIsRunning.postValue(hamRecorder.isRunning());
+            timerSecWriter.postValue(utc);
+            mutableIsRecordingWriter.postValue(hamRecorder.isRunning());
         });
 		
 		
@@ -542,7 +557,7 @@ public class MainViewModel extends AndroidViewModel {
 		
         UiUtcClockTimer.start();
 
-        mutableFt8MessageList.setValue(decodes.snapshot());
+        mutableFt8MessageListWriter.setValue(decodes.snapshot());
 
         //create the listener; its callbacks handle decoding, transmitting, adding followed callsigns, etc.
 		if (ft8SignalListener != null) {
@@ -554,7 +569,7 @@ public class MainViewModel extends AndroidViewModel {
         ft8SignalListener = new FT8SignalListener(databaseOpr, transmitter, new OnFt8Listen() {
             @Override
             public void beforeListen(long utc) {
-                if (!GeneralVariables.phoneMode) mutableIsDecoding.postValue(true);
+                if (!GeneralVariables.phoneMode) mutableIsDecodingWriter.postValue(true);
             }
 
             @Override
@@ -588,8 +603,8 @@ public class MainViewModel extends AndroidViewModel {
                     earlyFt8Messages.clear();
                     decodes.addAll(messages);
                 }
-                mutableFt8MessageList.postValue(decodes.snapshot());
-                mutableTimerOffset.postValue(offsetSeconds);//time offset of this decode
+                mutableFt8MessageListWriter.postValue(decodes.snapshot());
+                mutableTimerOffsetWriter.postValue(offsetSeconds);//time offset of this decode
 
 				if (ft8TransmitSignal != null) { // skip if null
 					findIncludedCallsigns(messages);//add matching messages to the call list
@@ -627,13 +642,13 @@ public class MainViewModel extends AndroidViewModel {
                     currentDecodeCount = messages.size();
                 }
 
-                mutableIsDecoding.postValue(false);//decoding state; triggers marking in the spectrum view
+                mutableIsDecodingWriter.postValue(false);//decoding state; triggers marking in the spectrum view
 
 
                 qth.submit(historyGeneration, messages);
 
                 //this also signals message list changes
-                mutable_Decoded_Counter.postValue(
+                mutable_Decoded_CounterWriter.postValue(
                         currentDecodeCount);//tell the UI the total count
 
                 radio.yl3ask.ft8yl.settings.Settings logSettings = AppContext.settings().getCurrent();
@@ -782,13 +797,13 @@ public class MainViewModel extends AndroidViewModel {
             }
         }
         calling.addAll(included);
-        mutableTransmitMessagesCount.postValue(included.size());
+        mutableTransmitMessagesCountWriter.postValue(included.size());
     }
 
     /** Put a message the user acted on into the Calling list. */
     public void addToCalling(Ft8Message message) {
         calling.add(message);
-        mutableTransmitMessagesCount.postValue(1);
+        mutableTransmitMessagesCountWriter.postValue(1);
     }
 
     /**
@@ -796,7 +811,7 @@ public class MainViewModel extends AndroidViewModel {
      */
     public void clearTransmittingMessage() {
         calling.clear();
-        mutableTransmitMessagesCount.postValue(0);
+        mutableTransmitMessagesCountWriter.postValue(0);
     }
 
 
@@ -828,8 +843,8 @@ public class MainViewModel extends AndroidViewModel {
             decodes.clear();
             if (spectrumListener != null) spectrumListener.setEarlyMessages(earlyFt8Messages);
         }
-        mutable_Decoded_Counter.postValue(0);
-        mutableFt8MessageList.postValue(new ArrayList<>());
+        mutable_Decoded_CounterWriter.postValue(0);
+        mutableFt8MessageListWriter.postValue(new ArrayList<>());
     }
 
 
@@ -869,8 +884,10 @@ public class MainViewModel extends AndroidViewModel {
     /**
      * Set the operating frequency (only acts when the radio is connected)
      */
-    public final MutableLiveData<Boolean> phoneMode = new MutableLiveData<>(GeneralVariables.phoneMode);
-    public final MutableLiveData<Boolean> listening = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> phoneModeWriter = new MutableLiveData<>(GeneralVariables.phoneMode);
+    public final LiveData<Boolean> phoneMode = phoneModeWriter;
+    private final MutableLiveData<Boolean> listeningWriter = new MutableLiveData<>(false);
+    public final LiveData<Boolean> listening = listeningWriter;
     private final radio.yl3ask.ft8yl.wave.ReceiveMonitor receiveMonitor =
             new radio.yl3ask.ft8yl.wave.ReceiveMonitor();
     private volatile BaseRig monitoredRig;
@@ -883,12 +900,12 @@ public class MainViewModel extends AndroidViewModel {
         ft8TransmitSignal.setActivated(false);
         GeneralVariables.phoneMode = phone;
         GeneralVariables.receiveContext.incrementAndGet();
-        phoneMode.setValue(phone);
+        phoneModeWriter.setValue(phone);
         DigibrigConnector link = receiveDigibrig();
         if (changed && link != null) link.setReceiveRate(phone ? 48000 : digitalReceiveRate());
         if (phone) {
             ft8SignalListener.stopListen();
-            mutableIsDecoding.postValue(false);
+            mutableIsDecodingWriter.postValue(false);
         } else {
             stopListening();
             if (ft4 != GeneralVariables.isFT4) {
@@ -957,10 +974,10 @@ public class MainViewModel extends AndroidViewModel {
         receiveMonitor.start(link == null ? 12000 : 48000, () -> {
             if (link != null) link.setPhoneMonitor(null);
             monitoredRig = null;
-            listening.postValue(false);
+            listeningWriter.postValue(false);
             ToastMessage.show("Could not play radio audio");
         });
-        listening.setValue(true);
+        listeningWriter.setValue(true);
     }
 
     public void stopListening() {
@@ -968,7 +985,7 @@ public class MainViewModel extends AndroidViewModel {
         DigibrigConnector link = receiveDigibrig();
         if (link != null) link.setPhoneMonitor(null);
         receiveMonitor.stop();
-        listening.postValue(false);
+        listeningWriter.postValue(false);
     }
 
     private void receiveNetworkAudio(long generation, int count, float[] samples) {
@@ -1447,7 +1464,7 @@ public class MainViewModel extends AndroidViewModel {
         panel.connected("digibrig/" + address, model);
         baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString(), transmitter);
         hamRecorder.setDataFromLan();
-        mutableIsFlexRadio.postValue(false);
+        mutableIsFlexRadioWriter.postValue(false);
         radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
                 new radio.yl3ask.ft8yl.digibrig.DigibrigConnector(ControlMode.CAT,
                         address, pairing.certificateDer(), pairing.token(),
@@ -1526,7 +1543,7 @@ public class MainViewModel extends AndroidViewModel {
      */
     void attachNetworkRig(BaseRig rig, boolean flex, BaseRigConnector connector, long readDelayMs) {
         baseRig = rig;
-        mutableIsFlexRadio.postValue(rig != null && flex);
+        mutableIsFlexRadioWriter.postValue(rig != null && flex);
         if (rig == null) {
             connector.disconnect();
             ToastMessage.show(getStringFromResource(R.string.network_selection_changed));
@@ -1573,18 +1590,18 @@ public class MainViewModel extends AndroidViewModel {
     public void getUsbDevice() {
         //serialPorts =
         //        CableSerialPort.listSerialPorts( getContext() );
-        //mutableSerialPorts.postValue(serialPorts);
+        //mutableSerialPortsWriter.postValue(serialPorts);
 		//BV6LC
 		try {
 			//serialPorts = CableSerialPort.listSerialPorts(getContext());
-			//mutableSerialPorts.postValue(serialPorts);
+			//mutableSerialPortsWriter.postValue(serialPorts);
 			ArrayList<CableSerialPort.SerialPort> ports = CableSerialPort.listSerialPorts(getContext());
-			//mutableSerialPorts.postValue(ports);
-			mutableSerialPorts.setValue(ports); 
+			//mutableSerialPortsWriter.postValue(ports);
+			mutableSerialPortsWriter.setValue(ports); 
 
 		} catch (Exception e) {
 			Log.e(TAG, "Error getting serial ports: " + e.getMessage());
-			mutableSerialPorts.postValue(new ArrayList<>()); // post an empty list so the UI doesn't break
+			mutableSerialPortsWriter.postValue(new ArrayList<>()); // post an empty list so the UI doesn't break
 		}
 		
 		

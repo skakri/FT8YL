@@ -64,7 +64,9 @@ public final class CallingCommandsTest {
         check(DX.equals(target()) && signal.isActivated(), "call now did not call the sender with TX on");
         check(signal.sequential == slot, "call now moved our slot");
         check(added.size() == 1 && added.get(0) == cq, "call now did not record its message once");
-        calls.callNow(cq);
+        before = targets();
+        calls.callNow(cq); // the same action again is handled again, not merged away
+        check(targets() == before + 1, "a repeated call was not handled on its own");
         check(added.size() == 1, "calling again with TX on added another row");
 
         // Swipe to call: the slot opposite the sender.

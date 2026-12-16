@@ -111,7 +111,7 @@ public class FT8SignalListener {
         LogExt.d(TAG, "Receive capture " + UtcTimer.getTimeStr(utc));
         final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal transmit = transmitter.get();
         if (transmit == null || timerGeneration.get() != ticket) return;
-        transmit.mutableSequential.postValue(transmit.sequential);
+        transmit.announceSlot();
 
         // Reserve time after capture for decode and preparation for the next slot.
         int duration = (int) slot - (scheduledFt4 ? 1600 : 1200);

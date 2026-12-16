@@ -120,7 +120,6 @@ public class CallingListFragment extends Fragment {
             public void onClick(View view) {
                 mainViewModel.clearFt8MessageList();
                 callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
-                mainViewModel.mutable_Decoded_Counter.setValue(0);
             }
         });
         //Observe the decode count

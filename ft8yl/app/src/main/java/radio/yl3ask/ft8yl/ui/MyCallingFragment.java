@@ -546,8 +546,6 @@ public class MyCallingFragment extends Fragment {
 
         showFreeTextEdit();
 		
-		// Trigger once here (even if unchanged) to show the count
-		mainViewModel.mutableTransmitMessagesCount.setValue(0);
 		// Redraw
 		binding.mycallToolsBar.transmittingSequentialTextView.setText(
                         (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) ) ;

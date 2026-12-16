@@ -43,4 +43,39 @@ class StateFlowsTest {
             assertEquals(listOf(null, "USB", "LSB", null), rendered)
         }
     }
+
+    @Test
+    fun equalStatesRenderOnceSoActionsAreCommandsNotState() {
+        val runner = InstrumentationRegistry.getInstrumentation()
+        val state = MutableStateFlow(0)
+        val rendered = mutableListOf<Int>()
+        lateinit var screen: Screen
+        runner.runOnMainSync {
+            screen = Screen()
+            observe(screen, state) { rendered.add(it) }
+            screen.lifecycle.currentState = Lifecycle.State.STARTED
+        }
+        state.value = 1
+        state.value = 1 // a second, equal value is not a second event
+        runner.runOnMainSync {
+            assertEquals(listOf(0, 1), rendered)
+            screen.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+    }
+
+    @Test
+    fun collectStopsWithItsScope() {
+        val state = MutableStateFlow(0)
+        val seen = mutableListOf<Int>()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        collect(scope, state) { seen.add(it) }
+        state.value = 1
+        assertEquals(1, state.subscriptionCount.value)
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancel() // e.g. a view model's scope at onCleared
+        val until = android.os.SystemClock.elapsedRealtime() + 2000
+        while (state.subscriptionCount.value != 0 && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(10)
+        assertEquals(0, state.subscriptionCount.value)
+        state.value = 2
+        assertEquals(listOf(0, 1), seen)
+    }
 }
