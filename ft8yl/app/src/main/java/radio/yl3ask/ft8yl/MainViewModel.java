@@ -212,7 +212,7 @@ public class MainViewModel extends AndroidViewModel {
 		radio.yl3ask.ft8yl.log.UploadQueue.start(getContext(), databaseOpr.getDb());
 		mutableIsDecoding.postValue(false);
 		mutableIsFlexRadio.setValue(false);
-		mutableFt8MessageList.setValue(ft8Messages);
+		mutableFt8MessageList.setValue(decodes.snapshot());
 	}
 	
 	
@@ -246,7 +246,10 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     //public int decoded_counter = 0;//total decoded count
-    public final ArrayList<Ft8Message> ft8Messages = new ArrayList<>();//message list
+    /** Committed decode batches and sent rows; the early rows and the on-air row stay separate. */
+    public final MessageHistory decodes = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
+    /** The Calling list: messages that involve us or a followed station. */
+    public final MessageHistory calling = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
     private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
     private final MutableLiveData<Boolean> earlyFt8RowsChanged = new MutableLiveData<>();
 
@@ -279,10 +282,10 @@ public class MainViewModel extends AndroidViewModel {
         Ft8Message row = transmitRow.getValue();
         if (row == null || row.transmitDoneAt != 0) return;
         row.transmitDoneAt = android.os.SystemClock.elapsedRealtime();
-        synchronized (ft8Messages) { ft8Messages.add(row); }
-        synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(row); }
+        decodes.add(row);
+        calling.add(row);
         transmitRow.setValue(null);
-        mutableFt8MessageList.setValue(ft8Messages);
+        mutableFt8MessageList.setValue(decodes.snapshot());
         mutableTransmitMessagesCount.setValue(1);
     }
 
@@ -291,8 +294,8 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     public ArrayList<Ft8Message> getDecodeDisplayMessages() {
-        synchronized (ft8Messages) {
-            ArrayList<Ft8Message> rows = new ArrayList<>(ft8Messages);
+        synchronized (decodes) {
+            ArrayList<Ft8Message> rows = decodes.snapshot();
             rows.addAll(earlyFt8Messages);
             return rows;
         }
@@ -336,7 +339,7 @@ public class MainViewModel extends AndroidViewModel {
 
     private final QthLookup qth = new QthLookup(GeneralVariables.MESSAGE_COUNT,
             rows -> CallsignDatabase.getMessagesLocation(GeneralVariables.callsignDatabase.getDb(), rows),
-            handler::post, () -> mutableFt8MessageList.setValue(ft8Messages));
+            handler::post, () -> mutableFt8MessageList.setValue(decodes.snapshot()));
     /** Radio PTT I/O runs here in order: off the main thread, and a key can't overtake a pending unkey. */
 	
 	// decode duration (ms)
@@ -473,7 +476,6 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     //message list for transmitting
-    //public ArrayList<Ft8Message> transmitMessages = new ArrayList<>();
     //public MutableLiveData<ArrayList<Ft8Message>> mutableTransmitMessages = new MutableLiveData<>();
     public MutableLiveData<Integer> mutableTransmitMessagesCount = new MutableLiveData<>();
 
@@ -551,9 +553,7 @@ public class MainViewModel extends AndroidViewModel {
 		
         UiUtcClockTimer.start();
 
-        
-
-        mutableFt8MessageList.setValue(ft8Messages);
+        mutableFt8MessageList.setValue(decodes.snapshot());
 
         //create the listener; its callbacks handle decoding, transmitting, adding followed callsigns, etc.
 		if (ft8SignalListener != null) {
@@ -571,7 +571,7 @@ public class MainViewModel extends AndroidViewModel {
             @Override
             public void onEarlyDecode(ArrayList<Ft8Message> messages) {
                 if (GeneralVariables.phoneMode && !messages.isEmpty()) return;
-                synchronized (ft8Messages) {
+                synchronized (decodes) {
                     if (earlyFt8Messages.isEmpty() && messages.isEmpty()) return;
                     for (Ft8Message message : messages) message.isEarlyDecode = true;
                     earlyFt8Messages = messages;
@@ -594,15 +594,12 @@ public class MainViewModel extends AndroidViewModel {
                 }
                 for (Ft8Message message : messages) FT8ForegroundService.incomingCall(message);
                 long historyGeneration;
-                synchronized (ft8Messages) {
+                synchronized (decodes) {
                     historyGeneration = qth.generation();
                     earlyFt8Messages.clear();
-                    ft8Messages.addAll(messages);//add messages to the list
-
-				//Log.d(TAG, "!!!ft8Messages size: " + ft8Messages.size());
-                GeneralVariables.deleteArrayListMore(ft8Messages);//trim to the maximum number of displayable messages
-				}
-                mutableFt8MessageList.postValue(ft8Messages);//notify the UI
+                    decodes.addAll(messages);
+                }
+                mutableFt8MessageList.postValue(decodes.snapshot());
                 mutableTimerOffset.postValue(offsetSeconds);//time offset of this decode
 
 				if (ft8TransmitSignal != null) { // skip if null
@@ -655,10 +652,8 @@ public class MainViewModel extends AndroidViewModel {
                 }
                 //detect SWL QSOs and save them to qsoList in SWLQSOTable
                 if (GeneralVariables.saveSWL_QSO) {
-                    // A locked copy: swipe-delete can shrink ft8Messages while this walks it by index.
-                    ArrayList<Ft8Message> decoded;
-                    synchronized (ft8Messages) { decoded = new ArrayList<>(ft8Messages); }
-                    swlQsoList.findSwlQso(messages, decoded, new SWLQsoList.OnFoundSwlQso() {
+                    // A copy: swipe-delete can shrink the history while this walks it by index.
+                    swlQsoList.findSwlQso(messages, decodes.snapshot(), new SWLQsoList.OnFoundSwlQso() {
                         @Override
                         public void doFound(QSLRecord record) {
                             databaseOpr.addSWL_QSO(record);//save the SWL QSO to the database
@@ -771,7 +766,7 @@ public class MainViewModel extends AndroidViewModel {
             return;
         }*/
 		
-        int count = 0;
+        ArrayList<Ft8Message> included = new ArrayList<>();
         for (Ft8Message msg : messages) {
             //involves my callsign or a followed callsign
             //if (msg.getCallsignFrom().equals(GeneralVariables.myCallsign)
@@ -787,21 +782,25 @@ public class MainViewModel extends AndroidViewModel {
 				msg.isFollow_Callsign = GeneralVariables.callsignInFollow(msg.getCallsignFrom());
 				
                 if (!GeneralVariables.checkIsExcludeCallsign(msg.callsignFrom)) {//add only if not an excluded prefix
-                    count++;
-                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(msg); }
+                    included.add(msg);
                 }
             }
         }
-        GeneralVariables.deleteArrayListMore(GeneralVariables.transmitMessages);//trim excess messages
-        //mutableTransmitMessages.postValue(GeneralVariables.transmitMessages);
-        mutableTransmitMessagesCount.postValue(count);
+        calling.addAll(included);
+        mutableTransmitMessagesCount.postValue(included.size());
+    }
+
+    /** Put a message the user acted on into the Calling list. */
+    public void addToCalling(Ft8Message message) {
+        calling.add(message);
+        mutableTransmitMessagesCount.postValue(1);
     }
 
     /**
      * Clear the transmit message list
      */
     public void clearTransmittingMessage() {
-        synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.clear(); }
+        calling.clear();
         mutableTransmitMessagesCount.postValue(0);
     }
 
@@ -828,14 +827,14 @@ public class MainViewModel extends AndroidViewModel {
      */
     public void clearFt8MessageList() {
         mapDecodes.postValue(new ArrayList<>());
-        synchronized (ft8Messages) {
+        synchronized (decodes) {
             earlyFt8Messages.clear();
             qth.clear();
-            ft8Messages.clear();
+            decodes.clear();
             if (spectrumListener != null) spectrumListener.setEarlyMessages(earlyFt8Messages);
         }
-        mutable_Decoded_Counter.postValue(ft8Messages.size());
-        mutableFt8MessageList.postValue(ft8Messages);
+        mutable_Decoded_Counter.postValue(0);
+        mutableFt8MessageList.postValue(new ArrayList<>());
     }
 
 

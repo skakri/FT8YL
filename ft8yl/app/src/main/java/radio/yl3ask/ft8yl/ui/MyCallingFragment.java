@@ -85,7 +85,7 @@ public class MyCallingFragment extends Fragment {
 		
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
+            mainViewModel.addToCalling(message);
         }
         //Call the sender
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
@@ -177,7 +177,7 @@ public class MyCallingFragment extends Fragment {
         //Followed message list
         transmitRecycleView = binding.transmitRecycleView;
         transmitCallListAdapter = new CallingListAdapter(this.getContext(), mainViewModel
-                , GeneralVariables.transmitMessages, CallingListAdapter.ShowMode.MY_CALLING);
+                , mainViewModel.calling, CallingListAdapter.ShowMode.MY_CALLING);
         transmitRecycleView.setLayoutManager(new LinearLayoutManager(requireContext()));
         transmitRecycleView.setAdapter(transmitCallListAdapter);
         transmitRecycleView.addItemDecoration(new SlotHeaderDecoration(transmitCallListAdapter));
@@ -417,7 +417,7 @@ public class MyCallingFragment extends Fragment {
                 binding.decoderCounterTextView.setText(String.format(
                         GeneralVariables.getStringFromResource(R.string.message_count)
 						, GeneralVariables.qsoCnt // QSO count
-                        , GeneralVariables.transmitMessages.size()));
+                        , mainViewModel.calling.size()));
                 transmitCallListAdapter.refresh();
                 //    transmitCallListAdapter.notifyItemInserted(
                 //}
@@ -436,8 +436,7 @@ public class MyCallingFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 mainViewModel.clearTransmittingMessage();
-				//transmitCallListAdapter.setData(new ArrayList<>());  // 2025/8/3 BV6LC
-				transmitCallListAdapter.setData(GeneralVariables.transmitMessages); // sync to the adapter
+				transmitCallListAdapter.refresh();
             }
         });
 		

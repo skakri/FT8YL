@@ -331,7 +331,6 @@ public class GeneralVariables {
 
     public static final ArrayList<String> followCallsign = new ArrayList<>();//followed callsigns
 
-    public static ArrayList<Ft8Message> transmitMessages = new ArrayList<>();//followed list shown on the call screen
 	
 	
 
@@ -831,15 +830,6 @@ public class GeneralVariables {
             HtmlContext.tableKeyRow(result,order % 2 != 0,key,callsignAndGrids.get(key));
         }
         return result.toString();
-    }
-
-    /** Trims the oldest messages; locks the list itself, which its other writers also lock. */
-    public static void deleteArrayListMore(ArrayList<Ft8Message> list) {
-        synchronized (list) {
-            while (list.size() > GeneralVariables.MESSAGE_COUNT) {
-                list.remove(0);
-            }
-        }
     }
 
     /**

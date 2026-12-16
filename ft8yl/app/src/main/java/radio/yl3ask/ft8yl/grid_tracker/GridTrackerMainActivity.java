@@ -171,7 +171,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
         callingListAdapter = new CallingListAdapter(this, mainViewModel
-                , mainViewModel.ft8Messages, CallingListAdapter.ShowMode.TRACKER);
+                , mainViewModel.decodes, CallingListAdapter.ShowMode.TRACKER);
         callMessagesRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         callMessagesRecyclerView.setAdapter(callingListAdapter);
 
@@ -728,7 +728,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         //mainViewModel.addFollowCallsign(message.getCallsignFrom());
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
+            mainViewModel.addToCalling(message);
         }
         //Call the sender
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
@@ -843,7 +843,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 //mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
-                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
+                    mainViewModel.addToCalling(ft8Message);
                 }
                 //Call the sender
                 mainViewModel.ft8TransmitSignal.replyTo(ft8Message);

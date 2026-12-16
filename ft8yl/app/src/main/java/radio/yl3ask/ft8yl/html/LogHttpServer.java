@@ -977,7 +977,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_total_number_of_decodes)
-                , String.format("%d", mainViewModel.ft8Messages.size()));
+                , String.format("%d", mainViewModel.decodes.size()));
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_in_recording_state)

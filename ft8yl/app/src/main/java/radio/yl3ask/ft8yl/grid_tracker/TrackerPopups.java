@@ -79,7 +79,7 @@ final class TrackerPopups {
     static void callNow(MainViewModel mainViewModel, Ft8Message msg) {
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(msg); }
+            mainViewModel.addToCalling(msg);
         }
         mainViewModel.ft8TransmitSignal.setTransmit(msg.getFromCallTransmitCallsign(), 1, msg.extraInfo);
         mainViewModel.ft8TransmitSignal.transmitNow();

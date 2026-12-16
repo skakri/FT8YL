@@ -668,7 +668,6 @@ public final class QsoSequencerTest {
 
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
-        GeneralVariables.transmitMessages.add(rx(DX, ME, "R+12", 0));
         parse(rx(ME, DX, "-10", -7));
         expect(3, DX, "DL1ABC YL3ASK R-07");
         parse(rx(ME, DX, "RR73", -8));
@@ -736,7 +735,6 @@ public final class QsoSequencerTest {
         GeneralVariables.noReplyLimit = 0;
         GeneralVariables.synFrequency = false;
         GeneralVariables.QSL_Callsign_list.clear();
-        GeneralVariables.transmitMessages.clear();
         GeneralVariables.clearHiddenCallsigns();
         logged.clear();
         OnDoTransmitted transmitted = (OnDoTransmitted) Proxy.newProxyInstance(

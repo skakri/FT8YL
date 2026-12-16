@@ -69,7 +69,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     
     /** Snapshot shown on screen; the decode thread keeps changing {@link #source}. */
     private  ArrayList<Ft8Message> ft8MessageArrayList;
-    private ArrayList<Ft8Message> source;
+    private radio.yl3ask.ft8yl.MessageHistory source;
 	private MainViewModel mainViewModel;
     private Context context;
 
@@ -177,34 +177,23 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	}
 
     public CallingListAdapter(Context context, MainViewModel mainViewModel
-            , ArrayList<Ft8Message> messages, ShowMode showMode) {
+            , radio.yl3ask.ft8yl.MessageHistory messages, ShowMode showMode) {
         this.mainViewModel = mainViewModel;
 		this.context = context.getApplicationContext(); 
         this.showMode=showMode;
         source = messages;
-        ft8MessageArrayList = snapshot(messages);
-    }
-
-    // toArray() never throws on concurrent change, but a trim racing it can leave null slots.
-    private static ArrayList<Ft8Message> snapshot(ArrayList<Ft8Message> list) {
-        if (list == null) return null;
-        // Writers of ft8Messages and transmitMessages hold the list's own lock.
-        Object[] items;
-        synchronized (list) { items = list.toArray(); }
-        ArrayList<Ft8Message> copy = new ArrayList<>(items.length);
-        for (Object message : items) if (message != null) copy.add((Ft8Message) message);
-        return copy;
+        ft8MessageArrayList = messages == null ? null : messages.snapshot();
     }
 
     /** Use instead of notifyDataSetChanged(): takes a fresh snapshot of the shared list first. */
     public void refresh() {
-        ft8MessageArrayList = snapshot(source);
+        ft8MessageArrayList = source == null ? null : source.snapshot();
         notifyDataSetChanged();
     }
 
-    /** Shows rows built by the caller (decodes plus early decodes); swipe-delete still edits the source list. */
+    /** Shows a copy the caller built (decodes plus early decodes); swipe-delete still edits the source history. */
     public void refresh(ArrayList<Ft8Message> rows) {
-        ft8MessageArrayList = snapshot(rows);
+        ft8MessageArrayList = rows;
         notifyDataSetChanged();
     }
 
@@ -229,7 +218,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             return;
         }
         Ft8Message removed = ft8MessageArrayList.remove(position);
-        if (source != null) synchronized (source) { source.remove(removed); }
+        if (source != null) source.remove(removed);
         notifyItemRemoved(position);
         if (position < ft8MessageArrayList.size()) {
             notifyItemChanged(position);
@@ -683,11 +672,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		this.context = null;
 	}
 	// Release
-	
-	public void setData(ArrayList<Ft8Message> newList) {
-		this.source = newList;
-		refresh();
-	}
 	
 	
 	private void showRoundedPopup(View anchor, int position) {

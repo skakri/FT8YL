@@ -25,7 +25,7 @@ final class CallingListActions {
     /** Follow a callsign and add the message to the followed (transmit) list. */
     static void follow(MainViewModel mainViewModel, Ft8Message message, String callsign) {
         mainViewModel.addFollowCallsign(callsign);
-        synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); }
+        mainViewModel.addToCalling(message);
     }
 
     /** Call the message's target; the slot is opposite to the sender's. */
@@ -59,7 +59,7 @@ final class CallingListActions {
     static void reply(MainViewModel mainViewModel, Ft8Message message) {
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); }
+            mainViewModel.addToCalling(message);
         }
         mainViewModel.ft8TransmitSignal.replyTo(message);
         mainViewModel.ft8TransmitSignal.transmitNow();

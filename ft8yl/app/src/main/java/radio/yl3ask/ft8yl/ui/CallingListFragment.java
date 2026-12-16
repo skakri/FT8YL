@@ -78,7 +78,7 @@ public class CallingListFragment extends Fragment {
         //callingListAdapter = new CallingListAdapter(this.getContext(), mainViewModel
 		//callingListAdapter = new CallingListAdapter(requireContext().getApplicationContext(), mainViewModel
 		callingListAdapter = new CallingListAdapter(requireContext(), mainViewModel
-        , mainViewModel.ft8Messages, CallingListAdapter.ShowMode.CALLING_LIST);
+        , mainViewModel.decodes, CallingListAdapter.ShowMode.CALLING_LIST);
 
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);
@@ -129,7 +129,7 @@ public class CallingListFragment extends Fragment {
             public void onChanged(Integer integer) {
                 binding.decoderCounterTextView.setText(
                         String.format(GeneralVariables.getStringFromResource(R.string.message_count_count)
-                                , mainViewModel.currentDecodeCount, mainViewModel.ft8Messages.size()));
+                                , mainViewModel.currentDecodeCount, mainViewModel.decodes.size()));
 
 
             }
@@ -389,7 +389,7 @@ public class CallingListFragment extends Fragment {
 
         if (!mainViewModel.ft8TransmitSignal.isActivated()) {
             mainViewModel.ft8TransmitSignal.setActivated(true);
-            synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(message); } // add to the watched list
+            mainViewModel.addToCalling(message);
         }
         //Call the sender
         mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
@@ -431,7 +431,7 @@ public class CallingListFragment extends Fragment {
 				//} BV6LC changed approach
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
                     mainViewModel.ft8TransmitSignal.setActivated(true);
-                    synchronized (GeneralVariables.transmitMessages) { GeneralVariables.transmitMessages.add(ft8Message); } // add to the watched list
+                    mainViewModel.addToCalling(ft8Message);
                     GeneralVariables.resetLaunchSupervision();//reset launch supervision
                 }
                 CallingListActions.callTo(mainViewModel, ft8Message);
