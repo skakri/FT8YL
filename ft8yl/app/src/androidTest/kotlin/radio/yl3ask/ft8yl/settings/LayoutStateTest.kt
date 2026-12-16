@@ -25,4 +25,19 @@ class LayoutStateTest {
         assertEquals(PaneLayout(true, 0f), next.pane("tracker.messages.landscape"))
         prefs.edit().clear().commit()
     }
+
+    @Test
+    fun tabDropRoundTripsAndClamps() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("layout_state_test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        assertEquals(0.5f, LayoutState(prefs).tabDrop.value)
+        LayoutState(prefs).setTabDrop(0.2f)
+        val next = LayoutState(prefs)
+        assertEquals(0.2f, next.tabDrop.value)
+        next.setTabDrop(1.7f)
+        assertEquals(1f, next.tabDrop.value)
+        prefs.edit().clear().commit()
+    }
 }

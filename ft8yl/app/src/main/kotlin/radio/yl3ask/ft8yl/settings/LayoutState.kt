@@ -20,6 +20,17 @@ class LayoutState(private val prefs: SharedPreferences) {
 
     fun pane(key: String): PaneLayout? = state.value[key]
 
+    private val drop = MutableStateFlow(prefs.getFloat(TAB_DROP, 0.5f))
+
+    /** Where the collapsed tab bar sits along the bottom edge, as a fraction of the width. */
+    val tabDrop: StateFlow<Float> = drop.asStateFlow()
+
+    fun setTabDrop(fraction: Float) {
+        val clamped = fraction.coerceIn(0f, 1f)
+        prefs.edit().putFloat(TAB_DROP, clamped).apply()
+        drop.value = clamped
+    }
+
     @Synchronized
     fun setOpen(key: String, open: Boolean) = save(key, (pane(key) ?: PaneLayout(open)).copy(open = open))
 
@@ -39,5 +50,6 @@ class LayoutState(private val prefs: SharedPreferences) {
     private companion object {
         const val OPEN = ".open"
         const val SIZE = ".size"
+        const val TAB_DROP = "tabbar.drop"
     }
 }
