@@ -109,7 +109,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     @SuppressLint("NotifyDataSetChanged")
     protected void doAfterCreate() {
         //Set up the message list
-        callingListAdapter.refresh();
+        callingListAdapter.refresh(mainViewModel.decodes.snapshot());
         callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 
         readConfig();
@@ -172,7 +172,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
         callingListAdapter = new CallingListAdapter(this, mainViewModel
-                , mainViewModel.decodes, CallingListAdapter.ShowMode.TRACKER);
+                , mainViewModel.decodes::remove, CallingListAdapter.ShowMode.TRACKER);
         callMessagesRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         callMessagesRecyclerView.setAdapter(callingListAdapter);
 
@@ -203,7 +203,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onChanged(ArrayList<Ft8Message> messages) {
-                callingListAdapter.refresh();
+                callingListAdapter.refresh(mainViewModel.decodes.snapshot());
                 if (callMessagesRecyclerView.computeVerticalScrollRange()
                         - callMessagesRecyclerView.computeVerticalScrollExtent()
                         - callMessagesRecyclerView.computeVerticalScrollOffset() < 500) {
@@ -752,7 +752,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                             doCallNow(message);
                         }
                     }
-                    callingListAdapter.refresh();
+                    callingListAdapter.refresh(mainViewModel.decodes.snapshot());
                     //callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                 }
                 if (direction == ItemTouchHelper.END) {//delete

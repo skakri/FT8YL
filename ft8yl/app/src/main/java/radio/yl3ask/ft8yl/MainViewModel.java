@@ -83,6 +83,8 @@ import radio.yl3ask.ft8yl.wave.HamRecorder;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -243,7 +245,10 @@ public class MainViewModel extends AndroidViewModel {
     /** Committed decode batches and sent rows; the early rows and the on-air row stay separate. */
     public final MessageHistory decodes = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
     /** The Calling list: messages that involve us or a followed station. */
-    public final MessageHistory calling = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
+    private final MessageHistory calling = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
+    private final MutableStateFlow<List<Ft8Message>> callingUpdates = StateFlowKt.MutableStateFlow(Collections.emptyList());
+    /** The Calling list, oldest first: a new unmodifiable copy after every change. */
+    public final StateFlow<List<Ft8Message>> callingRows = FlowKt.asStateFlow(callingUpdates);
     /** Calling, reply and TX enable commands for every screen. */
     public final CallingCommands calls = new CallingCommands(
             () -> this.cleared ? null : this.ft8TransmitSignal, calling, this::addToCalling);
@@ -284,7 +289,7 @@ public class MainViewModel extends AndroidViewModel {
         calling.add(row);
         transmitRowWriter.setValue(null);
         mutableFt8MessageListWriter.setValue(decodes.snapshot());
-        mutableTransmitMessagesCountWriter.setValue(1);
+        publishCalling();
     }
 
     public LiveData<Boolean> getEarlyFt8RowsChanged() {
@@ -526,10 +531,6 @@ public class MainViewModel extends AndroidViewModel {
         GeneralVariables.btListen = false;
     }
 
-    //message list for transmitting
-    //public MutableLiveData<ArrayList<Ft8Message>> mutableTransmitMessages = new MutableLiveData<>();
-    private final MutableLiveData<Integer> mutableTransmitMessagesCountWriter = new MutableLiveData<>(0);
-    public final LiveData<Integer> mutableTransmitMessagesCount = mutableTransmitMessagesCountWriter;
 
 
 
@@ -832,13 +833,25 @@ public class MainViewModel extends AndroidViewModel {
             }
         }
         calling.addAll(included);
-        mutableTransmitMessagesCountWriter.postValue(included.size());
+        publishCalling();
     }
 
     /** Put a message the user acted on into the Calling list. */
     public void addToCalling(Ft8Message message) {
         calling.add(message);
-        mutableTransmitMessagesCountWriter.postValue(1);
+        publishCalling();
+    }
+
+    /** Take this row, not an equal one, off the Calling list (swipe). */
+    public void removeFromCalling(Ft8Message message) {
+        if (calling.remove(message)) publishCalling();
+    }
+
+    /** Snapshot and publish under the history lock, so a slower writer cannot publish older rows last. */
+    private void publishCalling() {
+        synchronized (calling) {
+            callingUpdates.setValue(Collections.unmodifiableList(calling.snapshot()));
+        }
     }
 
     /**
@@ -846,7 +859,7 @@ public class MainViewModel extends AndroidViewModel {
      */
     public void clearTransmittingMessage() {
         calling.clear();
-        mutableTransmitMessagesCountWriter.postValue(0);
+        publishCalling();
     }
 
 

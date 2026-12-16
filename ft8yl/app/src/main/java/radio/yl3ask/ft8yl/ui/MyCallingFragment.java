@@ -166,13 +166,10 @@ public class MyCallingFragment extends Fragment {
         //Followed message list
         transmitRecycleView = binding.transmitRecycleView;
         transmitCallListAdapter = new CallingListAdapter(this.getContext(), mainViewModel
-                , mainViewModel.calling, CallingListAdapter.ShowMode.MY_CALLING);
+                , mainViewModel::removeFromCalling, CallingListAdapter.ShowMode.MY_CALLING);
         transmitRecycleView.setLayoutManager(new LinearLayoutManager(requireContext()));
         transmitRecycleView.setAdapter(transmitCallListAdapter);
         transmitRecycleView.addItemDecoration(new SlotHeaderDecoration(transmitCallListAdapter));
-
-
-        transmitCallListAdapter.refresh();
 
 
         //Message list swipe, for quick calling
@@ -369,17 +366,12 @@ public class MyCallingFragment extends Fragment {
             if (row != null && row.transmitDoneAt == 0)
                 transmitRecycleView.scrollToPosition(transmitCallListAdapter.getItemCount() - 1);
         });
-        mainViewModel.mutableTransmitMessagesCount.observe(getViewLifecycleOwner(), new Observer<Integer>() {
-            @SuppressLint("DefaultLocale")
-            @Override
-            public void onChanged(Integer count) {
+        StateFlows.observe(getViewLifecycleOwner(), mainViewModel.callingRows, rows -> {
                 binding.decoderCounterTextView.setText(String.format(
                         GeneralVariables.getStringFromResource(R.string.message_count)
 						, GeneralVariables.qsoCnt // QSO count
-                        , mainViewModel.calling.size()));
-                transmitCallListAdapter.refresh();
-                //    transmitCallListAdapter.notifyItemInserted(
-                //}
+                        , rows.size()));
+                transmitCallListAdapter.refresh(rows);
 
                 //Auto-scroll up when the list overflows slightly at the bottom
                 if (transmitRecycleView.computeVerticalScrollRange()
@@ -387,7 +379,6 @@ public class MyCallingFragment extends Fragment {
                         - transmitRecycleView.computeVerticalScrollOffset() < 300) {
                     transmitRecycleView.scrollToPosition(transmitCallListAdapter.getItemCount() - 1);
                 }
-            }
         });
 
         //Clear the transmit message list
@@ -395,7 +386,6 @@ public class MyCallingFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 mainViewModel.clearTransmittingMessage();
-				transmitCallListAdapter.refresh();
             }
         });
 		
@@ -522,7 +512,7 @@ public class MyCallingFragment extends Fragment {
             public void onClick(View view) {
                 settings().setSimpleCallItemMode(!preferences().simpleCallItemMode);
                 transmitRecycleView.setAdapter(transmitCallListAdapter);
-                transmitCallListAdapter.refresh();
+                transmitCallListAdapter.refresh(mainViewModel.callingRows.getValue());
                 transmitRecycleView.scrollToPosition(transmitCallListAdapter.getItemCount() - 1);
                 if (preferences().simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));

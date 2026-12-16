@@ -83,7 +83,7 @@ public class CallingListFragment extends Fragment {
         //callingListAdapter = new CallingListAdapter(this.getContext(), mainViewModel
 		//callingListAdapter = new CallingListAdapter(requireContext().getApplicationContext(), mainViewModel
 		callingListAdapter = new CallingListAdapter(requireContext(), mainViewModel
-        , mainViewModel.decodes, CallingListAdapter.ShowMode.CALLING_LIST);
+        , mainViewModel.decodes::remove, CallingListAdapter.ShowMode.CALLING_LIST);
 
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);

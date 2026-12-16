@@ -67,7 +67,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     
     /** Snapshot shown on screen; the decode thread keeps changing {@link #source}. */
     private  ArrayList<Ft8Message> ft8MessageArrayList;
-    private radio.yl3ask.ft8yl.MessageHistory source;
+    private final java.util.function.Consumer<Ft8Message> remove;
 	private MainViewModel mainViewModel;
     private Context context;
 
@@ -175,24 +175,19 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		}
 	}
 
+    /** {@code remove} takes a swiped-away row off the history this adapter shows. */
     public CallingListAdapter(Context context, MainViewModel mainViewModel
-            , radio.yl3ask.ft8yl.MessageHistory messages, ShowMode showMode) {
+            , java.util.function.Consumer<Ft8Message> remove, ShowMode showMode) {
         this.mainViewModel = mainViewModel;
 		this.context = context.getApplicationContext(); 
         this.showMode=showMode;
-        source = messages;
-        ft8MessageArrayList = messages == null ? null : messages.snapshot();
+        this.remove = remove;
+        ft8MessageArrayList = new ArrayList<>();
     }
 
-    /** Use instead of notifyDataSetChanged(): takes a fresh snapshot of the shared list first. */
-    public void refresh() {
-        ft8MessageArrayList = source == null ? null : source.snapshot();
-        notifyDataSetChanged();
-    }
-
-    /** Shows a copy the caller built (decodes plus early decodes); swipe-delete still edits the source history. */
-    public void refresh(ArrayList<Ft8Message> rows) {
-        ft8MessageArrayList = rows;
+    /** Show these rows; the adapter keeps its own copy. */
+    public void refresh(java.util.List<Ft8Message> rows) {
+        ft8MessageArrayList = new ArrayList<>(rows);
         notifyDataSetChanged();
     }
 
@@ -217,7 +212,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             return;
         }
         Ft8Message removed = ft8MessageArrayList.remove(position);
-        if (source != null) source.remove(removed);
+        remove.accept(removed);
         notifyItemRemoved(position);
         if (position < ft8MessageArrayList.size()) {
             notifyItemChanged(position);
@@ -675,7 +670,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		this.onItemClickListener = null;
 		this.mainViewModel = null;
 		this.ft8MessageArrayList = null;
-		this.source = null;
 		this.context = null;
 	}
 	// Release
