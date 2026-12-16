@@ -344,10 +344,22 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
     }
 
-    /** A touch anywhere outside the expanded tab bar shrinks it back; the touch still goes through. */
+    /** True while the rest of a gesture that only closed the tab bar is being swallowed. */
+    private boolean closingTabBar;
+
+    /**
+     * A touch outside the expanded tab bar only shrinks it back, like closing a popup: it must not
+     * also press what lies underneath, such as ENABLE TX or a call row.
+     */
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-        if (binding != null) binding.navView.dismissIfOutside(event);
+        if (binding != null && binding.navView.dismissIfOutside(event)) closingTabBar = true;
+        if (closingTabBar) {
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL)
+                closingTabBar = false;
+            return true;
+        }
         return super.dispatchTouchEvent(event);
     }
 
@@ -425,8 +437,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 					
 		// 3. BottomNavigationView gets its own listener to apply the bottom inset
 		ViewCompat.setOnApplyWindowInsetsListener(binding.navView, (v, insets) -> {
-			Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
-			v.setPadding(0, 0, 0, nav.bottom);
+			// Sides too: in landscape a navigation bar or cutout can sit on the left or right edge.
+			Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()
+					| WindowInsetsCompat.Type.displayCutout());
+			v.setPadding(nav.left, 0, nav.right, nav.bottom);
 			return insets;
 		});
 

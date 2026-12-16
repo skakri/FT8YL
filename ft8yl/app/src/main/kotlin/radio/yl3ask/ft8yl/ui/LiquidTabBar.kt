@@ -135,13 +135,14 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         access.invalidateRoot()
     }
 
-    /** Collapses the bar when a touch starts outside it; never consumes the touch. */
+    /** Collapses the bar when a touch starts outside it; true when it did, so the touch can be swallowed. */
     fun dismissIfOutside(event: MotionEvent): Boolean {
         if (event.actionMasked != MotionEvent.ACTION_DOWN || !isExpanded || !collapsible) return false
         val origin = IntArray(2)
         getLocationOnScreen(origin)
-        if (!inside(event.rawX - origin[0], event.rawY - origin[1])) collapse()
-        return false
+        if (inside(event.rawX - origin[0], event.rawY - origin[1])) return false
+        collapse()
+        return true
     }
 
     private fun restartIdle() {
@@ -177,12 +178,18 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     internal val collapsedHalfExtent get() = collapsedWidth / 2 + fillet
 
     internal val anchorX: Float get() =
-        if (!collapsible) width / 2f else clampCentre(dropFraction * width, collapsedHalfExtent)
+        if (!collapsible) middle else clampCentre(dropFraction * width, collapsedHalfExtent)
 
     private val expandedCentre get() = clampCentre(anchorX, expandedWidth / 2 + fillet)
 
-    private fun clampCentre(x: Float, halfExtent: Float) =
-        if (width <= 2 * halfExtent) width / 2f else x.coerceIn(halfExtent, width - halfExtent)
+    /** The middle of the area clear of side insets (a landscape navigation bar or cutout, as padding). */
+    private val middle get() = (paddingLeft + width - paddingRight) / 2f
+
+    private fun clampCentre(x: Float, halfExtent: Float): Float {
+        val low = paddingLeft + halfExtent
+        val high = width - paddingRight - halfExtent
+        return if (low >= high) middle else x.coerceIn(low, high)
+    }
 
     internal fun slotCenter(index: Int) = expandedCentre - expandedWidth / 2 + sidePadding + slot * (index + 0.5f)
 
@@ -278,6 +285,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     override fun performClick(): Boolean = super.performClick()
 
     private fun tap(x: Float) {
+        // Until the bar has opened, a second tap would land on a tab the user has not seen yet.
+        if (animator?.isRunning == true) return
         if (!isExpanded) {
             expand()
             return

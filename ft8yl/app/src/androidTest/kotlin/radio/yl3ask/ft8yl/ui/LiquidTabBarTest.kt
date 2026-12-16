@@ -109,7 +109,8 @@ class LiquidTabBarTest {
             down.recycle()
         }
         settle()
-        assertFalse(consumed)
+        // The dismissing tap must not also press what lies underneath (ENABLE TX, a call row).
+        assertTrue(consumed)
         assertFalse(bar.isExpanded)
     }
 
@@ -155,12 +156,22 @@ class LiquidTabBarTest {
     }
 
     @Test
-    fun pickDuringExpandNavigatesOnce() {
+    fun tapDuringExpandIsIgnored() {
         tap(bar.anchorX)
-        tap(bar.slotCenter(3))
+        tap(bar.anchorX)
         settle()
-        assertEquals(listOf(R.id.menu_nav_history), picks)
-        assertFalse(bar.isExpanded)
+        assertTrue(picks.isEmpty())
+        assertTrue(bar.isExpanded)
+    }
+
+    @Test
+    fun dropStaysClearOfSideInsets() {
+        runner.runOnMainSync { bar.setPadding(100, 0, 100, 0) }
+        touch(MotionEvent.ACTION_DOWN, 500f)
+        touch(MotionEvent.ACTION_MOVE, -500f)
+        touch(MotionEvent.ACTION_MOVE, -2000f)
+        touch(MotionEvent.ACTION_UP, -2000f)
+        assertTrue(bar.anchorX - bar.collapsedHalfExtent >= 100f)
     }
 
     @Test
