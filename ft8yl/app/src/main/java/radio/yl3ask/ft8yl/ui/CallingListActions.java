@@ -28,43 +28,6 @@ final class CallingListActions {
         mainViewModel.addToCalling(message);
     }
 
-    /** Call the message's target; the slot is opposite to the sender's. */
-    static void callTo(MainViewModel mainViewModel, Ft8Message message) {
-        int otherSeq = (message.getSequence() + 1) % 2; // the other station's slot
-        mainViewModel.ft8TransmitSignal.callToCallSign(
-                message.getCallsignTo(),
-                otherSeq,
-                true, // transmit on the opposite side to the other station
-                message.snr,
-                message.freq_hz
-        );
-        mainViewModel.ft8TransmitSignal.transmitNow();
-    }
-
-    /** Call the message's sender and arm transmitting. */
-    static void callFrom(MainViewModel mainViewModel, Ft8Message message) {
-        int otherSeq = (message.getSequence()) % 2; // the other station's slot
-        mainViewModel.ft8TransmitSignal.callToCallSign(
-                message.getCallsignFrom(),
-                otherSeq,
-                true, // transmit on the opposite side to the other station
-                message.snr,
-                message.freq_hz
-        );
-        mainViewModel.ft8TransmitSignal.transmitNow();
-        mainViewModel.ft8TransmitSignal.setActivated(true);
-    }
-
-    /** Reply to the message's sender; if transmitting was off, arm it and follow the message. */
-    static void reply(MainViewModel mainViewModel, Ft8Message message) {
-        if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-            mainViewModel.ft8TransmitSignal.setActivated(true);
-            mainViewModel.addToCalling(message);
-        }
-        mainViewModel.ft8TransmitSignal.replyTo(message);
-        mainViewModel.ft8TransmitSignal.transmitNow();
-    }
-
     /**
      * Handle the QRZ (5, 6) and log (7, 8) lookup items of the calling list context menu,
      * for the message's target (to) and sender (from). Other item ids are ignored.

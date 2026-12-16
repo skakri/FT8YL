@@ -77,13 +77,7 @@ final class TrackerPopups {
 
     /** Calls the station that sent {@code msg} at once, enabling transmit if needed. */
     static void callNow(MainViewModel mainViewModel, Ft8Message msg) {
-        if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-            mainViewModel.ft8TransmitSignal.setActivated(true);
-            mainViewModel.addToCalling(msg);
-        }
-        mainViewModel.ft8TransmitSignal.setTransmit(msg.getFromCallTransmitCallsign(), 1, msg.extraInfo);
-        mainViewModel.ft8TransmitSignal.transmitNow();
-        GeneralVariables.resetLaunchSupervision();
+        mainViewModel.calls.callNow(msg);
     }
 
     /** Worked on this band: struck through. Involving us: red; worked on another band: tinted. */

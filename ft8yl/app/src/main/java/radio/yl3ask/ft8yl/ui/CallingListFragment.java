@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.CallingCommands;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.FragmentCallingListBinding;
@@ -107,7 +108,7 @@ public class CallingListFragment extends Fragment {
             public void onClick(View view) {
                 if (mainViewModel.hamRecorder.isRunning()) {
                     mainViewModel.hamRecorder.stopRecord();
-                    mainViewModel.ft8TransmitSignal.setActivated(false);
+                    mainViewModel.calls.stop();
                 } else {
                     mainViewModel.hamRecorder.startRecord();
                 }
@@ -350,26 +351,15 @@ public class CallingListFragment extends Fragment {
                 }
                 if (direction == ItemTouchHelper.START) {//call
                     Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
-                    if (message != null) {
-                        //Cannot call ourselves
-                        if (!message.getCallsignFrom().equals("<...>")
-                                //&& !message.getCallsignFrom().equals(GeneralVariables.myCallsign)
-                                && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
-                                && !(message.i3 == 0 && (message.n3 == 0 || message.n3 == 5))) {//telemetry and free text cannot be called
-							
-							mainViewModel.ft8TransmitSignal.callToCallSign(message.getCallsignFrom(), message.getSequence(),true,message.snr,message.freq_hz);
-							mainViewModel.ft8TransmitSignal.transmitNow();
-							mainViewModel.ft8TransmitSignal.setActivated(true);
-							navigateToMyCallFragment();//go to the transmit screen
-							
-							
-                        } else {
-                            callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
-                        }
+                    if (CallingCommands.callable(message)) {
+                        mainViewModel.calls.callSender(message);
+                        navigateToMyCallFragment();//go to the transmit screen
+                    } else {
+                        callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                     }
                 }
                 if (direction == ItemTouchHelper.END) { // hide: off the list, and out of auto-calling for a while
-                    if (!row.isTransmitRow) mainViewModel.ft8TransmitSignal.hideCallsign(row.getCallsignFrom());
+                    mainViewModel.calls.hide(row);
                     callingListAdapter.deleteMessage(viewHolder.getAdapterPosition());
                 }
 
@@ -386,16 +376,7 @@ public class CallingListFragment extends Fragment {
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     private boolean doCallNow(Ft8Message message) {
-
-        if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-            mainViewModel.ft8TransmitSignal.setActivated(true);
-            mainViewModel.addToCalling(message);
-        }
-        //Call the sender
-        mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
-                , 1, message.extraInfo);
-        mainViewModel.ft8TransmitSignal.transmitNow();
-        GeneralVariables.resetLaunchSupervision();//reset launch supervision
+        mainViewModel.calls.callNow(message);
         navigateToMyCallFragment();//go to the transmit screen
         return true;
     }
@@ -427,15 +408,7 @@ public class CallingListFragment extends Fragment {
                 break;
             case 1://time slot opposite to the sender!
                 Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
-				//if(GeneralVariables.autoAddFollow){ //auto-save requested
-				//} BV6LC changed approach
-                if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-                    mainViewModel.ft8TransmitSignal.setActivated(true);
-                    mainViewModel.addToCalling(ft8Message);
-                    GeneralVariables.resetLaunchSupervision();//reset launch supervision
-                }
-                CallingListActions.callTo(mainViewModel, ft8Message);
-				mainViewModel.ft8TransmitSignal.setActivated(true);
+                mainViewModel.calls.callTarget(ft8Message);
 
                 navigateToMyCallFragment();//go to the transmit screen
                 break;
@@ -445,7 +418,7 @@ public class CallingListFragment extends Fragment {
                 break;
             case 3:
                 Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
-                CallingListActions.callFrom(mainViewModel, ft8Message);
+                mainViewModel.calls.callSender(ft8Message);
 				navigateToMyCallFragment();//go to the transmit screen
                 break;
 
@@ -453,7 +426,7 @@ public class CallingListFragment extends Fragment {
                 Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
 				//if(GeneralVariables.autoAddFollow){ //auto-save requested
 				//} BV6LC changed approach
-                CallingListActions.reply(mainViewModel, ft8Message);
+                mainViewModel.calls.reply(ft8Message);
                 GeneralVariables.resetLaunchSupervision();//reset launch supervision
                 navigateToMyCallFragment();//go to the transmit screen
                 break;

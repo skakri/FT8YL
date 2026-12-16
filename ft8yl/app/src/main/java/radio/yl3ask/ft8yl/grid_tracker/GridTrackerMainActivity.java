@@ -554,15 +554,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
-                        // ft8TransmitSignal may not be initialized yet
-                        if (mainViewModel.ft8TransmitSignal == null) return;
-                        //If
-                        if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-                            //mainViewModel.ft8TransmitSignal.restTransmitting();
-							mainViewModel.ft8TransmitSignal.restTransmittingAndChangeSeq();
-                        }
-                        mainViewModel.ft8TransmitSignal.setActivated(!mainViewModel.ft8TransmitSignal.isActivated());
-                        GeneralVariables.resetLaunchSupervision();//reset launch supervision
+                        mainViewModel.calls.toggleTransmit();
                     }
                 });
 
@@ -727,19 +719,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     private void doCallNow(Ft8Message message) {
-        // ft8TransmitSignal may not be initialized yet
-        if (mainViewModel.ft8TransmitSignal == null) return;
-        //mainViewModel.addFollowCallsign(message.getCallsignFrom());
-        if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-            mainViewModel.ft8TransmitSignal.setActivated(true);
-            mainViewModel.addToCalling(message);
-        }
-        //Call the sender
-        mainViewModel.ft8TransmitSignal.setTransmit(message.getFromCallTransmitCallsign()
-                , 1, message.extraInfo);
-        mainViewModel.ft8TransmitSignal.transmitNow();
-
-        GeneralVariables.resetLaunchSupervision();//reset launch supervision
+        mainViewModel.calls.callNow(message);
     }
 
 
@@ -822,19 +802,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         Ft8Message ft8Message = callingListAdapter.getMessageByPosition(position);
         if (ft8Message == null) return super.onContextItemSelected(item);
 
-        GeneralVariables.resetLaunchSupervision();//reset launch supervision
-        // ft8TransmitSignal may not be initialized yet
-        if (mainViewModel.ft8TransmitSignal == null) return super.onContextItemSelected(item);
-
         switch (item.getItemId()) {
             case 1://time slot opposite to the sender!
                 Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
-                if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-                    mainViewModel.ft8TransmitSignal.setActivated(true);
-                }
-                mainViewModel.ft8TransmitSignal.setTransmit(ft8Message.getToCallTransmitCallsign()
-                        , 1, ft8Message.extraInfo);
-                mainViewModel.ft8TransmitSignal.transmitNow();
+                mainViewModel.calls.callTarget(ft8Message);
                 break;
 
             case 3:
@@ -844,14 +815,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
             case 4://reply
                 Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
-                //mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
-                if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-                    mainViewModel.ft8TransmitSignal.setActivated(true);
-                    mainViewModel.addToCalling(ft8Message);
-                }
-                //Call the sender
-                mainViewModel.ft8TransmitSignal.replyTo(ft8Message);
-                mainViewModel.ft8TransmitSignal.transmitNow();
+                mainViewModel.calls.reply(ft8Message);
                 break;
 
 

@@ -35,6 +35,12 @@ public final class MessageHistory {
         return false;
     }
 
+    /** Whether this row, not an equal one, is in the history. */
+    public synchronized boolean contains(Ft8Message message) {
+        for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i) == message) return true;
+        return false;
+    }
+
     public synchronized void clear() { rows.clear(); }
 
     public synchronized int size() { return rows.size(); }

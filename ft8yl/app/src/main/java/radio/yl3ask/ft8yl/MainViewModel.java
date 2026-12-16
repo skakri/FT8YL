@@ -244,6 +244,9 @@ public class MainViewModel extends AndroidViewModel {
     public final MessageHistory decodes = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
     /** The Calling list: messages that involve us or a followed station. */
     public final MessageHistory calling = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
+    /** Calling, reply and TX enable commands for every screen. */
+    public final CallingCommands calls = new CallingCommands(
+            () -> this.cleared ? null : this.ft8TransmitSignal, calling, this::addToCalling);
     private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
     private final MutableLiveData<Boolean> earlyFt8RowsChanged = new MutableLiveData<>();
 

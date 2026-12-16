@@ -1,0 +1,123 @@
+package radio.yl3ask.ft8yl;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import radio.yl3ask.ft8yl.database.DatabaseOpr;
+import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
+import radio.yl3ask.ft8yl.ft8transmit.OnDoTransmitted;
+import radio.yl3ask.ft8yl.timer.UtcTimer;
+
+/**
+ * Each calling entry point against the real transmitter: one user action is one target change,
+ * at most one Calling row, and Auto is never touched.
+ */
+public final class CallingCommandsTest {
+    private static final String ME = "YL3ASK", DX = "DL1ABC";
+    private static FT8TransmitSignal signal;
+    private static MessageHistory calling;
+    private static CallingCommands calls;
+    private static final List<Ft8Message> added = new ArrayList<>();
+
+    private static void check(boolean condition, String reason) {
+        if (!condition) throw new AssertionError(reason);
+    }
+
+    private static void fresh() {
+        GeneralVariables.myCallsign = ME;
+        GeneralVariables.setMyMaidenheadGrid("KO26");
+        GeneralVariables.autoFollowCQ = true;
+        GeneralVariables.synFrequency = false;
+        GeneralVariables.phoneMode = false;
+        UtcTimer.now = 14000; // past the latest start: transmitNow only reports the missed slot
+        OnDoTransmitted transmitted = (OnDoTransmitted) Proxy.newProxyInstance(
+                OnDoTransmitted.class.getClassLoader(), new Class<?>[]{OnDoTransmitted.class},
+                (proxy, method, args) -> method.getReturnType() == boolean.class ? false : null);
+        signal = new FT8TransmitSignal(new DatabaseOpr(), transmitted, record -> { });
+        calling = new MessageHistory(100);
+        added.clear();
+        calls = new CallingCommands(() -> signal, calling, message -> {
+            added.add(message);
+            calling.add(message);
+        });
+    }
+
+    private static Ft8Message rx(String to, String from, String extra, long utc) {
+        Ft8Message message = new Ft8Message(1, 0, to, from, extra);
+        message.utcTime = utc;
+        message.snr = -7;
+        message.freq_hz = 1200;
+        return message;
+    }
+
+    private static int targets() { return signal.mutableToCallsign.posts; }
+
+    private static String target() { return signal.mutableToCallsign.getValue().callsign; }
+
+    public static void main(String[] args) {
+        // Call now (call buttons, menus, map popup): TX on, one row, keeps our slot.
+        fresh();
+        Ft8Message cq = rx("CQ", DX, "KO26", 0);
+        int slot = signal.sequential, before = targets();
+        calls.callNow(cq);
+        check(targets() == before + 1, "call now changed the target " + (targets() - before) + " times");
+        check(DX.equals(target()) && signal.isActivated(), "call now did not call the sender with TX on");
+        check(signal.sequential == slot, "call now moved our slot");
+        check(added.size() == 1 && added.get(0) == cq, "call now did not record its message once");
+        calls.callNow(cq);
+        check(added.size() == 1, "calling again with TX on added another row");
+
+        // Swipe to call: the slot opposite the sender.
+        fresh();
+        Ft8Message heard = rx("CQ", DX, "KO26", 15000); // sent in slot 1
+        before = targets();
+        calls.callSender(heard);
+        check(targets() == before + 1 && DX.equals(target()), "swipe changed the target other than once");
+        check(signal.sequential == 0, "swipe did not answer in the opposite slot");
+        check(signal.isActivated() && added.size() == 1, "swipe did not turn TX on with one row");
+        before = targets();
+        calls.callSender(new Ft8Message(0, 0, "CQ", DX, "FREE TEXT"));
+        check(targets() == before, "free text was called");
+
+        // Call the station a message was addressed to; a row already listed is not added again.
+        fresh();
+        Ft8Message exchange = rx("OH2XYZ", DX, "KP20", 0);
+        calling.add(exchange);
+        before = targets();
+        calls.callTarget(exchange);
+        check(targets() == before + 1 && "OH2XYZ".equals(target()), "call target did not call the addressee once");
+        check(added.isEmpty(), "a row already in the Calling list was added again");
+
+        // Reply: the sender, from the step the message asks for.
+        fresh();
+        Ft8Message report = rx(ME, DX, "-10", 0);
+        before = targets();
+        calls.reply(report);
+        check(targets() == before + 1 && DX.equals(target()), "reply changed the target other than once");
+        check(added.size() == 1, "reply with TX off did not record its message");
+
+        // A typed callsign is a manual override with no message behind it.
+        fresh();
+        before = targets();
+        calls.callStation("oh2xyz");
+        check(targets() == before + 1 && "OH2XYZ".equals(target()), "a typed call changed the target other than once");
+        check(signal.isActivated() && added.isEmpty(), "a typed call did not turn TX on, or added a row");
+
+        // Enable TX: CQ moves to the next slot, a station is resumed, off changes nothing.
+        fresh();
+        before = targets();
+        calls.toggleTransmit();
+        check(signal.isActivated() && targets() == before + 1 && "CQ".equals(target()), "enabling did not call CQ once");
+        before = targets();
+        calls.toggleTransmit();
+        check(!signal.isActivated() && targets() == before, "disabling changed the target");
+        calls.callStation(DX);
+        calls.toggleTransmit(); // off
+        before = targets();
+        calls.toggleTransmit(); // on again: resume
+        check(signal.isActivated() && DX.equals(target()) && targets() == before + 1, "enabling did not resume the station");
+
+        check(GeneralVariables.autoFollowCQ, "a calling command changed Auto");
+        System.out.println("Calling command tests passed");
+    }
+}
