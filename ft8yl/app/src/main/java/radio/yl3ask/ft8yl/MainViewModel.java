@@ -26,6 +26,8 @@ import radio.yl3ask.ft8yl.radio.RadioController;
 
 import static radio.yl3ask.ft8yl.GeneralVariables.getStringFromResource;
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.Manifest;
 import android.content.pm.PackageManager;
 import androidx.core.app.ActivityCompat;
@@ -61,7 +63,6 @@ import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.database.OnAfterQueryFollowCallsigns;
 import radio.yl3ask.ft8yl.database.OperationBand;
-import radio.yl3ask.ft8yl.database.OnAfterQueryConfig;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.flex.FlexRadio;
 import radio.yl3ask.ft8yl.ft8listener.FT8SignalListener;
@@ -122,6 +123,7 @@ public class MainViewModel extends AndroidViewModel {
     // A replacement session must wait for the previous radio and HTTP port to close.
     private static final ExecutorService sessionCleanup =
             Executors.newSingleThreadExecutor(r -> new Thread(r, "radio-session-cleanup"));
+    private DatabaseWork.Request followQuery;
     private boolean startupRequested;
     private boolean needsStationSetup;
     private volatile boolean cleared;
@@ -138,17 +140,17 @@ public class MainViewModel extends AndroidViewModel {
     private void loadConfiguration() {
         if (cleared) return;
         databaseOpr.getQslDxccToMap();
-        databaseOpr.getAllConfigParameter(new OnAfterQueryConfig() {
-            @Override public void doOnBeforeQueryConfig(String key) {}
-
-            @Override public void doOnAfterQueryConfig(String key, String value) {
-                if (cleared) return;
-                String grid = MaidenheadGrid.getMyMaidenheadGrid(application,
-                        preferences().gpsPrecision * 2 + 4);
-                handler.post(() -> finishStartup(grid));
-            }
+        databaseOpr.getAllConfigParameter(() -> {
+            if (cleared) return;
+            String grid = MaidenheadGrid.getMyMaidenheadGrid(application,
+                    preferences().gpsPrecision * 2 + 4);
+            handler.post(() -> finishStartup(grid));
+        }, error -> {
+            if (cleared) return;
+            startupRequested = false;
+            DatabaseWork.report(error);
         });
-        new DatabaseOpr.GetCallsignMapGrid(databaseOpr.getDb()).execute();
+        databaseOpr.loadCallsignMapGrid();
         getFollowCallsignsFromDataBase();
         if (GeneralVariables.callsignDatabase == null) {
             GeneralVariables.callsignDatabase = CallsignDatabase.getInstance(application, null, 1);
@@ -886,7 +888,8 @@ public class MainViewModel extends AndroidViewModel {
      * Load the followed callsigns from the database
      */
     public void getFollowCallsignsFromDataBase() {
-        databaseOpr.getFollowCallsigns(new OnAfterQueryFollowCallsigns() {
+        if (followQuery != null) followQuery.cancel();
+        followQuery = databaseOpr.getFollowCallsigns(new OnAfterQueryFollowCallsigns() {
             @Override
             public void doOnAfterQueryFollowCallsigns(ArrayList<String> callsigns) {
                 synchronized (GeneralVariables.followCallsign) {
@@ -1736,6 +1739,7 @@ public class MainViewModel extends AndroidViewModel {
     @Override
     protected void onCleared() {
         cleared = true;
+        if (followQuery != null) followQuery.cancel();
         connectionJobs.close();
         qth.close();
         pskSpotter.close();

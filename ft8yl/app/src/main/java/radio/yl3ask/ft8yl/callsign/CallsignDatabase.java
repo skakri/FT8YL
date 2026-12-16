@@ -7,13 +7,15 @@ package radio.yl3ask.ft8yl.callsign;
  * this.mContext = appCtx;
  */
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.annotation.SuppressLint;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import android.os.AsyncTask;
+import android.os.CancellationSignal;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -23,7 +25,6 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.maidenhead.LatLng;
 
 import java.util.ArrayList;
-import java.util.Set;
 
 import radio.yl3ask.ft8yl.LogExt;
 
@@ -34,7 +35,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
     private final Context context;
     private SQLiteDatabase db;
 
-    public static CallsignDatabase getInstance(@Nullable Context context, @Nullable String databaseName, int version) {
+    public static synchronized CallsignDatabase getInstance(@Nullable Context context, @Nullable String databaseName, int version) {
         if (instance == null) {
 			Context appCtx = context.getApplicationContext();
 			instance = new CallsignDatabase(appCtx, databaseName, null, version);
@@ -71,7 +72,7 @@ public class CallsignDatabase extends SQLiteOpenHelper {
         Log.d(TAG, "Create database.");
         db = sqLiteDatabase;//keep the database handle
         createTables();//create tables
-        new InitDatabase(context, db).execute();//import data
+        DatabaseWork.LOOKUPS.execute(() -> importCountries(context, sqLiteDatabase));
     }
 
     @Override
@@ -106,9 +107,11 @@ public class CallsignDatabase extends SQLiteOpenHelper {
         }
     }
 
-    //Look up the callsign location
-    public void getCallsignInformation(String callsign, OnAfterQueryCallsignLocation afterQueryCallsignLocation) {
-        new QueryCallsignInformation(db, callsign, afterQueryCallsignLocation).execute();
+    /** Queued behind the initial import. A match is delivered on main. */
+    public DatabaseWork.Request getCallsignInformation(String callsign, OnAfterQueryCallsignLocation callback) {
+        return DatabaseWork.LOOKUPS.query(signal -> getCallsignInfo(db, callsign, signal), info -> {
+            if (info != null) callback.doOnAfterQueryCallsignLocation(info);
+        }, error -> Log.w(TAG, "Country lookup unavailable", error));
     }
 
     public CallsignInfo getCallInfo(String callsign) {
@@ -160,8 +163,12 @@ public class CallsignDatabase extends SQLiteOpenHelper {
         }
     }
 	// Get callsign country BV6LC
-    @SuppressLint("Range")
     private static CallsignInfo getCallsignInfo(SQLiteDatabase db, String callsign) {
+        return getCallsignInfo(db, callsign, null);
+    }
+
+    @SuppressLint("Range")
+    private static CallsignInfo getCallsignInfo(SQLiteDatabase db, String callsign, CancellationSignal signal) {
         CallsignInfo callsignInfo = null;
 
         String querySQL = "select a.*,b.* from callsigns as a left join countries as b on a.countryId =b.id \n" +
@@ -169,59 +176,28 @@ public class CallsignDatabase extends SQLiteOpenHelper {
                 "order by LENGTH(callsign) desc\n" +
                 "LIMIT 1";
 
-        Cursor cursor = db.rawQuery(querySQL, new String[]{callsign.toUpperCase(), callsign.toUpperCase()});
-        if (cursor.moveToFirst()) {
-            callsignInfo = new CallsignInfo(callsign.toUpperCase()
-                    , cursor.getString(cursor.getColumnIndex("CountryNameEn"))
-                    , cursor.getString(cursor.getColumnIndex("CountryNameCN"))
-                    , cursor.getInt(cursor.getColumnIndex("CQZone"))
-                    , cursor.getInt(cursor.getColumnIndex("ITUZone"))
-                    , cursor.getString(cursor.getColumnIndex("Continent"))
-                    , cursor.getFloat(cursor.getColumnIndex("Latitude"))
-                    , cursor.getFloat(cursor.getColumnIndex("Longitude"))
-                    , cursor.getFloat(cursor.getColumnIndex("GMT_offset"))
-                    , cursor.getString(cursor.getColumnIndex("DXCC")));
+        try (Cursor cursor = db.rawQuery(querySQL,
+                new String[]{callsign.toUpperCase(), callsign.toUpperCase()}, signal)) {
+            if (cursor.moveToFirst()) {
+                callsignInfo = new CallsignInfo(callsign.toUpperCase()
+                        , cursor.getString(cursor.getColumnIndex("CountryNameEn"))
+                        , cursor.getString(cursor.getColumnIndex("CountryNameCN"))
+                        , cursor.getInt(cursor.getColumnIndex("CQZone"))
+                        , cursor.getInt(cursor.getColumnIndex("ITUZone"))
+                        , cursor.getString(cursor.getColumnIndex("Continent"))
+                        , cursor.getFloat(cursor.getColumnIndex("Latitude"))
+                        , cursor.getFloat(cursor.getColumnIndex("Longitude"))
+                        , cursor.getFloat(cursor.getColumnIndex("GMT_offset"))
+                        , cursor.getString(cursor.getColumnIndex("DXCC")));
+            }
         }
-        cursor.close();
         return callsignInfo;
     }
 
 
-    static class QueryCallsignInformation extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final String sqlParameter;
-        private final OnAfterQueryCallsignLocation afterQueryCallsignLocation;
-
-        public QueryCallsignInformation(SQLiteDatabase db, String sqlParameter, OnAfterQueryCallsignLocation afterQueryCallsignLocation) {
-            this.db = db;
-            this.sqlParameter = sqlParameter;
-            this.afterQueryCallsignLocation = afterQueryCallsignLocation;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            CallsignInfo callsignInfo = getCallsignInfo(db, sqlParameter);
-            if (callsignInfo != null && afterQueryCallsignLocation != null) {
-                afterQueryCallsignLocation.doOnAfterQueryCallsignLocation(callsignInfo);
-            }
-            return null;
-        }
-    }
-
-
-    static class InitDatabase extends AsyncTask<Void, Void, Void> {
-        @SuppressLint("StaticFieldLeak")
-        private final Context context;
-        private final SQLiteDatabase db;
-
-        public InitDatabase(Context context, SQLiteDatabase db) {
-            this.context = context.getApplicationContext();
-            this.db = db;
-        }
-
-        @Override
-        protected Void doInBackground(Void... voids) {
+    private static void importCountries(Context context, SQLiteDatabase db) {
+        db.beginTransaction();
+        try {
             Log.d(TAG, "Importing callsign location data...");
             String insertCountriesSQL = "INSERT INTO countries (id,CountryNameEn,CountryNameCN,CQZone" +
                     ",ITUZone,Continent,Latitude,Longitude,GMT_offset,DXCC)\n" +
@@ -231,37 +207,19 @@ public class CallsignDatabase extends SQLiteOpenHelper {
                     CallsignFileOperation.getCallSingInfoFromFile(context);
             ContentValues values = new ContentValues();
             for (int i = 0; i < callsignInfos.size(); i++) {
-                try {
-                    //Write country/region data into the table; id links it to the callsigns
-                    db.execSQL(insertCountriesSQL, new Object[]{
-                            i,//id
-                            callsignInfos.get(i).CountryNameEn,
-                            callsignInfos.get(i).CountryNameCN,
-                            callsignInfos.get(i).CQZone,
-                            callsignInfos.get(i).ITUZone,
-                            callsignInfos.get(i).Continent,
-                            callsignInfos.get(i).Latitude,
-                            callsignInfos.get(i).Longitude,
-                            callsignInfos.get(i).GMT_offset,
-                            callsignInfos.get(i).DXCC});
-                    Set<String> calls = CallsignFileOperation.getCallsigns(callsignInfos.get(i).CallSign);
-
-                    for (String s : calls
-                    ) {
-						//Log.d(TAG, "countryId:" +i+ " callsign:"+s);
-                        values.put("countryId", i);
-                        values.put("callsign", s);
-                        db.insert("callsigns", null, values);
-                        values.clear();
-                    }
-
-                } catch (Exception e) {
-                    Log.e(TAG, "Error: " + e.getMessage());
+                CallsignInfo info = callsignInfos.get(i);
+                db.execSQL(insertCountriesSQL, new Object[]{i, info.CountryNameEn, info.CountryNameCN,
+                        info.CQZone, info.ITUZone, info.Continent, info.Latitude, info.Longitude,
+                        info.GMT_offset, info.DXCC});
+                values.put("countryId", i);
+                for (String call : CallsignFileOperation.getCallsigns(info.CallSign)) {
+                    values.put("callsign", call);
+                    db.insertOrThrow("callsigns", null, values);
                 }
             }
-            Log.d(TAG, "Callsign location data imported");
-            return null;
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
         }
     }
-
 }

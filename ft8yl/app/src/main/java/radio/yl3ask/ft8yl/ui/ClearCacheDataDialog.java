@@ -5,6 +5,8 @@ package radio.yl3ask.ft8yl.ui;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
@@ -48,6 +50,14 @@ public class ClearCacheDataDialog extends Dialog {
     private TextView buildVersionTextView;
     private CACHE_MODE cache_mode;
     private DatabaseOpr db;
+    private DatabaseWork.Request total;
+
+    @Override
+    protected void onStop() {
+        if (total != null) total.cancel();
+        timer.cancel();
+        super.onStop();
+    }
     private final Timer timer = new Timer();
 
     private TimerTask timeEvent() {
@@ -111,7 +121,7 @@ public class ClearCacheDataDialog extends Dialog {
         }
         //Decoded messages
         if (cache_mode==CACHE_MODE.SWL_MSG){
-            db.getMessageLogTotal(new OnAfterQueryFollowCallsigns() {
+            total = db.getMessageLogTotal(new OnAfterQueryFollowCallsigns() {
                 @Override
                 public void doOnAfterQueryFollowCallsigns(ArrayList<String> callsigns) {
                     StringBuilder msg=new StringBuilder();
@@ -125,7 +135,7 @@ public class ClearCacheDataDialog extends Dialog {
         }
         //SWL QSO log
         if (cache_mode==CACHE_MODE.SWL_QSO){
-            db.getSWLQsoLogTotal(new OnAfterQueryFollowCallsigns() {
+            total = db.getSWLQsoLogTotal(new OnAfterQueryFollowCallsigns() {
                 @Override
                 public void doOnAfterQueryFollowCallsigns(ArrayList<String> callsigns) {
                     StringBuilder msg=new StringBuilder();

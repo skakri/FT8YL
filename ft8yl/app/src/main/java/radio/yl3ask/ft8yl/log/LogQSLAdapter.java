@@ -5,6 +5,8 @@ package radio.yl3ask.ft8yl.log;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.ContextMenu;
@@ -20,8 +22,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.callsign.CallsignInfo;
-import radio.yl3ask.ft8yl.callsign.OnAfterQueryCallsignLocation;
 
 import java.util.ArrayList;
 
@@ -86,6 +86,7 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
     @SuppressLint({"DefaultLocale", "SetTextI18n"})
     @Override
     public void onBindViewHolder(@NonNull LogQSLItemHolder holder, int position) {
+        if (holder.lookup != null) holder.lookup.cancel();
         holder.record = qslRecords.get(position);
 
         if ((position % 2) == 0) {
@@ -153,25 +154,21 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
         }
     }
 
-    //look up the callsign location
-    private void setQueryHolderCallsign(@NonNull LogQSLAdapter.LogQSLItemHolder holder) {
-        GeneralVariables.callsignDatabase.getCallsignInformation(holder.record.getCall()
-                , new OnAfterQueryCallsignLocation() {
-                    @Override
-                    public void doOnAfterQueryCallsignLocation(CallsignInfo callsignInfo) {
-                        holder.logQSLWhereTextView.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                holder.logQSLWhereTextView.setText(callsignInfo.CountryNameEn);
-                                holder.record.where = callsignInfo.CountryNameEn;
-
-                            }
-                        });
-
-                    }
-                });
+    @Override
+    public void onViewRecycled(@NonNull LogQSLItemHolder holder) {
+        if (holder.lookup != null) holder.lookup.cancel();
+        holder.lookup = null;
     }
 
+    private void setQueryHolderCallsign(@NonNull LogQSLItemHolder holder) {
+        holder.logQSLWhereTextView.setText("");
+        holder.lookup = GeneralVariables.callsignDatabase.getCallsignInformation(
+                holder.record.getCall(), info -> {
+                    if (holder.getAdapterPosition() == RecyclerView.NO_POSITION) return;
+                    holder.logQSLWhereTextView.setText(info.CountryNameEn);
+                    holder.record.where = info.CountryNameEn;
+                });
+    }
 
     @Override
     public int getItemCount() {
@@ -179,6 +176,7 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
     }
 
     static class LogQSLItemHolder extends RecyclerView.ViewHolder {
+        DatabaseWork.Request lookup;
         QSLRecordStr record;
         ConstraintLayout logQSLHolderConstraintLayout;
         TextView logQSLCallsignTextView, logQSOGridTextView, logQSOStartTimeTextView, logQSOEndTimeTextView, logQSOReceiveTextView, logQSOSendTextView, logQSLBandTextView, logQSLFreqTextView, logQSOModeTextView, logQSOcCommentTextView, logQSLMyCallsignTextView, logQSLMyGridTextView, logQSLWhereTextView, logIsQSLTextView;

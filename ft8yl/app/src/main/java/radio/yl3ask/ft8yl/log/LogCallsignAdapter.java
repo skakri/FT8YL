@@ -7,6 +7,8 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.ContextMenu;
@@ -22,8 +24,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.callsign.CallsignInfo;
-import radio.yl3ask.ft8yl.callsign.OnAfterQueryCallsignLocation;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 
 import java.util.ArrayList;
@@ -78,6 +78,7 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
     @SuppressLint("SetTextI18n")
     @Override
     public void onBindViewHolder(@NonNull LogCallsignItemHolder holder, int position) {
+        if (holder.lookup != null) holder.lookup.cancel();
         if ((position%2)==0){
             holder.logCallSignQSLHolderConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_0_style);
         }else {
@@ -132,36 +133,32 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
     }
 
 
-    //look up the callsign location
-    private void setQueryHolderCallsign(@NonNull LogCallsignAdapter.LogCallsignItemHolder holder) {
-        GeneralVariables.callsignDatabase.getCallsignInformation(holder.record.getCallsign()
-                , new OnAfterQueryCallsignLocation() {
-                    @Override
-                    public void doOnAfterQueryCallsignLocation(CallsignInfo callsignInfo) {
-                        holder.callsignQSOWhereTextView.post(new Runnable() {
-                            @SuppressLint("DefaultLocale")
-                            @Override
-                            public void run() {
-                                holder.callsignQSOWhereTextView.setText(callsignInfo.CountryNameEn);
-                                holder.record.where = callsignInfo.CountryNameEn;
-
-                                holder.record.dxccStr=String.format("DXCC : %s, ITU : %d, CQZONE : %d"
-                                        ,callsignInfo.DXCC,callsignInfo.ITUZone,callsignInfo.CQZone);
-                                holder.callsignDxccZoneTextView.setText(holder.record.dxccStr);
-                            }
-                        });
-                    }
-                });
+    @Override
+    public void onViewRecycled(@NonNull LogCallsignItemHolder holder) {
+        if (holder.lookup != null) holder.lookup.cancel();
+        holder.lookup = null;
     }
 
-
+    private void setQueryHolderCallsign(@NonNull LogCallsignItemHolder holder) {
+        holder.callsignQSOWhereTextView.setText("");
+        holder.lookup = GeneralVariables.callsignDatabase.getCallsignInformation(
+                holder.record.getCallsign(), info -> {
+                    if (holder.getAdapterPosition() == RecyclerView.NO_POSITION) return;
+                    holder.callsignQSOWhereTextView.setText(info.CountryNameEn);
+                    holder.record.where = info.CountryNameEn;
+                    holder.record.dxccStr = String.format("DXCC : %s, ITU : %d, CQZONE : %d",
+                            info.DXCC, info.ITUZone, info.CQZone);
+                    holder.callsignDxccZoneTextView.setText(holder.record.dxccStr);
+                });
+    }
 
     @Override
     public int getItemCount() {
         return mainViewModel.callsignRecords.size();
     }
 
-    static class LogCallsignItemHolder extends  RecyclerView.ViewHolder{
+    static class LogCallsignItemHolder extends RecyclerView.ViewHolder {
+        DatabaseWork.Request lookup;
         QSLCallsignRecord record;
         ConstraintLayout logCallSignQSLHolderConstraintLayout;
         TextView callsignLogTextView,callsignQSOLastTimeTextView,callsignQSLBandTextView

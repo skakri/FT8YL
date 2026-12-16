@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl.database;
 
+import static radio.yl3ask.ft8yl.database.DatabaseWork.ORDERED;
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
@@ -18,7 +19,6 @@ import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import android.os.AsyncTask;
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.Ft8Message;
@@ -26,7 +26,6 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.EncryptionUtil;
 import radio.yl3ask.ft8yl.connector.ConnectMode; //BV6LC
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.ft8signal.FT8Package;
 import radio.yl3ask.ft8yl.log.OnQueryQSLCallsign;
 import radio.yl3ask.ft8yl.log.OnQueryQSLRecordCallsign;
 import radio.yl3ask.ft8yl.log.QSLCallsignRecord;
@@ -44,6 +43,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.function.Consumer;
 
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 
@@ -55,7 +55,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     private SQLiteDatabase db;
 
 
-    public static DatabaseOpr getInstance(@Nullable Context context, @Nullable String databaseName) {
+    public static synchronized DatabaseOpr getInstance(@Nullable Context context, @Nullable String databaseName) {
         if (instance == null) {
             instance = new DatabaseOpr(context, databaseName, null, 16);
         }
@@ -317,15 +317,12 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
             //import the DXCC mapping data into the database
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    ArrayList<DxccObject> dxccObjects = loadDxccDataFromFile();
-                    for (DxccObject obj : dxccObjects) {
-                        obj.insertToDb(sqLiteDatabase);
-                    }
-                }
-            }).start();
+            ORDERED.execute(() -> {
+                ArrayList<DxccObject> entries = loadDxccDataFromFile();
+                inTransaction(sqLiteDatabase, () -> {
+                    for (DxccObject entry : entries) entry.insertToDb(sqLiteDatabase);
+                });
+            });
         }
 
     }
@@ -338,24 +335,14 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     private void createItuTables(SQLiteDatabase sqLiteDatabase) {
         if (!checkTableExists(sqLiteDatabase, "ituList")) {
             sqLiteDatabase.execSQL("CREATE TABLE ituList (itu INTEGER,grid TEXT)");
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    loadItuDataFromFile(sqLiteDatabase);
-                }
-            }).start();
+            ORDERED.execute(() -> inTransaction(sqLiteDatabase, () -> loadItuDataFromFile(sqLiteDatabase)));
         }
     }
 
     private void createCqZoneTables(SQLiteDatabase sqLiteDatabase) {
         if (!checkTableExists(sqLiteDatabase, "cqzoneList")) {
             sqLiteDatabase.execSQL("CREATE TABLE cqzoneList (cqzone INTEGER,grid TEXT)");
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    loadICqZoneDataFromFile(sqLiteDatabase);
-                }
-            }).start();
+            ORDERED.execute(() -> inTransaction(sqLiteDatabase, () -> loadICqZoneDataFromFile(sqLiteDatabase)));
         }
     }
 
@@ -455,8 +442,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             }
             inputStream.close();
         } catch (IOException | JSONException e) {
-            e.printStackTrace();
-            Log.e(TAG, "loadDataFromFile: " + e.getMessage());
+            throw new IllegalStateException("Cannot load zone data", e);
         }
     }
 
@@ -481,8 +467,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             }
             inputStream.close();
         } catch (IOException | JSONException e) {
-            e.printStackTrace();
-            Log.e(TAG, "loadDataFromFile: " + e.getMessage());
+            throw new IllegalStateException("Cannot load zone data", e);
         }
     }
 
@@ -537,8 +522,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
             inputStream.close();
         } catch (IOException | JSONException e) {
-            e.printStackTrace();
-            Log.e(TAG, "loadDataFromFile: " + e.getMessage());
+            throw new IllegalStateException("Cannot load zone data", e);
         }
         return dxccObjects;
     }
@@ -552,186 +536,448 @@ public class DatabaseOpr extends SQLiteOpenHelper {
      */
     public void addCallsignQTH(String callsign, String grid) {
         if (grid.trim().length() < 4) return;
-        new AddCallsignQTH(db).execute(callsign, grid);
-        Log.d(TAG, String.format("addCallsignQTH: callsign:%s,grid:%s", callsign, grid));
+        ORDERED.execute(() -> db.execSQL(
+                "INSERT OR REPLACE INTO CallsignQTH (callsign,grid,updateTime) VALUES (Upper(?),?,?)",
+                new Object[]{callsign, grid, System.currentTimeMillis()}));
     }
 
-    //query config.
-    public void getConfigByKey(String KeyName, OnAfterQueryConfig onAfterQueryConfig) {
-        new QueryConfig(db, KeyName, onAfterQueryConfig).execute();
+    /** Grid tracker requests this on main. Both callbacks run there. */
+    public DatabaseWork.Request getConfigByKey(String key, OnAfterQueryConfig callback) {
+        callback.doOnBeforeQueryConfig(key);
+        return ORDERED.query(signal -> {
+            try (Cursor cursor = db.rawQuery("SELECT Value FROM config WHERE KeyName=?",
+                    new String[]{key}, signal)) {
+                return cursor.moveToFirst() ? cursor.getString(0) : "";
+            }
+        }, value -> callback.doOnAfterQueryConfig(key, value), DatabaseWork::report);
     }
 
-    /**
-     * Writes a config value asynchronously.
-     */
-    public void writeConfig(String KeyName, String Value, OnAfterWriteConfig onAfterWriteConfig) {
-        Log.d(TAG, "writeConfig: " + KeyName);
-        new WriteConfig(db, KeyName, Value, onAfterWriteConfig).execute();
+    public void writeConfig(String key, String value, OnAfterWriteConfig callback) {
+        if (callback == null) {
+            ORDERED.execute(() -> writeConfigRow(db, key, value));
+            return;
+        }
+        ORDERED.query(signal -> {
+            writeConfigRow(db, key, value);
+            return true;
+        }, callback::doOnAfterWriteConfig, error -> {
+            Log.e(TAG, "Cannot write config " + key, error);
+            callback.doOnAfterWriteConfig(false);
+        });
+    }
+
+    static void writeConfigRow(SQLiteDatabase db, String key, String value) {
+        inTransaction(db, () -> {
+            db.execSQL("DELETE FROM config WHERE KeyName=?", new String[]{key});
+            db.execSQL("INSERT INTO config (KeyName,Value) VALUES (?,?)", new String[]{key, value});
+        });
+    }
+
+    private static void inTransaction(SQLiteDatabase db, Runnable action) {
+        db.beginTransaction();
+        try {
+            action.run();
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     public void writeMessage(ArrayList<Ft8Message> messages) {
-        new WriteMessages(db, messages).execute();
+        ArrayList<Ft8Message> batch = new ArrayList<>(messages);
+        ORDERED.execute(() -> inTransaction(db, () -> {
+            String sql = "INSERT INTO SWLMessages(I3,N3,Protocol,UTC,SNR,TIME_SEC,FREQ,CALL_FROM" +
+                    ",CALL_TO,EXTRAL,REPORT,BAND)\n" +
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)";
+            for (Ft8Message message : batch) {
+                db.execSQL(sql, new Object[]{message.i3, message.n3, "FT8"
+                        ,UtcTimer.getDatetimeYYYYMMDD_HHMMSS(message.utcTime)
+                        , message.snr, message.time_sec, Math.round(message.freq_hz)
+                        , message.callsignFrom, message.callsignTo, message.extraInfo
+                        , message.report, message.band});
+
+            }
+        }));
     }
 
-    /**
-     * Read the list of followed callsigns
-     *
-     * @param onAffterQueryFollowCallsigns callback
-     */
-    public void getFollowCallsigns(OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns) {
-        new GetFollowCallSigns(db, onAffterQueryFollowCallsigns).execute();
-    }
-
-    /**
-     * Count SWL messages per band
-     * @param onAfterQueryFollowCallsigns callback
-     */
-    public void getMessageLogTotal(OnAfterQueryFollowCallsigns onAfterQueryFollowCallsigns) {
-        new GetMessageLogTotal(db, onAfterQueryFollowCallsigns).execute();
-    }
-
-    /**
-     * Count SWL QSOs per month
-     * @param onAfterQueryFollowCallsigns callback
-     */
-    public void getSWLQsoLogTotal(OnAfterQueryFollowCallsigns onAfterQueryFollowCallsigns) {
-        new GetSWLQsoTotal(db, onAfterQueryFollowCallsigns).execute();
-    }
-
-
-    /**
-     * Add a followed callsign to the database
-     *
-     * @param callsign callsign
-     */
     public void addFollowCallsign(String callsign) {
-        new AddFollowCallSign(db, callsign).execute();
+        ORDERED.execute(() -> db.execSQL("INSERT OR IGNORE INTO followCallsigns (callsign) VALUES (?)",
+                new String[]{callsign}));
     }
 
-    /**
-     * Clear followed callsigns
-     */
     public void clearFollowCallsigns() {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                db.execSQL("delete from followCallsigns ");
-            }
-        }).start();
+        ORDERED.execute(() -> db.delete("followCallsigns", null, null));
     }
 
-    /**
-     * Delete QSO logs
-     */
     public void clearLogCacheData() {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                db.execSQL("delete from SWLMessages ");
-            }
-        }).start();
+        ORDERED.execute(() -> db.delete("SWLMessages", null, null));
     }
 
-    /**
-     * Delete SWL QSO logs
-     */
     public void clearSWLQsoData() {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                db.execSQL("delete from SWLQSOTable ");
-            }
-        }).start();
-    }
-    /**
-     * Write a completed QSO log and its callsign to the database
-     *
-     * @param qslRecord QSO record
-     */
-    public void addQSL_Callsign(QSLRecord qslRecord) {
-        new AddQSL_Info(this, qslRecord).execute();
+        ORDERED.execute(() -> db.delete("SWLQSOTable", null, null));
     }
 
-    /**
-     * Save an SWL QSO to the database. SWL QSO criteria: both sides' signal reports present, own callsign not involved.
-     * @param qslRecord QSO log record
-     */
+    public void addQSL_Callsign(QSLRecord record) {
+        ORDERED.execute(() -> doInsertQSLData(record, null));
+    }
+
     public void addSWL_QSO(QSLRecord qslRecord) {
-        new Add_SWL_QSO_Info(this, qslRecord).execute();
+        ORDERED.execute(() -> inTransaction(db, () -> {
+            String querySQL;
+            //delete previous duplicate records
+            querySQL = "DELETE FROM  SWLQSOTable where ([call]=?) and (station_callsign=?) and (qso_date=?) and(time_on=?) and (freq=?)";
+            db.execSQL(querySQL, new String[]{
+                             qslRecord.getToCallsign()
+                            , qslRecord.getMyCallsign()
+                            , qslRecord.getQso_date()
+                            , qslRecord.getTime_on()
+                            , BaseRigOperation.getFrequencyFloat(qslRecord.getBandFreq())
+                    });
+            //add the record
+            querySQL = "INSERT INTO SWLQSOTable([call], gridsquare, mode, rst_sent, rst_rcvd, qso_date, " +
+                    "time_on, qso_date_off, time_off, band, freq, station_callsign, my_gridsquare,operator,comment)\n" +
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+
+            db.execSQL(querySQL, new String[]{qslRecord.getToCallsign()
+                    , qslRecord.getToMaidenGrid()
+                    , qslRecord.getMode()
+                    , String.valueOf(qslRecord.getSendReport())
+                    , String.valueOf(qslRecord.getReceivedReport())
+                    , qslRecord.getQso_date()
+                    , qslRecord.getTime_on()
+
+                    , qslRecord.getQso_date_off()
+                    , qslRecord.getTime_off()
+                    , qslRecord.getBandLength()//band (wavelength)//RigOperationConstant.getMeterFromFreq(qslRecord.getBandFreq())
+                    , BaseRigOperation.getFrequencyFloat(qslRecord.getBandFreq())
+                    , qslRecord.getMyCallsign()
+                    , qslRecord.getMyMaidenGrid()
+                    , preferences().myCallsign//my callsign, not both sides' callsigns
+                    , qslRecord.getComment()});
+        }));
     }
 
-    //get all config parameters
-    public void getAllConfigParameter(OnAfterQueryConfig onAfterQueryConfig) {
-        new GetAllConfigParameter(db, this.context, onAfterQueryConfig).execute();
-    }
-
-    /**
-     * Query all successfully worked callsigns, filtered by the worked frequency
-     */
     public void getAllQSLCallsigns() {
-        new LoadAllQSLCallsigns(db).execute();
+        ORDERED.execute(() -> GetAllQSLCallsign.get(db));
     }
 
-
-    /**
-     * Look up QSL callsign records by callsign
-     *
-     * @param callsign           callsign
-     * @param onQueryQSLCallsign callback
-     */
-    public void getQSLCallsignsByCallsign(boolean showAll,int offset,String callsign, int filter, OnQueryQSLCallsign onQueryQSLCallsign) {
-        new GetQLSCallsignByCallsign(showAll,offset,db, callsign, filter, onQueryQSLCallsign).execute();
-    }
-
-    /**
-     * Query grids already worked (QSO); mainly used by GridTracker
-     * Tells which grids are QSO and which are QSL
-     *
-     * @param onGetQsoGrids event fired when the query finishes.
-     */
-    public void getQsoGridQuery(OnGetQsoGrids onGetQsoGrids) {
-        new GetQsoGrids(db, onGetQsoGrids).execute();
-    }
-
-    /**
-     * Query QSL records by callsign
-     *
-     * @param callsign                 callsign
-     * @param onQueryQSLRecordCallsign callback
-     */
-    public void getQSLRecordByCallsign(boolean showAll,int offset,String callsign, int filter, OnQueryQSLRecordCallsign onQueryQSLRecordCallsign) {
-        new GetQSLByCallsign(showAll,offset,db, callsign, filter, onQueryQSLRecordCallsign).execute();
-    }
-
-    /**
-     * Delete a log entry
-     *
-     * @param id id
-     */
     public void deleteQSLByID(int id) {
-        new DeleteQSLByID(db, id).execute();
+        ORDERED.execute(() -> db.delete("QSLTable", "id=?", new String[]{String.valueOf(id)}));
     }
 
-    /**
-     * Change the manual confirmation of a log entry
-     *
-     * @param isQSL whether confirmed
-     * @param id    ID
-     */
     public void setQSLTableIsQSL(boolean isQSL, int id) {
-        new SetQSLTableIsQSL(db, id, isQSL).execute();
+        ORDERED.execute(() -> db.execSQL("UPDATE QSLTable SET isQSL=? WHERE id=?",
+                new Object[]{isQSL ? "1" : "0", id}));
+    }
+
+    public void getCallsignQTH(String callsign) {
+        // Preserve read-after-write ordering with addCallsignQTH. Drop speculative
+        // cache fills first when the queue is busy so log and config writes have room.
+        if (ORDERED.hasLookupBacklog()) return;
+        ORDERED.execute(() -> {
+            try (Cursor cursor = db.rawQuery("SELECT grid FROM CallsignQTH WHERE callsign=?", new String[]{callsign})) {
+                if (cursor.moveToFirst()) GeneralVariables.cacheMissingGrid(callsign, cursor.getString(0));
+            }
+        }, error -> Log.w(TAG, "Grid lookup unavailable", error));
+    }
+
+    @SuppressLint("Range")
+    public void loadCallsignMapGrid() {
+        ORDERED.execute(() -> {
+            String querySQL = "select DISTINCT callsign,grid from QslCallsigns qc \n" +
+                    "where LENGTH(grid)>3\n" +
+                    "order by ID ";
+            try (Cursor cursor = db.rawQuery(querySQL, null)) {
+                while (cursor.moveToNext()) {
+                    GeneralVariables.addCallsignAndGrid(cursor.getString(cursor.getColumnIndex("callsign"))
+                            , cursor.getString(cursor.getColumnIndex("grid")));
+
+                }
+            }
+        });
+    }
+
+    public interface OnGetQsoGrids {
+        void onAfterQuery(HashMap<String, Boolean> grids);
+    }
+
+    @SuppressLint({"Range", "DefaultLocale"})
+    public DatabaseWork.Request getMessageLogTotal(OnAfterQueryFollowCallsigns callback) {
+        return ORDERED.query(signal -> {
+            ArrayList<String> callsigns = new ArrayList<>();
+            String querySQL = "SELECT BAND ,count(*) as c from SWLMessages m group by BAND order by BAND ";
+            try (Cursor cursor = db.rawQuery(querySQL, new String[]{}, signal)) {
+                callsigns.add(GeneralVariables.getStringFromResource(R.string.band_total));
+                callsigns.add("---------------------------------------");
+                int sum = 0;
+                while (cursor.moveToNext()) {
+                    long s = cursor.getLong(cursor.getColumnIndex("BAND")); //get the band
+                    int total = cursor.getInt(cursor.getColumnIndex("c")); //get the count
+                    callsigns.add(String.format("%.3fMHz \t %d", s / 1000000f, total));
+                    sum = sum + total;
+                }
+                callsigns.add(String.format("-----------Total %d -----------", sum));
+            }
+            return callsigns;
+        }, callback::doOnAfterQueryFollowCallsigns, DatabaseWork::report);
+    }
+
+    @SuppressLint({"Range", "DefaultLocale"})
+    public DatabaseWork.Request getSWLQsoLogTotal(OnAfterQueryFollowCallsigns callback) {
+        return ORDERED.query(signal -> {
+            ArrayList<String> callsigns = new ArrayList<>();
+            String querySQL = "select count(*) as c,substr(qso_date_off,1,6) as t \n" +
+                    "from SWLQSOTable s\n" +
+                    "group by substr(qso_date_off,1,6)";
+            try (Cursor cursor = db.rawQuery(querySQL, new String[]{}, signal)) {
+                //callsigns.add(GeneralVariables.getStringFromResource(R.string.band_total));
+                callsigns.add("---------------------------------------");
+                int sum = 0;
+                while (cursor.moveToNext()) {
+                    String date = cursor.getString(cursor.getColumnIndex("t")); //get the date
+                    int total = cursor.getInt(cursor.getColumnIndex("c")); //get the count
+                    callsigns.add(String.format("%s \t %d ", date, total));
+                    sum = sum + total;
+                }
+                callsigns.add(String.format("-----------Total %d -----------", sum));
+            }
+            return callsigns;
+        }, callback::doOnAfterQueryFollowCallsigns, DatabaseWork::report);
+    }
+
+    @SuppressLint({"Range", "DefaultLocale"})
+    public DatabaseWork.Request getFollowCallsigns(OnAfterQueryFollowCallsigns callback) {
+        return ORDERED.query(signal -> {
+            ArrayList<String> callsigns = new ArrayList<>();
+            String querySQL = "select callsign from followCallsigns";
+            try (Cursor cursor = db.rawQuery(querySQL, new String[]{}, signal)) {
+                while (cursor.moveToNext()) {
+                    @SuppressLint("Range")
+                    String s = cursor.getString(cursor.getColumnIndex("callsign")); //get the first column (index starts at 0)
+                    if (s != null) {
+                        callsigns.add(s);
+                    }
+                }
+            }
+            return callsigns;
+        }, callback::doOnAfterQueryFollowCallsigns, DatabaseWork::report);
+    }
+
+    @SuppressLint({"Range", "DefaultLocale"})
+    public DatabaseWork.Request getQsoGridQuery(OnGetQsoGrids callback) {
+        return ORDERED.query(signal -> {
+            HashMap<String, Boolean> grids = new HashMap<>();
+            String querySQL = "select qc.gridsquare ,count(*) as cc,SUM(isQSL)+SUM(isLotW_QSL)as isQSL\n" +
+                    "from QSLTable  qc\n" +
+                    "WHERE LENGTH (qc.gridsquare)>2 \n" +
+                    "group by qc.gridsquare\n" +
+                    "ORDER by SUM(isQSL)+SUM(isLotW_QSL) desc";
+            try (Cursor cursor = db.rawQuery(querySQL, null, signal)) {
+                while (cursor.moveToNext()) {
+                    grids.put(cursor.getString(cursor.getColumnIndex("gridsquare"))
+                            , cursor.getInt(cursor.getColumnIndex("isQSL")) != 0);
+
+                }
+            }
+            return grids;
+        }, callback::onAfterQuery, DatabaseWork::report);
+    }
+
+    @SuppressLint({"Range", "DefaultLocale"})
+    public DatabaseWork.Request getQSLRecordByCallsign(boolean showAll, int offset, String callsign, int filter,
+            OnQueryQSLRecordCallsign callback, Consumer<RuntimeException> failure) {
+        return ORDERED.query(signal -> {
+            ArrayList<QSLRecordStr> records = new ArrayList<>();
+            String filterStr;
+            switch (filter) {
+                case 1:
+                    filterStr = "and((isQSL =1)or(isLotW_QSL =1))\n";
+                    break;
+                case 2:
+                    filterStr = "and((isQSL =0)and(isLotW_QSL =0))\n";
+                    break;
+                default:
+                    filterStr = "";
+            }
+            String limitStr="";
+            if (!showAll){
+                limitStr="limit 100 offset "+offset;
+            }
+            String querySQL = "select * from QSLTable where ([call] like ?) \n" +
+                    filterStr +
+                    " ORDER BY qso_date DESC, time_off DESC\n"+
+                    //" order by ID desc\n"+
+                    limitStr;
+            try (Cursor cursor = db.rawQuery(querySQL, new String[]{"%" + callsign + "%"}, signal)) {
+                while (cursor.moveToNext()) {
+                    QSLRecordStr record = new QSLRecordStr();
+                    record.id = cursor.getInt(cursor.getColumnIndex("id"));
+                    record.setCall(cursor.getString(cursor.getColumnIndex("call")));
+                    record.isQSL = cursor.getInt(cursor.getColumnIndex("isQSL")) == 1;
+                    record.isLotW_import = cursor.getInt(cursor.getColumnIndex("isLotW_import")) == 1;
+                    record.isLotW_QSL = cursor.getInt(cursor.getColumnIndex("isLotW_QSL")) == 1;
+                    record.setGridsquare(cursor.getString(cursor.getColumnIndex("gridsquare")));
+                    record.setMode(cursor.getString(cursor.getColumnIndex("mode")));
+                    record.setRst_sent(cursor.getString(cursor.getColumnIndex("rst_sent")));
+                    record.setRst_rcvd(cursor.getString(cursor.getColumnIndex("rst_rcvd")));
+                    record.setTime_on(String.format("%s-%s"
+                            , cursor.getString(cursor.getColumnIndex("qso_date"))
+                            , cursor.getString(cursor.getColumnIndex("time_on"))));
+
+                    record.setTime_off(String.format("%s-%s"
+                            , cursor.getString(cursor.getColumnIndex("qso_date_off"))
+                            , cursor.getString(cursor.getColumnIndex("time_off"))));
+                    record.setBand(cursor.getString(cursor.getColumnIndex("band")));//band (wavelength)
+                    record.setFreq(cursor.getString(cursor.getColumnIndex("freq")));//frequency
+                    record.setStation_callsign(cursor.getString(cursor.getColumnIndex("station_callsign")));
+                    record.setMy_gridsquare(cursor.getString(cursor.getColumnIndex("my_gridsquare")));
+                    record.setComment(cursor.getString(cursor.getColumnIndex("comment")));
+                    records.add(record);
+                }
+            }
+            return records;
+        }, callback::afterQuery, failure);
+    }
+
+    @SuppressLint({"Range", "DefaultLocale"})
+    public DatabaseWork.Request getQSLCallsignsByCallsign(boolean showAll, int offset, String callsign, int filter,
+            OnQueryQSLCallsign callback, Consumer<RuntimeException> failure) {
+        return ORDERED.query(signal -> {
+            ArrayList<QSLCallsignRecord> records = new ArrayList<>();
+            String filterStr;
+            switch (filter) {
+                case 1:
+                    filterStr = "and((q.isQSL =1)or(q.isLotW_QSL =1))\n";
+                    break;
+                case 2:
+                    filterStr = "and((q.isQSL =0)and(q.isLotW_QSL =0))\n";
+                    break;
+                default:
+                    filterStr = "";
+            }
+            String limitStr="";
+            if (!showAll){
+                limitStr="limit 100 offset "+offset;
+            }
+            String querySQL = "select q.[call] as callsign ,q.gridsquare as grid" +
+                    ",q.band||\"(\"||q.freq||\" MHz)\" as band \n" +
+                    ",q.qso_date as last_time ,q.mode ,q.isQSL,q.isLotW_QSL\n" +
+                    "from QSLTable q inner join QSLTable q2 ON q.id =q2.id \n" +
+                    "where (q.[call] like ?)\n" +
+                    filterStr +
+                    "group by q.[call] ,q.gridsquare,q.freq ,q.qso_date,q.band\n" +
+                    ",q.mode,q.isQSL,q.isLotW_QSL\n" +
+                    "HAVING q.qso_date =MAX(q2.qso_date) \n" +
+                    "order by q.qso_date desc\n"+
+                    limitStr;
+
+
+            try (Cursor cursor = db.rawQuery(querySQL, new String[]{"%" + callsign + "%"}, signal)) {
+                while (cursor.moveToNext()) {
+                    QSLCallsignRecord record = new QSLCallsignRecord();
+                    record.setCallsign(cursor.getString(cursor.getColumnIndex("callsign")));
+                    record.isQSL = cursor.getInt(cursor.getColumnIndex("isQSL")) == 1;
+                    record.isLotW_QSL = cursor.getInt(cursor.getColumnIndex("isLotW_QSL")) == 1;
+                    record.setLastTime(cursor.getString(cursor.getColumnIndex("last_time")));
+                    record.setMode(cursor.getString(cursor.getColumnIndex("mode")));
+                    record.setGrid(cursor.getString(cursor.getColumnIndex("grid")));
+                    record.setBand(cursor.getString(cursor.getColumnIndex("band")));
+                    records.add(record);
+                }
+            }
+            return records;
+        }, callback::afterQuery, failure);
+    }
+
+    /** Startup performs the GPS lookup on the database worker before posting readiness to main. */
+    @SuppressLint("Range")
+    public void getAllConfigParameter(Runnable loaded, Consumer<RuntimeException> failed) {
+        ORDERED.execute(() -> {
+            String querySQL = "select keyName,Value from config ";
+            try (Cursor cursor = db.rawQuery(querySQL, null)) {
+                while (cursor.moveToNext()) {
+                    @SuppressLint("Range")
+                    //String result = "";
+                    String result = cursor.getString(cursor.getColumnIndex("Value"));
+                    String name = cursor.getString(cursor.getColumnIndex("KeyName"));
+
+                    if (name.equalsIgnoreCase("callsign")) {
+                        String callsign = result == null ? "" : result;
+
+                        int[] hashes;
+                        if (callsign.length() > 0) {
+                            hashes = Ft8DecodedMessage.computeHashes(callsign);
+
+                            Ft8Message.hashList.addHash(hashes[0], callsign);
+                            Ft8Message.hashList.addHash(hashes[1], callsign);
+                            Ft8Message.hashList.addHash(hashes[2], callsign);
+
+
+                            if (callsign.contains("/")) {
+                                String shortCallsign = GeneralVariables.getShortCallsign(callsign);
+
+                                hashes = Ft8DecodedMessage.computeHashes(callsign);
+
+                                Ft8Message.hashList.addHash(hashes[0], shortCallsign);
+                                Ft8Message.hashList.addHash(hashes[1], shortCallsign);
+                                Ft8Message.hashList.addHash(hashes[2], shortCallsign);
+                            }
+                        }
+                    }
+                    if (name.equalsIgnoreCase("wavelogApiKey") || name.equalsIgnoreCase("qrzApiKey")) {
+                        try { result = EncryptionUtil.decryptPassword(result, context); }
+                        catch (Exception e) { result = ""; }
+                    }
+                    if (settings().load(name, result == null ? "" : result)) continue;
+                    if (name.equalsIgnoreCase("freq")) {
+                        float freq = 1000;
+                        try {
+                            freq = Float.parseFloat(result);
+                        } catch (Exception e) {
+                            Log.e(TAG, "Invalid saved frequency", e);
+                        }
+                        GeneralVariables.setBaseFrequency(freq);
+                    }
+                    if (name.equalsIgnoreCase("bandFreq")) {
+                        GeneralVariables.band = result.equals("") ? 14074000 : Long.parseLong(result);
+                    }
+                    if (name.equalsIgnoreCase("excludedCallsigns")) {//excluded callsigns
+                        GeneralVariables.addExcludedCallsigns(result);
+                    }
+                    if (name.equalsIgnoreCase("ft4ft8Mode")) {//FT4 or FT8 mode
+                        GeneralVariables.isFT4 = Integer.parseInt(result)==0 ? true : false;
+                        Log.d(TAG, "ft4ft8:"+GeneralVariables.isFT4);
+                        GeneralVariables.setIsFT4(GeneralVariables.isFT4);
+                    }
+                    if (name.equalsIgnoreCase("qsoCnt")) { // load QSO count
+                        GeneralVariables.qsoCnt = result.equals("") ? 0 : Integer.parseInt(result);
+                    }
+                    if (name.equalsIgnoreCase("webPin")) {
+                        GeneralVariables.webPin = result;
+                    }
+
+
+                }
+            }
+
+            // "model" is a list position, so restore by name. The listed model, not the saved
+            // instruction, decides the network route: a model no longer listed has none.
+            RigNameList rigs = RigNameList.getInstance(context);
+            int model = rigs.getIndexByName(preferences().rigName);
+            settings().resolveRig(model, rigs.getRigNameByIndex(model).instructionSet);
+
+            if (!GeneralVariables.webPin.matches("\\d{6}")) {
+                String pin = String.format(java.util.Locale.ROOT, "%06d", new java.security.SecureRandom().nextInt(1000000));
+                writeConfigRow(db, "webPin", pin);
+                GeneralVariables.webPin = pin;
+            }
+
+            GetAllQSLCallsign.get(db);//load all worked (QSL) callsigns
+            loaded.run();
+        }, failed);
     }
 
     /**
-     * Look up the callsign-to-grid mapping in the database; results go into GeneralVariables.callsignAndGrids
-     *
-     * @param callsign callsign
-     */
-    public void getCallsignQTH(String callsign) {
-        new GetCallsignQTH(db).execute(callsign);
-    }
-
-	    /**
      * Generate ADIF text
      * @param cursor cursor
      * @param isSWL whether in SWL mode
@@ -862,7 +1108,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
      */
     @SuppressLint("Range")
     public void getQslDxccToMap() {
-        new Thread(new Runnable() {
+        ORDERED.execute(new Runnable() {
             @Override
             public void run() {
                 String querySQL;
@@ -901,7 +1147,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
                 Log.d(TAG, "run: zone import done");
             }
-        }).start();
+        });
 
     }
 
@@ -969,15 +1215,26 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         return newRecord.id != -1;//
     }
 
-    @SuppressLint("Range")
-    public boolean doInsertQSLData(QSLRecord record,AfterInsertQSLData afterInsertQSLData) {
+    /** Importers run this synchronously on their own workers. Report success only after commit. */
+    public boolean doInsertQSLData(QSLRecord record, AfterInsertQSLData callback) {
         if (record.getToCallsign() == null) {
-            if (afterInsertQSLData!=null){
-                afterInsertQSLData.doAfterInsert(true,true);//invalid QSL
-            }
+            if (callback != null) callback.doAfterInsert(true, true);
             return false;
         }
+        // Serialize both duplicate checks and both table updates against live QSOs.
+        boolean inserted;
+        db.beginTransaction();
+        try {
+            inserted = insertQsl(record);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        if (callback != null) callback.doAfterInsert(false, inserted);
+        return true;
+    }
 
+    private boolean insertQsl(QSLRecord record) {
         String querySQL;
         if (!checkQSLCallsign(record)) {//add if no record exists
             querySQL = "INSERT INTO  QslCallsigns (callsign" +
@@ -1047,10 +1304,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     , record.getMyCallsign()
                     , record.getMyMaidenGrid()
                     , record.getComment(), record.getTransmitRfHz()});
-            if (afterInsertQSLData!=null){
-                afterInsertQSLData.doAfterInsert(false,true);//new QSL
-            }
-
+            return true;
         } else {
             if (record.isQSL) {
                 db.execSQL("UPDATE  QSLTable  SET isQSL=? " +
@@ -1109,569 +1363,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                                 , record.getMode()});
             }
 
-            if (afterInsertQSLData!=null){
-                afterInsertQSLData.doAfterInsert(false,false);//existing QSL, needs updating
-            }
         }
-        return true;
+        return false;
     }
-
-
-    /**
-     * Class for querying config
-     */
-    static class QueryConfig extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final String KeyName;
-        private final OnAfterQueryConfig afterQueryConfig;
-
-        public QueryConfig(SQLiteDatabase db, String keyName, OnAfterQueryConfig afterQueryConfig) {
-            this.db = db;
-            KeyName = keyName;
-            this.afterQueryConfig = afterQueryConfig;
-        }
-
-        @Override
-        protected void onPreExecute() {
-            super.onPreExecute();
-            if (afterQueryConfig != null) {
-                afterQueryConfig.doOnBeforeQueryConfig(KeyName);
-            }
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String querySQL = "select keyName,Value from config where KeyName =?";
-            Cursor cursor = db.rawQuery(querySQL, new String[]{KeyName.toString()});
-            if (cursor.moveToFirst()) {
-                if (afterQueryConfig != null) {
-                    afterQueryConfig.doOnAfterQueryConfig(KeyName, cursor.getString(cursor.getColumnIndex("Value")));
-                }
-            } else {
-                if (afterQueryConfig != null) {
-                    afterQueryConfig.doOnAfterQueryConfig(KeyName, "");
-                }
-            }
-            cursor.close();
-            return null;
-        }
-    }
-
-    /**
-     * Class for writing config
-     */
-    static class WriteConfig extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final String KeyName;
-        private final String Value;
-        private final OnAfterWriteConfig afterWriteConfig;
-
-        public WriteConfig(SQLiteDatabase db, String keyName, String Value, OnAfterWriteConfig afterWriteConfig) {
-            this.db = db;
-            this.KeyName = keyName;
-            this.afterWriteConfig = afterWriteConfig;
-            this.Value = Value;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String querySQL = "DELETE FROM config where KeyName =?";
-            db.execSQL(querySQL, new String[]{KeyName.toString()});
-            querySQL = "INSERT INTO config (KeyName,Value)Values(?,?)";
-			db.execSQL(querySQL, new String[]{KeyName.toString(), Value.toString()});
-			if (afterWriteConfig != null) {
-                afterWriteConfig.doOnAfterWriteConfig(true);
-            }
-            return null;
-        }
-    }
-
-    /**
-     * Write messages to the database
-     */
-    static class WriteMessages extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private ArrayList<Ft8Message> messages;
-
-        public WriteMessages(SQLiteDatabase db, ArrayList<Ft8Message> messages) {
-            this.db = db;
-            this.messages = messages;
-        }
-
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String sql = "INSERT INTO SWLMessages(I3,N3,Protocol,UTC,SNR,TIME_SEC,FREQ,CALL_FROM" +
-                    ",CALL_TO,EXTRAL,REPORT,BAND)\n" +
-                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)";
-            for (Ft8Message message : messages) {//only save messages involving me
-                db.execSQL(sql, new Object[]{message.i3, message.n3, "FT8"
-                        ,UtcTimer.getDatetimeYYYYMMDD_HHMMSS(message.utcTime)
-                        , message.snr, message.time_sec, Math.round(message.freq_hz)
-                        , message.callsignFrom, message.callsignTo, message.extraInfo
-                        , message.report, message.band});
-
-            }
-            return null;
-        }
-    }
-
-    /**
-     * Write followed callsigns to the database
-     */
-    static class AddFollowCallSign extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final String callSign;
-
-        public AddFollowCallSign(SQLiteDatabase db, String callSign) {
-            this.db = db;
-            this.callSign = callSign;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String querySQL = "INSERT OR IGNORE INTO  followCallsigns (callsign)values(?)";
-            db.execSQL(querySQL, new String[]{callSign});
-            return null;
-        }
-    }
-
-    /**
-     * Write to the callsign-to-grid table. The AsyncTask String is varargs, passed to doInBackground as an array,
-     * so the first element is the callsign and the second is the grid
-     */
-    static class AddCallsignQTH extends AsyncTask<String, Void, Void> {
-        private final SQLiteDatabase db;
-
-        public AddCallsignQTH(SQLiteDatabase db) {
-            this.db = db;
-        }
-
-        @Override
-        protected Void doInBackground(String... strings) {
-            if (strings.length == 2) {
-                String querySQL = "INSERT OR REPLACE  INTO  CallsignQTH  (callsign,grid,updateTime)" +
-                        "VALUES (Upper(?),?,?)";
-                db.execSQL(querySQL, new Object[]{strings[0], strings[1], System.currentTimeMillis()});
-            }
-            return null;
-        }
-    }
-
-    static class Add_SWL_QSO_Info extends AsyncTask<Void, Void, Void>{
-        private final DatabaseOpr databaseOpr;
-        private QSLRecord qslRecord;
-        public Add_SWL_QSO_Info(DatabaseOpr opr, QSLRecord qslRecord) {
-            this.databaseOpr = opr;
-            this.qslRecord = qslRecord;
-        }
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String querySQL;
-            //delete previous duplicate records
-            querySQL = "DELETE FROM  SWLQSOTable where ([call]=?) and (station_callsign=?) and (qso_date=?) and(time_on=?) and (freq=?)";
-            databaseOpr.db.execSQL(querySQL, new String[]{
-                             qslRecord.getToCallsign()
-                            , qslRecord.getMyCallsign()
-                            , qslRecord.getQso_date()
-                            , qslRecord.getTime_on()
-                            , BaseRigOperation.getFrequencyFloat(qslRecord.getBandFreq())
-                    });
-            //add the record
-            querySQL = "INSERT INTO SWLQSOTable([call], gridsquare, mode, rst_sent, rst_rcvd, qso_date, " +
-                    "time_on, qso_date_off, time_off, band, freq, station_callsign, my_gridsquare,operator,comment)\n" +
-                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
-
-            databaseOpr.db.execSQL(querySQL, new String[]{qslRecord.getToCallsign()
-                    , qslRecord.getToMaidenGrid()
-                    , qslRecord.getMode()
-                    , String.valueOf(qslRecord.getSendReport())
-                    , String.valueOf(qslRecord.getReceivedReport())
-                    , qslRecord.getQso_date()
-                    , qslRecord.getTime_on()
-
-                    , qslRecord.getQso_date_off()
-                    , qslRecord.getTime_off()
-                    , qslRecord.getBandLength()//band (wavelength)//RigOperationConstant.getMeterFromFreq(qslRecord.getBandFreq())
-                    , BaseRigOperation.getFrequencyFloat(qslRecord.getBandFreq())
-                    , qslRecord.getMyCallsign()
-                    , qslRecord.getMyMaidenGrid()
-                    , preferences().myCallsign//my callsign, not both sides' callsigns
-                    , qslRecord.getComment()});
-
-
-            return null;
-        }
-
-    }
-
-    /**
-     * Write successful QSL callsigns to the database
-     */
-    static class AddQSL_Info extends AsyncTask<Void, Void, Void> {
-        //private final SQLiteDatabase db;
-        private final DatabaseOpr databaseOpr;
-        private QSLRecord qslRecord;
-
-        public AddQSL_Info(DatabaseOpr opr, QSLRecord qslRecord) {
-            this.databaseOpr = opr;
-            this.qslRecord = qslRecord;
-        }
-
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            databaseOpr.doInsertQSLData(qslRecord,null);//add the log and the worked callsign
-            return null;
-        }
-    }
-
-
-    /**
-     * Look up the grid in the callsign-to-grid table; parameter is the callsign
-     */
-    static class GetCallsignQTH extends AsyncTask<String, Void, Void> {
-        private final SQLiteDatabase db;
-
-        GetCallsignQTH(SQLiteDatabase db) {
-            this.db = db;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(String... strings) {
-            if (strings.length == 0) return null;
-            String querySQL = "select grid from CallsignQTH cq \n" +
-                    "WHERE callsign =?";
-            Cursor cursor = db.rawQuery(querySQL, new String[]{strings[0]});
-            if (cursor.moveToFirst()) {
-                GeneralVariables.addCallsignAndGrid(strings[0]
-                        , cursor.getString(cursor.getColumnIndex("grid")));
-            }
-            cursor.close();
-
-            return null;
-        }
-    }
-
-    static class GetMessageLogTotal extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns;
-
-        public GetMessageLogTotal(SQLiteDatabase db, OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns) {
-            this.db = db;
-            this.onAffterQueryFollowCallsigns = onAffterQueryFollowCallsigns;
-        }
-
-        @Override
-        @SuppressLint({"Range", "DefaultLocale"})
-        protected Void doInBackground(Void... voids) {
-            String querySQL = "SELECT BAND ,count(*) as c from SWLMessages m group by BAND order by BAND ";
-            Cursor cursor = db.rawQuery(querySQL, new String[]{});
-            ArrayList<String> callsigns = new ArrayList<>();
-            callsigns.add(GeneralVariables.getStringFromResource(R.string.band_total));
-            callsigns.add("---------------------------------------");
-            int sum = 0;
-            while (cursor.moveToNext()) {
-                long s = cursor.getLong(cursor.getColumnIndex("BAND")); //get the band
-                int total = cursor.getInt(cursor.getColumnIndex("c")); //get the count
-                callsigns.add(String.format("%.3fMHz \t %d", s / 1000000f, total));
-                sum = sum + total;
-            }
-            callsigns.add(String.format("-----------Total %d -----------", sum));
-            cursor.close();
-            if (onAffterQueryFollowCallsigns != null) {
-                onAffterQueryFollowCallsigns.doOnAfterQueryFollowCallsigns(callsigns);
-            }
-            return null;
-        }
-    }
-
-
-    static class GetSWLQsoTotal extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns;
-
-        public GetSWLQsoTotal(SQLiteDatabase db, OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns) {
-            this.db = db;
-            this.onAffterQueryFollowCallsigns = onAffterQueryFollowCallsigns;
-        }
-
-        @Override
-        @SuppressLint({"Range", "DefaultLocale"})
-        protected Void doInBackground(Void... voids) {
-            String querySQL = "select count(*) as c,substr(qso_date_off,1,6) as t \n" +
-                    "from SWLQSOTable s\n" +
-                    "group by substr(qso_date_off,1,6)";
-            Cursor cursor = db.rawQuery(querySQL, new String[]{});
-            ArrayList<String> callsigns = new ArrayList<>();
-            //callsigns.add(GeneralVariables.getStringFromResource(R.string.band_total));
-            callsigns.add("---------------------------------------");
-            int sum = 0;
-            while (cursor.moveToNext()) {
-                String date = cursor.getString(cursor.getColumnIndex("t")); //get the date
-                int total = cursor.getInt(cursor.getColumnIndex("c")); //get the count
-                callsigns.add(String.format("%s \t %d ", date, total));
-                sum = sum + total;
-            }
-            callsigns.add(String.format("-----------Total %d -----------", sum));
-            cursor.close();
-            if (onAffterQueryFollowCallsigns != null) {
-                onAffterQueryFollowCallsigns.doOnAfterQueryFollowCallsigns(callsigns);
-            }
-            return null;
-        }
-    }
-
-
-
-    /**
-     * Class for getting followed callsigns from the database
-     */
-    static class GetFollowCallSigns extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns;
-
-        public GetFollowCallSigns(SQLiteDatabase db, OnAfterQueryFollowCallsigns onAffterQueryFollowCallsigns) {
-            this.db = db;
-            this.onAffterQueryFollowCallsigns = onAffterQueryFollowCallsigns;
-        }
-
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String querySQL = "select callsign from followCallsigns";
-            Cursor cursor = db.rawQuery(querySQL, new String[]{});
-            ArrayList<String> callsigns = new ArrayList<>();
-            while (cursor.moveToNext()) {
-                @SuppressLint("Range")
-                String s = cursor.getString(cursor.getColumnIndex("callsign")); //get the first column (index starts at 0)
-                if (s != null) {
-                    callsigns.add(s);
-                }
-            }
-            cursor.close();
-            if (onAffterQueryFollowCallsigns != null) {
-                onAffterQueryFollowCallsigns.doOnAfterQueryFollowCallsigns(callsigns);
-            }
-            return null;
-        }
-    }
-
-    public static class GetCallsignMapGrid extends AsyncTask<Void, Void, Void> {
-        SQLiteDatabase db;
-
-        public GetCallsignMapGrid(SQLiteDatabase db) {
-            this.db = db;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-
-            String querySQL = "select DISTINCT callsign,grid from QslCallsigns qc \n" +
-                    "where LENGTH(grid)>3\n" +
-                    "order by ID ";
-            Cursor cursor = db.rawQuery(querySQL, null);
-            while (cursor.moveToNext()) {
-                GeneralVariables.addCallsignAndGrid(cursor.getString(cursor.getColumnIndex("callsign"))
-                        , cursor.getString(cursor.getColumnIndex("grid")));
-
-            }
-            cursor.close();
-            return null;
-        }
-    }
-
-    public interface OnGetQsoGrids {
-        void onAfterQuery(HashMap<String, Boolean> grids);
-    }
-
-
-    static class GetQsoGrids extends AsyncTask<Void, Void, Void> {
-        SQLiteDatabase db;
-        HashMap<String, Boolean> grids = new HashMap<>();
-        OnGetQsoGrids onGetQsoGrids;
-
-        public GetQsoGrids(SQLiteDatabase db, OnGetQsoGrids onGetQsoGrids) {
-            this.db = db;
-            this.onGetQsoGrids = onGetQsoGrids;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-
-            String querySQL = "select qc.gridsquare ,count(*) as cc,SUM(isQSL)+SUM(isLotW_QSL)as isQSL\n" +
-                    "from QSLTable  qc\n" +
-                    "WHERE LENGTH (qc.gridsquare)>2 \n" +
-                    "group by qc.gridsquare\n" +
-                    "ORDER by SUM(isQSL)+SUM(isLotW_QSL) desc";
-            Cursor cursor = db.rawQuery(querySQL, null);
-
-            while (cursor.moveToNext()) {
-                grids.put(cursor.getString(cursor.getColumnIndex("gridsquare"))
-                        , cursor.getInt(cursor.getColumnIndex("isQSL")) != 0);
-
-            }
-            cursor.close();
-            if (onGetQsoGrids != null) {
-                onGetQsoGrids.onAfterQuery(grids);
-            }
-            return null;
-        }
-    }
-
-    static class GetQSLByCallsign extends AsyncTask<Void, Void, Void> {
-        boolean showAll;
-        int offset;
-        SQLiteDatabase db;
-        String callsign;
-        int filter;
-        OnQueryQSLRecordCallsign onQueryQSLRecordCallsign;
-
-        public GetQSLByCallsign(boolean showAll,int offset,SQLiteDatabase db, String callsign, int queryFilter, OnQueryQSLRecordCallsign onQueryQSLRecordCallsign) {
-            this.showAll=showAll;
-            this.offset=offset;
-            this.db = db;
-            this.callsign = callsign;
-            this.filter = queryFilter;
-            this.onQueryQSLRecordCallsign = onQueryQSLRecordCallsign;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String filterStr;
-            switch (filter) {
-                case 1:
-                    filterStr = "and((isQSL =1)or(isLotW_QSL =1))\n";
-                    break;
-                case 2:
-                    filterStr = "and((isQSL =0)and(isLotW_QSL =0))\n";
-                    break;
-                default:
-                    filterStr = "";
-            }
-            String limitStr="";
-            if (!showAll){
-                limitStr="limit 100 offset "+offset;
-            }
-            String querySQL = "select * from QSLTable where ([call] like ?) \n" +
-                    filterStr +
-                    " ORDER BY qso_date DESC, time_off DESC\n"+
-                    //" order by ID desc\n"+
-                    limitStr;
-            Cursor cursor = db.rawQuery(querySQL, new String[]{"%" + callsign + "%"});
-            ArrayList<QSLRecordStr> records = new ArrayList<>();
-            while (cursor.moveToNext()) {
-                QSLRecordStr record = new QSLRecordStr();
-                record.id = cursor.getInt(cursor.getColumnIndex("id"));
-                record.setCall(cursor.getString(cursor.getColumnIndex("call")));
-                record.isQSL = cursor.getInt(cursor.getColumnIndex("isQSL")) == 1;
-                record.isLotW_import = cursor.getInt(cursor.getColumnIndex("isLotW_import")) == 1;
-                record.isLotW_QSL = cursor.getInt(cursor.getColumnIndex("isLotW_QSL")) == 1;
-                record.setGridsquare(cursor.getString(cursor.getColumnIndex("gridsquare")));
-                record.setMode(cursor.getString(cursor.getColumnIndex("mode")));
-                record.setRst_sent(cursor.getString(cursor.getColumnIndex("rst_sent")));
-                record.setRst_rcvd(cursor.getString(cursor.getColumnIndex("rst_rcvd")));
-                record.setTime_on(String.format("%s-%s"
-                        , cursor.getString(cursor.getColumnIndex("qso_date"))
-                        , cursor.getString(cursor.getColumnIndex("time_on"))));
-
-                record.setTime_off(String.format("%s-%s"
-                        , cursor.getString(cursor.getColumnIndex("qso_date_off"))
-                        , cursor.getString(cursor.getColumnIndex("time_off"))));
-                record.setBand(cursor.getString(cursor.getColumnIndex("band")));//band (wavelength)
-                record.setFreq(cursor.getString(cursor.getColumnIndex("freq")));//frequency
-                record.setStation_callsign(cursor.getString(cursor.getColumnIndex("station_callsign")));
-                record.setMy_gridsquare(cursor.getString(cursor.getColumnIndex("my_gridsquare")));
-                record.setComment(cursor.getString(cursor.getColumnIndex("comment")));
-                records.add(record);
-            }
-            cursor.close();
-            if (onQueryQSLRecordCallsign != null) {
-                onQueryQSLRecordCallsign.afterQuery(records);
-            }
-            return null;
-        }
-    }
-
-    /**
-     * Query successfully worked callsigns by callsign
-     */
-    static class GetQLSCallsignByCallsign extends AsyncTask<Void, Void, Void> {
-        SQLiteDatabase db;
-        String callsign;
-        int filter;
-        OnQueryQSLCallsign onQueryQSLCallsign;
-        int offset;
-        boolean showAll;
-
-        public GetQLSCallsignByCallsign(boolean showAll,int offset,SQLiteDatabase db, String callsign, int queryFilter, OnQueryQSLCallsign onQueryQSLCallsign) {
-            this.showAll=showAll;
-            this.offset=offset;
-            this.db = db;
-            this.callsign = callsign;
-            this.filter = queryFilter;
-            this.onQueryQSLCallsign = onQueryQSLCallsign;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String filterStr;
-            switch (filter) {
-                case 1:
-                    filterStr = "and((q.isQSL =1)or(q.isLotW_QSL =1))\n";
-                    break;
-                case 2:
-                    filterStr = "and((q.isQSL =0)and(q.isLotW_QSL =0))\n";
-                    break;
-                default:
-                    filterStr = "";
-            }
-            String limitStr="";
-            if (!showAll){
-                limitStr="limit 100 offset "+offset;
-            }
-            String querySQL = "select q.[call] as callsign ,q.gridsquare as grid" +
-                    ",q.band||\"(\"||q.freq||\" MHz)\" as band \n" +
-                    ",q.qso_date as last_time ,q.mode ,q.isQSL,q.isLotW_QSL\n" +
-                    "from QSLTable q inner join QSLTable q2 ON q.id =q2.id \n" +
-                    "where (q.[call] like ?)\n" +
-                    filterStr +
-                    "group by q.[call] ,q.gridsquare,q.freq ,q.qso_date,q.band\n" +
-                    ",q.mode,q.isQSL,q.isLotW_QSL\n" +
-                    "HAVING q.qso_date =MAX(q2.qso_date) \n" +
-                    "order by q.qso_date desc\n"+
-                    limitStr;
-
-
-            Cursor cursor = db.rawQuery(querySQL, new String[]{"%" + callsign + "%"});
-            ArrayList<QSLCallsignRecord> records = new ArrayList<>();
-            while (cursor.moveToNext()) {
-                QSLCallsignRecord record = new QSLCallsignRecord();
-                record.setCallsign(cursor.getString(cursor.getColumnIndex("callsign")));
-                record.isQSL = cursor.getInt(cursor.getColumnIndex("isQSL")) == 1;
-                record.isLotW_QSL = cursor.getInt(cursor.getColumnIndex("isLotW_QSL")) == 1;
-                record.setLastTime(cursor.getString(cursor.getColumnIndex("last_time")));
-                record.setMode(cursor.getString(cursor.getColumnIndex("mode")));
-                record.setGrid(cursor.getString(cursor.getColumnIndex("grid")));
-                record.setBand(cursor.getString(cursor.getColumnIndex("band")));
-                records.add(record);
-            }
-            cursor.close();
-            if (onQueryQSLCallsign != null) {
-                onQueryQSLCallsign.afterQuery(records);
-            }
-            return null;
-        }
-    }
-
 
     /**
      * Get the worked callsigns
@@ -1779,190 +1473,4 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }
 
     }
-
-
-
-    /**
-     * Delete a log entry by ID
-     */
-    static class DeleteQSLByID extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final int id;
-
-        public DeleteQSLByID(SQLiteDatabase db, int id) {
-            this.db = db;
-            this.id = id;
-        }
-
-        @Override
-        protected Void doInBackground(Void... voids) {
-            db.execSQL("delete from QSLTable where id=?", new Object[]{id});
-            return null;
-        }
-    }
-
-    /**
-     * Set manual confirmation of a log entry
-     */
-    static class SetQSLTableIsQSL extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final int id;
-        private final boolean isQSL;
-
-        public SetQSLTableIsQSL(SQLiteDatabase db, int id, boolean isQSL) {
-            this.db = db;
-            this.id = id;
-            this.isQSL = isQSL;
-        }
-
-        @Override
-        protected Void doInBackground(Void... voids) {
-            db.execSQL("UPDATE QSLTable SET isQSL=? where id=?", new Object[]{isQSL ? "1" : "0", id});
-            return null;
-        }
-    }
-
-
-    /**
-     * Query all successfully worked callsigns, filtered by the band used for the QSO
-     */
-    static class LoadAllQSLCallsigns extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-
-        public LoadAllQSLCallsigns(SQLiteDatabase db) {
-            this.db = db;
-        }
-
-        @Override
-        protected Void doInBackground(Void... voids) {
-            GetAllQSLCallsign.get(db);//get worked callsigns
-            return null;
-        }
-    }
-
-    static class GetAllConfigParameter extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-		private final Context context;
-        private OnAfterQueryConfig onAfterQueryConfig;
-
-        public GetAllConfigParameter(SQLiteDatabase db, Context context,OnAfterQueryConfig onAfterQueryConfig) {
-            this.db = db;
-			this.context = context;
-            this.onAfterQueryConfig = onAfterQueryConfig;
-        }
-
-        @SuppressLint("Range")
-        private String getConfigByKey(String KeyName) {
-            String querySQL = "select keyName,Value from config where KeyName =?";
-            Cursor cursor = db.rawQuery(querySQL, new String[]{KeyName});
-            String result = "";
-            if (cursor.moveToFirst()) {
-                result = cursor.getString(cursor.getColumnIndex("Value"));
-            }
-            cursor.close();
-            return result;
-        }
-
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-
-            String querySQL = "select keyName,Value from config ";
-            Cursor cursor = db.rawQuery(querySQL, null);
-            while (cursor.moveToNext()) {
-                @SuppressLint("Range")
-                //String result = "";
-                String result = cursor.getString(cursor.getColumnIndex("Value"));
-                String name = cursor.getString(cursor.getColumnIndex("KeyName"));
-
-                if (name.equalsIgnoreCase("callsign")) {
-                    String callsign = result == null ? "" : result;
-					
-					int[] hashes;
-                    if (callsign.length() > 0) {
-						hashes = Ft8DecodedMessage.computeHashes(callsign);
-						
-                        //Ft8Message.hashList.addHash(FT8Package.getHash22(callsign), callsign);
-                        //Ft8Message.hashList.addHash(FT8Package.getHash12(callsign), callsign);
-                        //Ft8Message.hashList.addHash(FT8Package.getHash10(callsign), callsign);
-						Ft8Message.hashList.addHash(hashes[0], callsign);
-						Ft8Message.hashList.addHash(hashes[1], callsign);
-						Ft8Message.hashList.addHash(hashes[2], callsign);
-						
-						
-                        if (callsign.contains("/")) {
-                            String shortCallsign = GeneralVariables.getShortCallsign(callsign);
-							
-							hashes = Ft8DecodedMessage.computeHashes(callsign);
-							
-                            //Ft8Message.hashList.addHash(FT8Package.getHash22(shortCallsign), shortCallsign);
-                            //Ft8Message.hashList.addHash(FT8Package.getHash12(shortCallsign), shortCallsign);
-                            //Ft8Message.hashList.addHash(FT8Package.getHash10(shortCallsign), shortCallsign);
-							Ft8Message.hashList.addHash(hashes[0], shortCallsign);
-                            Ft8Message.hashList.addHash(hashes[1], shortCallsign);
-                            Ft8Message.hashList.addHash(hashes[2], shortCallsign);
-                        }
-                    }
-                }
-                if (name.equalsIgnoreCase("wavelogApiKey") || name.equalsIgnoreCase("qrzApiKey")) {
-                    try { result = EncryptionUtil.decryptPassword(result, context); }
-                    catch (Exception e) { result = ""; }
-                }
-                if (settings().load(name, result == null ? "" : result)) continue;
-                if (name.equalsIgnoreCase("freq")) {
-                    float freq = 1000;
-                    try {
-                        freq = Float.parseFloat(result);
-                    } catch (Exception e) {
-                        Log.e(TAG, "doInBackground: " + e.getMessage());
-                    }
-                    GeneralVariables.setBaseFrequency(freq);
-                }
-                if (name.equalsIgnoreCase("bandFreq")) {
-                    GeneralVariables.band = result.equals("") ? 14074000 : Long.parseLong(result);
-                }
-                if (name.equalsIgnoreCase("excludedCallsigns")) {//excluded callsigns
-                    GeneralVariables.addExcludedCallsigns(result);
-                }
-                if (name.equalsIgnoreCase("ft4ft8Mode")) {//FT4 or FT8 mode
-                    GeneralVariables.isFT4 = Integer.parseInt(result)==0 ? true : false;
-					Log.d(TAG, "ft4ft8:"+GeneralVariables.isFT4);
-					GeneralVariables.setIsFT4(GeneralVariables.isFT4);
-                }
-                if (name.equalsIgnoreCase("qsoCnt")) { // load QSO count
-                    GeneralVariables.qsoCnt = result.equals("") ? 0 : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("webPin")) {
-					GeneralVariables.webPin = result;
-				}
-
-
-            }
-            cursor.close();
-
-            // "model" is a list position, so restore by name. The listed model, not the saved
-            // instruction, decides the network route: a model no longer listed has none.
-            RigNameList rigs = RigNameList.getInstance(context);
-            int model = rigs.getIndexByName(preferences().rigName);
-            settings().resolveRig(model, rigs.getRigNameByIndex(model).instructionSet);
-
-            if (!GeneralVariables.webPin.matches("\\d{6}")) {
-                String pin = String.format(java.util.Locale.ROOT, "%06d", new java.security.SecureRandom().nextInt(1000000));
-                db.execSQL("DELETE FROM config where KeyName =?", new String[]{"webPin"});
-                db.execSQL("INSERT INTO config (KeyName,Value)Values(?,?)", new String[]{"webPin", pin});
-                GeneralVariables.webPin = pin;
-            }
-
-            GetAllQSLCallsign.get(db);//load all worked (QSL) callsigns
-
-            if (onAfterQueryConfig != null) {
-                onAfterQueryConfig.doOnAfterQueryConfig(null, null);
-            }
-
-            return null;
-        }
-    }
-
-
-
 }

@@ -586,6 +586,13 @@ public class GeneralVariables {
     //fires on new grids
     public static MutableLiveData<String> mutableNewGrid = new MutableLiveData<>();
 
+    /** A delayed database result must not replace a grid received since the cache miss. */
+    public static void cacheMissingGrid(String callsign, String grid) {
+        if (grid != null && grid.length() >= 4 && callsignAndGrids.putIfAbsent(callsign, grid) == null) {
+            mutableNewGrid.postValue(grid);
+        }
+    }
+
     /**
      * Add a callsign-to-grid mapping to the callsign-grid table
      *

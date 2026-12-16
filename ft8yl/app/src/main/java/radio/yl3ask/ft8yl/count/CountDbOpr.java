@@ -9,92 +9,167 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.annotation.SuppressLint;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
-import android.os.AsyncTask;
+import android.os.CancellationSignal;
+import java.util.function.Consumer;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.callsign.CallsignInfo;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 
-import radio.yl3ask.ft8yl.ui.ToastMessage;
-
 import java.util.ArrayList;
 
 public class CountDbOpr {
-    private static final String TAG="CountDbOpr";
 
     public enum ChartType {Bar, Pie, Line, None}
     public static final int ChartBar=0;
     public static final int ChartPie=1;
     public static final int ChartLine=2;
     public static final int ChartNone=3;
-    public static void getQSLTotal(SQLiteDatabase db,AfterCount afterCount){
-        //Number of callsigns worked
-        //SELECT count(DISTINCT callsign)  FROM QslCallsigns qc
-        new GetTotal(db,afterCount).execute();
+
+    private final SQLiteDatabase db;
+    private final CancellationSignal signal;
+    private final ArrayList<CountInfo> charts = new ArrayList<>();
+
+    private CountDbOpr(SQLiteDatabase db, CancellationSignal signal) {
+        this.db = db;
+        this.signal = signal;
     }
 
-    public static void getDxcc(SQLiteDatabase db,AfterCount afterCount){
-        new GetDxccCount(db,afterCount).execute();
+    /** One request per screen. Deliver the complete chart list on main in display order. */
+    public static DatabaseWork.Request load(SQLiteDatabase db, Consumer<ArrayList<CountInfo>> ready,
+                                            Consumer<RuntimeException> failed) {
+        return DatabaseWork.ORDERED.query(signal -> {
+            CountDbOpr counts = new CountDbOpr(db, signal);
+            counts.total();
+            counts.completion("SELECT count(*) FROM dxccList",
+                    "SELECT dl.aname, count(*) FROM dxcc_grid dg JOIN QSLTable q " +
+                    "ON dg.grid=upper(substr(q.gridsquare,1,4)) LEFT JOIN dxccList dl ON dg.dxcc=dl.dxcc " +
+                    "GROUP BY dg.dxcc, dl.aname ORDER BY count(*) DESC",
+                    false, R.string.dxcc_completion_statistics, R.string.count_total_dxcc,
+                    R.string.count_dxcc_proportion);
+            counts.completion("SELECT count(DISTINCT cqzone) FROM cqzoneList",
+                    "SELECT cqzone, count(*) FROM cqzoneList z JOIN QSLTable q " +
+                    "ON z.grid=upper(substr(q.gridsquare,1,4)) GROUP BY cqzone ORDER BY count(*) DESC",
+                    true, R.string.count_cqzone_completed, R.string.count_total_cqzone,
+                    R.string.count_cqzone_proportion);
+            counts.completion("SELECT count(DISTINCT itu) FROM ituList",
+                    "SELECT itu, count(*) FROM ituList z JOIN QSLTable q " +
+                    "ON z.grid=upper(substr(q.gridsquare,1,4)) GROUP BY itu ORDER BY count(*) DESC",
+                    true, R.string.itu_completion_statistics, R.string.count_total_itu,
+                    R.string.count_itu_completed_scale);
+            counts.bands();
+            counts.distance();
+            return counts.charts;
+        }, ready, failed);
     }
 
-    public static void getCQZoneCount(SQLiteDatabase db,AfterCount afterCount){
-        new GetCqZoneCount(db,afterCount).execute();
-    }
-    public static void getItuCount(SQLiteDatabase db,AfterCount afterCount){
-        new GetItuZoneCount(db,afterCount).execute();
-    }
-    public static void getBandCount(SQLiteDatabase db,AfterCount afterCount){
-        new GetBandCount(db,afterCount).execute();
+    private void completion(String totalSql, String workedSql, boolean zone,
+                            int title, int summary, int proportion) {
+        int total;
+        try (Cursor cursor = db.rawQuery(totalSql, null, signal)) {
+            cursor.moveToFirst();
+            total = cursor.getInt(0);
+        }
+        ArrayList<CountValue> worked = new ArrayList<>();
+        try (Cursor cursor = db.rawQuery(workedSql, null, signal)) {
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(0);
+                if (zone) name = String.format(GeneralVariables.getStringFromResource(R.string.count_zone), name);
+                worked.add(new CountValue(cursor.getInt(1), name));
+            }
+        }
+        charts.add(new CountInfo("", ChartType.Bar, GeneralVariables.getStringFromResource(title), worked));
+        if (total == 0) return;
+        int done = worked.size();
+        ArrayList<CountValue> values = new ArrayList<>();
+        values.add(new CountValue(done, GeneralVariables.getStringFromResource(R.string.count_completed)));
+        values.add(new CountValue(total - done, GeneralVariables.getStringFromResource(R.string.count_incomplete)));
+        charts.add(new CountInfo(String.format(GeneralVariables.getStringFromResource(summary),
+                total, done, 100f * done / total), ChartType.Pie,
+                GeneralVariables.getStringFromResource(proportion), values));
     }
 
-    public static void getDistanceCount(SQLiteDatabase db,AfterCount afterCount){
-        new DistanceCount(db,afterCount).execute();
+    private void bands() {
+        int total = 0;
+        ArrayList<CountValue> values = new ArrayList<>();
+        try (Cursor cursor = db.rawQuery("SELECT upper(band), count(*) FROM QSLTable " +
+                "GROUP BY upper(band) ORDER BY count(*) DESC", null, signal)) {
+            while (cursor.moveToNext()) {
+                int count = cursor.getInt(1);
+                total += count;
+                values.add(new CountValue(count, cursor.getString(0)));
+            }
+        }
+        StringBuilder info = new StringBuilder(String.format(
+                GeneralVariables.getStringFromResource(R.string.count_total), total));
+        for (CountValue value : values) info.append(String.format("\n%s:\t%d", value.name, value.value));
+        charts.add(new CountInfo(info.toString(), ChartType.Pie,
+                GeneralVariables.getStringFromResource(R.string.band_statistics), values));
     }
 
+    private void total() {
+        try (Cursor cursor = db.rawQuery("SELECT count(*), count(DISTINCT [call]), " +
+                "sum(isQSL=1 OR isLotW_QSL=1), sum(isLotW_QSL=1) FROM QSLTable", null, signal)) {
+            cursor.moveToFirst();
+            int logCount = cursor.getInt(0);
+            int callsignCount = cursor.getInt(1);
+            int isQslCount = cursor.getInt(2);
+            int isLotwQslCount = cursor.getInt(3);
+            float qslPercent = logCount == 0 ? 0 : 100f * isQslCount / logCount;
+            ArrayList<CountValue> values=new ArrayList<>();
+            values.add(new CountValue(isQslCount,GeneralVariables.getStringFromResource(R.string.count_confirmed)));
+            values.add(new CountValue(logCount-isQslCount,GeneralVariables.getStringFromResource(R.string.count_unconfirmed)));
+            StringBuilder stringBuilder=new StringBuilder();
+            stringBuilder.append(GeneralVariables.getStringFromResource(R.string.count_total_logs));
+            stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_confirmed_log));
+            stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_lotw_confirmed));
+            stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_manually_confirmed));
+            stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_confirmed_proportion));
+            stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_tota_callsigns));
+            charts.add(new CountInfo(
 
-    static class DistanceCount extends AsyncTask<Void,Void,Void>{
-        private final SQLiteDatabase db;
-        private final AfterCount afterCount;
+                    String.format(stringBuilder.toString()
+                    ,logCount,isQslCount,isLotwQslCount,isQslCount-isLotwQslCount,qslPercent,callsignCount)
+                    ,ChartType.Pie,GeneralVariables.getStringFromResource(R.string.confirmation_statistics)
+                    ,values));
+        }
+    }
 
-        public DistanceCount(SQLiteDatabase db, AfterCount afterCount) {
-            this.db = db;
-            this.afterCount = afterCount;
+    @SuppressLint("Range")
+    private void distance() {
+        double maxDistance=-1;
+        String maxDistanceGrid="";
+        double minDistance=6553500f;
+        String minDistanceGrid="";
+
+        ArrayList<CountValue> values=new ArrayList<>();
+
+        ArrayList<String> bands=new ArrayList<>();
+        String querySQL="select DISTINCT band from QSLTable q WHERE gridsquare<>\"\"";
+        try (Cursor c = db.rawQuery(querySQL, null, signal)) {
+            while (c.moveToNext()) {
+                bands.add(c.getString(c.getColumnIndex("band")));
+            }
         }
 
-        @SuppressLint("Range")
-        @Override
-        protected Void doInBackground(Void... voids) {
-            String querySQL;
-            Cursor cursor;
-            double maxDistance=-1;
-            String maxDistanceGrid="";
-            double minDistance=6553500f;
-            String minDistanceGrid="";
+        for (String band : bands) {
+            signal.throwIfCanceled();
 
-            ArrayList<CountValue> values=new ArrayList<>();
+            querySQL = "SELECT DISTINCT SUBSTR(gridsquare,1,4) as g FROM QSLTable q where (gridsquare <>\"\")and(band=?)";
+            double max=-1;
+            String maxGrid="";
+            double min=6553500f;
+            String minGrid="";
 
-            ArrayList<String> bands=new ArrayList<>();
-            querySQL="select DISTINCT band from QSLTable q WHERE gridsquare<>\"\"";
-            try (Cursor c = db.rawQuery(querySQL, null)) {
-                while (c.moveToNext()) {
-                    bands.add(c.getString(c.getColumnIndex("band")));
-                }
-            }
-
-            for (String band:bands) {
-
-                querySQL = "SELECT DISTINCT SUBSTR(gridsquare,1,4) as g FROM QSLTable q where (gridsquare <>\"\")and(band=?)";
-                cursor = db.rawQuery(querySQL, new String[]{band});
-                double max=-1;
-                String maxGrid="";
-                double min=6553500f;
-                String minGrid="";
-
+            try (Cursor cursor = db.rawQuery(querySQL, new String[]{band}, signal)) {
                 while (cursor.moveToNext()) {
+                    signal.throwIfCanceled();
                     String grid = cursor.getString(cursor.getColumnIndex("g"));
                     double distance = MaidenheadGrid.getDist(grid, preferences().myMaidenheadGrid);
                     if (distance > maxDistance) {
@@ -116,412 +191,54 @@ public class CountDbOpr {
                     }
 
                 }
-                cursor.close();
-
-                if ((max>-1)&&(min<6553500f)){
-                    values.add(new CountValue((int) Math.round(max),String.format(
-                            GeneralVariables.getStringFromResource(R.string.maximum_distance)
-                            ,getQSLInfo(maxGrid))));
-                    values.add(new CountValue((int) Math.round(min),String.format(
-                            GeneralVariables.getStringFromResource(R.string.minimum_distance)
-                            ,getQSLInfo(minGrid))));
-                }
             }
 
-           String info=String.format(GeneralVariables.getStringFromResource(R.string.count_distance_info)
-                   ,maxDistance,maxDistanceGrid,minDistance,minDistanceGrid);
-
-            if (afterCount!=null &&(maxDistance>0)&&(minDistance<6553500f)){
-                afterCount.countInformation(new CountInfo(info
-                        ,ChartType.None
-                        ,GeneralVariables.getStringFromResource(R.string.distance_statistics)
-                        ,values));
+            if ((max>-1)&&(min<6553500f)){
+                values.add(new CountValue((int) Math.round(max),String.format(
+                        GeneralVariables.getStringFromResource(R.string.maximum_distance)
+                        ,getQSLInfo(maxGrid))));
+                values.add(new CountValue((int) Math.round(min),String.format(
+                        GeneralVariables.getStringFromResource(R.string.minimum_distance)
+                        ,getQSLInfo(minGrid))));
             }
-            return null;
         }
 
-        @SuppressLint("Range")
-        private String getQSLInfo(String grid){
-            String querySQL="SELECT call,band,freq,qso_date,time_on,gridsquare  FROM QSLTable q " +
-                    "where SUBSTR(gridsquare,1,4) =? LIMIT 1";
-            StringBuilder result=new StringBuilder();
-            int breakLine=0;
-            try (Cursor cursor = db.rawQuery(querySQL, new String[]{grid})) {
-                while (cursor.moveToNext()) {
-                    String call = cursor.getString(cursor.getColumnIndex("call"));
-                    String band = cursor.getString(cursor.getColumnIndex("band"));
-                    String freq = cursor.getString(cursor.getColumnIndex("freq"));
-                    String gridsquare = cursor.getString(cursor.getColumnIndex("gridsquare"));
+       String info=String.format(GeneralVariables.getStringFromResource(R.string.count_distance_info)
+               ,maxDistance,maxDistanceGrid,minDistance,minDistanceGrid);
 
-                    // Look up the callsign's location
-                    CallsignInfo callsignInfo = GeneralVariables.callsignDatabase.getCallInfo(call);
-                    if (callsignInfo == null)
-                        ToastMessage.show(String.format("Call sign %s country is missing", call));
-                    String callInfoStr = (callsignInfo != null && callsignInfo.toString() != null)
-                            ? callsignInfo.toString() : "ERR"; //BV6LC
-
-                    if (breakLine > 0) result.append("\n");
-                    result.append(String.format("%s %s(%s) %s\n %s", call, freq, band
-                            , gridsquare, callInfoStr));
-                    breakLine++;
-                }
-            }
-            return  result.toString();
-        }
-
-
-    }
-
-
-    /**
-     * Share of QSOs per band
-     */
-    static class GetBandCount extends AsyncTask<Void, Void, Void> {
-        private final SQLiteDatabase db;
-        private final AfterCount afterCount;
-
-        public GetBandCount(SQLiteDatabase db, AfterCount afterCount) {
-            this.db = db;
-            this.afterCount = afterCount;
-        }
-
-        @SuppressLint({"Range", "DefaultLocale"})
-        @Override
-        protected Void doInBackground(Void... voids) {
-            int successCount=0;
-            ArrayList<CountValue> values=new ArrayList<>();
-            String querySQL;
-            Cursor cursor;
-            querySQL="SELECT UPPER( band) as band ,count(*) as c FROM QSLTable q \n" +
-                    "GROUP BY UPPER( band) ORDER BY COUNT(*) desc ";
-            cursor = db.rawQuery(querySQL,null);
-            while (cursor.moveToNext()){
-                int count=cursor.getInt(cursor.getColumnIndex("c"));
-                successCount=successCount+count;
-                values.add(new CountValue(count
-                        ,String.format("%s",cursor.getString(cursor.getColumnIndex("band")))));
-            }
-            StringBuilder stringBuilder=new StringBuilder();
-            stringBuilder.append(String.format(GeneralVariables.getStringFromResource(R.string.count_total),successCount));
-            for (int i = 0; i < values.size(); i++) {
-                stringBuilder.append(String.format("\n%s:\t%d",values.get(i).name,values.get(i).value));
-            }
-            cursor.close();
-            if (afterCount!=null){
-                afterCount.countInformation(new CountInfo(
-                        stringBuilder.toString()
-                        ,ChartType.Pie,GeneralVariables.getStringFromResource(R.string.band_statistics)
-                        ,values));
-            }
-
-            return null;
-        }
-    }
-    /**
-     * QSO counts
-     */
-    static class GetTotal extends AsyncTask<Void, Void, Void>{
-        private final SQLiteDatabase db;
-        private final AfterCount afterCount;
-
-        public GetTotal(SQLiteDatabase db, AfterCount afterCount) {
-            this.db = db;
-            this.afterCount = afterCount;
-        }
-
-        @SuppressLint({"DefaultLocale", "Range"})
-        @Override
-        protected Void doInBackground(Void... voids) {
-
-            int logCount=0;//log entries
-            int callsignCount=0;//callsigns
-            int isQslCount=0;//confirmed
-            int isLotwQslCount=0;//confirmed via third-party platform
-
-            //Number of callsigns worked
-            String querySQL;
-            Cursor cursor;
-            querySQL="SELECT count(*) AS C FROM QSLTable q";
-            cursor = db.rawQuery(querySQL,null);
-            cursor.moveToFirst();
-            logCount=cursor.getInt(cursor.getColumnIndex("C"));
-            cursor.close();
-
-            querySQL="SELECT count(DISTINCT \"call\") AS C FROM QSLTable q ";
-            cursor = db.rawQuery(querySQL,null);
-            cursor.moveToFirst();
-            callsignCount=cursor.getInt(cursor.getColumnIndex("C"));
-            cursor.close();
-
-            querySQL="SELECT count(*) AS C FROM QSLTable q   WHERE isQSL =1 or isLotW_QSL =1";
-            cursor = db.rawQuery(querySQL,null);
-            cursor.moveToFirst();
-            isQslCount=cursor.getInt(cursor.getColumnIndex("C"));
-            cursor.close();
-
-            querySQL="SELECT count(*) AS C FROM QSLTable q   WHERE isLotW_QSL =1";
-            cursor = db.rawQuery(querySQL,null);
-            cursor.moveToFirst();
-            isLotwQslCount=cursor.getInt(cursor.getColumnIndex("C"));
-            cursor.close();
-
-            float qslPercent=0;
-            if (logCount>0){
-                qslPercent=100f*(float) isQslCount/(float) logCount;
-            }
-            //result.append(String.format("Callsigns worked:%d",cursor.getInt(cursor.getColumnIndex("C"))));
-
-            if (afterCount!=null){
-                ArrayList<CountValue> values=new ArrayList<>();
-                values.add(new CountValue(isQslCount,GeneralVariables.getStringFromResource(R.string.count_confirmed)));
-                values.add(new CountValue(logCount-isQslCount,GeneralVariables.getStringFromResource(R.string.count_unconfirmed)));
-                StringBuilder stringBuilder=new StringBuilder();
-                stringBuilder.append(GeneralVariables.getStringFromResource(R.string.count_total_logs));
-                stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_confirmed_log));
-                stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_lotw_confirmed));
-                stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_manually_confirmed));
-                stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_confirmed_proportion));
-                stringBuilder.append("\n"+GeneralVariables.getStringFromResource(R.string.count_tota_callsigns));
-                afterCount.countInformation(new CountInfo(
-                        //String.format("Logs:%d\nConfirmed logs:%d\nPlatform-confirmed logs:%d" +
-                        //        "\nManually confirmed logs:%d\nConfirmation rate:%.1f%%\nCallsigns:%d"
-                        String.format(stringBuilder.toString()
-                        ,logCount,isQslCount,isLotwQslCount,isQslCount-isLotwQslCount,qslPercent,callsignCount)
-                        ,ChartType.Pie,GeneralVariables.getStringFromResource(R.string.confirmation_statistics)
-                        ,values));
-            }
-
-            return null;
+        if ((maxDistance>0)&&(minDistance<6553500f)){
+            charts.add(new CountInfo(info
+                    ,ChartType.None
+                    ,GeneralVariables.getStringFromResource(R.string.distance_statistics)
+                    ,values));
         }
     }
 
-    /**
-     * ITU zone counts
-     */
-    static class GetItuZoneCount extends AsyncTask<Void, Void, Void> {
-        private static final String TAG = "GetItuZoneCount";
-        private final SQLiteDatabase db;
-        private final AfterCount afterCount;
+    @SuppressLint("Range")
+    private String getQSLInfo(String grid){
+        String querySQL="SELECT call,band,freq,qso_date,time_on,gridsquare  FROM QSLTable q " +
+                "where SUBSTR(gridsquare,1,4) =? LIMIT 1";
+        StringBuilder result=new StringBuilder();
+        int breakLine=0;
+        try (Cursor cursor = db.rawQuery(querySQL, new String[]{grid}, signal)) {
+            while (cursor.moveToNext()) {
+                String call = cursor.getString(cursor.getColumnIndex("call"));
+                String band = cursor.getString(cursor.getColumnIndex("band"));
+                String freq = cursor.getString(cursor.getColumnIndex("freq"));
+                String gridsquare = cursor.getString(cursor.getColumnIndex("gridsquare"));
 
-        public GetItuZoneCount(SQLiteDatabase db, AfterCount afterCount) {
-            this.db = db;
-            this.afterCount = afterCount;
-        }
+                // Look up the callsign's location
+                CallsignInfo callsignInfo = GeneralVariables.callsignDatabase.getCallInfo(call);
+                String callInfoStr = (callsignInfo != null && callsignInfo.toString() != null)
+                        ? callsignInfo.toString() : "ERR"; //BV6LC
 
-        @SuppressLint({"Range", "DefaultLocale"})
-        @Override
-        protected Void doInBackground(Void... voids) {
-            ArrayList<CountValue> countValues=new ArrayList<>();
-            int ituZoneCount=0;
-            int successCount=0;
-            String querySQL;
-            Cursor cursor;
-
-
-            querySQL="SELECT count(DISTINCT itu) as c From ituList il ";
-
-            cursor = db.rawQuery(querySQL,null);
-            cursor.moveToFirst();
-            ituZoneCount=cursor.getInt(cursor.getColumnIndex("c"));
-            cursor.close();
-
-            querySQL="SELECT il.itu  ,count(*) as c  FROM   ituList il \n" +
-                    "inner join  QSLTable q\n" +
-                    "on  il.grid =UPPER(SUBSTR(q.gridsquare,1,4))\n" +
-                    "GROUP BY il.itu ORDER BY COUNT(*) DESC";
-
-            try (Cursor c = db.rawQuery(querySQL, null)) {
-                while (c.moveToNext()) {
-                    successCount++;
-                    countValues.add(new CountValue(c.getInt(c.getColumnIndex("c"))
-                            , String.format(GeneralVariables.getStringFromResource(R.string.count_zone)
-                                    , c.getString(c.getColumnIndex("itu")))));
-                }
-            }
-
-            if (afterCount!=null){
-                afterCount.countInformation(new CountInfo(""
-                        ,ChartType.Bar
-                        ,GeneralVariables.getStringFromResource(R.string.itu_completion_statistics)
-                        ,countValues));
-            }
-            if (afterCount!=null&&ituZoneCount!=0){
-                ArrayList<CountValue> values=new ArrayList<>();
-                values.add(new CountValue(successCount
-                        ,GeneralVariables.getStringFromResource(R.string.count_completed)));
-                values.add(new CountValue(ituZoneCount-successCount
-                        ,GeneralVariables.getStringFromResource(R.string.count_incomplete)));
-                afterCount.countInformation(new CountInfo(
-                        String.format(GeneralVariables.getStringFromResource(R.string.count_total_itu)
-                                ,ituZoneCount,successCount,100f*(float)successCount/(float) ituZoneCount)
-                        ,ChartType.Pie
-                        ,GeneralVariables.getStringFromResource(R.string.count_itu_completed_scale)
-                        ,values));
-            }
-            return null;
-        }
-    }
-
-
-
-    /**
-     * CQ zone counts
-     */
-    static class GetCqZoneCount extends AsyncTask<Void, Void, Void> {
-        private static final String TAG = "GetCqZoneCount";
-        private final SQLiteDatabase db;
-        private final AfterCount afterCount;
-
-        public GetCqZoneCount(SQLiteDatabase db, AfterCount afterCount) {
-            this.db = db;
-            this.afterCount = afterCount;
-        }
-
-        @SuppressLint({"Range", "DefaultLocale"})
-        @Override
-        protected Void doInBackground(Void... voids) {
-            ArrayList<CountValue> countValues=new ArrayList<>();
-            int cqZoneCount=0;
-            int successCount=0;
-            String querySQL;
-            Cursor cursor;
-
-
-            querySQL="SELECT count(DISTINCT cqzone) as c From cqzoneList cl ";
-
-            cursor = db.rawQuery(querySQL,null);
-            cursor.moveToFirst();
-            cqZoneCount=cursor.getInt(cursor.getColumnIndex("c"));
-            cursor.close();
-
-            querySQL="SELECT cl.cqzone ,count(*) as c  FROM   cqzoneList cl \n" +
-                    "inner join  QSLTable q \n" +
-                    "on  cl.grid =UPPER(SUBSTR(q.gridsquare,1,4))   \n" +
-                    "GROUP BY cl.cqzone ORDER BY COUNT(*) DESC";
-
-            try (Cursor c = db.rawQuery(querySQL, null)) {
-                while (c.moveToNext()) {
-                    successCount++;
-                    countValues.add(new CountValue(c.getInt(c.getColumnIndex("c"))
-                            , String.format(GeneralVariables.getStringFromResource(R.string.count_zone)
-                                    , c.getString(c.getColumnIndex("cqzone")))));
-                }
-            }
-
-            if (afterCount!=null){
-                afterCount.countInformation(new CountInfo(""
-                        ,ChartType.Bar
-                        ,GeneralVariables.getStringFromResource(R.string.count_cqzone_completed)
-                        ,countValues));
-            }
-            if (afterCount!=null&&cqZoneCount!=0){
-                ArrayList<CountValue> values=new ArrayList<>();
-                values.add(new CountValue(successCount
-                        ,GeneralVariables.getStringFromResource(R.string.count_completed)));
-                values.add(new CountValue(cqZoneCount-successCount
-                        ,GeneralVariables.getStringFromResource(R.string.count_incomplete)));
-                afterCount.countInformation(new CountInfo(
-                        String.format(GeneralVariables.getStringFromResource(R.string.count_total_cqzone)
-                                ,cqZoneCount,successCount,100f*(float)successCount/(float) cqZoneCount)
-                        ,ChartType.Pie
-                        ,GeneralVariables.getStringFromResource(R.string.count_cqzone_proportion)
-                        ,values));
-            }
-
-
-            return null;
-        }
-    }
-    /**
-     * DXCC entity stats
-     */
-    static class GetDxccCount extends AsyncTask<Void, Void, Void>{
-        private static final String TAG="GetDxccCount";
-        private final SQLiteDatabase db;
-        private final AfterCount afterCount;
-
-        class DxccInfo{
-            String name;
-            int dxcc;
-            int count=0;
-
-            public DxccInfo(String name, int dxcc, int count) {
-                this.name = name;
-                this.dxcc = dxcc;
-                this.count = count;
+                if (breakLine > 0) result.append("\n");
+                result.append(String.format("%s %s(%s) %s\n %s", call, freq, band
+                        , gridsquare, callInfoStr));
+                breakLine++;
             }
         }
-
-        public GetDxccCount(SQLiteDatabase db, AfterCount afterCount) {
-            this.db = db;
-            this.afterCount = afterCount;
-        }
-
-        @SuppressLint({"Range", "DefaultLocale"})
-        @Override
-        protected Void doInBackground(Void... voids) {
-            //DXCC count
-            ArrayList<CountValue> dxccValues=new ArrayList<>();
-            int dxccCount=0;
-            Cursor cursor;
-            String querySQL;
-            querySQL="SELECT count(*) as c FROM dxcclist";
-            cursor = db.rawQuery(querySQL,null);
-            cursor.moveToFirst();
-            dxccCount=cursor.getInt(cursor.getColumnIndex("c"));
-            cursor.close();
-
-            //                querySQL="SELECT dg.dxcc,count(*) as c ,dl.aname as dxccName FROM   dxcc_prefix dg\n" +
-            //                        "inner join  QSLTable q\n" +
-            //                        "on  (q.call like (dg.prefix||'%'))\n" +
-            //                        "LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
-            //                        "GROUP BY dg.dxcc ,dl.name  ORDER BY count(*) DESC";
-                            querySQL = "SELECT dg.dxcc,count(*) as c ,dl.aname as dxccName FROM   dxcc_grid dg\n" +
-                                    "inner join  QSLTable q \n" +
-                                    "on  dg.grid =UPPER(SUBSTR(q.gridsquare,1,4))  LEFT JOIN dxccList dl on dg.dxcc =dl.dxcc \n" +
-                                    "GROUP BY dg.dxcc ,dl.aname ORDER BY count(*) DESC";
-
-
-            int successCount=0;
-            try (Cursor c = db.rawQuery(querySQL, null)) {
-                while (c.moveToNext()) {
-                    dxccValues.add(new CountValue(c.getInt(c.getColumnIndex("c"))
-                            , c.getString(c.getColumnIndex("dxccName"))));
-                    successCount++;
-                }
-            }
-
-            if (afterCount!=null){
-                afterCount.countInformation(new CountInfo(""
-                        ,ChartType.Bar
-                        ,GeneralVariables.getStringFromResource(R.string.dxcc_completion_statistics)
-                        ,dxccValues));
-            }
-
-
-            if (afterCount!=null&&dxccCount!=0){
-                ArrayList<CountValue> values=new ArrayList<>();
-                values.add(new CountValue(successCount
-                        ,GeneralVariables.getStringFromResource(R.string.count_completed)));
-                values.add(new CountValue(dxccCount-successCount
-                        ,GeneralVariables.getStringFromResource(R.string.count_incomplete)));
-                afterCount.countInformation(new CountInfo(
-                        String.format(GeneralVariables.getStringFromResource(R.string.count_total_dxcc)
-                                ,dxccCount,successCount,100f*(float)successCount/(float) dxccCount)
-                        ,ChartType.Pie
-                        ,GeneralVariables.getStringFromResource(R.string.count_dxcc_proportion)
-                        ,values));
-            }
-
-            return null;
-        }
-    }
-
-
-
-
-    public interface  AfterCount{
-        void countInformation(CountInfo countInfo);
+        return  result.toString();
     }
 
     static public class CountInfo{
@@ -548,6 +265,5 @@ public class CountDbOpr {
             this.name = name;
         }
     }
-
 
 }

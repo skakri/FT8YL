@@ -8,6 +8,8 @@ package radio.yl3ask.ft8yl.ui;
 
 import static android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE;
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -31,7 +33,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
-import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.RadioSession;
 
 import androidx.navigation.fragment.NavHostFragment;
@@ -48,13 +49,8 @@ import radio.yl3ask.ft8yl.grid_tracker.GridTrackerMainActivity;
 import radio.yl3ask.ft8yl.html.LogHttpServer;
 import radio.yl3ask.ft8yl.log.LogCallsignAdapter;
 import radio.yl3ask.ft8yl.log.LogQSLAdapter;
-import radio.yl3ask.ft8yl.log.OnQueryQSLCallsign;
-import radio.yl3ask.ft8yl.log.OnQueryQSLRecordCallsign;
-import radio.yl3ask.ft8yl.log.QSLCallsignRecord;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
-import radio.yl3ask.ft8yl.log.OnShareLogEvents;
 
-import java.io.File;
 import java.util.ArrayList;
 
 
@@ -490,47 +486,32 @@ public class LogFragment extends Fragment {
      * @param callsign callsign
      */
     private void queryByCallsign(String callsign, int offset) {
-        loading = true;//start loading
-        //Two kinds of query
+        if (page != null) page.cancel();
+        loading = true;
+        int filter = logModel.getCurrent().filter;
         if (logModel.getCurrent().showCallsigns) {
-            if (offset == 0) {//fresh query
-                logCallsignAdapter.clearRecords();//clear records
-            }
-
-            mainViewModel.databaseOpr.getQSLCallsignsByCallsign(false, offset, callsign, logModel.getCurrent().filter
-                    , new OnQueryQSLCallsign() {
-                        @Override
-                        public void afterQuery(ArrayList<QSLCallsignRecord> records) {
-                            requireActivity().runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    logCallsignAdapter.setQSLCallsignList(records);
-                                    loading = false;
-                                }
-                            });
-                        }
-                    });
+            if (offset == 0) logCallsignAdapter.clearRecords();
+            page = mainViewModel.databaseOpr.getQSLCallsignsByCallsign(false, offset, callsign, filter,
+                    records -> {
+                        logCallsignAdapter.setQSLCallsignList(records);
+                        loading = false;
+                    }, this::queryFailed);
         } else {
-            if (offset == 0) {//fresh query
-                logQSLAdapter.clearRecords();
-            }
-            mainViewModel.databaseOpr.getQSLRecordByCallsign(false, offset, callsign, logModel.getCurrent().filter
-                    , new OnQueryQSLRecordCallsign() {
-                        @Override
-                        public void afterQuery(ArrayList<QSLRecordStr> records) {
-                            requireActivity().runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    logQSLAdapter.setQSLList(records);
-                                    loading = false;
-                                }
-                            });
-                        }
-                    });
-
+            if (offset == 0) logQSLAdapter.clearRecords();
+            page = mainViewModel.databaseOpr.getQSLRecordByCallsign(false, offset, callsign, filter,
+                    records -> {
+                        logQSLAdapter.setQSLList(records);
+                        loading = false;
+                    }, this::queryFailed);
         }
     }
 
+    private DatabaseWork.Request page;
+
+    private void queryFailed(RuntimeException error) {
+        loading = false;
+        DatabaseWork.report(error);
+    }
 
     /**
      * Show the statistics page
@@ -580,6 +561,9 @@ public class LogFragment extends Fragment {
 	
 	@Override // release resources
 	public void onDestroyView() {
+        if (page != null) page.cancel();
+        page = null;
+        loading = false;
 		// 1. Remove LiveData observer
 
 		// 2. Remove TextWatcher (if the TextWatcher object is kept, call remove)

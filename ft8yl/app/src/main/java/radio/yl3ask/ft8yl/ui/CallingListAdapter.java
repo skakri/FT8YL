@@ -10,6 +10,8 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
  * Message list display
  */
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Paint;
@@ -83,6 +85,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	@Override
 	public void onViewRecycled(@NonNull CallingListItemHolder holder) {
 		super.onViewRecycled(holder);
+        holder.cancelLookups();
 		holder.callListCardView.setOnClickListener(null);
 	}
 	
@@ -281,6 +284,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		holder.callListCardView.setTag(position);
 		holder.itemView.setTag(position);
 		
+        holder.cancelLookups();
         holder.ft8Message = getMessageByPosition(position);
         holder.showMode = showMode; // decode list or followed-messages list
 
@@ -525,6 +529,14 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     }
 
     class CallingListItemHolder extends RecyclerView.ViewHolder {
+        private DatabaseWork.Request fromLookup, toLookup;
+
+        void cancelLookups() {
+            if (fromLookup != null) fromLookup.cancel();
+            if (toLookup != null) toLookup.cancel();
+            fromLookup = toLookup = null;
+        }
+
         private static final String TAG = "CallingListItemHolder";
 		public MaterialCardView  callListCardView;
 		
@@ -637,26 +649,26 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	// Private Adapter helper
 	private void setQueryHolderCallsign(@NonNull CallingListItemHolder holder) {
         final Ft8Message message = holder.ft8Message;
-        GeneralVariables.callsignDatabase.getCallsignInformation(message.getCallsignFrom(), callsignInfo ->
-                holder.callingListCallsignFromTextView.post(() -> {
-                    int position = holder.getAdapterPosition();
-                    if (position == RecyclerView.NO_POSITION || ft8MessageArrayList == null
-                            || position >= ft8MessageArrayList.size()
-                            || holder.ft8Message != message || ft8MessageArrayList.get(position) != message) return;
-                    message.fromWhere = callsignInfo.CountryNameEn;
+        holder.fromLookup = GeneralVariables.callsignDatabase.getCallsignInformation(
+                message.getCallsignFrom(), info -> {
+                    if (!stillBound(holder, message)) return;
+                    message.fromWhere = info.CountryNameEn;
                     message.hasCheckedFromLocation = true;
-                    notifyItemChanged(position);
-                }));
+                    setCountry(holder.callingListCallsignFromTextView, message.fromWhere);
+                });
+        holder.toLookup = GeneralVariables.callsignDatabase.getCallsignInformation(
+                message.getCallsignTo(), info -> {
+                    if (!stillBound(holder, message)) return;
+                    message.toWhere = info.CountryNameEn;
+                    setCountry(holder.callingListCallsignToTextView, message.toWhere);
+                });
+    }
 
-        GeneralVariables.callsignDatabase.getCallsignInformation(message.getCallsignTo(), callsignInfo ->
-                holder.callingListCallsignToTextView.post(() -> {
-                    int position = holder.getAdapterPosition();
-                    if (position == RecyclerView.NO_POSITION || ft8MessageArrayList == null
-                            || position >= ft8MessageArrayList.size()
-                            || holder.ft8Message != message || ft8MessageArrayList.get(position) != message) return;
-                    message.toWhere = callsignInfo.CountryNameEn;
-                    notifyItemChanged(position);
-                }));
+    private boolean stillBound(CallingListItemHolder holder, Ft8Message message) {
+        int position = holder.getAdapterPosition();
+        return position != RecyclerView.NO_POSITION && ft8MessageArrayList != null
+                && position < ft8MessageArrayList.size() && holder.ft8Message == message
+                && ft8MessageArrayList.get(position) == message;
     }
 
 	// Release

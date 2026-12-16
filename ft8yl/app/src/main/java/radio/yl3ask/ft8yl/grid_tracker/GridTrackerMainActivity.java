@@ -8,6 +8,8 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
  * @date 2023-03-20
  */
 
+import radio.yl3ask.ft8yl.database.DatabaseWork;
+
 import android.animation.Animator;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
@@ -52,7 +54,6 @@ import radio.yl3ask.ft8yl.databinding.ActivityGridTrackerMainBinding;
 import radio.yl3ask.ft8yl.floatview.FloatView;
 import radio.yl3ask.ft8yl.floatview.FloatViewButton;
 import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
-import radio.yl3ask.ft8yl.log.OnQueryQSLRecordCallsign;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.CallingListAdapter;
@@ -71,6 +72,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 
 public class GridTrackerMainActivity extends AppCompatActivity {
+    private final ArrayList<DatabaseWork.Request> queries = new ArrayList<>();
     private static final String TAG = "GridTrackerMainActivity";
     private static final String DataConfigShowMode = "tracker_show_mode";
     private static final String DataConfigShowQsx = "tracker_show_qsx";
@@ -122,13 +124,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         int queryFilter = intentGet.getIntExtra("queryFilter", 0);
         if (queryKey != null) {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tracker_query_qso_info));
-            mainViewModel.databaseOpr.getQSLRecordByCallsign(true, 0, queryKey, queryFilter
-                    , new OnQueryQSLRecordCallsign() {
-                        @Override
-                        public void afterQuery(ArrayList<QSLRecordStr> records) {
-                            qslRecordList.postValue(records);
-                        }
-                    });
+            queries.add(mainViewModel.databaseOpr.getQSLRecordByCallsign(true, 0, queryKey,
+                    queryFilter, qslRecordList::setValue, DatabaseWork::report));
         }
     }
 
@@ -274,7 +271,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         GeneralVariables.mutableNewGrid.observe(this, grid -> trackerMap.markGrid(grid, TrackerMap.GridMode.QSX));
 
         //Get grids worked before
-        mainViewModel.databaseOpr.getQsoGridQuery(new DatabaseOpr.OnGetQsoGrids() {
+        queries.add(mainViewModel.databaseOpr.getQsoGridQuery(new DatabaseOpr.OnGetQsoGrids() {
             @Override
             public void onAfterQuery(HashMap<String, Boolean> grids) {
                 for (Map.Entry<String, Boolean> entry : grids.entrySet()) {
@@ -282,7 +279,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                             , entry.getValue() ? TrackerMap.GridMode.QSL : TrackerMap.GridMode.QSO);
                 }
             }
-        });
+        }));
 
         //Close message panel button
         binding.closeMessageImageButton.setOnClickListener(new View.OnClickListener() {
@@ -705,13 +702,13 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 });
             }
         };
-        mainViewModel.databaseOpr.getConfigByKey(DataConfigShowMode, queryConfig);
-        mainViewModel.databaseOpr.getConfigByKey(DataConfigShowQsx, queryConfig);
-        mainViewModel.databaseOpr.getConfigByKey(DataConfigShowCQ, queryConfig);
-        mainViewModel.databaseOpr.getConfigByKey(DataConfigMapSource, queryConfig);
-        mainViewModel.databaseOpr.getConfigByKey(DataConfigDayNight, queryConfig);
-        mainViewModel.databaseOpr.getConfigByKey(DataConfigMuf, queryConfig);
-        mainViewModel.databaseOpr.getConfigByKey(DataConfigSpots, queryConfig);
+        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigShowMode, queryConfig));
+        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigShowQsx, queryConfig));
+        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigShowCQ, queryConfig));
+        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigMapSource, queryConfig));
+        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigDayNight, queryConfig));
+        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigMuf, queryConfig));
+        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigSpots, queryConfig));
     }
 
     /**
@@ -845,6 +842,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        for (DatabaseWork.Request query : queries) query.cancel();
         if (settings != null) settings.dismiss();
         binding.azimuthalMap.removeCallbacks(expirePeriod);
         if (auroraOverlay != null) auroraOverlay.close();

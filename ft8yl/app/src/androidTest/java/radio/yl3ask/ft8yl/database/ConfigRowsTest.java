@@ -10,7 +10,7 @@ public class ConfigRowsTest {
     private static SettingsRepository read(SQLiteDatabase db) {
         SettingsRepository repo = new SettingsRepository((key, value, secret) -> {
             assertFalse(secret);
-            new DatabaseOpr.WriteConfig(db, key, value, null).doInBackground();
+            DatabaseOpr.writeConfigRow(db, key, value);
         });
         try (Cursor rows = db.rawQuery("SELECT KeyName, Value FROM config", null)) {
             while (rows.moveToNext()) repo.load(rows.getString(0), rows.getString(1));
