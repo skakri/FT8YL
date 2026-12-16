@@ -10,9 +10,8 @@ import android.util.Log;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.net.SocketException;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,175 +25,91 @@ public class RadioTcpClient {
     // One writer thread: commands go out whole and in order (PTT off must not be lost or reordered).
     private final ExecutorService sendByteThreadPool = Executors.newSingleThreadExecutor();
 
-    private Socket mSocket;
-    private OutputStream mOutputStream;
-    private InputStream mInputStream;
-
-    private SocketThread mSocketThread;
-    private boolean isStop = false;//thread flag
-
-    private OnDataReceiveListener onDataReceiveListener = null;
+    private volatile Connection current;
+    private OnDataReceiveListener onDataReceiveListener;
 
     public boolean isConnect() {
-        boolean flag = false;
-        if (mSocket != null) {
-            flag = mSocket.isConnected();
-        }
-        return flag;
+        Connection link = current;
+        return link != null && link.socket.isConnected() && !link.socket.isClosed();
     }
 
-    public void connect(String ip, int port) {
+    public synchronized void connect(String ip, int port) {
+        disconnect();
         this.ip = ip;
         this.port = port;
-        //mSocketThread = new SocketThread(ip, port);
-        mSocketThread = new SocketThread();
-        mSocketThread.start();
+        current = new Connection(ip, port, onDataReceiveListener);
+        current.start();
     }
 
-    public void disconnect() {
-        isStop = true;
-        // Let queued commands, such as a PTT off sent just before disconnecting, reach the radio.
+    public synchronized void disconnect() {
+        Connection link = current;
+        if (link == null) return;
+        current = null;
+        // Let queued commands, including PTT off, reach the original socket.
         try { sendByteThreadPool.submit(() -> { }).get(500, java.util.concurrent.TimeUnit.MILLISECONDS); }
-        catch (Exception ignored) { }
-        try {
-            if (mOutputStream != null) {
-                mOutputStream.close();
-            }
-
-            if (mInputStream != null) {
-                mInputStream.close();
-            }
-
-            if (mSocket != null) {
-                mSocket.close();
-                mSocket = null;
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        if (mSocketThread != null) {
-            mSocketThread.interrupt();//not intime destory thread,so need a flag
-        }
+        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ignored) { }
+        link.closeSocket();
     }
 
+    /** A reader keeps its own socket and listener even if the same radio reconnects. */
+    private final class Connection extends Thread {
+        final Socket socket = new Socket();
+        final String host;
+        final int remotePort;
+        final OnDataReceiveListener listener;
 
-    private class SocketThread extends Thread {
-        @Override
-        public void run() {
-            Log.d(TAG, "TcpSocketThread start...");
-            super.run();
+        Connection(String host, int port, OnDataReceiveListener listener) {
+            this.host = host;
+            this.remotePort = port;
+            this.listener = listener;
+        }
+
+        void closeSocket() {
+            try { socket.close(); }
+            catch (IOException error) { Log.w(TAG, "Closing Flex TCP socket", error); }
+        }
+
+        @Override public void run() {
+            boolean connected = false;
             try {
-                if (mSocket != null) {
-                    mSocket.close();
-                    mSocket = null;
+                socket.connect(new InetSocketAddress(host, remotePort));
+                InputStream input = socket.getInputStream();
+                if (current != this) return;
+                connected = true;
+                if (listener != null) listener.onConnectSuccess();
+                byte[] buffer = new byte[MAX_BUFFER_SIZE];
+                while (current == this) {
+                    int size = input.read(buffer);
+                    if (size < 0) break;
+                    if (listener != null && current == this)
+                        listener.onDataReceive(Arrays.copyOf(buffer, size));
                 }
-                InetAddress ipAddress = InetAddress.getByName(ip);
-                mSocket = new Socket(ipAddress, port);
-                //Disable send delay (TCP_NODELAY)
-                //mSocket.setTcpNoDelay(true);
-                //Set input/output buffer sizes
-                //mSocket.setSendBufferSize(8*1024);
-                //mSocket.setReceiveBufferSize(8*1024);
-                if (isConnect()) {
-                    mOutputStream = mSocket.getOutputStream();
-                    mInputStream = mSocket.getInputStream();
-
-
-                    isStop = false;
-                    connectSuccess();
-                }
-                /* This is of little use: real disconnection is detected via heartbeats; better to wait for a server reply and treat no reply within a while as not connected */
-                else {
-                    connectFail();
-                    return;
-                }
-
-            }catch (SocketException e){
-                Log.e(TAG,"TCP Connection exception:"+e.getMessage());
-            }
-            catch (IOException e) {
-                connectFail();
-                Log.e(TAG, "SocketThread connect io exception = " + e.getMessage());
-                e.printStackTrace();
-                return;
-            }
-            int errorCount=0;
-            //read ...
-            while (isConnect() && !isStop && !isInterrupted()) {
-                int size;
-                try {
-                    byte[] buffer = new byte[MAX_BUFFER_SIZE];
-                    if (mInputStream == null) return;
-                    size = mInputStream.read(buffer);//null data -1 ,
-                    if (size > 0) {
-                        if (onDataReceiveListener != null) {
-                            byte[] temp = Arrays.copyOf(buffer, size);
-                            onDataReceiveListener.onDataReceive(temp);
-                        }
-                        errorCount =0;
-                    }else {
-                        errorCount ++;
-                        if (errorCount > 10){
-                            if (onDataReceiveListener!=null){
-                                onDataReceiveListener.onConnectionClosed();
-                            }
-                        }
-                    }
-
-                } catch (SocketException e){
-                    Log.e(TAG,"Tcp Connection exception:"+e.getMessage());
-                } catch (IOException e) {
-                    //uiHandler.sendEmptyMessage(-1);
-                    Log.e(TAG, "SocketThread read io exception = " + e.getMessage());
-                    e.printStackTrace();
-                    return;
+            } catch (IOException | IllegalArgumentException error) {
+                if (current == this) Log.e(TAG, "Flex TCP connection failed", error);
+            } finally {
+                closeSocket();
+                if (current == this && listener != null) {
+                    if (connected) listener.onConnectionClosed();
+                    else listener.onConnectFail();
                 }
             }
         }
     }
 
-    private void connectFail() {
-        if (onDataReceiveListener != null) {
-            onDataReceiveListener.onConnectFail();
-        }
-    }
-
-    private void connectSuccess() {
-        if (onDataReceiveListener != null) {
-            onDataReceiveListener.onConnectSuccess();
-        }
-    }
-
-    /**
-     * send byte[] cmd
-     * Exception : android.os.NetworkOnMainThreadException
-     */
-    public void sendByte(final byte[] mBuffer) {
-        if (mBuffer == null) return;
+    public void sendByte(byte[] data) {
+        Connection link = current;
+        if (data == null || link == null) return;
         sendByteThreadPool.execute(() -> {
             try {
-                OutputStream out = mOutputStream;
-                if (out != null) {
-                    out.write(mBuffer);
-                    out.flush();
-                }
-            } catch (IOException e) {
-                Log.e(TAG, "send failed: " + e.getMessage());
+                OutputStream out = link.socket.getOutputStream();
+                out.write(data);
+                out.flush();
+            } catch (IOException error) {
+                Log.e(TAG, "Flex TCP send failed", error);
+                link.closeSocket(); // Wake the reader, which reports the loss once.
             }
         });
-//        new Thread(new Runnable() {
-//            @Override
-//            public void run() {
-//                try {
-//                    if (mOutputStream != null) {
-//                        mOutputStream.write(mBuffer);
-//                        mOutputStream.flush();
-//                    }
-//                } catch (IOException e) {
-//                    e.printStackTrace();
-//                }
-//            }
-//        }).start();
     }
 
     public interface OnDataReceiveListener {

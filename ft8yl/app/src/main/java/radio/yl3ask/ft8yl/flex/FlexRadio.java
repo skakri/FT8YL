@@ -17,7 +17,6 @@ import androidx.annotation.NonNull;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -227,22 +226,21 @@ public class FlexRadio {
      * @param port port
      */
     public void connect(String ip, int port) {
-        if (tcpClient.isConnect()) {
-            tcpClient.disconnect();
-        }
+        // A discovered radio may be selected again with a different connector.
+        OnTcpConnectStatus status = onTcpConnectStatus;
         //TCP connection events
         tcpClient.setOnDataReceiveListener(new RadioTcpClient.OnDataReceiveListener() {
             @Override
             public void onConnectSuccess() {
-                if (onTcpConnectStatus != null) {
-                    onTcpConnectStatus.onConnectSuccess(tcpClient);
+                if (status != null) {
+                    status.onConnectSuccess(tcpClient);
                 }
             }
 
             @Override
             public void onConnectFail() {
-                if (onTcpConnectStatus != null) {
-                    onTcpConnectStatus.onConnectFail(tcpClient);
+                if (status != null) {
+                    status.onConnectFail(tcpClient);
                 }
             }
 
@@ -256,8 +254,7 @@ public class FlexRadio {
 
             @Override
             public void onConnectionClosed() {
-                tcpClient.disconnect();
-                ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tcp_connect_closed));
+                if (status != null) status.onConnectionClosed();
             }
         });
         clearBufferData();//Clear buffered command data
@@ -416,8 +413,7 @@ public class FlexRadio {
         try {
             streamClient.setActivated(true);
         } catch (SocketException e) {
-            e.printStackTrace();
-            Log.d(TAG, "onCreate: " + e.getMessage());
+            throw new IllegalStateException("FlexRadio UDP: " + e.getMessage(), e);
         }
 
 
@@ -443,9 +439,7 @@ public class FlexRadio {
      * Disconnect from the radio
      */
     public synchronized void disConnect() {
-        if (tcpClient.isConnect()) {
-            tcpClient.disconnect();
-        }
+        tcpClient.disconnect();
     }
 
     /**
@@ -998,6 +992,7 @@ public class FlexRadio {
         void onConnectSuccess(RadioTcpClient tcpClient);
 
         void onConnectFail(RadioTcpClient tcpClient);
+        void onConnectionClosed();
     }
 
     /**

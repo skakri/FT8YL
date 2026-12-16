@@ -21,7 +21,7 @@ public class BaseRigConnector {
     private volatile CatTransportLost exclusiveCatLoss;
     public interface CatTransportLost { void onLost(IOException error); }
     private int controlMode;//Control mode
-    private OnRigStateChanged onRigStateChanged;
+    private volatile OnRigStateChanged onRigStateChanged;
     private final OnConnectorStateChanged onConnectorStateChanged=new OnConnectorStateChanged() {
         @Override
         public void onDisconnected() {

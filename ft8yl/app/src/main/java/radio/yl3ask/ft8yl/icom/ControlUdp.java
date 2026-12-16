@@ -144,9 +144,8 @@ public class ControlUdp extends IcomUdpBase {
                 isAuthenticated = true;
             }
         }
-        if (onStreamEvents != null) {//Fire the authentication event
-            onStreamEvents.OnLoginResponse(IComPacketTypes.LoginResponsePacket.authIsOK(data));
-        }
+        OnStreamEvents listener = onStreamEvents;
+        if (listener != null) listener.OnLoginResponse(IComPacketTypes.LoginResponsePacket.authIsOK(data));
     }
 
     /**
@@ -257,6 +256,7 @@ public class ControlUdp extends IcomUdpBase {
     }
 
     public void closeAll() {
+        stopTimer(tokenTimer);
         sendTrackedPacket(IComPacketTypes.TokenPacket.getTokenPacketData((short) 0
                 , localId, remoteId, IComPacketTypes.TOKEN_TYPE_DELETE, innerSeq, localToken, rigToken));
         innerSeq++;

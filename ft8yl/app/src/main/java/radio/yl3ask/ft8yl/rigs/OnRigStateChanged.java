@@ -11,4 +11,6 @@ public interface OnRigStateChanged {
     void onPttChanged(boolean isOn);
     void onFreqChanged(long freq);
     void onRunError(String message);
+    /** A meter threshold was crossed while the link is still healthy. */
+    default void onMeterWarning(int messageId) { }
 }

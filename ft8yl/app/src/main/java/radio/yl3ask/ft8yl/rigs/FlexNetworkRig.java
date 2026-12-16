@@ -77,7 +77,7 @@ public class FlexNetworkRig extends BaseRig {
 
     @Override
     public void onReceiveData(byte[] data) {
-        //ToastMessage.show("--"+byteToStr(data));
+
 
     }
 

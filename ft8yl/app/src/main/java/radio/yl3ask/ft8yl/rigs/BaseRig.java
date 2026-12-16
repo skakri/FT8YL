@@ -26,7 +26,7 @@ public abstract class BaseRig {
     private long freq;//Current frequency
     public MutableLiveData<Long> mutableFrequency = new MutableLiveData<>();
     private int controlMode;//Control mode
-    private OnRigStateChanged onRigStateChanged;//Callback when radio state changes
+    private volatile OnRigStateChanged onRigStateChanged;//Callback when radio state changes
     private int civAddress;//CI-V address
     private int baudRate;//Baud rate
     private volatile boolean isPttOn; // Also read by the meter worker.
@@ -193,6 +193,11 @@ public abstract class BaseRig {
 
     public BaseRigConnector getConnector() {
         return connector;
+    }
+
+    protected final void meterWarning(int messageId) {
+        OnRigStateChanged observer = onRigStateChanged;
+        if (observer != null) observer.onMeterWarning(messageId);
     }
 
     public OnRigStateChanged getOnRigStateChanged() {

@@ -14,7 +14,6 @@ import radio.yl3ask.ft8yl.flex.FlexMeterList;
 import radio.yl3ask.ft8yl.flex.FlexRadio;
 import radio.yl3ask.ft8yl.flex.RadioTcpClient;
 import radio.yl3ask.ft8yl.flex.VITA;
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -103,14 +102,8 @@ public class FlexConnector extends BaseRigConnector {
         flexRadio.setOnCommandListener(new FlexRadio.OnCommandListener() {
             @Override
             public void onResponse(FlexRadio.FlexResponse response) {
-                if (response.resultValue!=0) {//Only show failed commands
-                    //ToastMessage.show(response.resultStatus());
-                    //Log.e(TAG, "onResponse: "+response.resultStatus());
-                }
-
-                Log.d(TAG, "onResponse: command:"+response.flexCommand.toString());
-                //Log.e(TAG, "onResponse: "+response.resultStatus());
-                Log.e(TAG, "onResponse: "+response.rawData );
+                if (response.resultValue != 0) Log.w(TAG, response.resultStatus());
+                else Log.d(TAG, "onResponse: " + response.rawData);
 
                 if (response.flexCommand== FlexCommand.METER_LIST){
                     //FlexMeters flexMeters=new FlexMeters(response.exContent);
@@ -133,9 +126,7 @@ public class FlexConnector extends BaseRigConnector {
         flexRadio.setOnStatusListener(new FlexRadio.OnStatusListener() {
             @Override
             public void onStatus(FlexRadio.FlexResponse response) {
-                //Show status message
-                //ToastMessage.show(response.content);
-                Log.e(TAG, "onStatus: "+response.rawData );
+                Log.d(TAG, "onStatus: " + response.rawData);
             }
         });
 
@@ -145,9 +136,7 @@ public class FlexConnector extends BaseRigConnector {
             @SuppressLint("DefaultLocale")
             @Override
             public void onConnectSuccess(RadioTcpClient tcpClient) {
-                ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.init_flex_operation)
-                        ,flexRadio.getModel()));
-
+                Log.i(TAG, "Initializing FlexRadio " + flexRadio.getModel());
                 flexRadio.commandClientDisconnect();//Drop all previous connections
                 flexRadio.commandClientGui();//Create GUI
 
@@ -213,8 +202,13 @@ public class FlexConnector extends BaseRigConnector {
             }
 
             @Override
+            public void onConnectionClosed() {
+                getOnConnectorStateChanged().onRunError(GeneralVariables.getStringFromResource(R.string.tcp_connect_closed));
+            }
+
+            @Override
             public void onConnectFail(RadioTcpClient tcpClient) {
-                ToastMessage.show(String.format(GeneralVariables.getStringFromResource
+                getOnConnectorStateChanged().onRunError(String.format(GeneralVariables.getStringFromResource
                         (R.string.flex_connect_failed),flexRadio.getModel()));
             }
         });
@@ -276,9 +270,12 @@ public class FlexConnector extends BaseRigConnector {
     @Override
     public void disconnect() {
         super.disconnect();
-        flexRadio.closeAudio();
-        flexRadio.closeStreamPort();
-        flexRadio.disConnect();
+        try {
+            flexRadio.closeAudio();
+        } finally {
+            flexRadio.closeStreamPort();
+            flexRadio.disConnect();
+        }
     }
 
     public OnWaveDataReceived getOnWaveDataReceived() {

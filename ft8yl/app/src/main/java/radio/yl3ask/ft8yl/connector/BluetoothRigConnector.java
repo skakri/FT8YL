@@ -9,12 +9,9 @@ import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.util.Log;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.bluetooth.BluetoothSerialListener;
 import radio.yl3ask.ft8yl.bluetooth.BluetoothSerialService;
 import radio.yl3ask.ft8yl.bluetooth.BluetoothSerialSocket;
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.io.IOException;
 
@@ -109,11 +106,6 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
      */
     public void socketConnect() {
         try {
-			if(connected==Connected.False){
-				ToastMessage.show(String.format(
-						GeneralVariables.getStringFromResource(R.string.connect_bluetooth_spp) //Connecting to Bluetooth serial port
-						,deviceAddress));
-			}
             BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
             BluetoothDevice device = bluetoothAdapter.getRemoteDevice(deviceAddress);
             Log.d(TAG, "connecting..."+connected);

@@ -411,6 +411,20 @@ public class MainViewModel extends AndroidViewModel {
     /** One listener per rig. Invalidate it before teardown can call back into the session. */
     final class RigCallbacks implements OnRigStateChanged {
         private final long generation = connectionGeneration.get();
+        private final boolean network;
+
+        RigCallbacks() { this(false); }
+        RigCallbacks(boolean network) { this.network = network; }
+
+        private void notice(String message) {
+            handler.post(() -> {
+                if (current() != null) showRigNotice(message);
+            });
+        }
+
+        @Override public void onMeterWarning(int messageId) {
+            notice(getStringFromResource(messageId));
+        }
 
         private BaseRig current() {
             BaseRig rig = baseRig;
@@ -419,6 +433,10 @@ public class MainViewModel extends AndroidViewModel {
         }
 
         @Override public void onDisconnected() {
+            if (network) {
+                onRunError(getStringFromResource(R.string.disconnect_rig));
+                return;
+            }
             BaseRig rig = current();
             if (rig == null) return;
             stopListening();
@@ -427,7 +445,7 @@ public class MainViewModel extends AndroidViewModel {
             if (GeneralVariables.btListen) {
                 GeneralVariables.btListen = false;
                 rig.SSE_disConnect(TAG);
-                ToastMessage.show(getStringFromResource(R.string.disconnect_rig));
+                notice(getStringFromResource(R.string.disconnect_rig));
             }
         }
 
@@ -450,7 +468,7 @@ public class MainViewModel extends AndroidViewModel {
             connectedRig.SSE_connect(TAG);
             if (current() == null) return;
             if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) GeneralVariables.btListen = true;
-            ToastMessage.show(getStringFromResource(R.string.connected_rig));
+            notice(getStringFromResource(R.string.connected_rig));
         }
 
         @Override public void onPttChanged(boolean isOn) {
@@ -472,14 +490,27 @@ public class MainViewModel extends AndroidViewModel {
         }
 
         @Override public void onRunError(String message) {
-            if (current() != null) reportRigError(message);
+            // Recheck ownership on the UI thread. A terminal network failure retires
+            // this generation before another channel can report the same loss.
+            handler.post(() -> {
+                if (current() == null) return;
+                if (network) disconnectRig();
+                reportRigError(message);
+            });
         }
     }
 
+    /** The active activity hosts the snackbar. No screen means no queued notice on resume. */
+    void showRigNotice(String message) {
+        ToastMessage.show(message);
+    }
+
     private void reportRigError(String message) {
-        String description = String.format(getStringFromResource(R.string.radio_communication_error), message);
+        String description = message == null || message.trim().isEmpty()
+                ? getStringFromResource(R.string.disconnect_rig)
+                : String.format(getStringFromResource(R.string.radio_communication_error), message);
         LogExt.e(TAG, description);
-        ToastMessage.show(description);
+        showRigNotice(description);
         GeneralVariables.btListen = false;
     }
 
@@ -1530,7 +1561,6 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     private void connectNetwork(NetworkRoute route, BaseRigConnector connector, long readDelayMs) {
-        connector.connect();
         // The saved route may have changed while the login or discovery dialog was open.
         BaseRig rig = route == NetworkRoute.forProfile(GeneralVariables.connectMode, GeneralVariables.instructionSet)
                 ? route.createRig(GeneralVariables.civAddress, radioCommands) : null;
@@ -1561,8 +1591,17 @@ public class MainViewModel extends AndroidViewModel {
             }
         });
         rig.setControlMode(ControlMode.CAT);
-        RigCallbacks callbacks = new RigCallbacks();
+        RigCallbacks callbacks = new RigCallbacks(true);
         rig.setOnRigStateChanged(callbacks);
+        // Even a synchronous connect failure must reach the owner. Icom starts
+        // meter polling in setConnector, once the transport has opened.
+        connector.setOnRigStateChanged(callbacks);
+        try {
+            connector.connect();
+        } catch (RuntimeException error) {
+            LogExt.e(TAG, "Network connection failed", error);
+            callbacks.onRunError(error.getMessage());
+        }
         rig.setConnector(connector);
         handler.postDelayed(() -> {
             if (callbacks.current() != null) rig.readFreqFromRig();

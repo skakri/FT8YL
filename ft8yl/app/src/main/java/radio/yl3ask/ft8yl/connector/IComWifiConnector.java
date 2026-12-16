@@ -17,6 +17,10 @@ public class IComWifiConnector extends WifiConnector{
         super(controlMode,wifiRig);
 
         this.wifiRig.setOnDataEvents(new WifiRig.OnDataEvents() {
+            @Override public void onRunError(String message) {
+                getOnConnectorStateChanged().onRunError(message);
+            }
+
             @Override
             public void onReceivedCivData(byte[] data) {
                 if (getOnConnectReceiveData()!=null){

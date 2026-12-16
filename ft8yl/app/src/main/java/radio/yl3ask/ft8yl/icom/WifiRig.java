@@ -15,12 +15,12 @@ import android.media.AudioTrack;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.icom.IcomUdpBase.IcomUdpStyle;
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.io.IOException;
 
 public abstract class WifiRig {
     public interface OnDataEvents {
+        void onRunError(String message);
         void onReceivedCivData(byte[] data);
 
         void onReceivedWaveData(byte[] data);
@@ -80,24 +80,24 @@ public abstract class WifiRig {
 
             @Override
             public void OnUdpSendIOException(IcomUdpStyle style,IOException e) {
-                ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
+                fail(String.format(GeneralVariables.getStringFromResource(
                         R.string.network_exception),IcomUdpBase.getUdpStyle(style),e.getMessage()));
-                close();
             }
 
             @Override
             public void OnLoginResponse(boolean authIsOK) {
-                if (authIsOK){
-                    ToastMessage.show(GeneralVariables.getStringFromResource(R.string.login_succeed));
-                }else {
-                    ToastMessage.show(GeneralVariables.getStringFromResource(R.string.loging_failed));
-                    close();
-                }
+                if (authIsOK) android.util.Log.i("WifiRig", "Radio login succeeded");
+                else fail(GeneralVariables.getStringFromResource(R.string.loging_failed));
             }
 
         });
         controlUdp.openStream();//Open the port
         controlUdp.startAreYouThereTimer();//Start connecting to the radio
+    }
+
+    private void fail(String message) {
+        // The session closes all streams together. Never drain the UDP writer from its own callback.
+        if (opened && onDataEvents != null) onDataEvents.onRunError(message);
     }
 
     public synchronized void setPttOn(boolean on) {

@@ -14,7 +14,6 @@ import radio.yl3ask.ft8yl.ft8transmit.GenerateFT8;
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import radio.yl3ask.ft8yl.LogExt;
 
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.util.Timer;
 import java.util.TimerTask;
@@ -109,7 +108,7 @@ public class XieGu6100Rig extends CivRig {
         if (GeneralVariables.enableswrAlcAlert && swr >= IcomRigConstant.swr_alert_max) {
             if (!swrAlert) {
                 swrAlert = true;
-                ToastMessage.show(GeneralVariables.getStringFromResource(R.string.swr_high_alert));
+                meterWarning(R.string.swr_high_alert);
             }
         } else {
             swrAlert = false;
@@ -121,7 +120,7 @@ public class XieGu6100Rig extends CivRig {
                 ) {//No ALC warning in network mode
             if (!alcMaxAlert) {
                 alcMaxAlert = true;
-                ToastMessage.show(GeneralVariables.getStringFromResource(R.string.alc_high_alert));
+                meterWarning(R.string.alc_high_alert);
             }
         } else {
             alcMaxAlert = false;
@@ -131,7 +130,7 @@ public class XieGu6100Rig extends CivRig {
                 ) {//No ALC warning in network mode
             if (!alcMinAlert) {
                 alcMinAlert = true;
-                ToastMessage.show(GeneralVariables.getStringFromResource(R.string.alc_low_alert));
+                meterWarning(R.string.alc_low_alert);
             }
         } else {
             alcMinAlert = false;

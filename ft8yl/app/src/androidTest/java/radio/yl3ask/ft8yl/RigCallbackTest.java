@@ -56,6 +56,110 @@ public class RigCallbackTest {
         @Override public void disconnect() { closed = true; }
     }
 
+    private static final class Notices extends MainViewModel {
+        final java.util.List<String> messages = new java.util.ArrayList<>();
+
+        Notices(Application app) { super(app); }
+
+        @Override void showRigNotice(String message) {
+            assertSame(android.os.Looper.getMainLooper(), android.os.Looper.myLooper());
+            messages.add(message);
+        }
+    }
+
+    @Test public void networkFailureAndItsDisconnectProduceOneNotice() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        Notices[] model = new Notices[1];
+        Link refused = new Link() {
+            @Override public void connect() {
+                getOnConnectorStateChanged().onRunError("login refused");
+                getOnConnectorStateChanged().onDisconnected();
+            }
+        };
+        Link next = new Link();
+        try {
+            runner.runOnMainSync(() -> {
+                model[0] = new Notices((Application) runner.getTargetContext().getApplicationContext());
+                model[0].attachNetworkRig(new Rig(), false, refused, 60_000);
+            });
+            runner.runOnMainSync(() -> {
+                assertTrue(refused.closed);
+                assertNull(model[0].baseRig);
+                assertEquals(1, model[0].messages.size());
+                assertTrue(model[0].messages.get(0).contains("login refused"));
+                model[0].attachNetworkRig(new Rig(), true, next, 60_000);
+            });
+            // A worker can report an old error even after its transport has closed.
+            refused.getOnConnectorStateChanged().onRunError("retired");
+            next.getOnConnectorStateChanged().onDisconnected();
+            next.getOnConnectorStateChanged().onDisconnected();
+            runner.runOnMainSync(() -> {
+                assertTrue(next.closed);
+                assertEquals(2, model[0].messages.size());
+                assertTrue(model[0].messages.get(1).contains(GeneralVariables.getStringFromResource(R.string.disconnect_rig)));
+            });
+        } finally {
+            runner.runOnMainSync(() -> model[0].onCleared());
+        }
+    }
+
+    @Test public void queuedErrorsRetireWithTheirLinkAndMeterWarningsPreserveListening() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        Notices[] model = new Notices[1];
+        boolean listening = GeneralVariables.btListen;
+        Link replacement = new Link();
+        try {
+            runner.runOnMainSync(() -> {
+                Notices owner = model[0] = new Notices((Application) runner.getTargetContext().getApplicationContext());
+                Link old = new Link();
+                owner.attachNetworkRig(new Rig(), false, old, 60_000);
+                old.getOnConnectorStateChanged().onRunError("queued before reconnect");
+                old.getOnRigStateChanged().onMeterWarning(R.string.alc_high_alert);
+                owner.disconnectRig();
+                owner.attachNetworkRig(new Rig(), false, replacement, 60_000);
+                GeneralVariables.btListen = true;
+            });
+            replacement.getOnRigStateChanged().onMeterWarning(R.string.swr_high_alert);
+            runner.runOnMainSync(() -> {
+                assertSame(replacement, model[0].baseRig.getConnector());
+                assertFalse(replacement.closed);
+                assertTrue(GeneralVariables.btListen);
+                assertEquals(Collections.singletonList(GeneralVariables.getStringFromResource(R.string.swr_high_alert)),
+                        model[0].messages);
+            });
+        } finally {
+            runner.runOnMainSync(() -> model[0].onCleared());
+            GeneralVariables.btListen = listening;
+        }
+    }
+
+    @Test public void wifiLoginFailureClosesTheLinkAndDropsLateUdpErrors() throws Exception {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        Notices[] model = new Notices[1];
+        try (var peer = new java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))) {
+            var wifi = new radio.yl3ask.ft8yl.icom.IComWifiRig("127.0.0.1", peer.getLocalPort(), "", "") {
+                @Override public void openAudio() { }
+            };
+            var link = new radio.yl3ask.ft8yl.connector.IComWifiConnector(0, wifi);
+            runner.runOnMainSync(() -> {
+                model[0] = new Notices((Application) runner.getTargetContext().getApplicationContext());
+                model[0].attachNetworkRig(new Rig(), false, link, 60_000);
+            });
+            var events = wifi.controlUdp.onStreamEvents;
+            events.OnLoginResponse(false);
+            events.OnUdpSendIOException(radio.yl3ask.ft8yl.icom.IcomUdpBase.IcomUdpStyle.AudioUdp,
+                    new java.io.IOException("late failure"));
+            runner.runOnMainSync(() -> {
+                assertFalse(link.isConnected());
+                assertNull(model[0].baseRig);
+                assertEquals(1, model[0].messages.size());
+                assertTrue(model[0].messages.get(0).contains(GeneralVariables.getStringFromResource(R.string.loging_failed)));
+            });
+        } finally {
+            runner.runOnMainSync(() -> model[0].onCleared());
+        }
+    }
+
     @Test public void delayedNetworkReadCannotReachReplacement() {
         var runner = InstrumentationRegistry.getInstrumentation();
         MainViewModel[] model = new MainViewModel[1];

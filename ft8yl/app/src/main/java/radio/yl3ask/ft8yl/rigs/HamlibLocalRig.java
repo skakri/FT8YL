@@ -72,13 +72,17 @@ public final class HamlibLocalRig extends BaseRig {
         if (transport == null || getConnector() != null) throw new IllegalStateException("CAT transport already attached");
         attachExclusiveConnector(transport);
         transport.setOnRigStateChanged(new OnRigStateChanged() {
+            // The CAT reader, transport error and disconnect can all report the same loss.
+            // Keep the generation that opened this transport until a real reconnect.
+            private volatile long active = generation.get();
             @Override public void onConnected() {
                 long connection = generation.incrementAndGet();
+                active = connection;
                 try { if (!closed.get()) worker.execute(() -> open(connection)); }
                 catch (RejectedExecutionException ignored) { /* Connection was closed. */ }
             }
-            @Override public void onDisconnected() { lost(generation.get(), "CAT transport disconnected"); }
-            @Override public void onRunError(String error) { lost(generation.get(), error); }
+            @Override public void onDisconnected() { lost(active, "CAT transport disconnected"); }
+            @Override public void onRunError(String error) { lost(active, error); }
             @Override public void onPttChanged(boolean on) { observer.onPttChanged(on); }
             @Override public void onFreqChanged(long hz) { observer.onFreqChanged(hz); }
         });
@@ -106,7 +110,7 @@ public final class HamlibLocalRig extends BaseRig {
             observer.onConnected();
             ready.accept(this);
         } catch (IOException | RuntimeException error) {
-            if (!closed.get() && generation.get() == connection) observer.onRunError(error.getMessage());
+            lost(connection, error.getMessage());
         } finally {
             if (ptt != null) try { ptt.close(); } catch (IOException error) { Log.e(TAG, "PTT release failed", error); }
             if (opened != null) try { opened.close(); } catch (IOException error) { Log.e(TAG, "CAT close failed", error); }

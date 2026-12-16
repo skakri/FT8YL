@@ -86,7 +86,7 @@ public class IcomUdpBase {
     public IcomUdpClient udpClient;//UDP client for talking to the radio
 
 
-    public OnStreamEvents onStreamEvents;//Event handlers
+    public volatile OnStreamEvents onStreamEvents;//Event handlers
     //Timer: the code to run is a TimerTask, scheduled with timer.schedule(task,delay,period)
     public Timer areYouThereTimer;
     private AreYouThereTimerTask areYouThereTask = null;
@@ -138,9 +138,7 @@ public class IcomUdpBase {
 
             @Override
             public void OnUdpSendIOException(IOException e) {
-                if (onStreamEvents != null) {
-                    onStreamEvents.OnUdpSendIOException(udpStyle, e);
-                }
+                reportSendError(e);
             }
         });
 
@@ -150,8 +148,7 @@ public class IcomUdpBase {
             localPort = udpClient.getLocalPort();
             Log.d(TAG, "IcomUdpBase: Open udp local port:" + localPort);
         } catch (SocketException e) {
-            e.printStackTrace();
-            Log.e(TAG, "IcomUdpBase: Open udp failed:" + e.getMessage());
+            throw new IllegalStateException(getUdpStyle(udpStyle) + ": " + e.getMessage(), e);
         }
     }
 
@@ -372,10 +369,11 @@ public class IcomUdpBase {
      * @param data packet
      */
     public synchronized void sendUntrackedPacket(byte[] data) {
+        if (udpClient == null) return; // Closing a partially opened connection.
         try {
             udpClient.sendData(data, rigIp, rigPort);
         } catch (UnknownHostException e) {
-            e.printStackTrace();
+            reportSendError(e);
         }
     }
 
@@ -389,6 +387,7 @@ public class IcomUdpBase {
     }
 
     protected synchronized void sendTrackedPacket(byte[] data, AudioDelivery delivery) {
+        if (udpClient == null) return;
         try {
             lastSentTime = System.currentTimeMillis();
             System.arraycopy(IComPacketTypes.shortToBigEndian(trackedSeq), 0
@@ -397,8 +396,13 @@ public class IcomUdpBase {
             txSeqBuffer.add(trackedSeq, data);
             trackedSeq++;
         } catch (UnknownHostException e) {
-            e.printStackTrace();
+            reportSendError(e);
         }
+    }
+
+    private void reportSendError(IOException error) {
+        OnStreamEvents listener = onStreamEvents;
+        if (listener != null) listener.OnUdpSendIOException(udpStyle, error);
     }
 
     public int getLocalPort() {
