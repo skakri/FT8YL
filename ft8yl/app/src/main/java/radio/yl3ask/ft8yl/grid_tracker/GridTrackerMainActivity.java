@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Main grid tracker window.
@@ -355,7 +357,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
     private long remainingPeriodMs(Ft8Message first) {
         boolean ft4 = first.signalFormat == radio.yl3ask.ft8yl.FT8Common.FT4_MODE;
-        if (GeneralVariables.phoneMode || first.band != GeneralVariables.band || ft4 != GeneralVariables.isFT4) return 0;
+        RadioState state = RadioState.current();
+        if (state.phoneMode || first.band != state.band || ft4 != state.isFT4) return 0;
         long slot = ft4 ? 7500L : 15000L;
         long start = first.getSlotStartUtc();
         long age = radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime() - start;

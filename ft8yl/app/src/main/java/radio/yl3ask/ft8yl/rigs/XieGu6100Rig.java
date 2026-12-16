@@ -149,12 +149,12 @@ public class XieGu6100Rig extends CivRig {
     public void sendWaveData(Ft8Message message, AudioDelivery delivery) {//Send audio data to the radio, for network mode
         if (getConnector() == null) return;
         float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
-                , 12000, GeneralVariables.isFT4);//Radio TX audio sample rate here is 12000
+                , 12000, message.signalFormat == radio.yl3ask.ft8yl.FT8Common.FT4_MODE);//Radio TX audio sample rate here is 12000
         if (data == null) {
             setPTT(false);
             return;
         }
-        getConnector().sendWaveData(data, delivery);
+        if (delivery.active()) getConnector().sendWaveData(data, delivery);
     }
 
     @Override

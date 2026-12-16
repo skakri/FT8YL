@@ -63,6 +63,7 @@ public class TransmitRadioBridgeTest {
     private final Ft8Message message = new Ft8Message("CQ", "YL3ASK", "KO26");
 
     @Before public void setUp() {
+        message.transmitState = RadioState.current();
         savedMode = preferences().connectMode;
         settings().load("connectMode", String.valueOf(ConnectMode.USB_CABLE));
         GeneralVariables.btListen = false;
@@ -193,6 +194,7 @@ public class TransmitRadioBridgeTest {
         try {
             for (int i = 0; i < deliveries.length; i++) {
                 Ft8Message wave = new Ft8Message(message);
+                wave.transmitState = message.transmitState;
                 wave.snr = i;
                 bridge.onTransmitByWifi(wave, deliveries[i] = new AudioDelivery());
                 if (i == 0) assertTrue(blocked.await(2, TimeUnit.SECONDS));

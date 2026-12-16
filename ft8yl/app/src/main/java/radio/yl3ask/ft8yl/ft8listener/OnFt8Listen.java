@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ft8listener;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import radio.yl3ask.ft8yl.settings.Settings;
 
 import radio.yl3ask.ft8yl.Ft8Message;
@@ -22,7 +24,7 @@ public interface OnFt8Listen {
     default void onEarlyDecode(ArrayList<Ft8Message> messages) {}
 
     /** Final decode with the mode and elapsed time of this same slot. */
-    void afterDecode(long utc, float offsetSeconds, boolean ft4, long durationMs,
+    void afterDecode(long utc, float offsetSeconds, RadioState radio, long durationMs,
                      ArrayList<Ft8Message> messages, boolean isDeep, Settings slotSettings);
 
     static boolean canReply(boolean ft4, long durationMs, int pttDelayMs) {

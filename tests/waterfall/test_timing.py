@@ -11,11 +11,7 @@ stubs = {
     "androidx.lifecycle.LiveData": "",
     "androidx.lifecycle.MutableLiveData": "public void postValue(T value){}",
     "FT8Common": "public static final int SAMPLE_RATE=12000, FT4_SLOT_TIME_MILLISECOND=7500, FT8_SLOT_TIME_MILLISECOND=15000;",
-    "GeneralVariables": """public static volatile boolean isFT4,phoneMode;
-        public static long band; public static volatile radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum receiveSpectrum =
-            radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum.UPPER;
-        public static final java.util.concurrent.atomic.AtomicLong receiveContext=new java.util.concurrent.atomic.AtomicLong();
-        public static final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal ft8TransmitSignal=new radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal();""",
+    "GeneralVariables": """public static final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal ft8TransmitSignal=new radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal();""",
     "ft8transmit.FT8TransmitSignal": "public volatile boolean tx; public boolean isTransmitAudioActive(){return tx;}",
     "timer.UtcTimer": "public static long getSystemTime(){return android.os.SystemClock.now;}",
     "Ft8Message": "public int band,signalFormat; public long getSlotStartUtc(){return 0;}",
@@ -36,7 +32,7 @@ stubs = {
         public void deleteVoiceDataMonitor(VoiceDataMonitor m){}""",
 }
 with tempfile.TemporaryDirectory() as tmp:
-    files = [src / "spectrum/ReceiveSpectrum.java", src / "spectrum/SpectrumListener.java", src / "wave/OnGetVoiceDataDone.java"]
+    files = [src / "RadioState.java", src / "spectrum/ReceiveSpectrum.java", src / "spectrum/SpectrumListener.java", src / "wave/OnGetVoiceDataDone.java"]
     for name, body in stubs.items():
         full = name if name.startswith("android") else package + "." + name
         namespace, cls = full.rsplit(".", 1)
@@ -69,15 +65,15 @@ class Timing {
             assert broadcast.sideband==0 && broadcast.spanHz(true)==5000;
             assert broadcast.spanHz(false)==3000;
         }
-        GeneralVariables.phoneMode=true;
+        var writer = RadioState.openSession();
+        writer.mode(true,false);
         HamRecorder phone=new HamRecorder();
-        SpectrumListener display=new SpectrumListener(phone,()->true);
+        SpectrumListener display=new SpectrumListener(phone,()->true,()->GeneralVariables.ft8TransmitSignal);
         try {
             long previous=0;
             for(String name : new String[]{"USB","AM","LSB","CW","FM"}) {
                 ReceiveSpectrum mode=ReceiveSpectrum.fromMode(name);
-                GeneralVariables.receiveSpectrum=mode;
-                GeneralVariables.receiveContext.incrementAndGet();
+                writer.receive(RadioState.current().band,mode,true);
                 int duration=mode==ReceiveSpectrum.BROADCAST?80:100;
                 for(int k=0;k<duration/20;k++) {
                     SystemClock.now+=20;
@@ -93,14 +89,14 @@ class Timing {
                 previous=frame.number;
             }
         } finally { display.close(); }
-        GeneralVariables.phoneMode=false;
-        GeneralVariables.receiveSpectrum=ReceiveSpectrum.UPPER;
+        writer.mode(false,false);
+        writer.receive(RadioState.current().band,ReceiveSpectrum.UPPER,true);
         for(boolean ft4 : new boolean[]{false,true}) {
-            GeneralVariables.isFT4=ft4;
+            writer.mode(false,ft4);
             GeneralVariables.ft8TransmitSignal.tx=false;
             Ft8DecodedMessage.calls=0;
             HamRecorder recorder=new HamRecorder();
-            SpectrumListener listener=new SpectrumListener(recorder,()->true);
+            SpectrumListener listener=new SpectrumListener(recorder,()->true,()->GeneralVariables.ft8TransmitSignal);
             try {
                 float[] chunk=new float[240]; chunk[0]=1;
                 long start=SystemClock.now;
@@ -161,13 +157,13 @@ class Timing {
             // Retune every 100 ms, faster than the FT8 window. Tag each
             // capture so a blended or mislabelled row cannot pass.
             recorder=new HamRecorder();
-            listener=new SpectrumListener(recorder,()->true);
+            listener=new SpectrumListener(recorder,()->true,()->GeneralVariables.ft8TransmitSignal);
             try {
                 int hops=ft4?5:16;
                 long start=SystemClock.now;
                 for(int k=0;k<hops+40;k++) {
                     int tag=1+k/5;
-                    GeneralVariables.band=7074000+tag;
+                    writer.tune(7074000+tag);
                     float[] audio=new float[240];
                     java.util.Arrays.fill(audio,tag);
                     SystemClock.now+=20;
@@ -184,7 +180,7 @@ class Timing {
                     long tag=1+(time+(!ft4 && row.number%2==0?20:0))/100;
                     assert row.bins[8]==tag : "misaligned center hop";
                 }
-                GeneralVariables.receiveContext.incrementAndGet();
+                writer.invalidate();
                 SystemClock.now+=20;
                 recorder.listener.onGetDone(new float[240]);
                 assert listener.framesAfter(41).isEmpty();

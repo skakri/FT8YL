@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.timer;
+
+import radio.yl3ask.ft8yl.RadioState;
 /**
  * UTC slot timing for FT8/FT4: an instance fires its callback at the start of each period
  * (15 s, 7.5 s, or 1 s for the clock display), and static helpers format and sync UTC time.
@@ -26,7 +28,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.FT8Common;
 
 import radio.yl3ask.ft8yl.LogExt;
@@ -175,7 +176,7 @@ public class UtcTimer {
      * @return slot: 0 or 1
      */
     public static int sequential(long utc) {
-        return sequential(utc, GeneralVariables.isFT4);
+        return sequential(utc, RadioState.current().isFT4);
     }
 
     /** The slot parity of {@code utc} in the given mode, for callers that captured the mode once. */

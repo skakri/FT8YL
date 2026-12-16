@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
+
+import radio.yl3ask.ft8yl.RadioState;
 /**
  * Frequency ruler custom view.
  * @author BGY70Z
@@ -19,7 +21,6 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 
 public class RulerFrequencyView extends View {
@@ -106,13 +107,13 @@ public class RulerFrequencyView extends View {
         canvas.drawRect(rect, paint);
 
         //Current frequency range marker, red block
-        if (GeneralVariables.phoneMode) return;
+        if (RadioState.current().phoneMode) return;
         Rect mark = new Rect();
         paint.setColor(0xffff0000);
         mark.top = 1;
         // The signal occupies the base tone and the bandwidth above it.
         mark.left = Math.round(pixelsPerHz * freq);
-        mark.right = Math.round(pixelsPerHz * (freq + radio.yl3ask.ft8yl.FT8Common.signalWidthHz(GeneralVariables.isFT4)));
+        mark.right = Math.round(pixelsPerHz * (freq + radio.yl3ask.ft8yl.FT8Common.signalWidthHz(RadioState.current().isFT4)));
         mark.bottom = (int) (mark.top + 3*getResources().getDisplayMetrics().density);
         canvas.drawRect(mark, paint);
 		

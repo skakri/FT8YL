@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.content.Context;
@@ -397,7 +399,7 @@ public class WaterfallView extends FrameLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
-        displayDial = dialPreview > 0 ? dialPreview : GeneralVariables.band;
+        displayDial = dialPreview > 0 ? dialPreview : RadioState.current().band;
         displaySideband = trackReceiveDial ? newestSideband : 0;
         if (surface == null) {
             canvas.drawColor(Color.BLACK);
@@ -577,7 +579,7 @@ public class WaterfallView extends FrameLayout {
         // Bracket where a signal sent from this tone would sit: the tone and the bandwidth above it.
         float left = frequencyX(selectedHz);
         float right = frequencyX(selectedHz
-                + radio.yl3ask.ft8yl.FT8Common.signalWidthHz(radio.yl3ask.ft8yl.GeneralVariables.isFT4));
+                + radio.yl3ask.ft8yl.FT8Common.signalWidthHz(RadioState.current().isFT4));
         canvas.drawLine(left, 0, left, getHeight(), guides);
         canvas.drawLine(right, 0, right, getHeight(), guides);
     }

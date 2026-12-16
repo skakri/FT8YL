@@ -236,7 +236,7 @@ public class FT8ForegroundService extends LifecycleService {
         }
         boolean receiving = vm.hamRecorder != null && vm.hamRecorder.isRunning();
         if (!receiving) return new Status(getString(R.string.spectrum_paused), null, null, -1, false);
-        return new Status(getString(R.string.session_receiving_on, BaseRigOperation.getFrequencyStr(GeneralVariables.band)),
+        return new Status(getString(R.string.session_receiving_on, BaseRigOperation.getFrequencyStr(RadioState.current().band)),
                 sessionLines(tx), "RX", -1, false);
     }
 

@@ -1,5 +1,8 @@
 package radio.yl3ask.ft8yl.digibrig;
 
+import radio.yl3ask.ft8yl.RadioState;
+
+import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.radio.RadioController;
 
 import radio.yl3ask.ft8yl.connector.BaseRigConnector;
@@ -45,14 +48,20 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final ScheduledExecutorService prestageExecutor = Executors.newSingleThreadScheduledExecutor();
     private long settlingSession;
     private long prestageAfterMillis;
-    private static final class PrestageRequest {
+    private final RadioState radioSession = RadioState.current();
+    private volatile PrestageRequest preparedFor;
+
+    private final class PrestageRequest {
+        final RadioState state = RadioState.current();
+        final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal owner = transmitter.get();
         final long session, receiveHz;
         final int audioHz;
         PrestageRequest(long session, long receiveHz, int audioHz) {
             this.session = session; this.receiveHz = receiveHz; this.audioHz = audioHz;
         }
-        boolean matches(long session, long receiveHz, int audioHz) {
-            return this.session == session && this.receiveHz == receiveHz && this.audioHz == audioHz;
+        boolean matches(PrestageRequest other) {
+            return other != null && state == other.state && owner == other.owner && session == other.session
+                    && receiveHz == other.receiveHz && audioHz == other.audioHz;
         }
     }
     private PrestageRequest pendingPrestage, runningPrestage;
@@ -152,7 +161,6 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     /** This session's transmitter; prepared plans and staged audio belong to the one that asked. */
     private final java.util.function.Supplier<radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal> transmitter;
-    private radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal preparedFor; // guarded by this
 
     public boolean isRetryingConnection() {
         return active.get() && !isConnected();
@@ -362,8 +370,9 @@ public final class DigibrigConnector extends BaseRigConnector {
     }
 
     public RadioController.Plan prepareHamlibTransmit(long receiveHz, int audioHz) throws IOException {
+        PrestageRequest request = new PrestageRequest(handle, receiveHz, audioHz);
         synchronized (preparationLock) {
-            return prepareHamlibTransmitSerial(receiveHz, audioHz, false);
+            return prepareHamlibTransmitSerial(request, false);
         }
     }
 
@@ -371,15 +380,16 @@ public final class DigibrigConnector extends BaseRigConnector {
     public void prestageHamlibTransmit(long receiveHz, int audioHz) {
         long session = handle;
         if (!active.get() || session == 0) return;
+        PrestageRequest request = new PrestageRequest(session, receiveHz, audioHz);
         synchronized (prestageLock) {
-            if ((pendingPrestage != null && pendingPrestage.matches(session, receiveHz, audioHz))
-                    || (pendingPrestage == null && runningPrestage != null
-                    && runningPrestage.matches(session, receiveHz, audioHz))) return;
-            if (pendingPrestage == null && runningPrestage == null
+            if (!request.state.isCurrent() || request.owner != transmitter.get()) return;
+            if (request.matches(pendingPrestage)
+                    || (pendingPrestage == null && request.matches(runningPrestage))) return;
+            if (pendingPrestage == null && runningPrestage == null && request.matches(preparedFor)
                     && preparedCache.reuse(session, hamlibCat, receiveHz, audioHz,
                             android.os.SystemClock.elapsedRealtime()) != null) return;
             invalidatePreparedTransmit();
-            pendingPrestage = new PrestageRequest(session, receiveHz, audioHz);
+            pendingPrestage = request;
             if (drainingPrestage) return;
             drainingPrestage = true;
             schedulePrestage(0);
@@ -413,11 +423,12 @@ public final class DigibrigConnector extends BaseRigConnector {
             }
             try {
                 radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx = transmitter.get();
-                if (active.get() && handle == request.session && tx != null && tx.isActivated()
+                if (request.state.isCurrent() && request.owner == tx && active.get()
+                        && handle == request.session && tx != null && tx.isActivated()
                         && !tx.isTransmitAudioActive())
                     // Off the slot's critical path: also put back radio settings that went missing.
                     synchronized (preparationLock) {
-                        prepareHamlibTransmitSerial(request.receiveHz, request.audioHz, true);
+                        prepareHamlibTransmitSerial(request, true);
                     }
             } catch (IOException | RuntimeException error) {
                 if (active.get()) {
@@ -439,8 +450,11 @@ public final class DigibrigConnector extends BaseRigConnector {
 
     public void invalidatePreparedTransmit() { preparedCache.invalidate(); }
 
-    private RadioController.Plan prepareHamlibTransmitSerial(long receiveHz, int audioHz, boolean checkSettings)
+    private RadioController.Plan prepareHamlibTransmitSerial(PrestageRequest request, boolean checkSettings)
             throws IOException {
+        RadioState state = request.state;
+        long receiveHz = request.receiveHz;
+        int audioHz = request.audioHz;
         final long session;
         final long generation;
         final HamlibCatSession cat;
@@ -450,7 +464,10 @@ public final class DigibrigConnector extends BaseRigConnector {
             cat = hamlibCat;
             if (!active.get() || session == 0 || cat == null) throw new IOException("Digibrig disconnected");
             // A plan belongs to the transmitter it was prepared for, even if dial and mode still match.
-            PreparedTransmitCache.Entry cached = preparedFor == tx ? preparedCache.reuse(
+            if (tx == null || request.owner != tx || request.session != session || !state.isCurrent()
+                    || !radioSession.sameSession(state) || state.phoneMode || state.band != receiveHz)
+                throw new IOException("Radio changed before transmit preparation");
+            PreparedTransmitCache.Entry cached = request.matches(preparedFor) ? preparedCache.reuse(
                     session, cat, receiveHz, audioHz, android.os.SystemClock.elapsedRealtime()) : null;
             if (cached != null) return cached.plan;
             preparedCache.invalidate();
@@ -463,6 +480,8 @@ public final class DigibrigConnector extends BaseRigConnector {
             radio.yl3ask.ft8yl.hamlib.HamlibRig rig = cat.rig();
             RadioController.Plan plan;
             synchronized (rig) {
+                if (!state.isCurrent() || handle != session || transmitter.get() != tx)
+                    throw new IOException("Radio changed while waiting for CAT");
                 RadioController.Plan pending = unrestored;
                 if (pending != null) {
                     rig.controller().restoreDial(pending.state, pending.txDialHz);
@@ -470,16 +489,17 @@ public final class DigibrigConnector extends BaseRigConnector {
                 }
                 RadioController.Settings check = settings;
                 if (checkSettings && check != null) policy = check.apply(rig);
+                if (!state.isCurrent()) throw new IOException("Radio changed during CAT setup");
                 plan = rig.controller().prepare(receiveHz, audioHz, policy);
             }
             if (radio.yl3ask.ft8yl.rigs.BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))
                 throw new IOException("Transmit RF is in the WSPR segment");
             synchronized (this) {
                 if (!active.get() || handle != session || hamlibCat != cat || transmitter.get() != tx
-                        || !preparedCache.publish(generation, session, cat, receiveHz, audioHz, plan,
+                        || !state.isCurrent() || !preparedCache.publish(generation, session, cat, receiveHz, audioHz, plan,
                         android.os.SystemClock.elapsedRealtime()))
                     throw new IOException("Digibrig state changed during transmit preparation");
-                preparedFor = tx;
+                preparedFor = request;
             }
             preparedOk = true;
             return plan;
@@ -561,7 +581,8 @@ public final class DigibrigConnector extends BaseRigConnector {
     public void transmitHamlib(float[] samples, float gain, int pttDelayMillis, int transmitDelay,
                                RadioController.Plan plan, java.util.function.IntConsumer progress,
                                HamlibCatSession.LeaseGate leaseGate) throws IOException {
-        final long receiveHz = plan.state.rxHz;
+        final RadioState state;
+        final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal owner;
         final long session;
         final HamlibCatSession cat;
         final PreparedTransmitCache.Entry prepared;
@@ -569,9 +590,14 @@ public final class DigibrigConnector extends BaseRigConnector {
         synchronized (this) {
             session = handle;
             cat = hamlibCat;
+            PrestageRequest request = preparedFor;
+            if (request == null) throw new IOException("Missing Digibrig transmit preparation");
+            state = request.state;
+            owner = request.owner;
             prepared = preparedCache.take(session, cat, plan, android.os.SystemClock.elapsedRealtime());
             keyGeneration = preparedCache.generation();
-            if (!active.get() || session == 0 || cat == null || prepared == null)
+            if (!active.get() || session == 0 || cat == null || prepared == null
+                    || !state.isCurrent() || state.band != plan.state.rxHz || owner != transmitter.get())
                 throw new IOException("Digibrig transmit preparation is no longer valid");
         }
         radio.yl3ask.ft8yl.hamlib.HamlibRig rig = cat.rig();
@@ -598,13 +624,13 @@ public final class DigibrigConnector extends BaseRigConnector {
                     }
                     @Override public void key() throws IOException {
                         radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal tx = transmitter.get();
-                        boolean ft4 = radio.yl3ask.ft8yl.GeneralVariables.isFT4;
+                        boolean ft4 = state.isFT4;
                         long slot = ft4 ? 7500L : 15000L;
                         if (!active.get() || handle != session || hamlibCat != cat
                                 || !preparedCache.isCurrent(keyGeneration) || Thread.currentThread().isInterrupted()
-                                || tx == null || !tx.isActivated() || !tx.isTransmitting())
+                                || !state.isCurrent() || tx != owner || tx == null || !tx.isActivated() || !tx.isTransmitting())
                             throw new IOException("Transmit slot is no longer safe; wait for the next slot");
-                        if (radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential)
+                        if (UtcTimer.sequential(UtcTimer.getSystemTime(), state.isFT4) != tx.sequential)
                             throw new SlotMissedException();
                         // Overlap inactive PCM delivery with the existing CAT checks.
                         // GO is sent only after keyWithLease and the radio's PTT delay.
@@ -658,12 +684,11 @@ public final class DigibrigConnector extends BaseRigConnector {
                                     || Thread.currentThread().isInterrupted() || tx == null || !tx.isActivated()
                                     || !tx.isTransmitting()
                                     || transmitter.get() != tx
-                                    || radio.yl3ask.ft8yl.GeneralVariables.band != receiveHz
-                                    || radio.yl3ask.ft8yl.GeneralVariables.isFT4 != ft4)
+                                    || !state.isCurrent())
                                 throw new IOException("Transmit slot is no longer safe; wait for the next slot");
                             if ((System.nanoTime() - stagedAt) / 1_000_000 + pttDelayMillis >= 2500
                                     || elapsed + pttDelayMillis + playbackMillis > slot
-                                    || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != tx.sequential || elapsed > 1900)
+                                    || UtcTimer.sequential(UtcTimer.getSystemTime(), state.isFT4) != tx.sequential || elapsed > 1900)
                                 throw new SlotMissedException();
                             if (!tx.matchesTxAudioOffset(prepared.audioHz))
                                 throw new OffsetChangedException();
@@ -672,12 +697,12 @@ public final class DigibrigConnector extends BaseRigConnector {
                     }
                     @Override public int activatePrefix() throws IOException {
                         if (!active.get() || handle != session || Thread.currentThread().isInterrupted()
-                                || transmitter.get() != stagedTx
+                                || !state.isCurrent() || transmitter.get() != stagedTx
                                 || !stagedTx.isActivated() || !stagedTx.isTransmitting())
                             throw new IOException("Transmission cancelled before playback");
                         long elapsed = Math.floorMod(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slotMillis);
                         if (elapsed + playbackMillis > slotMillis
-                                || radio.yl3ask.ft8yl.timer.UtcTimer.getNowSequential() != stagedTx.sequential)
+                                || UtcTimer.sequential(UtcTimer.getSystemTime(), state.isFT4) != stagedTx.sequential)
                             throw new SlotMissedException();
                         DigibrigNative.activateAudio(session);
                         staged = false;
@@ -688,6 +713,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                     }
                     @Override public void send(byte[] pcm) throws IOException {
                         if (!active.get() || handle != session) throw new IOException("Digibrig disconnected");
+                        if (!state.isCurrent() || owner != transmitter.get()) throw new IOException("Radio changed during playback");
                         trace.beforeSend();
                         DigibrigNative.sendAudio(session, pcm);
                         sentSamples = Math.min(samples.length, sentSamples + pcm.length / 2);

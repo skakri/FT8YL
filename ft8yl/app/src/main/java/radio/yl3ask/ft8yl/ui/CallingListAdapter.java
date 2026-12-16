@@ -467,7 +467,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 		
 		//Log.d(TAG, "Worked on this band: " + otherCallsign);
         //if (GeneralVariables.checkQSLCallsign(holder.ft8Message.getCallsignFrom())) {//in the database: strike through
-		//if (GeneralVariables.checkQSLCallsign(otherCallsign) && (BaseRigOperation.getMeterFromFreq(GeneralVariables.band)==BaseRigOperation.getMeterFromFreq(holder.ft8Message.band)) ) {//in the database: strike through
 		if (GeneralVariables.checkQSLCallsign(otherCallsign)  ) {//in the database: strike through
 			//Log.d(TAG, "In the database, strike through" );
             holder.callListMessageTextView.setPaintFlags(

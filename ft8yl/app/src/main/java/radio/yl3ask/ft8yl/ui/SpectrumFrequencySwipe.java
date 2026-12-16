@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import android.annotation.SuppressLint;
 import android.view.MotionEvent;
 import android.view.View;
@@ -39,7 +41,7 @@ final class SpectrumFrequencySwipe implements View.OnTouchListener {
 
     @SuppressLint("ClickableViewAccessibility")
     @Override public boolean onTouch(View view, MotionEvent event) {
-        if (GeneralVariables.phoneMode) {
+        if (RadioState.current().phoneMode) {
             if (tracking) showGuide(-1);
             tracking = dragging = false;
             return false;

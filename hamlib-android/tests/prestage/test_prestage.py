@@ -38,11 +38,6 @@ STUBS = {
             public static class Status { public void onConnected() { } public void onDisconnected() { } }
         }
     """,
-    "radio/yl3ask/ft8yl/GeneralVariables.java": """package radio.yl3ask.ft8yl;
-        public class GeneralVariables {
-            public static boolean isFT4; public static int transmitDelay; public static long band = 7074000;
-        }
-    """,
     "radio/yl3ask/ft8yl/ft8transmit/FT8TransmitSignal.java": """package radio.yl3ask.ft8yl.ft8transmit;
         public class FT8TransmitSignal {
             public int sequential = 0;
@@ -57,7 +52,7 @@ STUBS = {
     "radio/yl3ask/ft8yl/timer/UtcTimer.java": """package radio.yl3ask.ft8yl.timer; public class UtcTimer {
         public static long time = 15000;
         public static long getSystemTime() { return time; }
-        public static int getNowSequential() { return 0; }
+        public static int sequential(long utc, boolean ft4) { return 0; }
     }""",
     "radio/yl3ask/ft8yl/hamlib/HamlibRig.java": """package radio.yl3ask.ft8yl.hamlib;
         import java.io.IOException;
@@ -151,6 +146,8 @@ def main():
             path.write_text(textwrap.dedent(content))
         sources = list(temp.rglob("*.java"))
         sources += [
+            APP / "radio/yl3ask/ft8yl/RadioState.java",
+            APP / "radio/yl3ask/ft8yl/spectrum/ReceiveSpectrum.java",
             APP / "radio/yl3ask/ft8yl/digibrig/TransmitAudio.java",
             APP / "radio/yl3ask/ft8yl/digibrig/DigibrigConnector.java",
             APP / "radio/yl3ask/ft8yl/digibrig/PreparedTransmitCache.java",

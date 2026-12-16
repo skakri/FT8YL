@@ -67,6 +67,8 @@ public class Ft8Message {
     public long callToHash12 = 0;//12-bit hash
     public long callToHash22 = 0;//22-bit hash
     //private boolean isCallMe = false;//is this message calling me
+    /** Only outgoing messages retain their preparation context through asynchronous playback. */
+    public transient RadioState transmitState;
     public long band;//carrier frequency
 
     public boolean isEarlyDecode;
@@ -119,10 +121,7 @@ public class Ft8Message {
      * @param signalFormat
      */
     public Ft8Message(int signalFormat) {
-		
-        //this.signalFormat = signalFormat;
-		
-		this.signalFormat = GeneralVariables.isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
+        this.signalFormat = signalFormat;
     }
 
     public Ft8Message(String callTo, String callFrom, String extraInfo) {
@@ -132,7 +131,7 @@ public class Ft8Message {
         this.callsignFrom = callFrom.toUpperCase();
         this.extraInfo = extraInfo.toUpperCase();
 		
-		this.signalFormat = GeneralVariables.isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
+		this.signalFormat = RadioState.current().isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
 
     }
 
@@ -148,7 +147,7 @@ public class Ft8Message {
         this.utcTime = UtcTimer.getSystemTime();//for TX display
 		
 		
-		this.signalFormat = GeneralVariables.isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
+		this.signalFormat = RadioState.current().isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
 		
     }
 
@@ -160,9 +159,7 @@ public class Ft8Message {
     public Ft8Message(Ft8Message message) {
 		
         if (message != null) {
-            //signalFormat = message.signalFormat;
-			signalFormat = GeneralVariables.isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
-			
+            signalFormat = message.signalFormat;
             utcTime = message.utcTime;
             isValid = message.isValid;
             snr = message.snr;

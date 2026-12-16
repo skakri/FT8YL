@@ -606,7 +606,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		
 		
 		// observe FT4 setting changes
-		GeneralVariables.mutableIsFT4.observe(this, isFT4 -> {
+		mainViewModel.ft4Mode.observe(this, isFT4 -> {
 		   int max = isFT4 ? 7500 : 15000;  // FT4 = 7.5s, FT8 = 15s
 		   binding.utcProgressBar.setMax(max);
 		   LogExt.d(TAG, "🚀🚀🚀🚀🚀---------------set binding.utcProgressBar.setMax(max)-------------"+max +" "+isFT4);
@@ -619,12 +619,14 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         mainViewModel.timerSec.observe(this, new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
-                if (GeneralVariables.phoneMode) {
+                RadioState state = RadioState.current();
+                long now = UtcTimer.getSystemTime();
+                if (state.phoneMode) {
                     binding.utcProgressBar.setProgress(0);
                     return;
                 }
                 if (mainViewModel.ft8TransmitSignal != null &&
-						mainViewModel.ft8TransmitSignal.sequential == UtcTimer.getNowSequential()
+						mainViewModel.ft8TransmitSignal.sequential == UtcTimer.sequential(now, state.isFT4)
                         && mainViewModel.ft8TransmitSignal.isActivated()) {
                     binding.utcProgressBar.setBackgroundColor(getColor(R.color.calling_list_isMyCall_color));
                 } else {
@@ -632,8 +634,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 					binding.utcProgressBar.setProgressTintList( ColorStateList.valueOf(0xFFFFFF00) ); // BV6LC 
                 }
 				
-				int slotTimeMs = GeneralVariables.isFT4 ? 7500 : 15000;
-				int progressMs = (int)(UtcTimer.getSystemTime() % slotTimeMs);
+				int slotTimeMs = state.isFT4 ? 7500 : 15000;
+				int progressMs = (int)(now % slotTimeMs);
 				binding.utcProgressBar.setProgress(progressMs);
 				
             }

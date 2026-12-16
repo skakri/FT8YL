@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -24,11 +26,9 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.LifecycleOwner;
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.radio.DialFrequency;
-import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 import radio.yl3ask.ft8yl.radio.RadioController;
 
 final class SpectrumVfoEditor {
@@ -124,7 +124,8 @@ final class SpectrumVfoEditor {
         boolean split = automatic || (state != null && state.split == RadioController.Split.ON);
         if (selectedPanel != null && (snapshot == null || !snapshot.sameRoute(selectedPanel) || (selectedTx && (!split || automatic))))
             selectedPanel = null;
-        long rx = state == null ? GeneralVariables.band : state.rxHz;
+        RadioState operating = RadioState.current();
+        long rx = state == null ? operating.band : state.rxHz;
         long tx = split ? state.txHz : 0;
         rx = model.spectrumTarget(snapshot, false, rx);
         if (split) tx = model.spectrumTarget(snapshot, true, tx);
@@ -178,9 +179,9 @@ final class SpectrumVfoEditor {
         else if ((state == null && snapshot.nativeNetwork)
                 || (state != null && state.split == RadioController.Split.UNKNOWN)) {
             tuningHint.setText(R.string.spectrum_vfo_split_unknown);
-        } else if (GeneralVariables.phoneMode && GeneralVariables.receiveSpectrum.sideband == 0) {
+        } else if (operating.phoneMode && operating.receiveSpectrum.sideband == 0) {
             tuningHint.setText(R.string.spectrum_vfo_audio);
-        } else tuningHint.setText(GeneralVariables.phoneMode ? R.string.spectrum_vfo_phone : R.string.spectrum_vfo_idle);
+        } else tuningHint.setText(operating.phoneMode ? R.string.spectrum_vfo_phone : R.string.spectrum_vfo_idle);
 
         if (state != null && controls != null) addReceiverControls(state, controls, idle);
     }
@@ -248,13 +249,13 @@ final class SpectrumVfoEditor {
             if (editing || snapshot == null || !snapshot.sameRoute(selectedPanel)
                     || model.isTransmitAudioActive()) return true;
             RadioController.State radio = snapshot.radio;
-            long hz = selectedTx ? radio.txHz : radio == null ? GeneralVariables.band : radio.rxHz;
+            RadioState operating = RadioState.current();
+            long hz = selectedTx ? radio.txHz : radio == null ? operating.band : radio.rxHz;
             hz = model.spectrumTarget(snapshot, selectedTx, hz);
             if (hz <= 0 || view.getWidth() <= 0) return false;
             // Audio-only modes tune the dial directly: no unique RF offset exists.
-            ReceiveSpectrum mode = GeneralVariables.receiveSpectrum;
             waterfallDrag = new DialDrag(snapshot, selectedTx, hz, selectedStep, event.getX(),
-                    selectedTx ? -1 : mode.sideband, view.getWidth());
+                    selectedTx ? -1 : operating.receiveSpectrum.sideband, view.getWidth(), operating);
             touching = true;
             model.beginSpectrumDialGesture();
             resetTimeout();
@@ -314,7 +315,7 @@ final class SpectrumVfoEditor {
                 selectedPanel = snapshot;
                 selectedTx = tx;
                 selectedStep = step;
-                drag = new DialDrag(snapshot, tx, startHz, step, event.getY(), 0, 0);
+                drag = new DialDrag(snapshot, tx, startHz, step, event.getY(), 0, 0, RadioState.current());
                 touching = true;
                 model.beginSpectrumDialGesture();
                 resetTimeout();
@@ -347,9 +348,9 @@ final class SpectrumVfoEditor {
         boolean moved;
 
         DialDrag(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean tx, long hz, long step, float start,
-                 int waterfallSideband, int width) {
+                 int waterfallSideband, int width, RadioState operating) {
             this.width = width;
-            this.spanHz = GeneralVariables.receiveSpectrum.spanHz(GeneralVariables.phoneMode);
+            this.spanHz = operating.receiveSpectrum.spanHz(operating.phoneMode);
             this.snapshot = snapshot;
             this.tx = tx;
             this.hz = hz;

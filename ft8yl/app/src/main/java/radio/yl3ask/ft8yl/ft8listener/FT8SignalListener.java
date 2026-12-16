@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ft8listener;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import radio.yl3ask.ft8yl.settings.Settings;
 
 import static radio.yl3ask.ft8yl.AppContext.preferences;
@@ -10,7 +12,6 @@ import radio.yl3ask.ft8yl.LogExt;
 import radio.yl3ask.ft8yl.FT8Common;
 import radio.yl3ask.ft8yl.Ft8Message;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.wave.OnGetVoiceDataDone;
@@ -38,6 +39,7 @@ import java.util.UUID;
  * @author BGY70Z
  */
 public class FT8SignalListener {
+    private final RadioState session = RadioState.current();
     private static final String TAG = "FT8SignalListener";
     // FT8 capture begins 500 ms into the slot.
     private static final int FT8_EARLY_CAPTURE_MS = 11_300;
@@ -82,7 +84,8 @@ public class FT8SignalListener {
     }
 
     public synchronized void startListen() {
-        if (listening || GeneralVariables.phoneMode) return;
+        RadioState state = RadioState.current();
+        if (listening || state.phoneMode || !session.sameSession(state)) return;
         listening = true;
         restartTimer();
     }
@@ -115,6 +118,8 @@ public class FT8SignalListener {
         LogExt.d(TAG, "Receive capture " + UtcTimer.getTimeStr(utc));
         final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal transmit = transmitter.get();
         if (transmit == null || timerGeneration.get() != ticket) return;
+        RadioState radio = RadioState.current();
+        if (!session.sameSession(radio) || radio.phoneMode || radio.isFT4 != scheduledFt4) return;
         transmit.announceSlot();
         Settings slotSettings = preferences();
 
@@ -122,17 +127,16 @@ public class FT8SignalListener {
         int duration = (int) slot - (scheduledFt4 ? 1600 : 1200);
         // Capture from the scheduled moment even if this callback ran late; see AudioHistory.
         long startMonoMs = System.nanoTime() / 1_000_000L + (captureUtc - UtcTimer.getSystemTime());
-        final long recordedBand = GeneralVariables.band;
+        final long recordedBand = radio.band;
         if (onWaveDataListener == null) return;
 
         long captureGeneration = dspWorker.generation();
         BooleanSupplier slotIsCurrent = () -> timerGeneration.get() == ticket
                 && dspWorker.isCurrent(captureGeneration)
-                && GeneralVariables.isFT4 == scheduledFt4
-                && GeneralVariables.band == recordedBand;
+                && radio.isCurrent() && transmitter.get() == transmit;
         if (scheduledFt4 || onFt8Listen == null || transmit.isTransmitting()) {
             onWaveDataListener.captureSlot(duration, startMonoMs, 0, null, data -> {
-                if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data, slotSettings);
+                if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data, slotSettings, radio, slotIsCurrent);
             });
             return;
         }
@@ -147,7 +151,7 @@ public class FT8SignalListener {
                 snapshot -> decodeEarlyFt8(utc, recordedBand, snapshot, canPreview, slotSettings),
                 data -> {
                     finalCaptureReady.set(true);
-                    if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data, slotSettings);
+                    if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data, slotSettings, radio, slotIsCurrent);
                 });
     }
 
@@ -176,19 +180,20 @@ public class FT8SignalListener {
     }
 
     public void decodeFt8(long utc, float[] voiceData) {
-        decodeFt8(utc, voiceData, preferences());
+        long timer = timerGeneration.get();
+        RadioState radio = RadioState.current();
+        decodeFt8(utc, voiceData, preferences(), radio, () -> radio.isCurrent() && timer == timerGeneration.get());
     }
 
-    private void decodeFt8(long utc, float[] voiceData, Settings slotSettings) {
-        if (GeneralVariables.phoneMode) return;
+    private void decodeFt8(long utc, float[] voiceData, Settings slotSettings,
+                           RadioState radio, BooleanSupplier valid) {
+        if (radio.phoneMode || !session.sameSession(radio) || !valid.getAsBoolean()) return;
 
 		LogExt.d(TAG , instanceId+" decodeFt8" + UtcTimer.getTimeStr(UtcTimer.getSystemTime()) );
-        final boolean ft4 = GeneralVariables.isFT4;
-        final long band = GeneralVariables.band;
-        final long captureTimerGeneration = timerGeneration.get();
+        final boolean ft4 = radio.isFT4;
+        final long band = radio.band;
         dspWorker.submit(ticket -> {
-            if (!dspWorker.isCurrent(ticket) || timerGeneration.get() != captureTimerGeneration
-                    || GeneralVariables.isFT4 != ft4 || GeneralVariables.band != band) return;
+            if (!dspWorker.isCurrent(ticket) || !valid.getAsBoolean()) return;
                 long startedMs = SystemClock.elapsedRealtime();
                 if (onFt8Listen != null) {
                     onFt8Listen.beforeListen(utc);
@@ -203,8 +208,7 @@ public class FT8SignalListener {
                     Trace.endSection();
                 }
 
-                if (!dspWorker.isCurrent(ticket) || timerGeneration.get() != captureTimerGeneration
-                        || GeneralVariables.isFT4 != ft4 || GeneralVariables.band != band) return;
+                if (!dspWorker.isCurrent(ticket) || !valid.getAsBoolean()) return;
                 addMsgToList(allMsg, msgs);
                 if (msgs.isEmpty()) {
                     double energy = 0;
@@ -214,8 +218,8 @@ public class FT8SignalListener {
                             + ", samples=" + voiceData.length + ", RMS=" + rms);
                 }
                 long durationMs = SystemClock.elapsedRealtime() - startedMs;
-                if (onFt8Listen != null) {
-                    onFt8Listen.afterDecode(utc, averageOffset(allMsg), ft4, durationMs, msgs, false, slotSettings);
+                if (onFt8Listen != null && dspWorker.isCurrent(ticket) && valid.getAsBoolean()) {
+                    onFt8Listen.afterDecode(utc, averageOffset(allMsg), radio, durationMs, msgs, false, slotSettings);
                 }
                 Log.d(TAG, "Decode took " + durationMs + " ms");
         }, true);
@@ -223,7 +227,7 @@ public class FT8SignalListener {
 
 	private ArrayList<Ft8Message> runDecode(float[] voiceData, long utc, boolean isDeep, boolean ft4, long band, int decodeMode, String myCallsign) {
         ArrayList<Ft8Message> ft8Messages = new ArrayList<>();
-        Ft8Message ft8Message = new Ft8Message(FT8Common.FT8_MODE);
+        Ft8Message ft8Message = new Ft8Message(ft4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE);
 
 		LogExt.d(TAG , "runDecode New---------------------");
 
@@ -349,14 +353,15 @@ public class FT8SignalListener {
     }
 
     public synchronized void restartTimer() {
-        if (GeneralVariables.phoneMode) return;
+        RadioState state = RadioState.current();
+        if (state.phoneMode || !session.sameSession(state)) return;
         long ticket = timerGeneration.incrementAndGet();
         cancelNextCapture();
         invalidateDsp();
         slotCaptureGate.reset(ticket);
         if (!listening) return;
 
-        boolean ft4 = GeneralVariables.isFT4;
+        boolean ft4 = state.isFT4;
         long slotLength = ft4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND
                 : FT8Common.FT8_SLOT_TIME_MILLISECOND;
         int captureOffset = ft4 ? 0 : 500;
@@ -376,12 +381,18 @@ public class FT8SignalListener {
         }
     }
 
+    private boolean timerCurrent(long ticket, boolean ft4) {
+        RadioState state = RadioState.current();
+        return ticket == timerGeneration.get() && listening && session.sameSession(state)
+                && !state.phoneMode && ft4 == state.isFT4;
+    }
+
     private synchronized void scheduleCapture(long ticket, boolean ft4, long slotLength,
             int captureOffset, long slotUtc) {
-        if (ticket != timerGeneration.get() || !listening || ft4 != GeneralVariables.isFT4) return;
+        if (!timerCurrent(ticket, ft4)) return;
         long captureUtc = slotUtc + captureOffset;
         nextCapture = () -> {
-            if (ticket != timerGeneration.get() || !listening || ft4 != GeneralVariables.isFT4) return;
+            if (!timerCurrent(ticket, ft4)) return;
             long now = UtcTimer.getSystemTime();
             if (now < captureUtc) {
                 // Correct for a clock adjustment after the callback was posted.

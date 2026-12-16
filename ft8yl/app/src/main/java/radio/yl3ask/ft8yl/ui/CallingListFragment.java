@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
@@ -189,7 +191,7 @@ public class CallingListFragment extends Fragment {
 
 						binding.callingListToolsBar.isDecodingTextView.setText(
 								String.format(
-										(GeneralVariables.isFT4 ? "FT4 " : "FT8 ")
+										(RadioState.current().isFT4 ? "FT4 " : "FT8 ")
 												+ getString(R.string.decoding_takes_milliseconds),
 										timeMs
 								)
@@ -266,7 +268,7 @@ public class CallingListFragment extends Fragment {
 		
 		// Refresh the view
 		binding.callingListToolsBar.isDecodingTextView.setText(
-                        (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) );
+                        (RadioState.current().isFT4 ? "FT4 " : "FT8 " ) );
 		
 
         return binding.getRoot();

@@ -62,6 +62,10 @@ public final class RadioPanelControllerTest {
         @Override public boolean closed() { return false; }
         @Override public boolean transmitting() { return false; }
         @Override public boolean dialBusy() { return false; }
+        @Override public void confirmReceive(RadioPanelController.Link owner, long hz,
+                radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum spectrum, boolean changed) {
+            owner.setFrequency(hz);
+        }
         @Override public void invalidateDsp() { }
         @Override public synchronized void reportError(String message) { errors.add(message); }
         @Override public void notice(String message) { }

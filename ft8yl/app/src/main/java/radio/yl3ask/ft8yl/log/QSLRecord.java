@@ -73,8 +73,8 @@ public class QSLRecord {
         wavFrequency = Math.round(msg.freq_hz);
         sendReport = -100;
         receivedReport = -100;
-        bandLength = BaseRigOperation.getMeterFromFreq(GeneralVariables.band);//get the wavelength
-        bandFreq = GeneralVariables.band;
+        bandLength = BaseRigOperation.getMeterFromFreq(msg.band);//get the wavelength
+        bandFreq = msg.band;
         comment = "SWL By FT8CN";
     }
 

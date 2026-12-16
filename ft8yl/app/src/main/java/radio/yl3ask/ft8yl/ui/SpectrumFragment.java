@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Main spectrum screen.
@@ -163,7 +165,8 @@ public class SpectrumFragment extends Fragment {
                 vfo.onWaterfallTouch(view, event) || touchListener.onTouch(view, event));
         binding.spectrumOperatingMode.setOnClickListener(v -> {
             String[] modes = {"MGM FT8", "MGM FT4", "Phone"};
-            int current = GeneralVariables.phoneMode ? 2 : GeneralVariables.isFT4 ? 1 : 0;
+            RadioState state = RadioState.current();
+            int current = state.phoneMode ? 2 : state.isFT4 ? 1 : 0;
             new androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle("Operating mode")
                     .setSingleChoiceItems(modes, current, (dialog, selected) -> {
                         mainViewModel.setOperatingMode(selected == 2, selected == 1);
@@ -187,7 +190,7 @@ public class SpectrumFragment extends Fragment {
             updateWaterfallDial();
             updateOperatingControls();
         });
-        GeneralVariables.mutableIsFT4.observe(getViewLifecycleOwner(), ft4 -> updateOperatingControls());
+        mainViewModel.ft4Mode.observe(getViewLifecycleOwner(), ft4 -> updateOperatingControls());
         // The marker follows the tone in use, which is the other station's when following it.
         mainViewModel.ft8TransmitSignal.mutableTxFrequency.observe(getViewLifecycleOwner(), hz -> {
             if (hz != null && hz > 0) binding.rulerFrequencyView.setFreq(Math.round(hz));
@@ -263,7 +266,7 @@ public class SpectrumFragment extends Fragment {
     private void updateRadioShortcut(boolean editorOpen) {
         if (binding == null) return;
         binding.freqBandTextView.setText(editorOpen ? "" :
-                radio.yl3ask.ft8yl.rigs.BaseRigOperation.getFrequencyStr(GeneralVariables.band));
+                radio.yl3ask.ft8yl.rigs.BaseRigOperation.getFrequencyStr(RadioState.current().band));
         binding.freqBandTextView.setContentDescription(editorOpen ? getString(R.string.spectrum_radio_controls) : null);
         binding.freqBandTextView.setCompoundDrawablesRelativeWithIntrinsicBounds(
                 0, 0, editorOpen ? R.drawable.lucide_sliders_horizontal : 0, 0);
@@ -279,9 +282,10 @@ public class SpectrumFragment extends Fragment {
         boolean bridge = preferences().connectMode == ConnectMode.DIGIBRIG;
         binding.iqToggle.setVisibility(bridge ? View.VISIBLE : View.GONE);
         if (!bridge && binding.panadapter.getVisibility() == View.VISIBLE) showPanadapter(false);
-        binding.spectrumOperatingMode.setText(GeneralVariables.phoneMode ? "Phone"
-                : GeneralVariables.isFT4 ? "MGM FT4" : "MGM FT8");
-        int digitalVisibility = GeneralVariables.phoneMode ? View.INVISIBLE : View.VISIBLE;
+        RadioState state = RadioState.current();
+        binding.spectrumOperatingMode.setText(state.phoneMode ? "Phone"
+                : state.isFT4 ? "MGM FT4" : "MGM FT8");
+        int digitalVisibility = state.phoneMode ? View.INVISIBLE : View.VISIBLE;
         int status = receiveStatus();
         if (status != inputStatus) {
             inputStatus = status;

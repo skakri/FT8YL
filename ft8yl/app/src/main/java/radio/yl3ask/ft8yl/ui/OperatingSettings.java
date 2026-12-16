@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 import static radio.yl3ask.ft8yl.AppContext.settings;
 
@@ -69,7 +71,7 @@ public final class OperatingSettings {
         };
         // The band rows and selection follow the session: mode changes, CAT tuning and requests.
         StateFlows.observe(dialog, model.bands.getStates(), this::showBands);
-        GeneralVariables.mutableIsFT4.observe(dialog, modeChange);
+        model.ft4Mode.observe(dialog, modeChange);
         GeneralVariables.mutableHiddenCount.observe(dialog, hidden);
     }
 
@@ -98,13 +100,14 @@ public final class OperatingSettings {
 
     private void bindMode() {
         ui.ft4ft8ModeSpinner.setAdapter(IntChoiceAdapter.resource(activity, R.array.ft4ft8_mode_str_array));
-        ui.ft4ft8ModeSpinner.setSelection(GeneralVariables.isFT4 ? 0 : 1);
+        ui.ft4ft8ModeSpinner.setSelection(RadioState.current().isFT4 ? 0 : 1);
         ui.ft4ft8ModeSpinner.setOnItemSelectedListener(selected(position -> {
             boolean ft4 = position == 0;
-            if (ft4 == GeneralVariables.isFT4) return;
+            if (ft4 == RadioState.current().isFT4) return;
             // Refused while transmitting: show the mode that stayed.
             model.setOperatingMode(false, ft4);
-            if (ft4 != GeneralVariables.isFT4) ui.ft4ft8ModeSpinner.setSelection(GeneralVariables.isFT4 ? 0 : 1);
+            boolean confirmed = RadioState.current().isFT4;
+            if (ft4 != confirmed) ui.ft4ft8ModeSpinner.setSelection(confirmed ? 0 : 1);
         }));
 
         ui.messageModeRadioGroup.check(preferences().simpleCallItemMode

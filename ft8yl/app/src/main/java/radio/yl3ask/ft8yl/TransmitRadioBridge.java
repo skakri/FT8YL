@@ -241,7 +241,8 @@ final class TransmitRadioBridge implements OnDoTransmitted {
         BaseRig rig = host.rig();
         if (preferences().connectMode != ConnectMode.NETWORK || rig == null || !rig.isConnected()) return;
         Object connection = audioConnection;
-        delivery.bind(() -> audioConnection == connection && host.rig() == rig && !audio.isShutdown());
+        RadioState state = message.transmitState;
+        delivery.bind(() -> state != null && state.isCurrent() && audioConnection == connection && host.rig() == rig && !audio.isShutdown());
         try {
             audio.execute(() -> {
                 // Uncaught here would take down the app; the incomplete delivery already reports it.

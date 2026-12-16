@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 
 import android.os.Handler;
@@ -21,7 +23,6 @@ import java.util.function.Consumer;
 
 import javax.net.ssl.SSLSocketFactory;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.spots.MqttClient;
 import radio.yl3ask.ft8yl.spots.PskTopics;
 import radio.yl3ask.ft8yl.spots.Spot;
@@ -91,8 +92,9 @@ final class SpotFeed {
     }
 
     private static List<String> wantedTopics() {
-        String mode = GeneralVariables.isFT4 ? "FT4" : "FT8";
-        return PskTopics.forUser(PskTopics.band(GeneralVariables.band), mode,
+        RadioState state = RadioState.current();
+        String mode = state.isFT4 ? "FT4" : "FT8";
+        return PskTopics.forUser(PskTopics.band(state.band), mode,
                 preferences().myCallsign, preferences().myMaidenheadGrid);
     }
 

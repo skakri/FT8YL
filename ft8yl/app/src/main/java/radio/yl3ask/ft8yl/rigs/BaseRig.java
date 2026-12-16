@@ -124,12 +124,12 @@ public abstract class BaseRig {
         int rate = networkAudioSampleRate();
         if (rate == 0 || getConnector() == null) return;
         float[] data = radio.yl3ask.ft8yl.Ft8DecodedMessage.generateFt8(message, message.freq_hz, rate,
-                radio.yl3ask.ft8yl.GeneralVariables.isFT4);
+                message.signalFormat == radio.yl3ask.ft8yl.FT8Common.FT4_MODE);
         if (data == null) {
             setPTT(false);
             return;
         }
-        getConnector().sendWaveData(data, delivery);
+        if (delivery.active()) getConnector().sendWaveData(data, delivery);
     }
 
     public long getFreq() {

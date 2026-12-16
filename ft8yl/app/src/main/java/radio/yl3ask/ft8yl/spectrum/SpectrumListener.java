@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.spectrum;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import android.os.SystemClock;
 
 import androidx.lifecycle.LiveData;
@@ -18,7 +20,6 @@ import java.util.function.BooleanSupplier;
 import radio.yl3ask.ft8yl.FT8Common;
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import radio.yl3ask.ft8yl.Ft8Message;
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.wave.HamRecorder;
@@ -143,8 +144,8 @@ public class SpectrumListener {
         worker.scheduleWithFixedDelay(this::advanceDuringSilence, 40, 40, TimeUnit.MILLISECONDS);
     }
 
-    private static int slotDuration() {
-        return GeneralVariables.phoneMode ? 0 : GeneralVariables.isFT4
+    private static int slotDuration(RadioState radio) {
+        return radio.phoneMode ? 0 : radio.isFT4
                 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
     }
 
@@ -168,14 +169,15 @@ public class SpectrumListener {
             return;
         }
         if (!recorder.isRunning() || now - Math.max(lastInputAt, lastTxAt) < WINDOW_MS) return;
-        ReceiveSpectrum mode = GeneralVariables.receiveSpectrum;
-        int slotDuration = slotDuration();
+        RadioState radio = RadioState.current();
+        ReceiveSpectrum mode = radio.receiveSpectrum;
+        int slotDuration = slotDuration(radio);
         long target = centerTime(now, windowLength(mode, slotDuration));
         // Stay on the same row grid even when the timer runs late.
         long at = publishedTime + (target - publishedTime) / HOP_MS * HOP_MS;
         if (at <= publishedTime) return;
         noise = -200;
-        publish(BLANK, UtcTimer.getSystemTime() + at - now, GeneralVariables.band,
+        publish(BLANK, UtcTimer.getSystemTime() + at - now, radio.band,
                 mode, slotDuration, at, false);
     }
 
@@ -184,9 +186,10 @@ public class SpectrumListener {
         long arrival = now - remaining * 1000L / FT8Common.SAMPLE_RATE;
         FT8TransmitSignal tx = transmitter.get();
         boolean transmitting = tx != null && tx.isTransmitAudioActive();
-        long context = GeneralVariables.receiveContext.get();
-        ReceiveSpectrum mode = GeneralVariables.receiveSpectrum;
-        int slotDuration = slotDuration();
+        RadioState radio = RadioState.current();
+        ReceiveSpectrum mode = radio.receiveSpectrum;
+        int slotDuration = slotDuration(radio);
+        long context = radio.spectrumContext;
         int length = windowLength(mode, slotDuration);
         if (audio.length != length) {
             audio = new float[length];
@@ -217,7 +220,7 @@ public class SpectrumListener {
                 // TX is silent in display history. Prime the overlap with zeros so
                 // the first fresh RX hop can scroll without reusing pre-TX audio.
                 java.util.Arrays.fill(audio, 0f);
-                java.util.Arrays.fill(dialByHop, GeneralVariables.band);
+                java.util.Arrays.fill(dialByHop, radio.band);
                 samplesBuffered = audio.length - chunk.length;
             }
         } else {
@@ -229,7 +232,7 @@ public class SpectrumListener {
             samplesBuffered -= chunk.length;
             System.arraycopy(dialByHop, 1, dialByHop, 0, samplesBuffered / chunk.length);
         }
-        dialByHop[samplesBuffered / chunk.length] = GeneralVariables.band;
+        dialByHop[samplesBuffered / chunk.length] = radio.band;
         System.arraycopy(chunk, 0, audio, samplesBuffered, chunk.length);
         samplesBuffered += chunk.length;
         if (samplesBuffered == audio.length) {
@@ -283,7 +286,7 @@ public class SpectrumListener {
             lastTxAt = SystemClock.elapsedRealtime();
             return;
         }
-        if (context != GeneralVariables.receiveContext.get() || (frameNumber > 0 && capturedAt <= publishedTime)) return;
+        if (context != RadioState.current().spectrumContext || (frameNumber > 0 && capturedAt <= publishedTime)) return;
         if (lastTxAt >= 0 && capturedAt <= centerTime(lastTxAt, window.length)) return;
         if (context != noiseContext || noiseLength != window.length || capturedAt - publishedTime > WINDOW_MS) {
             noise = -200;

@@ -106,7 +106,10 @@ import android.os.Build;
 //public class MainViewModel extends ViewModel {
 //public class MainViewModel extends AndroidViewModel {	
 //public class MainViewModel {
-public class MainViewModel extends AndroidViewModel {	
+public class MainViewModel extends AndroidViewModel {
+    private final RadioState.Writer radioState = RadioState.openSession();
+    private final MutableLiveData<Boolean> ft4Writer = new MutableLiveData<>(RadioState.current().isFT4);
+    public final LiveData<Boolean> ft4Mode = ft4Writer;
 	/* 0817 private static MainViewModel instance = null;
 	*/
 	
@@ -133,7 +136,7 @@ public class MainViewModel extends AndroidViewModel {
     private void loadConfiguration() {
         if (cleared) return;
         databaseOpr.getQslDxccToMap();
-        databaseOpr.getAllConfigParameter(() -> {
+        databaseOpr.getAllConfigParameter(radioState, () -> {
             if (cleared) return;
             String grid = MaidenheadGrid.getMyMaidenheadGrid(application,
                     preferences().gpsPrecision * 2 + 4);
@@ -151,12 +154,14 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     private void finishStartup(String grid) {
-        if (cleared) return;
+        if (cleared || !radioState.active()) return;
         if (!grid.isEmpty()) {
             settings().setMyMaidenheadGrid(grid);
         }
         // The database can return the frequency before the saved FT4/FT8 mode.
-        bands.reload(GeneralVariables.isFT4, GeneralVariables.band);
+        RadioState radio = RadioState.current();
+        ft4Writer.setValue(radio.isFT4);
+        bands.reload(radio.isFT4, radio.band);
         needsStationSetup = preferences().myMaidenheadGrid.isEmpty()
                 || preferences().myCallsign.isEmpty();
         pskSpotter.setEnabled(preferences().pskReporter);
@@ -258,15 +263,15 @@ public class MainViewModel extends AndroidViewModel {
     private void showTransmitRow() {
         FT8TransmitSignal signal = ft8TransmitSignal;
         Ft8Message current = signal == null ? null : signal.getCurrentMessage();
-        if (current == null) return;
+        if (current == null || current.transmitState == null || !current.transmitState.isCurrent()) return;
         Ft8Message row = new Ft8Message(current);
         row.isTransmitRow = true;
         row.utcTime = UtcTimer.getSystemTime();
-        row.band = GeneralVariables.band;
+        RadioState radio = current.transmitState;
         lastMapTransmission = row;
         transmitRowWriter.setValue(row);
         // ponytail: fixed safety net in case the end of transmission is never reported
-        long slotMs = GeneralVariables.isFT4 ? 7500 : 15000;
+        long slotMs = radio.isFT4 ? 7500 : 15000;
         handler.postDelayed(() -> { if (transmitRow.getValue() == row) finishTransmitRow(); }, slotMs + 2000);
     }
 
@@ -324,8 +329,9 @@ public class MainViewModel extends AndroidViewModel {
 
     public boolean wasMapTransmitSlot(long utc) {
         Ft8Message tx = lastMapTransmission;
-        return tx != null && tx.band == GeneralVariables.band
-                && (tx.signalFormat == FT8Common.FT4_MODE) == GeneralVariables.isFT4
+        RadioState radio = RadioState.current();
+        return tx != null && tx.band == radio.band
+                && (tx.signalFormat == FT8Common.FT4_MODE) == radio.isFT4
                 && tx.getSlotStartUtc() == utc;
     }
 
@@ -348,7 +354,7 @@ public class MainViewModel extends AndroidViewModel {
     private volatile long lastDecodeAt;
     public boolean hasRecentDecode() {
         long at = lastDecodeAt;
-        return at != 0 && android.os.SystemClock.elapsedRealtime() - at < (GeneralVariables.isFT4 ? 22500 : 45000);
+        return at != 0 && android.os.SystemClock.elapsedRealtime() - at < (RadioState.current().isFT4 ? 22500 : 45000);
     }
 	private final MutableLiveData<Long> decodeDurationMs = new MutableLiveData<>(0L);
 	public LiveData<Long> getDecodeDurationMs() {
@@ -434,6 +440,8 @@ public class MainViewModel extends AndroidViewModel {
             }
             BaseRig rig = current();
             if (rig == null) return;
+            radioState.disconnect();
+            invalidateDecode();
             stopListening();
             transmit.forgetNetworkSimplex();
             panel.connectionLost();
@@ -447,6 +455,7 @@ public class MainViewModel extends AndroidViewModel {
         @Override public void onConnected() {
             BaseRig connectedRig = current();
             if (connectedRig == null) return;
+            invalidateRadioContext();
             BaseRigConnector link = connectedRig.getConnector();
             if (link instanceof DigibrigConnector) RadioLinkLocks.hold(application);
             transmit.forgetNetworkSimplex();
@@ -595,12 +604,12 @@ public class MainViewModel extends AndroidViewModel {
         ft8SignalListener = new FT8SignalListener(databaseOpr, transmitter, new OnFt8Listen() {
             @Override
             public void beforeListen(long utc) {
-                if (!GeneralVariables.phoneMode) mutableIsDecodingWriter.postValue(true);
+                if (!RadioState.current().phoneMode) mutableIsDecodingWriter.postValue(true);
             }
 
             @Override
             public void onEarlyDecode(ArrayList<Ft8Message> messages) {
-                if (GeneralVariables.phoneMode && !messages.isEmpty()) return;
+                if (RadioState.current().phoneMode && !messages.isEmpty()) return;
                 synchronized (decodes) {
                     if (earlyFt8Messages.isEmpty() && messages.isEmpty()) return;
                     for (Ft8Message message : messages) message.isEarlyDecode = true;
@@ -612,13 +621,15 @@ public class MainViewModel extends AndroidViewModel {
 
 			// after decoding
             @Override
-            public void afterDecode(long utc, float offsetSeconds, boolean ft4, long durationMs,
+            public void afterDecode(long utc, float offsetSeconds, RadioState radio, long durationMs,
                                     ArrayList<Ft8Message> messages, boolean isDeep, Settings slotSettings) {
+                if (cleared || !radio.isCurrent()) return;
+                boolean ft4 = radio.isFT4;
                 lastDecodeAt = android.os.SystemClock.elapsedRealtime();
                 decodeDurationMs.postValue(durationMs);
-                if (GeneralVariables.phoneMode) mapDecodes.postValue(new ArrayList<>());
+                if (radio.phoneMode) mapDecodes.postValue(new ArrayList<>());
                 else if (!wasMapTransmitSlot(utc)) mapDecodes.postValue(new ArrayList<>(messages));
-                if (GeneralVariables.phoneMode || messages.isEmpty()) {
+                if (radio.phoneMode || messages.isEmpty()) {
                     onEarlyDecode(new ArrayList<>());
                     return;
                 }
@@ -656,12 +667,13 @@ public class MainViewModel extends AndroidViewModel {
                 if (ft8TransmitSignal != null && ft8TransmitSignal.isActivated()) {
                     int pttDelayMs = slotSettings.pttDelay;
                     if (OnFt8Listen.canReply(ft4, durationMs, pttDelayMs)) {
-                        ft8TransmitSignal.parseMessages(messages, slotSettings);
+                        ft8TransmitSignal.parseMessages(messages, slotSettings, radio);
                     } else {
                         LogExt.e(TAG, "Too late: " + (durationMs + pttDelayMs));
                     }
                 }
 
+                if (!radio.isCurrent()) return;
                 if (isDeep) {
                     currentDecodeCount += messages.size();
                 } else {
@@ -900,7 +912,7 @@ public class MainViewModel extends AndroidViewModel {
     /**
      * Set the operating frequency (only acts when the radio is connected)
      */
-    private final MutableLiveData<Boolean> phoneModeWriter = new MutableLiveData<>(GeneralVariables.phoneMode);
+    private final MutableLiveData<Boolean> phoneModeWriter = new MutableLiveData<>(RadioState.current().phoneMode);
     public final LiveData<Boolean> phoneMode = phoneModeWriter;
     private final MutableLiveData<Boolean> listeningWriter = new MutableLiveData<>(false);
     public final LiveData<Boolean> listening = listeningWriter;
@@ -912,24 +924,25 @@ public class MainViewModel extends AndroidViewModel {
 
     public void setOperatingMode(boolean phone, boolean ft4) {
         if (ft8TransmitSignal == null || isTransmitAudioActive()) return;
-        boolean changed = phone != GeneralVariables.phoneMode;
+        if (!radioState.active()) return;
+        RadioState previous = RadioState.current();
+        boolean changed = phone != previous.phoneMode;
         ft8TransmitSignal.setActivated(false);
-        GeneralVariables.phoneMode = phone;
-        GeneralVariables.receiveContext.incrementAndGet();
+        radioState.mode(phone, ft4);
+        mutableIsDecodingWriter.postValue(false);
         phoneModeWriter.setValue(phone);
         DigibrigConnector link = receiveDigibrig();
         if (changed && link != null) link.setReceiveRate(phone ? 48000 : digitalReceiveRate());
         if (phone) {
             ft8SignalListener.stopListen();
-            mutableIsDecodingWriter.postValue(false);
         } else {
             stopListening();
-            if (ft4 != GeneralVariables.isFT4) {
+            if (ft4 != previous.isFT4) {
                 databaseOpr.writeConfig("ft4ft8Mode", ft4 ? "0" : "1", null);
                 // FT4 has its own dial frequencies.
-                bands.reload(ft4, GeneralVariables.band);
+                bands.reload(ft4, previous.band);
             }
-            GeneralVariables.setIsFT4(ft4);
+            ft4Writer.setValue(ft4);
             if (ft8SignalListener.isListening()) ft8SignalListener.restartTimer();
             else ft8SignalListener.startListen();
             ft8TransmitSignal.restartTimer();
@@ -953,7 +966,7 @@ public class MainViewModel extends AndroidViewModel {
     public void setDigitalReceiveRate(int hz) {
         settings().setDigitalReceiveRate(hz);
         DigibrigConnector connector = receiveDigibrig();
-        if (connector != null && !GeneralVariables.phoneMode) connector.setReceiveRate(hz);
+        if (connector != null && !RadioState.current().phoneMode) connector.setReceiveRate(hz);
     }
 
     public DigibrigConnector receiveDigibrig() {
@@ -971,7 +984,7 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     public boolean canListen() {
-        return GeneralVariables.phoneMode && isRigConnected()
+        return RadioState.current().phoneMode && isRigConnected()
                 && (preferences().connectMode == ConnectMode.DIGIBRIG
                 || preferences().connectMode == ConnectMode.NETWORK);
     }
@@ -981,7 +994,7 @@ public class MainViewModel extends AndroidViewModel {
         monitoredRig = baseRig;
         DigibrigConnector link = receiveDigibrig();
         if (link != null) link.setPhoneMonitor(samples -> {
-            if (monitoredRig != null && monitoredRig == baseRig && GeneralVariables.phoneMode)
+            if (monitoredRig != null && monitoredRig == baseRig && RadioState.current().phoneMode)
                 receiveMonitor.offer(samples.length, samples);
         });
         receiveMonitor.start(link == null ? 12000 : 48000, () -> {
@@ -1004,7 +1017,7 @@ public class MainViewModel extends AndroidViewModel {
     private void receiveNetworkAudio(long generation, int count, float[] samples) {
         if (cleared || generation != connectionGeneration.get()) return;
         hamRecorder.doOnWaveDataReceived(count, samples);
-        if (monitoredRig != null && monitoredRig == baseRig && GeneralVariables.phoneMode)
+        if (monitoredRig != null && monitoredRig == baseRig && RadioState.current().phoneMode)
             receiveMonitor.offer(count, samples);
     }
 
@@ -1094,7 +1107,17 @@ public class MainViewModel extends AndroidViewModel {
         @Override public boolean closed() { return cleared; }
         @Override public boolean transmitting() { return isTransmitAudioActive(); }
         @Override public boolean dialBusy() { return dial.hasWork(); }
-        @Override public void invalidateDsp() { if (ft8SignalListener != null) ft8SignalListener.invalidateDsp(); }
+        @Override public void confirmReceive(RadioPanelController.Link owner, long hz,
+                                             ReceiveSpectrum spectrum, boolean routeChanged) {
+            synchronized (dial) {
+                if (owner != link || baseRig == null || link.rig != baseRig || !radioState.active()) return;
+                boolean changed = RadioState.current().band != hz;
+                if (radioState.receive(hz, spectrum, routeChanged)) invalidateDecode();
+                if (changed) recordFrequency(hz, true, true);
+            }
+            if (owner.frequency() != hz) owner.setFrequency(hz);
+        }
+        @Override public void invalidateDsp() { invalidateRadioContext(); }
         @Override public void reportError(String message) { reportRigError(message); }
         @Override public void notice(String message) { ToastMessage.show(message); }
         @Override public void post(Runnable task) { handler.post(task); }
@@ -1159,7 +1182,7 @@ public class MainViewModel extends AndroidViewModel {
         // Network commands return before their asynchronous frequency report.
         @Override public boolean awaitingReport(DialRequest preview) {
             return preview.panel.nativeNetwork && preview.panel.connection == connectionGeneration.get()
-                    && preview.hz != GeneralVariables.band;
+                    && preview.hz != RadioState.current().band;
         }
         @Override public void showPreview(DialRequest request) { previewUpdates.setValue(request); }
         @Override public void failed(String message) {
@@ -1227,7 +1250,7 @@ public class MainViewModel extends AndroidViewModel {
                 || rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) && isRigConnected()) {
             // The radio reports the dial it took before this ends, so the row shown is the radio's.
             panel.queue(cat -> {
-                if (bandRequestGeneration.get() != request) return;
+                if (bandRequestGeneration.get() != request || !radioState.active()) return;
                 cat.tuneReceive(hz);
                 panel.applyMgmMode(cat);
             }, () -> bands.finished(pending));
@@ -1242,18 +1265,32 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     /** Called with a frequency the radio confirmed (or chosen offline); only that is restored on the next start. */
+    private void invalidateRadioContext() {
+        radioState.invalidate();
+        invalidateDecode();
+    }
+
+    private void invalidateDecode() {
+        if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+        mutableIsDecodingWriter.postValue(false);
+    }
+
     private void onOperatingFrequency(long hz, boolean fromRadio) {
-        boolean changed = GeneralVariables.band != hz;
-        if (changed) mapDecodes.postValue(new ArrayList<>());
-        if (changed && ft8SignalListener != null) ft8SignalListener.invalidateDsp();
         synchronized (dial) {
-            GeneralVariables.band = hz;
-            bands.confirmed(hz);
-            // During a drag the controller saves the dial once tuning settles.
-            if (!dial.confirmed(hz, fromRadio)) {
-                if (fromRadio) showFrequencyChange(hz);
-                if (changed) saveOperatingFrequency(hz);
-            }
+            if (!radioState.active()) return;
+            boolean changed = radioState.tune(hz);
+            if (changed) invalidateDecode();
+            recordFrequency(hz, fromRadio, changed);
+        }
+    }
+
+    private void recordFrequency(long hz, boolean fromRadio, boolean changed) {
+        if (changed) mapDecodes.postValue(new ArrayList<>());
+        bands.confirmed(hz);
+        // During a drag the controller saves the dial once tuning settles.
+        if (!dial.confirmed(hz, fromRadio)) {
+            if (fromRadio) showFrequencyChange(hz);
+            if (changed) saveOperatingFrequency(hz);
         }
     }
 
@@ -1268,12 +1305,13 @@ public class MainViewModel extends AndroidViewModel {
     public void setOperationBand() {
         final long request = bandRequestGeneration.incrementAndGet();
         final BaseRig requestedRig = baseRig;
-        final long requestedFrequency = GeneralVariables.band;
+        RadioState requested = RadioState.current();
+        final long requestedFrequency = requested.band;
         if (requestedRig == null || !isRigConnected()) return;
         if (requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
                 || requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) {
             panel.queue(cat -> {
-                if (bandRequestGeneration.get() != request) return;
+                if (bandRequestGeneration.get() != request || !requested.isCurrent()) return;
                 cat.tuneReceive(requestedFrequency);
                 panel.applyMgmMode(cat);
             }, false);
@@ -1282,10 +1320,10 @@ public class MainViewModel extends AndroidViewModel {
 
         Runnable tune = () -> {
             if (bandRequestGeneration.get() != request || baseRig != requestedRig
-                    || GeneralVariables.band != requestedFrequency || !isRigConnected()) return;
+                    || !requested.isCurrent() || !isRigConnected()) return;
             requestSpectrumDial(panel.panel(null, new long[0], false, true, link(), null), false, requestedFrequency);
         };
-        if (GeneralVariables.phoneMode) { tune.run(); return; }
+        if (requested.phoneMode) { tune.run(); return; }
         requestedRig.setUsbModeToRig();
         // Some rigs require a delay between mode and frequency commands.
         connectionJobs.delayRigCommand(tune);
@@ -1382,9 +1420,8 @@ public class MainViewModel extends AndroidViewModel {
         synchronized (dial) {
             connectionGeneration.incrementAndGet();
             dial.reset();
+            radioState.disconnect();
         }
-        GeneralVariables.receiveSpectrum = ReceiveSpectrum.AUDIO;
-        GeneralVariables.receiveContext.incrementAndGet();
         stopListening();
         if (baseRig != null) {
             GeneralVariables.btListen = false;
@@ -1395,7 +1432,7 @@ public class MainViewModel extends AndroidViewModel {
         }
         transmit.forgetNetworkSimplex();
         panel.disconnected();
-        if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+        invalidateDecode();
 		LogExt.d(TAG, "### disconnectRig() called");
         // Detach first so late callbacks see no rig, then close the transport even if the rig fails.
         BaseRig old = baseRig;
@@ -1495,12 +1532,11 @@ public class MainViewModel extends AndroidViewModel {
                             if (cleared || generation != connectionGeneration.get()) return;
                             RadioLinkLocks.release();
                             lastDecodeAt = 0;
-                            GeneralVariables.receiveContext.incrementAndGet();
-                            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
+                            invalidateRadioContext();
                             if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
                         }, transmitter);
         connector.setTxPolicy(panel.txPolicy());
-        connector.setReceiveRate(GeneralVariables.phoneMode ? 48000 : digitalReceiveRate());
+        connector.setReceiveRate(RadioState.current().phoneMode ? 48000 : digitalReceiveRate());
         baseRig.setControlMode(ControlMode.CAT);
         baseRig.setOnRigStateChanged(new RigCallbacks());
         baseRig.setConnector(connector);
@@ -1716,6 +1752,7 @@ public class MainViewModel extends AndroidViewModel {
     @Override
     protected void onCleared() {
         cleared = true;
+        radioState.close();
         if (followQuery != null) followQuery.cancel();
         connectionJobs.close();
         qth.close();

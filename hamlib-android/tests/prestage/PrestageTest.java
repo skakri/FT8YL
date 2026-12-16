@@ -52,6 +52,8 @@ public final class PrestageTest {
     public static void main(String[] args) throws Exception {
         testPlayoutClock();
         long rx = 7074000;
+        var writer = radio.yl3ask.ft8yl.RadioState.openSession();
+        writer.tune(rx);
         HamlibCatSession cat = new HamlibCatSession(1, error -> { });
         DigibrigConnector connector = connected(1, cat);
         var first = connector.prepareHamlibTransmit(rx, 1000);
@@ -62,48 +64,57 @@ public final class PrestageTest {
         connector.prestageHamlibTransmit(rx, 1000);
         check(connector.prepareHamlibTransmit(rx, 1000) == first,
                 "repeated prestaging invalidated an identical valid preparation");
-        connector.transmitHamlib(new float[49 * 480], 1f, 0, first, progress -> { }, READY);
+        connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, first, progress -> { }, READY);
         check(cat.keyed == 1 && cat.released == 1, "successful transmission did not release PTT");
-        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, first, progress -> { }, READY));
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, first, progress -> { }, READY));
         check(cat.keyed == 1, "preparation was used twice");
 
         check(connector.prepareHamlibTransmit(rx, 1000) != first, "consumed preparation was reused");
         connector.setTxPolicy(radio.yl3ask.ft8yl.radio.RadioController.Policy.CENTER_TONE);
         connector.prepareHamlibTransmit(rx, 2000);
         check(cat.radio.writes == 1 && cat.radio.tx == 7074500, "preparation sets the centered dial while receiving");
-        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, first, progress -> { }, READY));
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, first, progress -> { }, READY));
         check(cat.keyed == 1, "old transmit dial keyed radio");
 
         var preparedTx = connector.prepareHamlibTransmit(rx, 1000);
         HamlibCatSession.beforeKey = connector::invalidatePreparedTransmit;
-        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, preparedTx, progress -> { }, READY));
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, preparedTx, progress -> { }, READY));
         HamlibCatSession.beforeKey = null;
         check(cat.keyed == 1, "invalidation immediately before key did not stop PTT");
 
         var unconfirmed = connector.prepareHamlibTransmit(rx, 1000);
         DigibrigNative.failReceipt = true;
-        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, unconfirmed, progress -> { }, READY));
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, unconfirmed, progress -> { }, READY));
         DigibrigNative.failReceipt = false;
         check(!DigibrigNative.pending && cat.keyed == 1, "unconfirmed audio keyed or retained");
         var tooLong = connector.prepareHamlibTransmit(rx, 1000);
-        fails(() -> connector.transmitHamlib(new float[1500 * 480], 1f, 0, tooLong, progress -> { }, READY));
+        fails(() -> connector.transmitHamlib(new float[1500 * 480], 1f, 0, 0, tooLong, progress -> { }, READY));
         check(!DigibrigNative.pending && cat.keyed == 1, "audio extending beyond the slot keyed PTT");
         var rejectedTx = connector.prepareHamlibTransmit(rx, 1000);
-        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, rejectedTx, progress -> { },
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, rejectedTx, progress -> { },
                 action -> { throw new IOException("Radio configuration changed"); }));
         check(cat.keyed == 1, "unready radio keyed");
 
         var changedBandTx = connector.prepareHamlibTransmit(rx, 1000);
-        HamlibCatSession.beforeKey = () -> radio.yl3ask.ft8yl.GeneralVariables.band = 21074000;
-        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, changedBandTx, progress -> { }, READY));
+        HamlibCatSession.beforeKey = () -> writer.tune(21074000);
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, changedBandTx, progress -> { }, READY));
         HamlibCatSession.beforeKey = null;
-        radio.yl3ask.ft8yl.GeneralVariables.band = rx;
+        writer.tune(rx);
         check(cat.keyed == 1, "band change immediately before key did not stop PTT");
+
+        var modeTx = connector.prepareHamlibTransmit(rx, 1000);
+        HamlibCatSession.beforeKey = () -> { writer.mode(false, true); writer.mode(false, false); };
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, modeTx, progress -> { }, READY));
+        HamlibCatSession.beforeKey = null;
+        var oldConnection = connector.prepareHamlibTransmit(rx, 1000);
+        writer.disconnect();
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, oldConnection, progress -> { }, READY));
+        check(cat.keyed == 1, "obsolete preparation keyed after mode round trip or disconnect");
 
         var movedOffsetTx = connector.prepareHamlibTransmit(rx, 1000);
         HamlibCatSession.beforeKey = () -> TX.get().audioHz = 1050;
         try {
-            connector.transmitHamlib(new float[49 * 480], 1f, 0, movedOffsetTx, progress -> { }, READY);
+            connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, movedOffsetTx, progress -> { }, READY);
             throw new AssertionError("stale audio offset was accepted");
         } catch (DigibrigConnector.OffsetChangedException expected) {
             check(cat.keyed == 1, "stale audio offset keyed the radio");
@@ -113,7 +124,7 @@ public final class PrestageTest {
 
         var activatedTx = connector.prepareHamlibTransmit(rx, 1000);
         HamlibCatSession.beforeKey = () -> TX.get().active = false;
-        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, activatedTx, progress -> { }, READY));
+        fails(() -> connector.transmitHamlib(new float[49 * 480], 1f, 0, 0, activatedTx, progress -> { }, READY));
         HamlibCatSession.beforeKey = null;
         TX.get().active = true;
         check(cat.keyed == 1, "disabling transmit immediately before key did not stop PTT");
@@ -121,6 +132,20 @@ public final class PrestageTest {
         cat.radio.begin = new CountDownLatch(1);
         cat.radio.resume = new CountDownLatch(1);
         AtomicReference<Throwable> result = new AtomicReference<>();
+        Thread retuned = new Thread(() -> {
+            try { connector.prepareHamlibTransmit(rx, 2000); result.set(new AssertionError("obsolete plan published")); }
+            catch (IOException expected) { }
+        });
+        retuned.start();
+        check(cat.radio.begin.await(2, TimeUnit.SECONDS), "preparation did not begin");
+        writer.tune(14074000);
+        writer.tune(rx);
+        cat.radio.resume.countDown();
+        retuned.join(2000);
+        check(!retuned.isAlive() && result.get() == null, "round trip accepted stale preparation");
+
+        cat.radio.begin = new CountDownLatch(1);
+        cat.radio.resume = new CountDownLatch(1);
         Thread preparing = new Thread(() -> {
             try { connector.prepareHamlibTransmit(rx, 2000); result.set(new AssertionError("stale preparation published")); }
             catch (IOException expected) { }
@@ -162,7 +187,7 @@ public final class PrestageTest {
         DigibrigConnector disconnected = connected(3, disconnectedCat);
         var disconnectedTx = disconnected.prepareHamlibTransmit(rx, 1000);
         HamlibCatSession.beforeKey = disconnected::disconnect;
-        fails(() -> disconnected.transmitHamlib(new float[49 * 480], 1f, 0, disconnectedTx, progress -> { }, READY));
+        fails(() -> disconnected.transmitHamlib(new float[49 * 480], 1f, 0, 0, disconnectedTx, progress -> { }, READY));
         HamlibCatSession.beforeKey = null;
         check(disconnectedCat.keyed == 0, "disconnect immediately before key did not stop PTT");
 
@@ -170,7 +195,7 @@ public final class PrestageTest {
         DigibrigConnector next = connected(4, nextCat);
         TX.get().audioHz = 1050;
         var nextTx = next.prepareHamlibTransmit(rx, 1050);
-        next.transmitHamlib(new float[49 * 480], 1f, 0, nextTx, progress -> { }, READY);
+        next.transmitHamlib(new float[49 * 480], 1f, 0, 0, nextTx, progress -> { }, READY);
         check(!DigibrigNative.pending && DigibrigNative.activated == 2, "stale prefix activated");
         check(nextCat.keyed == 1 && nextCat.released == 1, "new offset did not transmit and release");
         TX.get().transmitting = false;

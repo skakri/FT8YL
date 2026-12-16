@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.database;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.database.DatabaseWork.ORDERED;
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 import static radio.yl3ask.ft8yl.AppContext.settings;
@@ -891,8 +893,11 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
     /** Startup performs the GPS lookup on the database worker before posting readiness to main. */
     @SuppressLint("Range")
-    public void getAllConfigParameter(Runnable loaded, Consumer<RuntimeException> failed) {
+    public void getAllConfigParameter(RadioState.Writer writer, Runnable loaded, Consumer<RuntimeException> failed) {
         ORDERED.execute(() -> {
+            RadioState initial = RadioState.current();
+            long savedBand = initial.band;
+            boolean savedFt4 = initial.isFT4;
             String querySQL = "select keyName,Value from config ";
             try (Cursor cursor = db.rawQuery(querySQL, null)) {
                 while (cursor.moveToNext()) {
@@ -939,15 +944,13 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                         GeneralVariables.setBaseFrequency(freq);
                     }
                     if (name.equalsIgnoreCase("bandFreq")) {
-                        GeneralVariables.band = result.equals("") ? 14074000 : Long.parseLong(result);
+                        savedBand = result.equals("") ? 14074000 : Long.parseLong(result);
                     }
                     if (name.equalsIgnoreCase("excludedCallsigns")) {//excluded callsigns
                         GeneralVariables.addExcludedCallsigns(result);
                     }
                     if (name.equalsIgnoreCase("ft4ft8Mode")) {//FT4 or FT8 mode
-                        GeneralVariables.isFT4 = Integer.parseInt(result)==0 ? true : false;
-                        Log.d(TAG, "ft4ft8:"+GeneralVariables.isFT4);
-                        GeneralVariables.setIsFT4(GeneralVariables.isFT4);
+                        savedFt4 = Integer.parseInt(result) == 0;
                     }
                     if (name.equalsIgnoreCase("qsoCnt")) { // load QSO count
                         GeneralVariables.qsoCnt = result.equals("") ? 0 : Integer.parseInt(result);
@@ -972,6 +975,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 GeneralVariables.webPin = pin;
             }
 
+            writer.restore(savedBand, savedFt4);
+            if (!writer.active()) return;
             GetAllQSLCallsign.get(db);//load all worked (QSL) callsigns
             loaded.run();
         }, failed);
@@ -1373,6 +1378,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
     @SuppressLint("DefaultLocale")
     static class GetAllQSLCallsign {
         public static void get(SQLiteDatabase db) {
+            RadioState radio = RadioState.current();
 
             //String querySQL = "select distinct [call] from QSLTable where freq=?";
             //get worked callsigns by band (wavelength) instead
@@ -1438,8 +1444,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 			
 			
             Cursor cursor = db.rawQuery(querySQL, new String[]{
-                    BaseRigOperation.getMeterFromFreq(	GeneralVariables.band),
-														GeneralVariables.isFT4 ? "FT4" : "FT8",
+                    BaseRigOperation.getMeterFromFreq(	radio.band),
+														radio.isFT4 ? "FT4" : "FT8",
 														preferences().myCallsign
 					});
 			
@@ -1454,11 +1460,10 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
             }
             cursor.close();
-            GeneralVariables.QSL_Callsign_list = callsigns; //load QSL records
 
             querySQL = "select distinct [call] from QSLTable where band<>?";
             cursor = db.rawQuery(querySQL, new String[]{
-                    BaseRigOperation.getMeterFromFreq(GeneralVariables.band)});
+                    BaseRigOperation.getMeterFromFreq(radio.band)});
 
             ArrayList<String> other_callsigns = new ArrayList<>();
             while (cursor.moveToNext()) {
@@ -1469,6 +1474,12 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
             }
             cursor.close();
+            if (!radio.isCurrent()) {
+                // A route change can invalidate this read even when the dial returns to the same band.
+                if (radio.sameSession(RadioState.current())) ORDERED.execute(() -> get(db));
+                return;
+            }
+            GeneralVariables.QSL_Callsign_list = callsigns;
             GeneralVariables.QSL_Callsign_list_other_band = other_callsigns;
         }
 

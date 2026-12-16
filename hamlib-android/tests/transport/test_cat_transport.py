@@ -16,6 +16,7 @@ stubs = {
     "android/util/Log.java": """package android.util; public class Log { public static int d(String t,String s){return 0;} public static int e(String t,String s){return 0;} public static int i(String t,String s){return 0;} }""",
     "android/bluetooth/BluetoothDevice.java": """package android.bluetooth; public class BluetoothDevice {}""",
     "android/bluetooth/BluetoothAdapter.java": """package android.bluetooth; public class BluetoothAdapter { public static BluetoothAdapter getDefaultAdapter(){return new BluetoothAdapter();} public BluetoothDevice getRemoteDevice(String a){return new BluetoothDevice();} }""",
+    "radio/yl3ask/ft8yl/bluetooth/BluetoothAccess.java": """package radio.yl3ask.ft8yl.bluetooth; public class BluetoothAccess { public static android.bluetooth.BluetoothAdapter requireAdapter(android.content.Context context){return android.bluetooth.BluetoothAdapter.getDefaultAdapter();} }""",
     "radio/yl3ask/ft8yl/GeneralVariables.java": """package radio.yl3ask.ft8yl; public class GeneralVariables { public static String getStringFromResource(int id){return "%s";} }""",
     "radio/yl3ask/ft8yl/R.java": """package radio.yl3ask.ft8yl; public class R { public static class string { public static final int connect_bluetooth_spp=1; } }""",
     "radio/yl3ask/ft8yl/ui/ToastMessage.java": """package radio.yl3ask.ft8yl.ui; public class ToastMessage { public static void show(String s){} }""",

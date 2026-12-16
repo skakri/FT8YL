@@ -42,6 +42,7 @@ public final class RadioPanelController {
         boolean closed();
         boolean transmitting();
         boolean dialBusy();
+        void confirmReceive(Link owner, long hz, ReceiveSpectrum spectrum, boolean routeChanged);
         void invalidateDsp();
         void reportError(String message);
         void notice(String message);
@@ -179,53 +180,57 @@ public final class RadioPanelController {
             throw new IOException("Confirm radio split settings before transmitting");
     }
 
-    private boolean useG90Compatibility() {
+    private boolean useG90Compatibility(RadioState state) {
         HamlibModels.Model model = connectedModel;
-        return GeneralVariables.phoneMode && model != null && model.isG90()
+        return state.phoneMode && model != null && model.isG90()
                 && preferences().g90Acc;
     }
 
     public String hardwareReceiveMode(String requested) {
+        return hardwareReceiveMode(requested, RadioState.current());
+    }
+
+    private String hardwareReceiveMode(String requested, RadioState state) {
         HamlibModels.Model model = connectedModel;
-        return model == null ? requested : model.receiveMode(requested, GeneralVariables.phoneMode,
-                useG90Compatibility());
+        return model == null ? requested : model.receiveMode(requested, state.phoneMode,
+                useG90Compatibility(state));
     }
 
     public String selectedReceiveMode(String actual) {
         HamlibModels.Model model = connectedModel;
-        return model != null && useG90Compatibility()
+        return model != null && useG90Compatibility(RadioState.current())
                 ? model.originalPhoneMode(actual, mappedPhoneMode) : actual;
     }
 
     private void applyReceiveMode(HamlibRig rig, String requested) throws IOException {
-        boolean phone = GeneralVariables.phoneMode;
-        String actual = hardwareReceiveMode(requested);
+        RadioState radio = RadioState.current();
+        String actual = hardwareReceiveMode(requested, radio);
         rig.setReceiveMode(actual);
         Link owner = host.link();
-        if (phone != GeneralVariables.phoneMode || owner == null || rig != owner.hamlib()) return;
+        if (!radio.isCurrent() || owner == null || rig != owner.hamlib()) return;
         mappedPhoneMode = actual.equals(requested) ? null : requested;
-        GeneralVariables.receiveContext.incrementAndGet();
         host.invalidateDsp();
         // Keep the user's choice separate from the mode reported by CAT.
-        AppContext.settings().setModulation(phone, requested);
+        AppContext.settings().setModulation(radio.phoneMode, requested);
     }
 
     public void requestReceiveMode(String mode) {
-        boolean phone = GeneralVariables.phoneMode;
+        RadioState radio = RadioState.current();
         queue(rig -> {
-            if (phone == GeneralVariables.phoneMode) applyReceiveMode(rig, mode);
+            if (radio.isCurrent()) applyReceiveMode(rig, mode);
         }, false);
     }
 
     public void onG90CompatibilityChanged() {
         HamlibModels.Model model = connectedModel;
         Link link = host.link();
-        if (model == null || !model.isG90() || !GeneralVariables.phoneMode || link == null || !link.connected()) return;
+        RadioState state = RadioState.current();
+        if (model == null || !model.isG90() || !state.phoneMode || link == null || !link.connected()) return;
         queue(rig -> {
-            if (!GeneralVariables.phoneMode || connectedModel != model) return;
+            if (!state.isCurrent() || connectedModel != model) return;
             String actual = rig.read(false).rxMode;
             String requested = model.originalPhoneMode(actual, mappedPhoneMode);
-            if (!actual.equals(hardwareReceiveMode(requested))) applyReceiveMode(rig, requested);
+            if (state.isCurrent() && !actual.equals(hardwareReceiveMode(requested, state))) applyReceiveMode(rig, requested);
         }, false);
     }
 
@@ -250,17 +255,13 @@ public final class RadioPanelController {
         if (owner != host.link() || owner.hamlib() != rig) return;
         HamlibModels.Model model = connectedModel;
         String requested = mappedPhoneMode;
-        if (requested != null && (model == null || !GeneralVariables.phoneMode
+        if (requested != null && (model == null || !RadioState.current().phoneMode
                 || !requested.equals(model.originalPhoneMode(state.rxMode, requested)))) mappedPhoneMode = null;
-        GeneralVariables.receiveSpectrum = ReceiveSpectrum.fromMode(state.rxMode);
-        if (owner != observedRadioOwner || observedRadio == null || observedRadio.rxVfo != state.rxVfo
-                || !observedRadio.rxMode.equals(state.rxMode)) {
-            GeneralVariables.receiveContext.incrementAndGet();
-            host.invalidateDsp();
-        }
+        boolean routeChanged = owner != observedRadioOwner || observedRadio == null
+                || observedRadio.rxVfo != state.rxVfo || !observedRadio.rxMode.equals(state.rxMode);
+        host.confirmReceive(owner, state.rxHz, ReceiveSpectrum.fromMode(state.rxMode), routeChanged);
         observedRadioOwner = owner;
         observedRadio = state;
-        if (owner.frequency() != state.rxHz) owner.setFrequency(state.rxHz);
         host.publish(panel(state, rig.listVfos(), rig.canSetSplit(), false, owner, rig));
     }
 
@@ -357,9 +358,10 @@ public final class RadioPanelController {
         rig.forgetSelectedVfo();
         RadioController.Policy policy = profile.restore(rig);
         txPolicy = policy;
-        if (useG90Compatibility()) {
+        RadioState state = RadioState.current();
+        if (useG90Compatibility(state)) {
             applyReceiveMode(rig, preferences().phoneModulation);
-        } else if (!GeneralVariables.phoneMode) {
+        } else if (!state.phoneMode) {
             applyMgmMode(rig);
             // The transmit-mode check before keying still rejects a mode FT8 cannot use.
             try { rig.matchTxMode(); }
@@ -367,7 +369,6 @@ public final class RadioPanelController {
         }
         if (rig.takeAdjusted()) {
             host.notice("Radio settings restored");
-            GeneralVariables.receiveContext.incrementAndGet();
             host.invalidateDsp();
         }
         return policy;
@@ -521,7 +522,7 @@ public final class RadioPanelController {
 
     /** MGM keeps the radio on the saved data mode (PKTUSB by default); phone mode leaves the mode alone. */
     public void applyMgmMode(HamlibRig rig) {
-        if (GeneralVariables.phoneMode) return;
+        if (RadioState.current().phoneMode) return;
         String mode = preferences().digitalModulation;
         // A mode failure must not undo a band change that already succeeded.
         try { rig.setReceiveMode(mode); }

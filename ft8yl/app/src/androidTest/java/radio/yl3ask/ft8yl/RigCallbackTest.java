@@ -38,7 +38,7 @@ public class RigCallbackTest {
     }
 
     private static void deliverStaleEvents(OnRigStateChanged old) {
-        long band = GeneralVariables.band;
+        long band = RadioState.current().band;
         GeneralVariables.btListen = true;
         old.onPttChanged(false);
         old.onRunError("retired");
@@ -48,7 +48,7 @@ public class RigCallbackTest {
         GeneralVariables.btListen = false;
         old.onConnected();
         old.onFreqChanged(band + 100);
-        assertEquals(band, GeneralVariables.band);
+        assertEquals(band, RadioState.current().band);
         assertFalse(GeneralVariables.btListen);
     }
 
@@ -297,10 +297,10 @@ public class RigCallbackTest {
                         attach(model, next);
                     }
                 };
-                long band = GeneralVariables.band;
+                long band = RadioState.current().band;
                 attach(model, first).onFreqChanged(band + 100);
                 assertSame(next, model.baseRig);
-                assertEquals(band, GeneralVariables.band);
+                assertEquals(band, RadioState.current().band);
                 assertFalse(GeneralVariables.btListen);
                 assertEquals(0, next.events);
             } finally {

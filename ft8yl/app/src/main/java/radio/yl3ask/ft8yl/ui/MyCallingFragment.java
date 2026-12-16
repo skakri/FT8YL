@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
@@ -325,7 +327,7 @@ public class MyCallingFragment extends Fragment {
             @Override
             public void onChanged(Integer sequential) {
                 binding.mycallToolsBar.transmittingSequentialTextView.setText(
-                        String.format((GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) + GeneralVariables.getStringFromResource(R.string.transmission_sequence)
+                        String.format((RadioState.current().isFT4 ? "FT4 " : "FT8 " ) + GeneralVariables.getStringFromResource(R.string.transmission_sequence)
                                 , sequential ,UtcTimer.getNowSequential()  ));
                 binding.callingTransmitControls.callingSlotButton.setText(getString(R.string.calling_slot, sequential));
 								
@@ -535,7 +537,7 @@ public class MyCallingFragment extends Fragment {
 		
 		// Redraw
 		binding.mycallToolsBar.transmittingSequentialTextView.setText(
-                        (GeneralVariables.isFT4 ? "FT4 " : "FT8 " ) ) ;
+                        (RadioState.current().isFT4 ? "FT4 " : "FT8 " ) ) ;
 
         return binding.getRoot();
     }

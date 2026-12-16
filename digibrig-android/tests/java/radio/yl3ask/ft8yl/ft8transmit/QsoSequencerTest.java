@@ -18,6 +18,7 @@ import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.radio.RadioController;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.RadioState;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.log.QSLRecord;
@@ -28,6 +29,7 @@ import radio.yl3ask.ft8yl.log.QSLRecord;
  * Messages are decoded in slot 0 (utcTime 0); the transmitter uses slot 1.
  */
 public final class QsoSequencerTest {
+    private static final RadioState.Writer writer = RadioState.openSession();
     private static final String ME = "YL3ASK";
     private static final String DX = "DL1ABC";
 
@@ -89,7 +91,12 @@ public final class QsoSequencerTest {
         UtcTimer.now = 30_000 + 1_000;                 // the other station's slot
         check(!signal.mayKey(sending), "keyed in the other slot");
         // FT4 slots are 7.5 s with a 1.9 s latest start; the decision uses one reading of the mode.
-        GeneralVariables.isFT4 = true;
+        writer.mode(false, true);
+        writer.mode(false, false);
+        UtcTimer.now = 16_000;
+        check(!signal.mayKey(sending), "keyed stale FT8 after a mode round trip");
+        writer.mode(false, true);
+        sending.transmitState = RadioState.current();
         UtcTimer.now = 7_500 + 1_000;                  // our FT4 slot (odd), 1.0 s in
         check(signal.mayKey(sending), "may not key early in our FT4 slot");
         check(signal.msUntilLatestStart() == 900, "FT4 time to the latest start: " + signal.msUntilLatestStart());
@@ -101,7 +108,7 @@ public final class QsoSequencerTest {
         UtcTimer.now = 7_500 + 1_000;
         check(signal.msUntilLatestStart() == 500, "Digibrig latest start: " + signal.msUntilLatestStart());
         preferences().connectMode = ConnectMode.USB_CABLE;
-        GeneralVariables.isFT4 = false;
+        writer.mode(false, false);
         UtcTimer.now = 15_000 + 1_000;
         signal.setActivated(false);
         check(!signal.mayKey(sending), "keyed after transmit was turned off");
@@ -399,7 +406,8 @@ public final class QsoSequencerTest {
 
     private static void finish73(long slot) throws Exception {
         Ft8Message sent = signal.getFunctionCommand(5);
-        sent.band = GeneralVariables.band;
+        sent.transmitState = RadioState.current();
+        sent.band = sent.transmitState.band;
         sent.utcTime = slot - 90; // realistic early TX callback, before the slot boundary
         deliverFinal(sent, (long) field("selection"));
         expect(6, "CQ", "CQ YL3ASK KO26");
@@ -428,7 +436,7 @@ public final class QsoSequencerTest {
     private static void repeatFinalBeforeNewQso() throws Exception {
         for (int slot : new int[]{15000, 7500}) {
             fresh();
-            GeneralVariables.isFT4 = slot == 7500;
+            writer.mode(false, slot == 7500);
             preferences().noReplyLimit = 4;
             preferences().autoFollowCQ = true;
             signal.setActivated(true);
@@ -456,7 +464,7 @@ public final class QsoSequencerTest {
             check(logged.size() == 1, "duplicate QSO from retries");
             signal.setActivated(false);
             UtcTimer.now = 0;
-            GeneralVariables.isFT4 = false;
+            writer.mode(false, false);
         }
     }
 
@@ -550,7 +558,8 @@ public final class QsoSequencerTest {
 
     private static void sent(int order) throws Exception {
         Ft8Message sent = signal.getFunctionCommand(order);
-        sent.band = GeneralVariables.band;
+        sent.transmitState = RadioState.current();
+        sent.band = sent.transmitState.band;
         var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
                 int.class, boolean.class, long.class, radio.yl3ask.ft8yl.settings.Settings.class, int.class, Long.class);
         method.setAccessible(true);
@@ -561,7 +570,7 @@ public final class QsoSequencerTest {
     private static boolean failSend;
     private static final RadioController controller = new RadioController(new RadioController.Backend() {
         public RadioController.State read(boolean preparing) {
-            long hz = GeneralVariables.band;
+            long hz = RadioState.current().band;
             return new RadioController.State(1, 1, hz, hz, RadioController.Split.OFF);
         }
         public void writeTx(RadioController.State route, long hz) { throw new AssertionError(); }
@@ -570,7 +579,8 @@ public final class QsoSequencerTest {
     private static void play(int order, boolean fail) throws Exception {
         failSend = fail;
         Ft8Message msg = signal.getFunctionCommand(order);
-        msg.band = GeneralVariables.band;
+        msg.transmitState = RadioState.current();
+        msg.band = msg.transmitState.band;
         msg.modifier = preferences().toModifier;
         msg.freq_hz = txTone();
         if (preferences().connectMode == ConnectMode.DIGIBRIG) {
@@ -578,7 +588,7 @@ public final class QsoSequencerTest {
             PreparedWaveforms waveforms = (PreparedWaveforms) field("preparedWaveforms");
             var key = FT8TransmitSignal.class.getDeclaredMethod("waveformKey", Ft8Message.class, float.class, boolean.class);
             key.setAccessible(true);
-            Object expected = key.invoke(null, msg, msg.freq_hz, GeneralVariables.isFT4);
+            Object expected = key.invoke(null, msg, msg.freq_hz, RadioState.current().isFT4);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
             while (waveforms.get(expected, msg.freq_hz) == null) {
                 check(System.nanoTime() < deadline, "waveform unavailable");
@@ -662,10 +672,10 @@ public final class QsoSequencerTest {
         check(signal.waitingCount() == 1, "selection should remove only its own candidate");
         parse(rx(ME, "OH2XYZ", "-05", -7));
         sent(3);
-        long dial = GeneralVariables.band;
-        GeneralVariables.band += 1000;
+        long dial = RadioState.current().band;
+        writer.tune(dial + 1000);
         parse(rx(ME, "OH2XYZ", "RR73", -7));
-        GeneralVariables.band = dial;
+        writer.tune(dial);
         check(logged.isEmpty(), "acknowledgment from a different dial logged");
 
         fresh();
@@ -681,7 +691,8 @@ public final class QsoSequencerTest {
         sent(2);
         parse(rx(ME, DX, "R-09", -11));
         Ft8Message finalMessage = signal.getFunctionCommand(4);
-        finalMessage.band = GeneralVariables.band;
+        finalMessage.transmitState = RadioState.current();
+        finalMessage.band = finalMessage.transmitState.band;
         long revision = (long) field("selection");
         int playback = ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get();
         var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
@@ -690,6 +701,11 @@ public final class QsoSequencerTest {
         signal.setTransmitting(false);
         method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback, null);
         check(logged.isEmpty(), "cancelled playback logged");
+        writer.tune(finalMessage.band + 1000);
+        writer.tune(finalMessage.band);
+        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback + 1, null);
+        check(logged.isEmpty(), "obsolete playback logged after a dial round trip");
+        finalMessage.transmitState = RadioState.current();
         finalMessage.extraInfo = "RRR";
         method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback + 1, null);
         parse(rx("OH2XYZ", DX, "73", -8));
@@ -766,7 +782,8 @@ public final class QsoSequencerTest {
         message.utcTime = 0;
         message.snr = snr;
         message.freq_hz = 1500;
-        message.band = GeneralVariables.band;
+        message.transmitState = RadioState.current();
+        message.band = message.transmitState.band;
         return message;
     }
 

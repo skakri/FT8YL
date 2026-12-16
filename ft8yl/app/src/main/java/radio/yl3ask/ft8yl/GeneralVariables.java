@@ -2,7 +2,6 @@ package radio.yl3ask.ft8yl;
 
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 
-import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 /**
  * Shared globals. The application context comes from AppContext.
  * 2025/7/1 added uptime logging
@@ -54,8 +53,6 @@ import java.net.Inet4Address;     //BV6LC
 import radio.yl3ask.ft8yl.LogExt;
 
 
-import android.os.Handler;
-import android.os.Looper;
 
 public class GeneralVariables {
     private static final String TAG = "GeneralVariables";
@@ -70,22 +67,9 @@ public class GeneralVariables {
     public static final String BUILD_DATE = BuildConfig.apkBuildTime; // build time
     public static final int MESSAGE_COUNT = 3000; // maximum number of cached messages
 
-	// Written on the main thread (settings, config load). Read by decode, timer and TX workers, which
-	// capture it once per slot decision and compare it again to drop work started in the other mode.
-	public static volatile boolean isFT4 = false; //FT4 mode
-	
 	public static int darkModeSetting = 2;  // 0=follow system, 1=light, 2=dark
 	//observe dark mode
 	public static final MutableLiveData<Integer> mutableDarkModeSetting = new MutableLiveData<>();
-
-	public static MutableLiveData<Boolean> mutableIsFT4 = new MutableLiveData<>(false); // observe isFT4
-	
-	public static void setIsFT4(boolean value) {
-	   isFT4 = value;
-	   new Handler(Looper.getMainLooper()).post(() -> {
-			   mutableIsFT4.setValue(value);
-	   });
-    }
 
 	public static MutableLiveData<Float> mutableSwr = new MutableLiveData<>(); // SWR value
 	
@@ -215,10 +199,6 @@ public class GeneralVariables {
 	
 	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
 
-    public static final java.util.concurrent.atomic.AtomicLong receiveContext = new java.util.concurrent.atomic.AtomicLong();
-    public static volatile boolean phoneMode;
-    public static volatile ReceiveSpectrum receiveSpectrum = ReceiveSpectrum.AUDIO;
-    public static volatile long band = 14074000;//carrier frequency
     private static volatile long launchSupervisionStart = android.os.SystemClock.elapsedRealtime();// Last user interaction, including time spent asleep.
 
     public static ArrayList<String> QSL_Callsign_list = new ArrayList<>();//callsigns with a successful QSL
@@ -253,7 +233,7 @@ public class GeneralVariables {
     }
 
     public static String getBandString() {
-        return BaseRigOperation.getFrequencyAllInfo(band);
+        return BaseRigOperation.getFrequencyAllInfo(RadioState.current().band);
     }
 
     /**

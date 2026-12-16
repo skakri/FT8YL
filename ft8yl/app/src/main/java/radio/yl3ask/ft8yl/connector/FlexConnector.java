@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.connector;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 
 import android.annotation.SuppressLint;
@@ -167,7 +169,7 @@ public class FlexConnector extends BaseRigConnector {
                 flexRadio.commandSetDaxAudio(1, 0, true);//Enable DAX
 
                 //TODO Should this be set??? dax tx T or dax tx 1
-                flexRadio.commandSliceTune(0,String.format("%.3f",GeneralVariables.band/1000000f));
+                flexRadio.commandSliceTune(0,String.format("%.3f",RadioState.current().band/1000000f));
                 flexRadio.commandSliceSetMode(0, FlexRadio.FlexMode.DIGU);//Set operating mode
                 flexRadio.commandSetFilter(0, 0, 3000);//Set filter to 3000Hz
 

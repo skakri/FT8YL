@@ -30,7 +30,7 @@ public final class CallingCommandsTest {
         preferences().myMaidenheadGrid = "KO26";
         preferences().autoFollowCQ = true;
         preferences().synFrequency = false;
-        GeneralVariables.phoneMode = false;
+        RadioState.openSession();
         UtcTimer.now = 14000; // past the latest start: transmitNow only reports the missed slot
         OnDoTransmitted transmitted = (OnDoTransmitted) Proxy.newProxyInstance(
                 OnDoTransmitted.class.getClassLoader(), new Class<?>[]{OnDoTransmitted.class},

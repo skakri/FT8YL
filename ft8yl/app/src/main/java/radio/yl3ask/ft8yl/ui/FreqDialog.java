@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import android.content.Context;
 import android.text.InputType;
 import android.view.View;
@@ -81,7 +83,7 @@ public final class FreqDialog extends SettingsPanelDialog {
     private void render(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState panel) {
         RadioController.State state = panel == null ? null : panel.radio;
         boolean idle = !model.isTransmitAudioActive();
-        long rx = state == null ? GeneralVariables.band : state.rxHz;
+        long rx = state == null ? RadioState.current().band : state.rxHz;
         String mode = state == null ? "" : model.selectedReceiveMode(state.rxMode);
         if ("PKTUSB".equals(mode)) mode = "USB-D";
         if ("PKTLSB".equals(mode)) mode = "LSB-D";

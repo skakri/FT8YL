@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -24,7 +26,6 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
@@ -144,7 +145,8 @@ public final class PanadapterView extends LinearLayout {
                 postDelayed(this, 200);
                 return;
             }
-            long frequency = GeneralVariables.band;
+            RadioState state = RadioState.current();
+            long frequency = state.band;
             if (dial != frequency || source == null && plot.count == 0) {
                 dial = frequency;
                 plot.clear();
@@ -160,7 +162,7 @@ public final class PanadapterView extends LinearLayout {
                     post(() -> {
                         if (subscription != owner) return;
                         if (!model.isTransmitAudioActive() && model.receiveDigibrig() == link
-                                && GeneralVariables.band == frequency) {
+                                && state.isCurrent()) {
                             long delivered = SystemClock.uptimeMillis();
                             // Report delays of at least three row periods, before drawing.
                             if (delivered - requested >= 3 * Plot.ROW_MS)

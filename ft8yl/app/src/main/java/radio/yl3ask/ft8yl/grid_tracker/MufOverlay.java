@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 
+import radio.yl3ask.ft8yl.RadioState;
+
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,7 +15,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.map.AzimuthalMapView;
 import radio.yl3ask.ft8yl.map.AzimuthalProjection;
 import radio.yl3ask.ft8yl.propagation.Ccir;
@@ -133,7 +134,7 @@ final class MufOverlay {
         if (!enabled || !started) return;
         long request = ++generation;
         if (rendering != null) rendering.cancel(true);
-        long hz = GeneralVariables.band;
+        long hz = RadioState.current().band;
         if (displayedHz != 0 && displayedHz != hz) clear();
         AzimuthalProjection projection = view.getProjection();
         if (projection == null || hz <= 0) return;
@@ -144,7 +145,7 @@ final class MufOverlay {
 
     private boolean current(long request, AzimuthalProjection projection, long hz) {
         return request == generation && started && enabled && view.getProjection() == projection
-                && GeneralVariables.band == hz;
+                && RadioState.current().band == hz;
     }
 
     private void cancelDetail() {
@@ -162,7 +163,7 @@ final class MufOverlay {
             return;
         }
         float[] window = view.visibleKm();
-        if (window == null || displayedHz != GeneralVariables.band) return;
+        if (window == null || displayedHz != RadioState.current().band) return;
         if (Math.max(window[2], window[3]) >= (float) (2 * AzimuthalProjection.RIM_KM)) {
             cancelDetail();
             view.setForecastDetail(null, 0, 0, 0, 0, 0);
@@ -181,7 +182,7 @@ final class MufOverlay {
                     patch.left, patch.top, patch.cell);
             main.post(() -> {
                 if (ticket != detailGeneration || projection != view.getProjection()
-                        || hz != GeneralVariables.band || conditions != displayedConditions) return;
+                        || hz != RadioState.current().band || conditions != displayedConditions) return;
                 view.setForecastDetail(pixels, patch.width, patch.height,
                         (float) patch.left, (float) patch.top, patch.cell);
             });
