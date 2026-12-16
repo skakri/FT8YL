@@ -6,7 +6,7 @@ import org.json.JSONStringer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.settings.Settings;
 
 /**
  * Wavelog's POST index.php/api/qso. Per its Api controller: 201 "created" on success; 400 "abort"
@@ -16,17 +16,17 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 final class WavelogUploader implements LogUploader {
     @Override public String service() { return "wavelog"; }
 
-    @Override public boolean enabled() {
-        return GeneralVariables.enableWavelog && !GeneralVariables.wavelogUrl.trim().isEmpty()
-                && !GeneralVariables.wavelogApiKey.trim().isEmpty();
+    @Override public boolean enabled(Settings settings) {
+        return settings.wavelog && !settings.wavelogUrl.trim().isEmpty()
+                && !settings.wavelogApiKey.trim().isEmpty();
     }
 
-    @Override public Outcome upload(String adif) throws IOException {
-        String stationId = GeneralVariables.wavelogStationId.trim();
+    @Override public Outcome upload(Settings settings, String adif) throws IOException {
+        String stationId = settings.wavelogStationId.trim();
         String body;
         try {
             body = new JSONStringer().object()
-                    .key("key").value(GeneralVariables.wavelogApiKey.trim())
+                    .key("key").value(settings.wavelogApiKey.trim())
                     .key("station_profile_id").value(stationId.matches("\\d+") ? (Object) Long.parseLong(stationId) : stationId)
                     .key("type").value("adif")
                     .key("string").value(adif)
@@ -35,7 +35,7 @@ final class WavelogUploader implements LogUploader {
             return Outcome.rejected(e.getMessage());
         }
         ThirdPartyService.HttpResult reply = ThirdPartyService.exchange("POST",
-                ThirdPartyService.wavelogApi(GeneralVariables.wavelogUrl) + "qso", "application/json",
+                ThirdPartyService.wavelogApi(settings.wavelogUrl) + "qso", "application/json",
                 body.getBytes(StandardCharsets.UTF_8));
         return UploadReplies.wavelog(reply.code, reply.body);
     }

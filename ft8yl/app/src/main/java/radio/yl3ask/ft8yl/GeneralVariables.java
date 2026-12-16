@@ -76,14 +76,7 @@ public class GeneralVariables {
     }
     public static final String BUILD_DATE = BuildConfig.apkBuildTime; // build time
     public static final int MESSAGE_COUNT = 3000; // maximum number of cached messages
-    public static boolean saveSWLMessage=false; // save decoded messages
-    public static boolean saveSWL_QSO=false;//save QSOs found in decoded messages
-	public static boolean enableWavelog=false; // upload each logged QSO to Wavelog
-	public static boolean enableQRZ=false;//enable QRZ auto sync
-	public static int qrzUploadOpt=0; // QRZ bulk upload period
-	public static int wavelogUploadOpt=0; // Wavelog bulk upload period
 	
-	public static boolean enablePskSpot=true;//upload to PSK Reporter (on by default, BV6LC)
 	public static String antenna="";// antenna model for PSK Reporter
 	public static int gpsPrecision=1; //0:low 1:medinu 2:high 3:Ultra High
 	
@@ -282,11 +275,7 @@ public class GeneralVariables {
     public static boolean useMiles = false; // distance unit; kilometres unless chosen in Settings
 
     public static MutableLiveData<Float> mutableBaseFrequency = new MutableLiveData<>();
-	public static String wavelogUrl = ""; // Wavelog server URL
-	public static String wavelogApiKey = ""; // Wavelog API key (stored encrypted)
-	public static String wavelogStationId = ""; // Wavelog station profile ID
 	
-	public static String qrzApiKey = ""; //QRZ API key
 	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
 
     public static boolean synFrequency = false;//transmit on the same frequency
@@ -378,18 +367,6 @@ public class GeneralVariables {
 		mutableconnectMode.postValue(mode);
 	}
 
-	public static String getWavelogUrl() {
-		 return wavelogUrl;
-	}
-	public static String getWavelogStationId() {
-		return wavelogStationId;
-	}
-	public static String getWavelogApiKey() {
-		return wavelogApiKey;
-	}
-	public static String getQrzApiKey() {
-		return qrzApiKey;
-	}
 	
 
     @SuppressLint("DefaultLocale")

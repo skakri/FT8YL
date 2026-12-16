@@ -2026,14 +2026,14 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("flexMaxRfPower")) {//Flex max RF power
                     GeneralVariables.flexMaxRfPower = result.equals("") ? 10 : Integer.parseInt(result);
                 }
+                // Upload and logging settings; their API keys are stored encrypted.
+                if (name.equalsIgnoreCase("wavelogApiKey") || name.equalsIgnoreCase("qrzApiKey")) {
+                    try { result = EncryptionUtil.decryptPassword(result, context); }
+                    catch (Exception e) { result = ""; }
+                }
+                if (radio.yl3ask.ft8yl.AppContext.settings().load(name, result)) continue;
                 if (name.equalsIgnoreCase("flexMaxTunePower")) {//Flex max tune power
                     GeneralVariables.flexMaxTunePower = result.equals("") ? 10 : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("saveSWL")) {//save decoded messages
-                    GeneralVariables.saveSWLMessage = result.equals("1");
-                }
-                if (name.equalsIgnoreCase("saveSWLQSO")) {//save SWL QSOs
-                    GeneralVariables.saveSWL_QSO = result.equals("1");
                 }
                 if (name.equalsIgnoreCase("audioBits")) {//whether output audio is 32-bit float
                     GeneralVariables.audioOutput32Bit = result.equals("1");
@@ -2064,39 +2064,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("parityBits")) {//serial parity
                     GeneralVariables.serialParity =Integer.parseInt(result);
                 }
-				// Wavelog
-				if (name.equalsIgnoreCase("enableWavelog")) {
-					GeneralVariables.enableWavelog = result.equals("1");
-				}
-				if (name.equalsIgnoreCase("wavelogUrl")) {
-					GeneralVariables.wavelogUrl = result;
-				}
-				if (name.equalsIgnoreCase("wavelogApiKey")) {
-					try {
-						GeneralVariables.wavelogApiKey = EncryptionUtil.decryptPassword(result, context);
-					} catch (Exception e) {
-						GeneralVariables.wavelogApiKey = "";
-					}
-				}
-				if (name.equalsIgnoreCase("wavelogStationId")) {
-					GeneralVariables.wavelogStationId = result;
-				}
-				
-				//QRZ
-				if (name.equalsIgnoreCase("enableQRZ")) {
-					GeneralVariables.enableQRZ = result.equals("1");
-				}
-				if (name.equalsIgnoreCase("wavelogUploadOpt")) {
-					GeneralVariables.wavelogUploadOpt = parseOpt(result, 3);
-				}
-				if (name.equalsIgnoreCase("qrzUploadOpt")) {
-					GeneralVariables.qrzUploadOpt = parseOpt(result, 3);
-				}
-				
-				//Psk
-				if (name.equalsIgnoreCase("spotPSK")) {
-					GeneralVariables.enablePskSpot = result.equals("1");
-				}
 				// antenna
 				if (name.equalsIgnoreCase("antenna")) {
 					GeneralVariables.antenna = result;
@@ -2132,15 +2099,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 					GeneralVariables.webPin = result;
 				}
 
-				if (name.equalsIgnoreCase("qrzApiKey")) {
-					try {
-						String decryptedPassword = EncryptionUtil.decryptPassword(result, context);
-						GeneralVariables.qrzApiKey = decryptedPassword;
-					} catch (Exception e) {
-						e.printStackTrace();
-						GeneralVariables.qrzApiKey = ""; // if decryption fails, clear it or handle the error otherwise
-					}
-				}
 
             }
 			

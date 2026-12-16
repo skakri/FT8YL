@@ -106,8 +106,9 @@ public class ThirdPartyService {
 
     /** Null if the API key is valid with write access, otherwise what is wrong. */
     public static String checkWavelogConnection() {
-        String url = GeneralVariables.getWavelogUrl();
-        String key = GeneralVariables.getWavelogApiKey();
+        radio.yl3ask.ft8yl.settings.Settings settings = radio.yl3ask.ft8yl.AppContext.settings().getCurrent();
+        String url = settings.wavelogUrl;
+        String key = settings.wavelogApiKey;
         if (url == null || url.trim().isEmpty()) return "no server URL";
         if (key == null || key.trim().isEmpty()) return "no API key";
         try {
@@ -121,7 +122,7 @@ public class ThirdPartyService {
     }
 
     public static boolean CheckQRZConnection() {
-        String apiKey = GeneralVariables.getQrzApiKey();
+        String apiKey = radio.yl3ask.ft8yl.AppContext.settings().getCurrent().qrzApiKey;
         try {
             String url = "https://logbook.qrz.com/api?KEY=" + apiKey + "&ACTION=STATUS";
             String result = sendGetRequest(url);

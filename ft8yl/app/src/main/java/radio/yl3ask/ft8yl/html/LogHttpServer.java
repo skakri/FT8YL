@@ -1150,11 +1150,11 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.config_save_swl)
-                , String.valueOf(GeneralVariables.saveSWLMessage));
+                , String.valueOf(radio.yl3ask.ft8yl.AppContext.settings().getCurrent().saveDecodes));
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.config_save_swl_qso)
-                , String.valueOf(GeneralVariables.saveSWL_QSO));
+                , String.valueOf(radio.yl3ask.ft8yl.AppContext.settings().getCurrent().saveSwlQsos));
 
         HtmlContext.tableEnd(result).append("<br>\n");
 

@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.log;
 
+import radio.yl3ask.ft8yl.settings.Settings;
+
 import java.io.IOException;
 
 /** One online logbook (Wavelog, QRZ) that UploadQueue sends QSOs to. */
@@ -8,10 +10,10 @@ interface LogUploader {
     String service();
 
     /** Uploading is switched on and configured. */
-    boolean enabled();
+    boolean enabled(Settings settings);
 
     /** Sends one ADIF record. An IOException means "try again later". */
-    Outcome upload(String adif) throws IOException;
+    Outcome upload(Settings settings, String adif) throws IOException;
 
     /** What a reply means for the queued QSO. */
     final class Outcome {

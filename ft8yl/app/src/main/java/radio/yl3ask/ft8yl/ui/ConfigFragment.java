@@ -212,20 +212,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 		// Wavelog: server URL, API key (stored encrypted, like the QRZ key) and station profile ID.
 		private final TextWatcher onWavelogUrlChanged = afterTextChanged(text -> {
-			GeneralVariables.wavelogUrl = text.trim();
-			writeConfig("wavelogUrl", GeneralVariables.wavelogUrl);
+			radio.yl3ask.ft8yl.AppContext.settings().setWavelogUrl(text);
 		});
 		private final TextWatcher onWavelogApiKeyChanged = afterTextChanged(text -> {
-			GeneralVariables.wavelogApiKey = text.trim();
-			try {
-				writeConfig("wavelogApiKey", EncryptionUtil.encryptPassword(GeneralVariables.wavelogApiKey, requireContext()));
-			} catch (Exception e) {
-				LogExt.e(TAG, "Could not store the Wavelog API key: " + e.getMessage());
-			}
+			radio.yl3ask.ft8yl.AppContext.settings().setWavelogApiKey(text);
 		});
 		private final TextWatcher onWavelogStationIdChanged = afterTextChanged(text -> {
-			GeneralVariables.wavelogStationId = text.trim();
-			writeConfig("wavelogStationId", GeneralVariables.wavelogStationId);
+			radio.yl3ask.ft8yl.AppContext.settings().setWavelogStationId(text);
 		});
 
 		private static TextWatcher afterTextChanged(java.util.function.Consumer<String> onChange) {
@@ -249,17 +242,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 			@Override
 			public void afterTextChanged(Editable editable) {
-				GeneralVariables.qrzApiKey = editable.toString();
-				
-				
-				try {
-					
-					String encryptedPassword = EncryptionUtil.encryptPassword(GeneralVariables.qrzApiKey, requireContext());
-					writeConfig("qrzApiKey", encryptedPassword);
-					
-				} catch (Exception e) {
-					e.printStackTrace();
-				}
+				radio.yl3ask.ft8yl.AppContext.settings().setQrzApiKey(editable.toString());
 							
 			}
 		};
@@ -467,26 +450,27 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.civAddressEdit.addTextChangedListener(onCIVAddressEditorChanged);
 
         // Wavelog
+        radio.yl3ask.ft8yl.settings.Settings logSettings = radio.yl3ask.ft8yl.AppContext.settings().getCurrent();
         binding.wavelogUrlEdit.removeTextChangedListener(onWavelogUrlChanged);
-        binding.wavelogUrlEdit.setText(GeneralVariables.wavelogUrl);
+        binding.wavelogUrlEdit.setText(logSettings.wavelogUrl);
         binding.wavelogUrlEdit.addTextChangedListener(onWavelogUrlChanged);
         binding.wavelogApiKeyEdit.removeTextChangedListener(onWavelogApiKeyChanged);
-        binding.wavelogApiKeyEdit.setText(GeneralVariables.wavelogApiKey);
+        binding.wavelogApiKeyEdit.setText(logSettings.wavelogApiKey);
         binding.wavelogApiKeyEdit.addTextChangedListener(onWavelogApiKeyChanged);
         binding.wavelogStationIdEdit.removeTextChangedListener(onWavelogStationIdChanged);
-        binding.wavelogStationIdEdit.setText(GeneralVariables.wavelogStationId);
+        binding.wavelogStationIdEdit.setText(logSettings.wavelogStationId);
         binding.wavelogStationIdEdit.addTextChangedListener(onWavelogStationIdChanged);
 
 		
         // QRZ settings
         binding.qrzApiKeyTextEdit.removeTextChangedListener(onQrzApiKeyChanged);
-        binding.qrzApiKeyTextEdit.setText(GeneralVariables.getQrzApiKey());
+        binding.qrzApiKeyTextEdit.setText(logSettings.qrzApiKey);
         binding.qrzApiKeyTextEdit.addTextChangedListener(onQrzApiKeyChanged);
 		
 		//PSK Report
 		//Save PSK Report option
         binding.pskReportSwitch.setOnCheckedChangeListener(null);
-        binding.pskReportSwitch.setChecked(GeneralVariables.enablePskSpot); //PSK
+        binding.pskReportSwitch.setChecked(logSettings.pskReporter);
 
         binding.pskReportSwitch.setOnCheckedChangeListener(
                 (button, enabled) -> mainViewModel.setPskReporting(enabled));
@@ -543,11 +527,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 GeneralVariables.baudRate));
 
         binding.enableWavelogSwitch.setOnCheckedChangeListener(null);
-        binding.enableWavelogSwitch.setChecked(GeneralVariables.enableWavelog);
-        binding.enableWavelogSwitch.setOnCheckedChangeListener((button, checked) -> {
-            GeneralVariables.enableWavelog = checked;
-            mainViewModel.databaseOpr.writeConfig("enableWavelog", checked ? "1" : "0", null);
-        });
+        binding.enableWavelogSwitch.setChecked(logSettings.wavelog);
+        binding.enableWavelogSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setWavelog(checked));
         radio.yl3ask.ft8yl.log.UploadQueue.mutablePending.observe(getViewLifecycleOwner(), pending -> {
             if (binding != null) binding.uploadPendingText.setText(getString(R.string.upload_pending, pending));
         });
@@ -569,50 +550,18 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         //Save to QRZ option
 		
         binding.enableQrzSwitch.setOnCheckedChangeListener(null);
-        binding.enableQrzSwitch.setChecked(GeneralVariables.enableQRZ);
-        binding.enableQrzSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                GeneralVariables.enableQRZ = binding.enableQrzSwitch.isChecked();
-                if (binding.enableQrzSwitch.isChecked()) {
-                    mainViewModel.databaseOpr.writeConfig("enableQRZ", "1", null);
-                } else {
-                    mainViewModel.databaseOpr.writeConfig("enableQRZ", "0", null);
-                }
-            }
-        });
+        binding.enableQrzSwitch.setChecked(logSettings.qrz);
+        binding.enableQrzSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setQrz(checked));
 
         //Save SWL option
         binding.saveSWLSwitch.setOnCheckedChangeListener(null);
-        binding.saveSWLSwitch.setChecked(GeneralVariables.saveSWLMessage);
-
-        binding.saveSWLSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                GeneralVariables.saveSWLMessage = binding.saveSWLSwitch.isChecked();
-                mainViewModel.databaseOpr.writeConfig("saveSWL", b ? "1" : "0", null);
-            }
-        });
+        binding.saveSWLSwitch.setChecked(logSettings.saveDecodes);
+        binding.saveSWLSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setSaveDecodes(checked));
 
         //Save SWL option
         binding.saveSWLQSOSwitch.setOnCheckedChangeListener(null);
-        binding.saveSWLQSOSwitch.setChecked(GeneralVariables.saveSWL_QSO);
-
-        binding.saveSWLQSOSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                GeneralVariables.saveSWL_QSO = binding.saveSWLQSOSwitch.isChecked();
-				Log.d(TAG, "GeneralVariables.saveSWL_QSO: " + GeneralVariables.saveSWL_QSO);
-                if (binding.saveSWLQSOSwitch.isChecked()) {
-					Log.d(TAG, "writeConfig saveSWLQSO:1 " );
-                    mainViewModel.databaseOpr.writeConfig("saveSWLQSO", "1", null);
-                } else {
-					Log.d(TAG, "writeConfig saveSWLQSO:0 " );
-                    mainViewModel.databaseOpr.writeConfig("saveSWLQSO", "0", null);
-                }
-
-            }
-        });
+        binding.saveSWLQSOSwitch.setChecked(logSettings.saveSwlQsos);
+        binding.saveSWLQSOSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setSaveSwlQsos(checked));
 
 
         //Get the Maidenhead grid
@@ -771,7 +720,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 	 * that queues those logged QSOs. The upload queue skips QSOs already confirmed and treats
 	 * ones the logbook already has as done, so it is safe to press again.
 	 */
-	private void bindBulkUpload(Button button, Spinner period, String service, String configKey,
+	private void bindBulkUpload(Button button, Spinner period, String service,
 			java.util.function.IntSupplier saved, java.util.function.IntConsumer save) {
 		period.setAdapter(IntChoiceAdapter.labels("Today", "ThisMonth", "ThisYear", "All"));
 		period.setSelection(saved.getAsInt());
@@ -780,7 +729,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
 				if (position == saved.getAsInt()) return;
 				save.accept(position);
-				writeConfig(configKey, String.valueOf(position));
 			}
 
 			@Override
@@ -1374,10 +1322,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                 }).start();}
         });		
 
-		bindBulkUpload(binding.UploadQrzButton, binding.UploadQrzOptSpinner, "qrz", "qrzUploadOpt",
-				() -> GeneralVariables.qrzUploadOpt, option -> GeneralVariables.qrzUploadOpt = option);
-		bindBulkUpload(binding.uploadWavelogButton, binding.uploadWavelogOptSpinner, "wavelog", "wavelogUploadOpt",
-				() -> GeneralVariables.wavelogUploadOpt, option -> GeneralVariables.wavelogUploadOpt = option);
+		bindBulkUpload(binding.UploadQrzButton, binding.UploadQrzOptSpinner, "qrz",
+				() -> radio.yl3ask.ft8yl.AppContext.settings().getCurrent().qrzUploadPeriod, radio.yl3ask.ft8yl.AppContext.settings()::setQrzUploadPeriod);
+		bindBulkUpload(binding.uploadWavelogButton, binding.uploadWavelogOptSpinner, "wavelog",
+				() -> radio.yl3ask.ft8yl.AppContext.settings().getCurrent().wavelogUploadPeriod, radio.yl3ask.ft8yl.AppContext.settings()::setWavelogUploadPeriod);
 
         binding.clearFollowButton.setOnClickListener(new View.OnClickListener() {
             @Override

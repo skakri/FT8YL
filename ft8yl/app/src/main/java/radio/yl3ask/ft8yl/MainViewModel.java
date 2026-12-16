@@ -170,7 +170,7 @@ public class MainViewModel extends AndroidViewModel {
         GeneralVariables.mutableBandChange.setValue(GeneralVariables.bandListIndex);
         needsStationSetup = GeneralVariables.getMyMaidenheadGrid().isEmpty()
                 || GeneralVariables.myCallsign.isEmpty();
-        pskSpotter.setEnabled(GeneralVariables.enablePskSpot);
+        pskSpotter.setEnabled(AppContext.settings().getCurrent().pskReporter);
         initAll();
         ready.setValue(true);
     }
@@ -239,10 +239,10 @@ public class MainViewModel extends AndroidViewModel {
 	
     private final PskSpotter pskSpotter = new PskSpotter();
 
+    /** The one switch for PSK Reporter: the saved setting and this session's spotter change together. */
     public void setPskReporting(boolean enabled) {
+        AppContext.settings().setPskReporter(enabled);
         pskSpotter.setEnabled(enabled);
-        GeneralVariables.enablePskSpot = enabled;
-        databaseOpr.writeConfig("spotPSK", enabled ? "1" : "0", null);
     }
 
     //public int decoded_counter = 0;//total decoded count
@@ -647,11 +647,12 @@ public class MainViewModel extends AndroidViewModel {
                 mutable_Decoded_Counter.postValue(
                         currentDecodeCount);//tell the UI the total count
 
-                if (GeneralVariables.saveSWLMessage) {
+                radio.yl3ask.ft8yl.settings.Settings logSettings = AppContext.settings().getCurrent();
+                if (logSettings.saveDecodes) {
                     databaseOpr.writeMessage(messages);//write SWL messages to the database
                 }
                 //detect SWL QSOs and save them to qsoList in SWLQSOTable
-                if (GeneralVariables.saveSWL_QSO) {
+                if (logSettings.saveSwlQsos) {
                     // A copy: swipe-delete can shrink the history while this walks it by index.
                     swlQsoList.findSwlQso(messages, decodes.snapshot(), new SWLQsoList.OnFoundSwlQso() {
                         @Override

@@ -2,6 +2,7 @@ package radio.yl3ask.ft8yl;
 
 import android.app.Application;
 import android.content.Context;
+import radio.yl3ask.ft8yl.settings.SettingsRepository;
 import radio.yl3ask.ft8yl.utils.CrashHandler;
 
 /** Owns process-wide setup, once per process: logging, crash handling and one-off cleanup. */
@@ -28,6 +29,24 @@ public class AppContext extends Application {
         if (children != null) for (java.io.File child : children) deleteTree(child);
         //noinspection ResultOfMethodCallIgnored: best effort, the files are only leftovers
         file.delete();
+    }
+
+    private static SettingsRepository settings;
+
+    /** Upload and logging settings for this process, saved in the config table. */
+    public static synchronized SettingsRepository settings() {
+        if (settings == null) settings = new SettingsRepository((key, value, secret) -> {
+            String stored = value;
+            if (secret) {
+                try { stored = EncryptionUtil.encryptPassword(value, context); }
+                catch (Exception error) {
+                    android.util.Log.e("AppContext", "Could not store " + key, error);
+                    return;
+                }
+            }
+            radio.yl3ask.ft8yl.database.DatabaseOpr.getInstance(context, "data.db").writeConfig(key, stored, null);
+        });
+        return settings;
     }
 
     public static Context getContext() {

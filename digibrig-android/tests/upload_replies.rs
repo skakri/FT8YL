@@ -11,6 +11,7 @@ fn logbook_replies_decide_upload_outcomes() {
         .arg("-Werror")
         .arg("-d")
         .arg(&directory)
+        .arg(project.join("tests/stubs/settings/radio/yl3ask/ft8yl/settings/Settings.java"))
         .arg(source.join("LogUploader.java"))
         .arg(source.join("UploadReplies.java"))
         .arg(project.join("tests/java/radio/yl3ask/ft8yl/log/UploadRepliesTest.java"))

@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.log;
 
+import radio.yl3ask.ft8yl.AppContext;
+import radio.yl3ask.ft8yl.settings.Settings;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
@@ -69,7 +71,8 @@ public final class UploadQueue {
     public static void enqueue(QSLRecord record) {
         UploadQueue queue = instance;
         if (queue == null) return;
-        for (LogUploader uploader : queue.uploaders) if (uploader.enabled()) queue.add(record, uploader);
+        Settings settings = AppContext.settings().getCurrent();
+        for (LogUploader uploader : queue.uploaders) if (uploader.enabled(settings)) queue.add(record, uploader);
         queue.kick();
     }
 
@@ -122,7 +125,7 @@ public final class UploadQueue {
     private void drain() {
         try {
             for (LogUploader uploader : uploaders) {
-                if (uploader.enabled()) drain(uploader);
+                if (uploader.enabled(AppContext.settings().getCurrent())) drain(uploader);
             }
         } catch (RuntimeException error) {
             LogExt.e(TAG, "Upload queue failed: " + error.getMessage());
@@ -150,7 +153,7 @@ public final class UploadQueue {
                 String qso = rows.getString(3);
                 LogUploader.Outcome outcome;
                 try {
-                    outcome = uploader.upload(rows.getString(1));
+                    outcome = uploader.upload(AppContext.settings().getCurrent(), rows.getString(1));
                 } catch (IOException error) {
                     outcome = LogUploader.Outcome.retry(error.getMessage());
                 }
