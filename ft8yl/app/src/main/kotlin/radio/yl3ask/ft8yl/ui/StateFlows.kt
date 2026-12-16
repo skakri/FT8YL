@@ -17,11 +17,9 @@ fun <T> observe(
     owner: LifecycleOwner,
     state: Flow<T>,
     render: Consumer<T>,
-) {
-    owner.lifecycleScope.launch {
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            state.collect(render::accept)
-        }
+): Job = owner.lifecycleScope.launch {
+    owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        state.collect(render::accept)
     }
 }
 

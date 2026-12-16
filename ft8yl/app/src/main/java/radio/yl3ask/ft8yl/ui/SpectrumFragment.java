@@ -101,7 +101,7 @@ public class SpectrumFragment extends Fragment {
         listener.annotationChanges.observe(getViewLifecycleOwner(), changed -> {
             if (binding != null) binding.waterfallView.updateHistory();
         });
-        setMarkMessageSwitchState();
+        StateFlows.observe(getViewLifecycleOwner(), mainViewModel.markMessages, this::renderMarkMessages);
 
         binding.rulerFrequencyView.setFreq(Math.round(GeneralVariables.getBaseFrequency()));
 
@@ -110,8 +110,7 @@ public class SpectrumFragment extends Fragment {
         binding.showMessageSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                mainViewModel.markMessage = b;
-                setMarkMessageSwitchState();
+                mainViewModel.setMarkMessages(b);
             }
         });
 
@@ -335,9 +334,11 @@ public class SpectrumFragment extends Fragment {
         binding.waterfallView.updateHistory();
     }
 
-    private void setMarkMessageSwitchState(){
-        binding.waterfallView.setMarkMessages(mainViewModel.markMessage);
-        if (mainViewModel.markMessage) {
+    private void renderMarkMessages(boolean on) {
+        if (binding == null) return;
+        binding.waterfallView.setMarkMessages(on);
+        binding.showMessageSwitch.setChecked(on);
+        if (on) {
             binding.showMessageSwitch.setText(getString(R.string.markMessage));
         } else {
             binding.showMessageSwitch.setText(getString(R.string.unMarkMessage));

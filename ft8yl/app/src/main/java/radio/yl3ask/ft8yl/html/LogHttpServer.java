@@ -1077,7 +1077,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_mark_message)
-                , String.format("%s", mainViewModel.markMessage
+                , String.format("%s", mainViewModel.markMessages.getValue()
                         ? GeneralVariables.getStringFromResource(R.string.html_marking_message)
                         : GeneralVariables.getStringFromResource(R.string.html_do_not_mark_message)));
 

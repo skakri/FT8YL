@@ -29,6 +29,7 @@ import java.util.Arrays;
 import androidx.lifecycle.LifecycleOwner;
 
 import androidx.lifecycle.ViewTreeLifecycleOwner;
+import kotlinx.coroutines.Job;
 
 import android.content.res.TypedArray;
 
@@ -49,6 +50,7 @@ public class SpectrumView extends ConstraintLayout {
     private LifecycleOwner owner;
 	
 	private boolean observerRegistered = false; // avoid observing twice
+	private Job markMessageUpdates;
     	
 			
 			
@@ -141,7 +143,6 @@ public class SpectrumView extends ConstraintLayout {
         waterfallView=findViewById(R.id.controlWaterfallView);
         waterfallView.setFadeLabelsAtBottom(true);
         waterfallView.setSpectrumSource(mainViewModel.spectrumListener);
-        waterfallView.setMarkMessages(mainViewModel.markMessage);
         rulerFrequencyView=findViewById(R.id.controlRulerFrequencyView);
         controlShowMessageSwitch=findViewById(R.id.controlShowMessageSwitch);
 		
@@ -158,8 +159,7 @@ public class SpectrumView extends ConstraintLayout {
         controlShowMessageSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                mainViewModel.markMessage = b;
-                setMarkMessageSwitchState();
+                mainViewModel.setMarkMessages(b);
             }
         });
 
@@ -178,6 +178,7 @@ public class SpectrumView extends ConstraintLayout {
                     if (waterfallView != null) waterfallView.updateHistory();
                 });
 				observerRegistered = true;
+				markMessageUpdates = StateFlows.observe(owner, mainViewModel.markMessages, this::renderMarkMessages);
 				mainViewModel.spectrumListener.spectra.observe(
 						owner,
 						ints -> drawSpectrum(ints)
@@ -199,9 +200,6 @@ public class SpectrumView extends ConstraintLayout {
         waterfallView.setOnTouchListener(touchListener);
 		// Apply render options last (so the state is correct)
 		applyRenderOptions();
-		//if (!renderOptions.simpleMode) {
-		//	setMarkMessageSwitchState();
-		//}
 
 		// =========================
 		// Force-pull the current FFT once
@@ -222,9 +220,11 @@ public class SpectrumView extends ConstraintLayout {
 
 
     }
-    private void setMarkMessageSwitchState(){
-        waterfallView.setMarkMessages(mainViewModel.markMessage);
-        if (mainViewModel.markMessage) {
+    private void renderMarkMessages(boolean on) {
+        if (waterfallView == null || controlShowMessageSwitch == null) return;
+        waterfallView.setMarkMessages(on);
+        controlShowMessageSwitch.setChecked(on);
+        if (on) {
             controlShowMessageSwitch.setText(GeneralVariables.getStringFromResource(R.string.markMessage));
         } else {
             controlShowMessageSwitch.setText(GeneralVariables.getStringFromResource(R.string.unMarkMessage));
@@ -285,6 +285,8 @@ public class SpectrumView extends ConstraintLayout {
 				mainViewModel.spectrumListener.spectra.removeObservers(owner);
 		}
 
+		if (markMessageUpdates != null) markMessageUpdates.cancel(null);
+		markMessageUpdates = null;
 		observerRegistered = false;  
 		Log.d(TAG, "SpectrumView stopped.");
 	} //-----Stop

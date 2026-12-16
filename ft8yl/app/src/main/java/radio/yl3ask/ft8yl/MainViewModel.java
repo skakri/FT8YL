@@ -387,7 +387,10 @@ public class MainViewModel extends AndroidViewModel {
         return signal != null && signal.isTransmitAudioActive();
     }
     public SpectrumListener spectrumListener;//draws the spectrum
-    public boolean markMessage = true;//mark messages toggle
+    private final MutableStateFlow<Boolean> markMessageUpdates = StateFlowKt.MutableStateFlow(true);
+    /** Whether the waterfall labels decoded messages; shared by both spectrum screens and the web page. */
+    public final StateFlow<Boolean> markMessages = FlowKt.asStateFlow(markMessageUpdates);
+    public void setMarkMessages(boolean on) { markMessageUpdates.setValue(on); }
 
     //rig control method
     /** The band rows and the selected one; views render it, only requestReceiveDial tunes. */
