@@ -158,7 +158,7 @@ public class MyCallingFragment extends Fragment {
         }
         // Landscape shows the waterfall as a collapsible pane left of the list.
         if (binding.listArea != null) {
-            new SplitPane("calling.waterfall", binding.messageSpectrumView,
+            new SplitPane(SplitPane.WATERFALL, binding.messageSpectrumView,
                     R.string.show_waterfall, R.string.hide_waterfall, true,
                     SplitPane.margins(binding.listArea), java.util.Collections.emptyList(), 0.5f, true);
         }

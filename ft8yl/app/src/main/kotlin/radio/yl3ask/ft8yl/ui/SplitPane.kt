@@ -295,6 +295,9 @@ class SplitPane(
     }
 
     companion object {
+        /** Decode and Calling share one waterfall layout, so switching tabs keeps the split. */
+        const val WATERFALL = "waterfall"
+
         private const val DIVIDER_DP = 20f
 
         /** Android honours at most 200dp of gesture exclusion per edge. */

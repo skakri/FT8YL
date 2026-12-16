@@ -92,7 +92,7 @@ public class CallingListFragment extends Fragment {
 		callListRecyclerView.setSaveEnabled(false); // BV6LC do not persist RecyclerView state:
 		// The list comes first: the waterfall is the pane that collapses, left in landscape, below in portrait.
 		boolean landscape = binding.listArea != null;
-		new SplitPane("decode.waterfall", binding.spectrumView, R.string.show_waterfall, R.string.hide_waterfall,
+		new SplitPane(SplitPane.WATERFALL, binding.spectrumView, R.string.show_waterfall, R.string.hide_waterfall,
 				true, SplitPane.margins(landscape ? binding.listArea : callListRecyclerView),
 				java.util.Collections.emptyList(), landscape ? 0.5f : 0.15f, true);
 
