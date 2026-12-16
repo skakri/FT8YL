@@ -75,6 +75,7 @@ public class LogFragment extends Fragment {
     private static final String TAG = "LogFragment";
     private FragmentLogBinding binding;
     private MainViewModel mainViewModel;
+    private LogViewModel logModel;
 
     private LogCallsignAdapter logCallsignAdapter;
     private LogQSLAdapter logQSLAdapter;
@@ -128,6 +129,7 @@ public class LogFragment extends Fragment {
         //mainViewModel = MainViewModel.getInstance(this);
 		//mainViewModel = MainViewModel.getInstance();
 		mainViewModel = RadioSession.host(this);
+		logModel = new androidx.lifecycle.ViewModelProvider(requireActivity()).get(LogViewModel.class);
 
     }
 
@@ -156,14 +158,16 @@ public class LogFragment extends Fragment {
             }
         });
 
-        binding.inputMycallEdit.setText(mainViewModel.queryKey);
-        queryByCallsign(mainViewModel.queryKey, 0);
-
-        mainViewModel.mutableQueryFilter.observe(getViewLifecycleOwner(), new Observer<Integer>() {
-            @Override
-            public void onChanged(Integer integer) {
-                queryByCallsign(mainViewModel.queryKey, 0);
-            }
+        binding.inputMycallEdit.setText(logModel.getCurrent().key);
+        // Any change of key, filter or list style runs a fresh query.
+        StateFlows.observe(getViewLifecycleOwner(), logModel.getQueries(), query -> {
+            setShowStyle();
+            queryByCallsign(query.key, 0);
+        });
+        StateFlows.observe(getViewLifecycleOwner(), logModel.getExported(), file -> {
+            if (file == null) return;
+            logModel.shared(file);
+            ShareLogs.openChooser(requireContext(), file, GeneralVariables.getStringFromResource(R.string.share_logs));
         });
 
         //Filter input listener
@@ -180,8 +184,7 @@ public class LogFragment extends Fragment {
 
             @Override
             public void afterTextChanged(Editable editable) {
-                mainViewModel.queryKey = editable.toString();
-                queryByCallsign(mainViewModel.queryKey, 0);
+                logModel.search(editable.toString());
             }
         });
 
@@ -189,7 +192,7 @@ public class LogFragment extends Fragment {
         binding.filterImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                new FilterDialog(requireContext(), mainViewModel).show();
+                new FilterDialog(requireContext(), logModel).show();
             }
         });
 
@@ -233,9 +236,7 @@ public class LogFragment extends Fragment {
         binding.logViewStyleimageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                mainViewModel.logListShowCallsign = !mainViewModel.logListShowCallsign;
-                setShowStyle();
-                queryByCallsign(binding.inputMycallEdit.getText().toString(), 0);//offset 0 means a fresh query
+                logModel.toggleListStyle();
             }
         });
 
@@ -244,99 +245,30 @@ public class LogFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 Intent intent = new Intent(requireContext(), GridTrackerMainActivity.class);
-                intent.putExtra("qslAll", mainViewModel.queryKey);
-                intent.putExtra("queryFilter", mainViewModel.queryFilter);
+                intent.putExtra("qslAll", logModel.getCurrent().key);
+                intent.putExtra("queryFilter", logModel.getCurrent().filter);
                 startActivity(intent);
             }
         });
 		
 		
 		//If the shared log worker thread is still running, show the dialog
-        if (Boolean.TRUE.equals(mainViewModel.mutableShareRunning.getValue())) {
-            showShareDialog();
-        }
+        if (logModel.getExport().getProgress().getValue().running) showShareDialog();
 
         return binding.getRoot();
     }
 
 
-    /**
-     * Show the log generation dialog
-     */
+    /** Show the export's progress; it keeps running if the screen goes away. */
     private void showShareDialog() {
-        mainViewModel.mutableShareRunning.setValue(true);
-        dialog = new ShareLogsProgressDialog(
-                //binding.getRoot().getContext()
-				requireActivity()
-                , mainViewModel,false);
-
+        dialog = new ShareLogsProgressDialog(requireActivity(), logModel.getExport(), false);
         dialog.show();
-        mainViewModel.mutableSharePosition.postValue(0);
-        mainViewModel.mutableShareInfo.postValue("");
-        mainViewModel.mutableShareCount.postValue(0);
     }
 
-
-    /**
-     * Create the shared log data file
-     */
+    /** Export the shown logs; a second tap while one runs only shows its progress. */
     private void buildShareLogs() {
-
-        //Show the log generation dialog first
+        logModel.share();
         showShareDialog();
-
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-
-                File adiFile = GeneralVariables.writeToTempFile(requireContext()
-                        , GeneralVariables.APP_NAME
-                        , ".txt"
-                        , "");
-
-
-                new ShareLogs().doShareLogs(requireContext(), adiFile
-                        , GeneralVariables.getStringFromResource(R.string.share_logs)
-                        , mainViewModel.databaseOpr.getDb()
-                        , mainViewModel.queryKey
-                        , mainViewModel.queryFilter
-                        , adiFile
-                        , false
-                        , new OnShareLogEvents() {
-                            @Override
-                            public void onPreparing(String info) {
-                                mainViewModel.mutableShareInfo.postValue(info);
-                            }
-
-                            @Override
-                            public void onShareStart(int count, String info) {
-                                mainViewModel.mutableSharePosition.postValue(0);
-                                mainViewModel.mutableShareInfo.postValue(info);
-                                mainViewModel.mutableShareRunning.postValue(true);
-                                mainViewModel.mutableShareCount.postValue(count);
-                            }
-
-                            @Override
-                            public boolean onShareProgress(int count, int position, String info) {
-                                mainViewModel.mutableSharePosition.postValue(position);
-                                mainViewModel.mutableShareInfo.postValue(info);
-                                mainViewModel.mutableShareCount.postValue(count);
-                                return Boolean.TRUE.equals(mainViewModel.mutableShareRunning.getValue());
-                            }
-
-                            @Override
-                            public void afterGet(int count, String info) {
-                                mainViewModel.mutableShareInfo.postValue(info);
-                                mainViewModel.mutableShareRunning.postValue(false);
-                            }
-
-                            @Override
-                            public void onShareFailed(String info) {
-                                mainViewModel.mutableShareInfo.postValue(info);
-                            }
-                        });
-            }
-        }).start();
     }
 
 
@@ -350,7 +282,7 @@ public class LogFragment extends Fragment {
     @Override
     public boolean onContextItemSelected(@NonNull MenuItem item) {
         int position = (Integer) item.getActionView().getTag();
-        if (!mainViewModel.logListShowCallsign) {
+        if (!logModel.getCurrent().showCallsigns) {
             switch (item.getItemId()) {
                 case 0:
                     logQSLAdapter.setRecordIsQSL(position, false);
@@ -387,10 +319,10 @@ public class LogFragment extends Fragment {
 //                - recyclerView.computeVerticalScrollOffset() < 100)) {
         if ((!loading)) {
             //ToastMessage.show("Query");
-            if (mainViewModel.logListShowCallsign) {
-                queryByCallsign(mainViewModel.queryKey, logCallsignAdapter.getItemCount());
+            if (logModel.getCurrent().showCallsigns) {
+                queryByCallsign(logModel.getCurrent().key, logCallsignAdapter.getItemCount());
             } else {
-                queryByCallsign(mainViewModel.queryKey, logQSLAdapter.getItemCount());
+                queryByCallsign(logModel.getCurrent().key, logQSLAdapter.getItemCount());
             }
         }
     }
@@ -407,7 +339,7 @@ public class LogFragment extends Fragment {
 				super.onScrollStateChanged(recyclerView, newState);
 
 				int itemCount;
-				if (mainViewModel.logListShowCallsign) {
+				if (logModel.getCurrent().showCallsigns) {
 					itemCount = logCallsignAdapter.getItemCount();
 				} else {
 					itemCount = logQSLAdapter.getItemCount();
@@ -450,7 +382,7 @@ public class LogFragment extends Fragment {
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
                 if (direction == ItemTouchHelper.END) {
-                    if (mainViewModel.logListShowCallsign) {//showing the QSL callsign list
+                    if (logModel.getCurrent().showCallsigns) {//showing the QSL callsign list
                         //logCallsignAdapter.notifyItemRemoved(viewHolder.getAdapterPosition());
                     } else {
                         //Delete confirmation dialog
@@ -484,7 +416,7 @@ public class LogFragment extends Fragment {
                 }
 
                 if (direction == ItemTouchHelper.START) {
-                    if (mainViewModel.logListShowCallsign) {//toggle manual confirmation
+                    if (logModel.getCurrent().showCallsigns) {//toggle manual confirmation
                         //logCallsignAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                     } else {
                         logQSLAdapter.setRecordIsQSL(viewHolder.getAdapterPosition()
@@ -499,7 +431,7 @@ public class LogFragment extends Fragment {
             public int getMovementFlags(@NonNull RecyclerView recyclerView
                     , @NonNull RecyclerView.ViewHolder viewHolder) {
                 int swipeFlag;
-                if (mainViewModel.logListShowCallsign) {
+                if (logModel.getCurrent().showCallsigns) {
                     swipeFlag = 0;
                 } else {
                     swipeFlag = ItemTouchHelper.START | ItemTouchHelper.END;
@@ -538,7 +470,7 @@ public class LogFragment extends Fragment {
     @SuppressLint("NotifyDataSetChanged")
     private void setShowStyle() {
 
-        if (mainViewModel.logListShowCallsign) {
+        if (logModel.getCurrent().showCallsigns) {
             binding.logViewStyleimageButton.setImageResource(R.drawable.lucide_clipboard_pen);
             binding.logRecyclerView.setAdapter(logCallsignAdapter);
             logCallsignAdapter.notifyDataSetChanged();
@@ -560,12 +492,12 @@ public class LogFragment extends Fragment {
     private void queryByCallsign(String callsign, int offset) {
         loading = true;//start loading
         //Two kinds of query
-        if (mainViewModel.logListShowCallsign) {
+        if (logModel.getCurrent().showCallsigns) {
             if (offset == 0) {//fresh query
                 logCallsignAdapter.clearRecords();//clear records
             }
 
-            mainViewModel.databaseOpr.getQSLCallsignsByCallsign(false, offset, callsign, mainViewModel.queryFilter
+            mainViewModel.databaseOpr.getQSLCallsignsByCallsign(false, offset, callsign, logModel.getCurrent().filter
                     , new OnQueryQSLCallsign() {
                         @Override
                         public void afterQuery(ArrayList<QSLCallsignRecord> records) {
@@ -582,7 +514,7 @@ public class LogFragment extends Fragment {
             if (offset == 0) {//fresh query
                 logQSLAdapter.clearRecords();
             }
-            mainViewModel.databaseOpr.getQSLRecordByCallsign(false, offset, callsign, mainViewModel.queryFilter
+            mainViewModel.databaseOpr.getQSLRecordByCallsign(false, offset, callsign, logModel.getCurrent().filter
                     , new OnQueryQSLRecordCallsign() {
                         @Override
                         public void afterQuery(ArrayList<QSLRecordStr> records) {
@@ -649,11 +581,6 @@ public class LogFragment extends Fragment {
 	@Override // release resources
 	public void onDestroyView() {
 		// 1. Remove LiveData observer
-		mainViewModel.mutableQueryFilter.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableShareRunning.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableShareInfo.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableShareCount.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableSharePosition.removeObservers(getViewLifecycleOwner());
 
 		// 2. Remove TextWatcher (if the TextWatcher object is kept, call remove)
 		binding.inputMycallEdit.addTextChangedListener(null);

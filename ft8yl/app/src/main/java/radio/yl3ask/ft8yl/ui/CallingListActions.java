@@ -97,7 +97,7 @@ final class CallingListActions {
 
     /** Open the log tab filtered by a callsign. */
     private static void navigateToLogFragment(Fragment fragment, MainViewModel mainViewModel, String callsign) {
-        mainViewModel.queryKey = callsign;
+        new androidx.lifecycle.ViewModelProvider(fragment.requireActivity()).get(LogViewModel.class).search(callsign);
         ((MainActivity) fragment.requireActivity()).openTab(R.id.menu_nav_history);
     }
 

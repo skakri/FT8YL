@@ -489,7 +489,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         mainViewModel.getUsbDevice();
 
 		//if the shared-log import thread is still running, show the dialog
-        if (Boolean.TRUE.equals(mainViewModel.mutableImportShareRunning.getValue())) {
+        if (logModel().getImport().getProgress().getValue().running) {
             showShareDialog();
         }else {
             //read the shared file
@@ -777,57 +777,15 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
      * @param intent intent
      */
     private void doReceiveShareFile(Intent intent) {
-        Uri uri = (Uri) intent.getData();
+        Uri uri = intent.getData();
+        if (uri == null) return;
+        // The import belongs to the log screen's model: it outlives this activity's views.
+        if (!logModel().importLog(uri)) ToastMessage.show("A log import is already running");
+        showShareDialog();
+    }
 
-        if (uri != null ) { 
-            ImportSharedLogs importSharedLogs = null;
-            //show the log import dialog first
-            showShareDialog();
-            try {
-
-                importSharedLogs = new ImportSharedLogs(mainViewModel);
-                Log.e(TAG,"Import started...");
-                mainViewModel.mutableImportShareRunning.setValue(true);
-                importSharedLogs.doImport(getBaseContext().getContentResolver().openInputStream(uri)
-                        ,new OnShareLogEvents() {
-                    @Override
-                    public void onPreparing(String info) {
-                        mainViewModel.mutableShareInfo.postValue(info);
-                    }
-
-                    @Override
-                    public void onShareStart(int count, String info) {
-                        mainViewModel.mutableSharePosition.postValue(0);
-                        mainViewModel.mutableShareInfo.postValue(info);
-                        mainViewModel.mutableImportShareRunning.postValue(true);
-                        mainViewModel.mutableShareCount.postValue(count);
-                    }
-
-                    @Override
-                    public boolean onShareProgress(int count, int position, String info) {
-                        mainViewModel.mutableSharePosition.postValue(position);
-                        mainViewModel.mutableShareInfo.postValue(info);
-                        mainViewModel.mutableShareCount.postValue(count);
-                        return Boolean.TRUE.equals(mainViewModel.mutableImportShareRunning.getValue());
-                    }
-
-                    @Override
-                    public void afterGet(int count, String info) {
-                        mainViewModel.mutableShareInfo.postValue(info);
-                        mainViewModel.mutableImportShareRunning.postValue(false);
-                    }
-
-                    @Override
-                    public void onShareFailed(String info) {
-                        mainViewModel.mutableShareInfo.postValue(info);
-                    }
-                });
-            } catch (IOException | RuntimeException e) {
-                mainViewModel.mutableImportShareRunning.postValue(false);
-                Log.e(TAG, "Shared file import failed: " + e.getMessage());
-                ToastMessage.show(e.getMessage());
-            }
-        }
+    private radio.yl3ask.ft8yl.ui.LogViewModel logModel() {
+        return new androidx.lifecycle.ViewModelProvider(this).get(radio.yl3ask.ft8yl.ui.LogViewModel.class);
     }
 	
 	private void initUiBehaviors(){  // FloatView / Animation / Insets (leftovers)
@@ -847,19 +805,11 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	}
 	
 	
-    /**
-     * Show the log generation dialog
-     */
+    /** Show the import's progress. */
     private void showShareDialog() {
-        dialog = new ShareLogsProgressDialog(
-                //binding.getRoot().getContext()
-				this
-                , mainViewModel,true);
-
+        if (dialog != null) dialog.dismiss();
+        dialog = new ShareLogsProgressDialog(this, logModel().getImport(), true);
         dialog.show();
-        mainViewModel.mutableSharePosition.postValue(0);
-        mainViewModel.mutableShareInfo.postValue("");
-        mainViewModel.mutableShareCount.postValue(0);
     }
 
 	/*
@@ -1187,12 +1137,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		if (mainViewModel != null) {
 
 			
-			//avoid a crash from the dialog after rotation
-			if (Boolean.TRUE.equals(mainViewModel.mutableImportShareRunning.getValue())) {
-				if (dialog != null) {
-					dialog.dismiss();
-					dialog = null;
-				}
+			// A dialog must not outlive its window; the import goes on and the next activity shows it.
+			if (dialog != null) {
+				dialog.dismiss();
+				dialog = null;
 			}
 			
 			// BV6LC

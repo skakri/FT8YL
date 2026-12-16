@@ -3,21 +3,19 @@ package radio.yl3ask.ft8yl.ui;
 import android.os.Bundle;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-
 import androidx.activity.ComponentActivity;
 import androidx.activity.ComponentDialog;
-import androidx.lifecycle.MutableLiveData;
-
-import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
+import radio.yl3ask.ft8yl.log.LogTransfer;
 
+/** Shows one log transfer's progress; closes when it ends. Export and import each have their own. */
 public final class ShareLogsProgressDialog extends ComponentDialog {
-    private final MainViewModel model;
+    private final LogTransfer transfer;
     private final boolean importing;
 
-    public ShareLogsProgressDialog(ComponentActivity activity, MainViewModel model, boolean importing) {
+    public ShareLogsProgressDialog(ComponentActivity activity, LogTransfer transfer, boolean importing) {
         super(activity, R.style.ShareProgressDialog);
-        this.model = model;
+        this.transfer = transfer;
         this.importing = importing;
     }
 
@@ -27,20 +25,15 @@ public final class ShareLogsProgressDialog extends ComponentDialog {
         setCancelable(false);
         TextView title = findViewById(R.id.shareProgressTextView);
         title.setText(importing ? R.string.share_import_log_data : R.string.preparing_log_data);
-        findViewById(R.id.cancelShareButton).setOnClickListener(view -> running().postValue(false));
-    }
-
-    private MutableLiveData<Boolean> running() {
-        return importing ? model.mutableImportShareRunning : model.mutableShareRunning;
-    }
-
-    @Override protected void onStart() {
-        super.onStart();
+        findViewById(R.id.cancelShareButton).setOnClickListener(view -> transfer.cancel());
         TextView info = findViewById(R.id.shareDataInfoTextView);
         ProgressBar progress = findViewById(R.id.shareFileDataProgressBar);
-        model.mutableShareInfo.observe(this, info::setText);
-        model.mutableShareCount.observe(this, progress::setMax);
-        model.mutableSharePosition.observe(this, progress::setProgress);
-        running().observe(this, active -> { if (Boolean.FALSE.equals(active)) dismiss(); });
+        // Collected only while shown; dismissing destroys this lifecycle and stops collection.
+        StateFlows.observe(this, transfer.getProgress(), state -> {
+            info.setText(state.info);
+            progress.setMax(state.count);
+            progress.setProgress(state.position);
+            if (!state.running) dismiss();
+        });
     }
 }

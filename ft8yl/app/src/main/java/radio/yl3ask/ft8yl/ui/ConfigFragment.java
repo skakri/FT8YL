@@ -1004,10 +1004,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				newMode = 2;
 			}
 			
-			// (1) Close the FloatView before switching theme (so it does not linger after Activity recreate)
-			if (mainViewModel != null) {
-				mainViewModel.showFloatView.postValue(false);
-			}
 			
 
 			if (GeneralVariables.darkModeSetting == newMode) return;

@@ -8,7 +8,7 @@ package radio.yl3ask.ft8yl.log;
  */
 
 import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.R;
 
 import java.io.IOException;
@@ -16,22 +16,21 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import java.lang.ref.WeakReference;
 
 
 public class ImportSharedLogs {
     private static final String TAG = "ImportSharedLogs";
     //private final Uri uri;
     private String fileContext;
-    private final MainViewModel mainViewModel;
+    private final DatabaseOpr database;
     private InputStream logFileStream = null;
     //private final HashMap<Integer,String> errorLines=new HashMap<>();
 
-    public ImportSharedLogs(MainViewModel mainViewModel) throws IOException {
-        this.mainViewModel = mainViewModel;
+    public ImportSharedLogs(DatabaseOpr database) {
+        this.database = database;
     }
 
-    private boolean loadData(WeakReference<OnShareLogEvents> listenerRef){
+    private boolean loadData(OnShareLogEvents listener){
         if (logFileStream != null) {
             byte[] bytes = new byte[0];
             try {
@@ -39,7 +38,6 @@ public class ImportSharedLogs {
                 logFileStream.read(bytes);
                 fileContext = new String(bytes);
             } catch (IOException e) {
-				OnShareLogEvents listener = listenerRef.get();
                 if (listener != null) {
                     listener.onShareFailed(String.format(
                             GeneralVariables.getStringFromResource(R.string.import_share_failed)
@@ -117,33 +115,26 @@ public class ImportSharedLogs {
         return records;
     }
 
-    public void doImport(InputStream logFileStream, OnShareLogEvents onShareLogEvents) {
+    /** Imports on the calling thread and closes the stream, however the import ends. */
+    public void doImport(InputStream logFileStream, OnShareLogEvents listener) {
         this.logFileStream = logFileStream;
-        WeakReference<OnShareLogEvents> listenerRef = new WeakReference<>(onShareLogEvents);
-
-        new Thread(() -> {
+        try {
+            importRecords(listener);
+        } finally {
             try {
-                importRecords(listenerRef);
-            } finally {
-                // However the import ends, close the file and let the next import start.
-                try {
-                    logFileStream.close();
-                } catch (IOException ignored) {
-                }
-                listenerRef.clear();
-                mainViewModel.mutableImportShareRunning.postValue(false);
+                logFileStream.close();
+            } catch (IOException ignored) {
             }
-        }).start();
+        }
     }
 
-    private void importRecords(WeakReference<OnShareLogEvents> listenerRef) {
-        OnShareLogEvents listener = listenerRef.get();
+    private void importRecords(OnShareLogEvents listener) {
 
         // Read the data
         if (listener != null) {
             listener.onPreparing(GeneralVariables.getStringFromResource(R.string.preparing_import_logs));
         }
-        if (!loadData(listenerRef)) {
+        if (!loadData(listener)) {
             return;
         }
 
@@ -161,7 +152,7 @@ public class ImportSharedLogs {
             position++;
             QSLRecord qslRecord = new QSLRecord(record);
 
-            mainViewModel.databaseOpr.doInsertQSLData(qslRecord, null);
+            database.doInsertQSLData(qslRecord, null);
 
             if (listener != null) {
                 if (!listener.onShareProgress(count, position

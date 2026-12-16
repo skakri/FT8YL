@@ -126,7 +126,6 @@ public class MainViewModel extends AndroidViewModel {
     private boolean startupRequested;
     private boolean needsStationSetup;
     private volatile boolean cleared;
-    public MutableLiveData<Boolean> showFloatView = new MutableLiveData<>(true);
 
     @androidx.annotation.MainThread
     void startAfterPermission() {
@@ -356,11 +355,6 @@ public class MainViewModel extends AndroidViewModel {
 	
 
 	//progress state for shared-log generation
-    public MutableLiveData<String> mutableShareInfo=new MutableLiveData<>("");//share status
-    public MutableLiveData<Integer> mutableSharePosition=new MutableLiveData<>(0);//current share position
-    public MutableLiveData<Boolean> mutableShareRunning=new MutableLiveData<>(false);//generating share data
-    public MutableLiveData<Integer> mutableShareCount=new MutableLiveData<>(0);//total shared
-    public MutableLiveData<Boolean> mutableImportShareRunning=new MutableLiveData<>(false);//importing shared data
 
 	// GPS_TIME
 	private final MutableLiveData<Long> utcOffsetUpdate = new MutableLiveData<>();
@@ -482,10 +476,6 @@ public class MainViewModel extends AndroidViewModel {
 
 
     //*********log query state********************
-    public boolean logListShowCallsign = false;//log query list display style
-    public String queryKey = "";//query keyword
-    public int queryFilter = 0;//filter: 0 all, 1 confirmed, 2 unconfirmed
-    public MutableLiveData<Integer> mutableQueryFilter = new MutableLiveData<>();
     public ArrayList<QSLCallsignRecord> callsignRecords = new ArrayList<>();
     //public ArrayList<QSLRecordStr> qslRecords=new ArrayList<>();
     //********************************************

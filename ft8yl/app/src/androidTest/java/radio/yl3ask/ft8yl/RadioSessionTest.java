@@ -11,6 +11,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.junit.Test;
+import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.log.LogTransfer;
+import radio.yl3ask.ft8yl.ui.LogViewModel;
 import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 
 import static org.junit.Assert.*;
@@ -109,27 +112,43 @@ public class RadioSessionTest {
         java.util.concurrent.atomic.AtomicLong generation =
                 (java.util.concurrent.atomic.AtomicLong) field.get(original.model.ft8SignalListener);
         long beforeRotation = generation.get();
+        // An export dialog follows only its own transfer and leaves no observer once dismissed.
+        LogTransfer export = new LogTransfer("test-export");
+        CountDownLatch exporting = new CountDownLatch(1);
+        export.start(events -> {
+            try { exporting.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+            return kotlin.Unit.INSTANCE;
+        });
+        ShareLogsProgressDialog[] dialogs = new ShareLogsProgressDialog[1];
+        Lifecycle[] shown = new Lifecycle[1];
+        runner.runOnMainSync(() -> {
+            dialogs[0] = new ShareLogsProgressDialog(first, export, false);
+            dialogs[0].show();
+            shown[0] = dialogs[0].getLifecycle(); // a dismissed dialog starts a fresh one
+        });
+        await("Dialog observing", () -> export.getObservers().getValue() == 1);
+        new LogTransfer("test-import").cancel(); // another transfer's end is not this dialog's
+        exporting.countDown();
+        await("Dialog dismissal", () -> export.getObservers().getValue() == 0);
+        runner.runOnMainSync(() -> {
+            assertFalse(dialogs[0].isShowing());
+            assertEquals(Lifecycle.State.DESTROYED, shown[0].getCurrentState());
+        });
+        LogViewModel[] logs = new LogViewModel[1];
         runner.runOnMainSync(() -> {
             MainViewModel model = original.model;
             assertNotNull(model.ft8TransmitSignal);
             assertNotNull(model.ft8SignalListener);
             assertNotNull(model.spectrumListener);
             assertNotNull(model.operationBand);
-            model.mutableShareRunning.setValue(true);
-            ShareLogsProgressDialog dialog = new ShareLogsProgressDialog(first, model, false);
-            dialog.show();
-            Lifecycle shown = dialog.getLifecycle();
-            model.mutableImportShareRunning.setValue(false);
-            assertTrue(dialog.isShowing());
-            model.mutableShareRunning.setValue(false);
-            assertFalse(dialog.isShowing());
-            assertEquals(Lifecycle.State.DESTROYED, shown.getCurrentState());
+            logs[0] = new ViewModelProvider(first).get(LogViewModel.class);
             first.recreate();
         });
         MainActivity second = resumed(first);
         runner.runOnMainSync(() -> {
             try { fragmentsShare(second, original.model); } catch (Exception e) { throw new AssertionError(e); }
             assertSame(original.model, RadioSession.model(second));
+            assertSame("rotation lost the log screen state", logs[0], new ViewModelProvider(second).get(LogViewModel.class));
             assertEquals("Rotation reset capture", beforeRotation, generation.get());
             assertSame("recreation started another SSE server", firstSse, GeneralVariables.sseServer);
             assertTrue(Thread.getDefaultUncaughtExceptionHandler() instanceof radio.yl3ask.ft8yl.utils.CrashHandler);

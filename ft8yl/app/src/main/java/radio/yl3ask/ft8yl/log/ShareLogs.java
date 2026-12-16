@@ -20,7 +20,6 @@ import java.io.IOException;
 
 public class ShareLogs {
     private static final String TAG = "ShareLogs";
-    private boolean isCancel=false;
 
     private String makeSQL(int queryFilter) {
         String filterStr;
@@ -229,72 +228,20 @@ public class ShareLogs {
         cursor.close();
     }
 
-    /**
-     * Share a file
-     *
-     * @param context Context
-     * @param file    file object
-     * @param title   title
-     */
-    public void doShareLogs(Context context, File file, String title
-            , SQLiteDatabase db, String queryKey, int queryFilter, File adiFile
-            , boolean isSWL
-            , OnShareLogEvents onGetShareLogs) {
-
-        isCancel=false;
-
-        downQSLTableToFile(db, queryKey, queryFilter, adiFile, false, new OnShareLogEvents() {
-            @Override
-            public void onPreparing(String info) {
-                if (onGetShareLogs!=null){
-                    onGetShareLogs.onPreparing(info);
-                }
-            }
-
-            @Override
-            public void onShareStart(int count, String info) {
-                if (onGetShareLogs != null) {
-                    onGetShareLogs.onShareStart(count, info);
-                }
-            }
-
-            @Override
-            public boolean onShareProgress(int count, int position, String info) {
-                if (onGetShareLogs != null) {
-                    boolean temp=onGetShareLogs.onShareProgress(count, position, info);
-                    isCancel=!temp;
-                   return temp;
-                }
-                return true;
-            }
-
-            @Override
-            public void afterGet( int count, String info) {
-                if (onGetShareLogs != null) {
-                    onGetShareLogs.afterGet( count, info);
-                }
-                if (!isCancel) {
-                    Intent sharingIntent = new Intent(Intent.ACTION_SEND);
-                    Uri fileUri = FileProvider.getUriForFile(context.getApplicationContext()
-                            , context.getPackageName() + ".fileprovider", file); //BV6LC change: package names differ (FT8TW/FT8TW_DEV)
-                    sharingIntent.setType("text/plain");
-                    sharingIntent.putExtra(Intent.EXTRA_STREAM, fileUri);
-                    sharingIntent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    context.startActivity(Intent.createChooser(sharingIntent, title));
-                }
-            }
-
-            @Override
-            public void onShareFailed(String info) {
-                if (onGetShareLogs!=null){
-                    onGetShareLogs.onShareFailed(info);
-                }
-            }
-        });
-
-
+    /** Writes the logs matching the query to {@code adiFile}; stops when the events say so. */
+    public void writeLogs(SQLiteDatabase db, String queryKey, int queryFilter, File adiFile,
+                          OnShareLogEvents events) {
+        downQSLTableToFile(db, queryKey, queryFilter, adiFile, false, events);
     }
 
-
-
+    /** Offers an exported file to other apps. */
+    public static void openChooser(Context context, File file, String title) {
+        Intent sharingIntent = new Intent(Intent.ACTION_SEND);
+        Uri fileUri = FileProvider.getUriForFile(context.getApplicationContext()
+                , context.getPackageName() + ".fileprovider", file); //BV6LC change: package names differ (FT8TW/FT8TW_DEV)
+        sharingIntent.setType("text/plain");
+        sharingIntent.putExtra(Intent.EXTRA_STREAM, fileUri);
+        sharingIntent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        context.startActivity(Intent.createChooser(sharingIntent, title));
+    }
 }

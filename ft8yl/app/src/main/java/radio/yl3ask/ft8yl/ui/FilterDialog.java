@@ -12,18 +12,17 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.RadioButton;
 
-import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 
 public class FilterDialog extends Dialog {
     private static final String TAG = "FilterDialog";
 
-    private MainViewModel mainViewModel;
+    private LogViewModel logModel;
     private RadioButton filterAllButton,filterIsQslButton,filterNoneQslButton;
 
-    public FilterDialog(Context  context,MainViewModel mainViewModel) {
+    public FilterDialog(Context  context,LogViewModel logModel) {
         super(context, R.style.HelpDialog);
-        this.mainViewModel=mainViewModel;
+        this.logModel = logModel;
 
     }
 
@@ -41,16 +40,13 @@ public class FilterDialog extends Dialog {
             public void onClick(View view) {
                 //Log.e(TAG, "onClick: ---------------->" );
                 if (filterAllButton.isChecked()){
-                    mainViewModel.queryFilter=0;
-                    mainViewModel.mutableQueryFilter.postValue(0);
+                    logModel.setFilter(0);
                 }
                 if (filterIsQslButton.isChecked()){
-                    mainViewModel.queryFilter=1;
-                    mainViewModel.mutableQueryFilter.postValue(1);
+                    logModel.setFilter(1);
                 }
                 if (filterNoneQslButton.isChecked()){
-                    mainViewModel.queryFilter=2;
-                    mainViewModel.mutableQueryFilter.postValue(2);
+                    logModel.setFilter(2);
                 }
                 FilterDialog.this.dismiss();
             }
@@ -77,7 +73,7 @@ public class FilterDialog extends Dialog {
             params.height = (int) (height * 0.5);
         }
         getWindow().setAttributes(params);
-        switch (mainViewModel.queryFilter){
+        switch (logModel.getCurrent().filter){
             case 1:
                 filterIsQslButton.setChecked(true);//QSL only
                 break;
