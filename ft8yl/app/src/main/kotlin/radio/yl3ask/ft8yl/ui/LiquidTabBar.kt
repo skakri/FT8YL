@@ -252,6 +252,9 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private var downAnchor = 0f
     private var dragging = false
 
+    /** Moved past the touch slop without dragging the drop: not a tap, so it picks nothing. */
+    private var slid = false
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -259,11 +262,14 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                 downX = event.x
                 downAnchor = anchorX
                 dragging = false
+                slid = false
                 if (isExpanded) restartIdle()
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (collapsible && !isExpanded && !dragging && abs(event.x - downX) > slop) dragging = true
+                if (!dragging && !slid && abs(event.x - downX) > slop) {
+                    if (collapsible && !isExpanded) dragging = true else slid = true
+                }
                 if (dragging) {
                     dropFraction = clampCentre(downAnchor + event.x - downX, collapsedHalfExtent) / width
                     invalidate()
@@ -273,7 +279,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             MotionEvent.ACTION_UP -> {
                 if (dragging) {
                     AppContext.layout().setTabDrop(dropFraction)
-                } else {
+                } else if (!slid) {
                     performClick()
                     tap(event.x)
                 }

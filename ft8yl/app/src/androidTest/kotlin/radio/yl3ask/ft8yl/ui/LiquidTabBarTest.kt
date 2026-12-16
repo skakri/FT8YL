@@ -156,6 +156,18 @@ class LiquidTabBarTest {
     }
 
     @Test
+    fun slideAcrossOpenBarPicksNothing() {
+        expand()
+        touch(MotionEvent.ACTION_DOWN, bar.slotCenter(1))
+        touch(MotionEvent.ACTION_MOVE, bar.slotCenter(2))
+        touch(MotionEvent.ACTION_MOVE, bar.slotCenter(3))
+        touch(MotionEvent.ACTION_UP, bar.slotCenter(3))
+        settle()
+        assertTrue(picks.isEmpty())
+        assertTrue(bar.isExpanded)
+    }
+
+    @Test
     fun tapDuringExpandIsIgnored() {
         tap(bar.anchorX)
         tap(bar.anchorX)
