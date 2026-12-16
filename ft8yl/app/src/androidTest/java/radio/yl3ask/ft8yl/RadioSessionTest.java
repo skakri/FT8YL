@@ -32,6 +32,24 @@ public class RadioSessionTest {
         fail(description);
     }
 
+    /** Every hosted fragment that keeps a model must hold its activity's, never one of its own. */
+    private void fragmentsShare(MainActivity activity, MainViewModel model) throws Exception {
+        androidx.fragment.app.Fragment host = activity.getSupportFragmentManager()
+                .findFragmentById(R.id.fragmentContainerView);
+        assertNotNull(host);
+        assertSame(model, activity.radioModel());
+        for (androidx.fragment.app.Fragment fragment : host.getChildFragmentManager().getFragments()) {
+            for (Class<?> type = fragment.getClass(); type != null; type = type.getSuperclass()) {
+                for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                    if (field.getType() != MainViewModel.class) continue;
+                    field.setAccessible(true);
+                    Object held = field.get(fragment);
+                    if (held != null) assertSame(fragment.getClass().getSimpleName() + " has another model", model, held);
+                }
+            }
+        }
+    }
+
     private MainActivity resumed(MainActivity previous) {
         AtomicReference<MainActivity> current = new AtomicReference<>();
         await("MainActivity did not resume", () -> {
@@ -45,6 +63,33 @@ public class RadioSessionTest {
             return false;
         });
         return current.get();
+    }
+
+    @Test public void serviceStopDuringRecreationCreatesNoSession() throws Exception {
+        Intent launch = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        app.startActivity(launch);
+        MainActivity first = resumed(null);
+        await("Session startup", () -> app.session != null && Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
+        RadioSession original = app.session;
+        // Recents restoration racing service shutdown: the recreated activity's fragments attach
+        // while the session closes, and must not start another one.
+        runner.runOnMainSync(() -> {
+            first.recreate();
+            app.stopService(new Intent(app, FT8ForegroundService.class));
+        });
+        await("Session shutdown", () -> app.session == null);
+        android.os.SystemClock.sleep(1000);
+        runner.runOnMainSync(() -> assertNull("shutdown left a replacement session", app.session));
+        app.startActivity(launch);
+        MainActivity relaunched = resumed(null);
+        await("Deliberate launch", () -> app.session != null && Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
+        runner.runOnMainSync(() -> {
+            assertNotSame(original, app.session);
+            try { fragmentsShare(relaunched, app.session.model); } catch (Exception e) { throw new AssertionError(e); }
+            relaunched.finish();
+            app.stopService(new Intent(app, FT8ForegroundService.class));
+        });
+        await("Final shutdown", () -> app.session == null);
     }
 
     @Test public void backgroundRotationAndServiceStop() throws Exception {
@@ -84,6 +129,7 @@ public class RadioSessionTest {
         });
         MainActivity second = resumed(first);
         runner.runOnMainSync(() -> {
+            try { fragmentsShare(second, original.model); } catch (Exception e) { throw new AssertionError(e); }
             assertSame(original.model, RadioSession.model(second));
             assertEquals("Rotation reset capture", beforeRotation, generation.get());
             assertSame("recreation started another SSE server", firstSse, GeneralVariables.sseServer);
@@ -121,6 +167,8 @@ public class RadioSessionTest {
             assertFalse(original.model.coreInitialized.getValue());
             assertFalse("a cleared session kept its SSE port", firstSse.isAlive());
             assertNull(GeneralVariables.sseServer);
+            android.os.SystemClock.sleep(500);
+            assertNull("something replaced the session during shutdown", app.session);
             app.startActivity(launch);
             resumed(null);
             runner.runOnMainSync(() -> {
@@ -135,6 +183,9 @@ public class RadioSessionTest {
         assertNull("a cleared session still hands out its transmitter", original.model.transmitter.get());
         MainActivity replacement = resumed(null);
         MainViewModel replacementModel = app.session.model;
+        runner.runOnMainSync(() -> {
+            try { fragmentsShare(replacement, replacementModel); } catch (Exception e) { throw new AssertionError(e); }
+        });
         SseServer replacementSse = GeneralVariables.sseServer;
         assertNotNull(replacementSse);
         assertNotSame(firstSse, replacementSse);

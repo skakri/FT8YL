@@ -119,7 +119,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-		mainViewModel = RadioSession.model(requireActivity());
+		mainViewModel = RadioSession.host(this);
     }
 
 	@Override
@@ -129,7 +129,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		isUiReady = true;
 		
 		// Observe MainViewModel getUtcOffsetUpdate
-		MainViewModel viewModel = RadioSession.model(requireActivity());
+		MainViewModel viewModel = RadioSession.host(this);
 		viewModel.getUtcOffsetUpdate().observe(getViewLifecycleOwner(), new Observer<Long>() {
 			@Override
 			public void onChanged(Long offset) {

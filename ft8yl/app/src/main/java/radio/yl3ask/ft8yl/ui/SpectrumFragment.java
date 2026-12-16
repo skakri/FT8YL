@@ -217,7 +217,7 @@ public class SpectrumFragment extends Fragment {
 	public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
 		
-		mainViewModel = RadioSession.model(requireActivity());
+		mainViewModel = RadioSession.host(this);
         SpectrumState state = new ViewModelProvider(requireActivity()).get(SpectrumState.class);
         binding.panadapter.restoreViewport(state.saved);
 

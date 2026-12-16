@@ -62,7 +62,7 @@ public class CallingListFragment extends Fragment {
                              Bundle savedInstanceState) {
 		Log.d(TAG, "onCreateView");						 
         // Inflate the layout for this fragment
-		mainViewModel = RadioSession.model(requireActivity());
+		mainViewModel = RadioSession.host(this);
 		
         binding = FragmentCallingListBinding.inflate(inflater, container, false);
 

@@ -25,6 +25,15 @@ public final class RadioSession implements ViewModelStoreOwner, AutoCloseable {
 
     @Override public ViewModelStore getViewModelStore() { return store; }
 
+    /** An activity that owns the session's model for the fragments it hosts. */
+    public interface Host { MainViewModel radioModel(); }
+
+    /** A fragment's model: its host's, so attaching a fragment never creates a session. */
+    public static MainViewModel host(androidx.fragment.app.Fragment fragment) {
+        return ((Host) fragment.requireActivity()).radioModel();
+    }
+
+    /** For activities only: a restored activity may need the model before the service starts. */
     public static MainViewModel model(Context context) {
         AppContext app = (AppContext) context.getApplicationContext();
         if (app.session == null) app.session = new RadioSession(app);

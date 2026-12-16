@@ -130,7 +130,7 @@ import androidx.fragment.app.Fragment;
 
 import radio.yl3ask.ft8yl.ui.ConfigFragment;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements RadioSession.Host {
 	
 	
     private BluetoothStateBroadcastReceive mReceive;
@@ -598,9 +598,15 @@ public class MainActivity extends AppCompatActivity {
 	// App data and state exist only after this phase.
 	// Does not touch Views or set UI behavior.
 	
+	/** The session model this activity and its fragments share; only the activity creates it. */
+	@Override public MainViewModel radioModel() {
+		if (mainViewModel == null) mainViewModel = RadioSession.model(this);
+		return mainViewModel;
+	}
+
 	private void initViewModelAndCore(){
 		
-		mainViewModel = RadioSession.model(this);
+		radioModel();
         mainViewModel.listening.observe(this, active -> updatePhoneStopAction());
 		
 		

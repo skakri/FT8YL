@@ -127,7 +127,7 @@ public class LogFragment extends Fragment {
         super.onCreate(savedInstanceState);
         //mainViewModel = MainViewModel.getInstance(this);
 		//mainViewModel = MainViewModel.getInstance();
-		mainViewModel = RadioSession.model(requireActivity());
+		mainViewModel = RadioSession.host(this);
 
     }
 

@@ -157,7 +157,7 @@ public class MyCallingFragment extends Fragment {
 	{
 		Log.d(TAG, "onCreateView");	
 
-		mainViewModel = RadioSession.model(requireActivity());
+		mainViewModel = RadioSession.host(this);
 		
 		
         binding = FragmentMyCallingBinding.inflate(inflater, container, false);
