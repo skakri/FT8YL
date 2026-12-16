@@ -16,7 +16,8 @@ import static org.junit.Assert.*;
 
 public class RigCallbackTest {
     private static class Rig extends BaseRig {
-        int events, reads;
+        int events, reads, tunes;
+        @Override public boolean tuneNetworkReceive(long hz) { tunes++; return true; }
         @Override public boolean isConnected() { return true; }
         @Override public void onReceiveData(byte[] data) {}
         @Override public void readFreqFromRig() { reads++; }
@@ -112,6 +113,35 @@ public class RigCallbackTest {
                 GeneralVariables.icomIp = savedIp;
             }
         });
+    }
+
+    @Test public void dialFromAnEarlierConnectionIsRefused() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        MainViewModel[] model = new MainViewModel[1];
+        Rig first = new Rig(), next = new Rig();
+        MainViewModel.RadioPanelState[] panels = new MainViewModel.RadioPanelState[2];
+        runner.runOnMainSync(() -> {
+            model[0] = new MainViewModel((Application) runner.getTargetContext().getApplicationContext());
+            model[0].attachNetworkRig(first, false, new Link(), 60_000);
+            panels[0] = model[0].panel(null, new long[0], false, true, first, null);
+            model[0].disconnectRig();
+            model[0].attachNetworkRig(next, false, new Link(), 60_000);
+            panels[1] = model[0].panel(null, new long[0], false, true, next, null);
+            assertFalse(panels[1].sameSession(panels[0]));
+            // The same frequency as before, from a snapshot of the old connection.
+            model[0].requestSpectrumDial(panels[0], false, 7_074_000);
+        });
+        try {
+            android.os.SystemClock.sleep(300);
+            runner.runOnMainSync(() -> {
+                assertEquals("a stale panel tuned the new connection", 0, next.tunes + first.tunes);
+                model[0].requestSpectrumDial(panels[1], false, 7_074_000);
+            });
+            android.os.SystemClock.sleep(300);
+            runner.runOnMainSync(() -> assertEquals("the current panel was refused", 1, next.tunes));
+        } finally {
+            runner.runOnMainSync(() -> model[0].onCleared());
+        }
     }
 
     @Test public void delayedEventsCannotReachReplacement() {
