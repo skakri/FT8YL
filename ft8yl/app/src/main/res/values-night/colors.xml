@@ -11,9 +11,6 @@
     <color name="message_text_color">#faf6d2</color>
     <color name="power_progress_value">#ff00ffff</color>
     <color name="text_view_color">#dbdbdb</color>
-    <color name="tracker_cq_marker_is_qso_color">#949494</color>
-    <color name="tracker_cq_marker_other_is_qso_color">#25ffed</color>
-    <color name="tracker_sample_cq_bar_text_color">#7c000000</color>
     <color name="tracker_sample_qsl_text_color">#36dfcb</color>
     <color name="tracker_sample_qso_text_color">#022d83</color>
     <color name="tracker_sample_qsx_text_color">#36dfcb</color>

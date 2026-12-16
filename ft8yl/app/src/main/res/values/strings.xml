@@ -17,10 +17,6 @@
     <string name="SSE_tagList">Tag List (Double-click to add)</string>
     <string name="SSE_urlTitle">Debug Monitor</string>
     <string name="VOX">VOX</string>
-    <string name="abc_activitychooserview_choose_application">Choose an app</string>
-    <string name="abc_capital_off">OFF</string>
-    <string name="abc_capital_on">ON</string>
-    <string name="abc_menu_enter_shortcut_label">enter</string>
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">Add follow</string>
     <string name="added_followcallsign">Add follow callsign %s</string>
@@ -39,7 +35,6 @@
     <string name="audio_rate_24k">24kHz</string>
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">Audio stream</string>
-    <string name="auto_follow_cq">Auto response CQ</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
     <string name="average_offset_seconds">Offset Avg : %.2f Sec</string>
     <string name="band_statistics">Band statistics</string>
@@ -53,17 +48,9 @@
     <string name="bluetooth_is_diconnected">Bluetooth device %s disconnected.</string>
     <string name="bluetooth_turn_off">Bluetooth is turned off.</string>
     <string name="bluetooth_turn_on">Bluetooth is turned on.</string>
-    <string name="bottomsheet_action_collapse">Collapse the bottom sheet</string>
-    <string name="bottomsheet_action_expand">Expand the bottom sheet</string>
-    <string name="bottomsheet_drag_handle_content_description">Drag handle</string>
-    <string name="break_launch">stopped</string>
     <string name="cable_connect">USB</string>
     <string name="cable_mode">Connection type</string>
     <string name="cache_clear">Clear</string>
-    <string name="cache_clear_title">Clear cache</string>
-    <string name="call_notification_answer_action">Answer</string>
-    <string name="call_notification_decline_action">Decline</string>
-    <string name="call_notification_incoming_text">Incoming call</string>
     <string name="calling">Call %1$s(%2$s)</string>
     <string name="calling_receiver">Call receiver %1$s(%2$s)</string>
     <string name="callsign_error">Callsign is incorrect !</string>
@@ -84,17 +71,9 @@ Dxcc prefix:%9$s"</string>
     <string name="clear_cache_data_help">clear_cache_data_en.txt</string>
     <string name="close">Close</string>
     <string name="config_Syn_time">Sync</string>
-    <string name="config_clear_qso_cnt">Clear QSO Cnt</string>
     <string name="config_clear_qso_cnt_cleared">QSO count has been cleared.</string>
-    <string name="config_clear_share_data">Del Temp files</string>
-    <string name="config_clear_swl_qso">QSOs decoded</string>
     <string name="config_clock_is_accurate">Local clock is exact!</string>
-    <string name="config_disable_swr_alert">(X) No SWR/ALC Alert</string>
-    <string name="config_donot_save_swl">"Don't save SWL Decoded"</string>
-    <string name="config_donot_save_swl_qso">"Don't save QSO for SWL"</string>
     <string name="config_enable_qrz">Auto-upload to QRZ.com</string>
-    <string name="config_enable_swr_alert">(O) SWR/ALC Alert</string>
-    <string name="config_keep_screen_on_enabled">(O) Keep Screen On</string>
     <string name="calling_slot">Slot %d</string>
     <string name="calling_slot_description">Transmit slot. Tap to switch slots and call CQ.</string>
     <string name="calling_watchdog_description">Time left before the TX watchdog stops transmitting</string>
@@ -110,7 +89,6 @@ Dxcc prefix:%9$s"</string>
     <string name="confirmed">Confirmed</string>
     <string name="connectMode">Control</string>
     <string name="connectMode_help">connectMode_en.txt</string>
-    <string name="connect_bluetooth_spp">Connecting Bluetooth serial port %s …</string>
     <string name="connect_flex">Connect FlexRadio</string>
     <string name="connect_flex_ip">Connect FlexRadio %s …</string>
     <string name="connect_icom_ip">Connect ICom Radio %s …</string>
@@ -213,8 +191,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="follow_cq">Auto track CQ</string>
     <string name="free_text">Free Text</string>
     <string name="freq">Freq</string>
-    <string name="freq_asyn">Tx/Rx Split</string>
-    <string name="freq_syn">Lockd TX=RX</string>
     <string name="frequency_help">frequency_en.txt</string>
     <string name="ft4ft8_mode_text">FT4/FT8 mode</string>
     <string name="get_log_no">%d logs have been downloaded.</string>
@@ -349,10 +325,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="import_readed_html">Validated QSL: %d</string>
     <string name="import_share_failed">Importing log data failed! %s</string>
     <string name="import_update_count_html">Update QSLs: %d</string>
-    <string name="init_flex_operation">%s is initializing the operation .</string>
     <string name="instruction_failed">The instruction %1$s failed to execute . message : %2$s</string>
     <string name="instruction_success">The instruction %s was executed successfully .</string>
-    <string name="item_view_role_description">Tab</string>
     <string name="itu_completion_statistics">ITU completion statistics</string>
     <string name="itu_image">itu zone</string>
     <string name="launch">TX</string>
@@ -369,17 +343,13 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Log in to the Icom radio</string>
-    <string name="login_succeed">Login succeeded !</string>
     <string name="loging_failed">Login failed, invalid user name or password.</string>
     <string name="logo_image">FT8YL</string>
-    <string name="logs_cache">Decoded Msg</string>
     <string name="lotw_confirmation">LoTW confirmed</string>
     <string name="maidenhead_help">maidenhead_en.txt</string>
     <string name="manual_confirmation">Manually confirmed</string>
     <string name="map_location_image">Locate in map</string>
     <string name="markMessage">Show Msg</string>
-    <string name="material_timepicker_am">AM</string>
-    <string name="material_timepicker_pm">PM</string>
     <string name="maximum_distance">"Maximum distance
 
 %s"</string>
@@ -395,7 +365,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
 %s"</string>
     <string name="minutes">%d Mins</string>
     <string name="modifier_editor">CQ Modifier</string>
-    <string name="mtrl_checkbox_state_description_checked">Checked</string>
     <string name="my_grid">Grid : %s</string>
     <string name="mycall">Callsign</string>
     <string name="nav_menu_title_config">Settings</string>
@@ -404,20 +373,16 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="nav_menu_title_my_calling">Calling</string>
     <string name="network_connect">Network</string>
     <string name="network_exception">%1$s : Network transmission exception : %2$s</string>
-    <string name="no_response_count">No response</string>
     <string name="no_response_help">no_response_help_en.txt</string>
     <string name="none">None</string>
     <string name="none_std_msg">NonStd Call</string>
-    <string name="not_concerned_about_CQ">No auto CQ</string>
     <string name="null_task_html">Task not exist!</string>
     <string name="ok_confirmed">OK</string>
     <string name="network_model_unavailable">This radio has no network server of its own. Connect it with Digibrig, or by USB.</string>
     <string name="network_selection_changed">Radio selection changed. Select the radio again.</string>
     <string name="login_xiegu_help">Log in to WFSERVER on the radio.</string>
     <string name="operationBand">Frequency</string>
-    <string name="operationBand_help">operationBand_en.txt</string>
     <string name="pass">Success!</string>
-    <string name="password_toggle_content_description">Show password</string>
     <string name="pl_callsing_prefix">Please enter the callsign prefixes</string>
     <string name="pl_civ_address">CI-V address of the rig</string>
     <string name="pl_filter">Please select filter</string>
@@ -438,7 +403,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="psk_help">psk.txt</string>
     <string name="ptt_delay">PTT delay</string>
     <string name="pttdelay_help">pttdelay_en.txt</string>
-    <string name="qrz_api_key">Api_key</string>
     <string name="qrz_help">qrz.txt</string>
     <string name="qrz_upload">Upload</string>
     <string name="qsl_band">Band : %s</string>
@@ -464,16 +428,12 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="rig_model_help">rig_model_help_en.txt</string>
     <string name="rig_name">Radio</string>
     <string name="rtty_ru_msg">RTTY RU</string>
-    <string name="search_menu_title">Search</string>
     <string name="select_bluetooth_device">Select Bluetooth device : %s</string>
-    <string name="select_flex_device">Select FlexRadio device : %s</string>
     <string name="send">TX</string>
     <string name="sendDefaultFreq">Audio freq</string>
     <string name="serial_connect_failed">Serial port opening failed !</string>
     <string name="serial_connect_no_access">Unable to connect to the serial port, please confirm if you have access to the USB device!</string>
-    <string name="serial_data_bits">Data bit</string>
     <string name="serial_default">Default</string>
-    <string name="serial_parity">Parity bit</string>
     <string name="serial_parity_even">Even</string>
     <string name="serial_parity_mark">Mark</string>
     <string name="serial_parity_none">None</string>
@@ -518,16 +478,12 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tracker_close_messages">Close messages</string>
     <string name="tracker_cq_text">CQ</string>
     <string name="tracker_decoded_new">%d messages</string>
-    <string name="tracker_hide_cq_tips">Hide tips of CQ</string>
-    <string name="tracker_hide_qsx_tips">Hide tips of QSX</string>
     <string name="tracker_open_messages">Open messages</string>
     <string name="tracker_qso_text">QSO</string>
     <string name="tracker_query_qso_info">Querying QSO data…</string>
     <string name="tracker_sample_qso_text">QSO</string>
     <string name="tracker_sample_qsx_text">QSX</string>
-    <string name="tracker_show_cq_tips">Show tips of CQ</string>
     <string name="tracker_show_info_mode">Automatic popups</string>
-    <string name="tracker_show_qsx_tips">Show tips of QSX</string>
     <string name="tracker_tips_all">All</string>
     <string name="tracker_tips_new">New</string>
     <string name="tracker_tips_none">None</string>
@@ -554,7 +510,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="view_style">View mode</string>
     <string name="volume_percent">Signal output strength %.0f %%</string>
     <string name="write_file_error">Error occurred while writing file: %s</string>
-    <string name="x6100_packet_lost">Loss of packets: %d</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
     <string name="calling_enable_tx">Enable TX</string>
     <string name="calling_disable_tx">Disable TX</string>
