@@ -15,6 +15,7 @@ class LogTransfer(private val name: String) {
 
     private val state = MutableStateFlow(Progress())
     val progress: StateFlow<Progress> = state.asStateFlow()
+
     /** How many views are watching; a dismissed dialog must leave none. */
     val observers: StateFlow<Int> = state.subscriptionCount
 

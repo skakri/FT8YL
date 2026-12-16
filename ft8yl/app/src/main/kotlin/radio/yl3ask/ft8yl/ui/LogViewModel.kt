@@ -3,6 +3,7 @@ package radio.yl3ask.ft8yl.ui
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,7 +13,6 @@ import radio.yl3ask.ft8yl.database.DatabaseOpr
 import radio.yl3ask.ft8yl.log.ImportSharedLogs
 import radio.yl3ask.ft8yl.log.LogTransfer
 import radio.yl3ask.ft8yl.log.ShareLogs
-import java.io.File
 
 /**
  * The log screen's state, scoped to the activity: the query, its filter and list style survive
@@ -35,6 +35,7 @@ class LogViewModel(application: Application) : AndroidViewModel(application) {
     val import = LogTransfer("log-import")
 
     private val shareFile = MutableStateFlow<File?>(null)
+
     /** A finished export waiting for the share chooser. */
     val exported: StateFlow<File?> = shareFile.asStateFlow()
 

@@ -1,0 +1,22 @@
+#!/bin/sh
+# ktlint on staged Kotlin files; Android Lint (against app/lint-baseline.xml) when the app changes.
+# Enable once per clone: git config core.hooksPath .githooks
+# ponytail: both lint the working tree, not the staged snapshot; stash unstaged edits if that matters.
+set -e
+root=$(git rev-parse --show-toplevel)
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+kotlin=$(printf '%s\n' "$staged" | grep -E '\.kts?$' || true)
+if [ -n "$kotlin" ]; then
+    ktlint=$(command -v ktlint || echo "$HOME/.local/bin/ktlint")
+    [ -x "$ktlint" ] || { echo "pre-commit: ktlint not found; install it or commit with --no-verify" >&2; exit 1; }
+    (cd "$root" && printf '%s\n' "$kotlin" | xargs "$ktlint")
+fi
+
+if printf '%s\n' "$staged" | grep -qE '^ft8yl/(app/|build\.gradle|settings\.gradle|gradle)'; then
+    echo "pre-commit: running Android Lint" >&2
+    (cd "$root/ft8yl" && ./gradlew -q :app:lintDebug > /dev/null) || {
+        echo "pre-commit: Android Lint failed; see ft8yl/app/build/reports/lint-results-debug.html" >&2
+        exit 1
+    }
+fi

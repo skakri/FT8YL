@@ -1,7 +1,6 @@
 package radio.yl3ask.ft8yl.settings
 
 import android.content.SharedPreferences
-import radio.yl3ask.ft8yl.digibrig.HamlibModels
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,6 +8,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import radio.yl3ask.ft8yl.connector.ConnectMode
 import radio.yl3ask.ft8yl.database.ControlMode
+import radio.yl3ask.ft8yl.digibrig.HamlibModels
 
 /** Immutable process preferences. Defaults match a fresh install. */
 data class Settings(
@@ -97,13 +97,15 @@ class SettingsRepository @JvmOverloads constructor(
         fun write(key: String, value: String, secret: Boolean)
     }
 
-    private val state = MutableStateFlow(Settings(
-        hamlibModel = hamlib?.getInt(HamlibModels.MODEL_ID, 0) ?: 0,
-        phoneModulation = modes?.getString("phone", "USB") ?: "USB",
-        digitalModulation = modes?.getString("mgm", "PKTUSB") ?: "PKTUSB",
-        digitalReceiveRate = modes?.getInt("digibrig_rx_hz", 12000) ?: 12000,
-        g90Acc = hamlib?.getBoolean(HamlibModels.G90_ACC, false) ?: false,
-    ))
+    private val state = MutableStateFlow(
+        Settings(
+            hamlibModel = hamlib?.getInt(HamlibModels.MODEL_ID, 0) ?: 0,
+            phoneModulation = modes?.getString("phone", "USB") ?: "USB",
+            digitalModulation = modes?.getString("mgm", "PKTUSB") ?: "PKTUSB",
+            digitalReceiveRate = modes?.getInt("digibrig_rx_hz", 12000) ?: 12000,
+            g90Acc = hamlib?.getBoolean(HamlibModels.G90_ACC, false) ?: false
+        )
+    )
     val settings: StateFlow<Settings> = state.asStateFlow()
     val current: Settings get() = state.value
     val volume = settings.map { it.volume }.distinctUntilChanged()
@@ -180,14 +182,12 @@ class SettingsRepository @JvmOverloads constructor(
     fun setWavelogUrl(url: String) = edit("wavelogUrl", url.trim()) { it.copy(wavelogUrl = url.trim()) }
     fun setWavelogApiKey(key: String) =
         edit("wavelogApiKey", key.trim(), secret = true) { it.copy(wavelogApiKey = key.trim()) }
-    fun setWavelogStationId(id: String) =
-        edit("wavelogStationId", id.trim()) { it.copy(wavelogStationId = id.trim()) }
+    fun setWavelogStationId(id: String) = edit("wavelogStationId", id.trim()) { it.copy(wavelogStationId = id.trim()) }
     fun setWavelogUploadPeriod(option: Int) =
         edit("wavelogUploadOpt", option.toString()) { it.copy(wavelogUploadPeriod = option) }
     fun setQrz(on: Boolean) = edit("enableQRZ", flag(on)) { it.copy(qrz = on) }
     fun setQrzApiKey(key: String) = edit("qrzApiKey", key, secret = true) { it.copy(qrzApiKey = key) }
-    fun setQrzUploadPeriod(option: Int) =
-        edit("qrzUploadOpt", option.toString()) { it.copy(qrzUploadPeriod = option) }
+    fun setQrzUploadPeriod(option: Int) = edit("qrzUploadOpt", option.toString()) { it.copy(qrzUploadPeriod = option) }
     fun setSaveDecodes(on: Boolean) = edit("saveSWL", flag(on)) { it.copy(saveDecodes = on) }
     fun setSaveSwlQsos(on: Boolean) = edit("saveSWLQSO", flag(on)) { it.copy(saveSwlQsos = on) }
 
@@ -196,7 +196,6 @@ class SettingsRepository @JvmOverloads constructor(
         val level = percent.coerceIn(0, 100)
         edit("volumeValue", level.toString()) { it.copy(volume = level / 100f) }
     }
-
 
     // Station
     fun setMyCallsign(value: String) = edit("callsign", value) { it.copy(myCallsign = value) }
@@ -241,7 +240,8 @@ class SettingsRepository @JvmOverloads constructor(
     fun setIcomUserName(value: String) = edit("icomUserName", value) { it.copy(icomUserName = value) }
     fun setIcomPassword(value: String) = edit("icomPassword", value) { it.copy(icomPassword = value) }
     fun setFlexMaxRfPower(value: Int) = edit("flexMaxRfPower", value.toString()) { it.copy(flexMaxRfPower = value) }
-    fun setFlexMaxTunePower(value: Int) = edit("flexMaxTunePower", value.toString()) { it.copy(flexMaxTunePower = value) }
+    fun setFlexMaxTunePower(value: Int) =
+        edit("flexMaxTunePower", value.toString()) { it.copy(flexMaxTunePower = value) }
 
     // Operating defaults
     @Synchronized
@@ -260,7 +260,8 @@ class SettingsRepository @JvmOverloads constructor(
     fun setSynFrequency(value: Boolean) = edit("synFreq", flag(value)) { it.copy(synFrequency = value) }
     fun setTransmitDelay(value: Int) = edit("transDelay", value.toString()) { it.copy(transmitDelay = value) }
     fun setPttDelay(value: Int) = edit("pttDelay", value.toString()) { it.copy(pttDelay = value) }
-    fun setLaunchSupervision(value: Int) = edit("launchSupervision", value.toString()) { it.copy(launchSupervision = value) }
+    fun setLaunchSupervision(value: Int) =
+        edit("launchSupervision", value.toString()) { it.copy(launchSupervision = value) }
     fun setNoReplyLimit(value: Int) = edit("noReplyLimit", value.toString()) { it.copy(noReplyLimit = value) }
     fun setAutoFollowCQ(value: Boolean) = edit("callingAutoFollowCQ", flag(value)) { it.copy(autoFollowCQ = value) }
     fun setAutoFollowCQOrder(value: Int) = edit("cqOrderOpt", value.toString()) { it.copy(autoFollowCQOrder = value) }
@@ -280,8 +281,13 @@ class SettingsRepository @JvmOverloads constructor(
 
     @Synchronized
     fun selectRig(index: Int, name: String, instruction: Int, address: Int, baud: Int) {
-        val next = current.copy(modelNo = index, rigName = name, instructionSet = instruction,
-            civAddress = address, baudRate = baud)
+        val next = current.copy(
+            modelNo = index,
+            rigName = name,
+            instructionSet = instruction,
+            civAddress = address,
+            baudRate = baud
+        )
         store.write("model", index.toString(), false)
         store.write("rigName", name, false)
         store.write("instruction", instruction.toString(), false)

@@ -47,8 +47,11 @@ class BandSelection(private val catalog: (ft4: Boolean) -> List<OperationBand.Ba
     fun confirmed(hz: Long) {
         val now = state.value
         if (hz == now.confirmedHz && now.pendingHz != hz) return
-        state.value = now.copy(rows = rows(hz), confirmedHz = hz,
-            pendingHz = if (now.pendingHz == hz) 0 else now.pendingHz)
+        state.value = now.copy(
+            rows = rows(hz),
+            confirmedHz = hz,
+            pendingHz = if (now.pendingHz == hz) 0 else now.pendingHz
+        )
     }
 
     /** The user asked for this dial; returns the request's generation for [finished]. */
@@ -70,7 +73,9 @@ class BandSelection(private val catalog: (ft4: Boolean) -> List<OperationBand.Ba
     /** Refused before anything was sent: show the confirmed row again. */
     fun refused() = finished(request(0))
 
-    private fun rows(hz: Long): List<OperationBand.Band> =
-        if (hz <= 0 || listed.any { it.band == hz }) listed
-        else listed + OperationBand.Band(hz, BaseRigOperation.getMeterFromFreq(hz))
+    private fun rows(hz: Long): List<OperationBand.Band> = if (hz <= 0 || listed.any { it.band == hz }) {
+        listed
+    } else {
+        listed + OperationBand.Band(hz, BaseRigOperation.getMeterFromFreq(hz))
+    }
 }

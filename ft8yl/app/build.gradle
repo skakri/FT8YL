@@ -26,6 +26,8 @@ android {
      viewBinding = true
      buildConfig = true
  }
+ // Existing issues live in the baseline; lint fails only on new ones (see .githooks/pre-commit).
+ lint { baseline = file('lint-baseline.xml') }
  sourceSets { main { jniLibs.srcDirs = ['build/generated/digibrig-jni', 'build/generated/hamlib-jni'] } }
 }
 dependencies {

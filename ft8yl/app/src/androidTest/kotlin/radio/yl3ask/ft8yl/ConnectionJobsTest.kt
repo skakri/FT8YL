@@ -37,9 +37,9 @@ class ConnectionJobsTest {
         assertEquals(
             listOf(
                 "first open", "first poll", "second open", "second poll", "third open", "third poll",
-                "third audio", "third mode", "third poll", "third poll", "third read", "third poll", "third poll",
+                "third audio", "third mode", "third poll", "third poll", "third read", "third poll", "third poll"
             ),
-            seen,
+            seen
         )
         val beforeDisconnect = seen.toList()
         jobs.disconnect()
@@ -69,7 +69,10 @@ class ConnectionJobsTest {
         runCurrent()
         assertEquals(listOf("headset", "speaker"), events)
 
-        jobs.network({}, 1000, { events += "read" }) { events += "poll"; true }
+        jobs.network({}, 1000, { events += "read" }) {
+            events += "poll"
+            true
+        }
         jobs.delayRigCommand { events += "mode" }
         jobs.settleSco(false) { events += "speaker" }
         runCurrent()
