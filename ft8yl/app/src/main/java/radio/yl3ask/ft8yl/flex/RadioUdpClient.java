@@ -7,13 +7,13 @@ package radio.yl3ask.ft8yl.flex;
  */
 
 import radio.yl3ask.ft8yl.connector.AudioDelivery;
+import radio.yl3ask.ft8yl.connector.UdpSender;
 import android.util.Log;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.SocketException;
 import java.net.UnknownHostException;
 import java.util.Arrays;
@@ -23,39 +23,33 @@ import java.util.concurrent.Executors;
 public class RadioUdpClient {
     private static final String TAG = "RadioUdpSocket";
     private final int MAX_BUFFER_SIZE = 1024*4;
-    private DatagramSocket sendSocket;
+    private volatile DatagramSocket sendSocket;
     private int port;
-    private boolean activated = false;
+    private volatile boolean activated;
     private OnUdpEvents onUdpEvents = null;
-    // One sender thread: packets go out in order and none is overwritten before it is sent.
-    private final ExecutorService sendDataThreadPool = Executors.newSingleThreadExecutor();
+    private final UdpSender sender = new UdpSender();
     private final ExecutorService receiveThreadPool = Executors.newCachedThreadPool();
-    private final ReceiveRunnable receiveRunnable=new ReceiveRunnable(this);
 
     public RadioUdpClient(int port) {
         this.port = port;
     }
 
-    public synchronized void sendData(byte[] data, String ip,int port) throws UnknownHostException {
-        sendData(data, ip, port, null);
+    public synchronized void sendData(byte[] data, String ip, int port) throws UnknownHostException {
+        send(data, ip, port, false, null);
     }
 
+    /** Audio includes uncounted silence packets. */
     public synchronized void sendData(byte[] data, String ip, int port, AudioDelivery delivery)
             throws UnknownHostException {
+        send(data, ip, port, true, delivery);
+    }
+
+    private void send(byte[] data, String ip, int port, boolean audio, AudioDelivery delivery)
+            throws UnknownHostException {
         if (!activated) return;
-        //Log.e(TAG, "sendData: "+byteToStr(data) );
-        //Log.e(TAG, String.format("sendData: ip: %s,port:%d ",ip,port) );
-        InetAddress address = InetAddress.getByName(ip);
-        sendDataThreadPool.execute(() -> {
-            try {
-                DatagramSocket socket = sendSocket;
-                if (socket != null) {
-                    socket.send(new DatagramPacket(data, data.length, address, port));
-                    if (delivery != null) delivery.packetSent();
-                }
-            } catch (IOException e) {
-                Log.e(TAG, "run: " + e.getMessage());
-            }
+        DatagramPacket packet = new DatagramPacket(data, data.length, InetAddress.getByName(ip), port);
+        sender.send(packet, audio, delivery, error -> {
+            Log.e(TAG, "UDP send failed: " + error.getMessage());
         });
     }
 
@@ -63,60 +57,39 @@ public class RadioUdpClient {
         return activated;
     }
 
-    public synchronized void  setActivated(boolean activated) throws SocketException {
-        this.activated = activated;
-        if (activated) {//activated decides whether to end the receive thread and clear the sendSocket reference
-            sendSocket = new DatagramSocket(null);//Bound to a random port
-            sendSocket.bind(new InetSocketAddress(port));
+    public synchronized void setActivated(boolean enable) throws SocketException {
+        if (activated == enable) return;
+        if (enable) {
+            sendSocket = new DatagramSocket(port);
+            sender.attach(sendSocket);
+            activated = true;
             receiveData();
-        }else {
-            if (sendSocket!=null){
-                sendSocket.close();
-                try {
-                    Thread.sleep(100);
-                } catch (InterruptedException e) {
-                    e.printStackTrace();
-                }
-            }
+        } else {
+            activated = false;
+            sender.detach(false);
+            sendSocket.close();
+            sendSocket = null;
         }
     }
 
     private void receiveData() {
-        receiveThreadPool.execute(receiveRunnable);
-    }
-    private static class ReceiveRunnable implements Runnable{
-        RadioUdpClient client;
-
-        public ReceiveRunnable(RadioUdpClient client) {
-            this.client = client;
-        }
-
-        @Override
-        public void run() {
-            while (client.activated) {
-
-                byte[] data = new byte[client.MAX_BUFFER_SIZE];
+        DatagramSocket socket = sendSocket;
+        receiveThreadPool.execute(() -> {
+            while (activated && socket == sendSocket && !socket.isClosed()) {
+                byte[] data = new byte[MAX_BUFFER_SIZE];
                 DatagramPacket packet = new DatagramPacket(data, data.length);
                 try {
-                    client.sendSocket.receive(packet);
-                    if (client.onUdpEvents != null) {
-                        byte[] temp = Arrays.copyOf(packet.getData(), packet.getLength());
-
-                        client.onUdpEvents.OnReceiveData(client.sendSocket, packet, temp);
-
-
-                    }
-                } catch (IOException e) {
-                    e.printStackTrace();
-                    Log.e(TAG, "receiveData: error:" + e.getMessage());
+                    socket.receive(packet);
+                    OnUdpEvents listener = onUdpEvents;
+                    if (listener != null && activated && socket == sendSocket)
+                        listener.OnReceiveData(socket, packet, Arrays.copyOf(data, packet.getLength()));
+                } catch (IOException error) {
+                    if (!socket.isClosed()) Log.e(TAG, "UDP receive failed: " + error.getMessage());
                 }
-
             }
-            Log.e(TAG, "udpClient: is exit!");
-            client.sendSocket.close();
-            client.sendSocket = null;
-        }
+        });
     }
+
     public void setOnUdpEvents(OnUdpEvents onUdpEvents) {
         this.onUdpEvents = onUdpEvents;
     }
@@ -126,11 +99,7 @@ public class RadioUdpClient {
     }
 
     public int getPort() {
-        if (sendSocket!=null){
-            return sendSocket.getLocalPort();
-        }else {
-            return 0;
-        }
+        DatagramSocket socket = sendSocket;
+        return socket == null ? 0 : socket.getLocalPort();
     }
-
 }

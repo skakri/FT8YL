@@ -74,10 +74,10 @@ public class IcomUdpBase {
     public short innerSeq = 0x30;
     public int rigToken;//Token provided by the radio
     public short localToken = (short) System.currentTimeMillis();//Locally generated token, can be random
-    public boolean isPttOn = false;
+    public volatile boolean isPttOn = false;
 
 
-    public IcomSeqBuffer txSeqBuffer = new IcomSeqBuffer();//History of sent commands
+    public volatile IcomSeqBuffer txSeqBuffer = new IcomSeqBuffer();//History of sent commands
     //public IcomSeqBuffer rxSeqBuffer = new IcomSeqBuffer();//History of received commands
     public long lastReceivedTime = System.currentTimeMillis();//Time data was last received
     public long lastSentTime = System.currentTimeMillis();//Time data was last sent
@@ -144,6 +144,7 @@ public class IcomUdpBase {
 
         try {
             if (udpClient.isActivated()) udpClient.setActivated(false);
+            if (udpStyle == IcomUdpStyle.AudioUdp) txSeqBuffer = new IcomSeqBuffer();
             udpClient.setActivated(true);
             localPort = udpClient.getLocalPort();
             Log.d(TAG, "IcomUdpBase: Open udp local port:" + localPort);
@@ -245,7 +246,7 @@ public class IcomUdpBase {
      *
      * @param retransmitSeq sequence number to retransmit
      */
-    public void retransmitPacket(short retransmitSeq) {
+    public synchronized void retransmitPacket(short retransmitSeq) {
         byte[] packet = txSeqBuffer.get(retransmitSeq);
 
         if (packet != null) {//Found the previously sent packet
@@ -371,7 +372,9 @@ public class IcomUdpBase {
     public synchronized void sendUntrackedPacket(byte[] data) {
         if (udpClient == null) return; // Closing a partially opened connection.
         try {
-            udpClient.sendData(data, rigIp, rigPort);
+            if (udpStyle == IcomUdpStyle.AudioUdp && IComPacketTypes.AudioPacket.isAudioPacket(data))
+                udpClient.sendData(data, rigIp, rigPort, null); // Retries use audio capacity and never count twice.
+            else udpClient.sendData(data, rigIp, rigPort);
         } catch (UnknownHostException e) {
             reportSendError(e);
         }
@@ -383,16 +386,21 @@ public class IcomUdpBase {
      * @param data packet
      */
     public synchronized void sendTrackedPacket(byte[] data) {
-        sendTrackedPacket(data, null);
+        sendTrackedPacket(data, false, null);
     }
 
     protected synchronized void sendTrackedPacket(byte[] data, AudioDelivery delivery) {
+        sendTrackedPacket(data, true, delivery);
+    }
+
+    private void sendTrackedPacket(byte[] data, boolean audio, AudioDelivery delivery) {
         if (udpClient == null) return;
         try {
             lastSentTime = System.currentTimeMillis();
             System.arraycopy(IComPacketTypes.shortToBigEndian(trackedSeq), 0
                     , data, 6, 2);//Write the sequence number into the data
-            udpClient.sendData(data, rigIp, rigPort, delivery);
+            if (audio) udpClient.sendData(data, rigIp, rigPort, delivery);
+            else udpClient.sendData(data, rigIp, rigPort);
             txSeqBuffer.add(trackedSeq, data);
             trackedSeq++;
         } catch (UnknownHostException e) {

@@ -6,6 +6,8 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
 
 import android.util.Log;
 import java.io.IOException;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -51,7 +53,11 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     private final Host host;
     /** Key and release in order; release must outlive the session long enough to unkey. */
     final ExecutorService ptt = Executors.newSingleThreadExecutor();
-    private final ExecutorService audio = Executors.newCachedThreadPool();
+    // Each job sends a whole waveform. Allow one waiting behind the active sender.
+    // Reject excess slots intact so a missing waveform never counts as a successful TX.
+    private final ThreadPoolExecutor audio = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(1), task -> new Thread(task, "network-tx-audio"));
+    private volatile Object audioConnection = new Object();
     private volatile BaseRig confirmedNetworkSimplex;
 
     TransmitRadioBridge(Host host) { this.host = host; }
@@ -59,10 +65,15 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     /** A network radio may transmit once simplex is confirmed in the radio panel. */
     void confirmNetworkSimplex(BaseRig rig) { confirmedNetworkSimplex = rig; }
 
-    void forgetNetworkSimplex() { confirmedNetworkSimplex = null; }
+    synchronized void forgetNetworkSimplex() {
+        confirmedNetworkSimplex = null;
+        audioConnection = new Object();
+        audio.getQueue().clear();
+    }
 
-    void shutdown() {
-        audio.shutdown();
+    synchronized void shutdown() {
+        forgetNetworkSimplex();
+        audio.shutdownNow();
         ptt.shutdown();
     }
 
@@ -226,17 +237,20 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     }
 
     @Override
-    public void onTransmitByWifi(Ft8Message message, AudioDelivery delivery) {
+    public synchronized void onTransmitByWifi(Ft8Message message, AudioDelivery delivery) {
         BaseRig rig = host.rig();
         if (preferences().connectMode != ConnectMode.NETWORK || rig == null || !rig.isConnected()) return;
+        Object connection = audioConnection;
+        delivery.bind(() -> audioConnection == connection && host.rig() == rig && !audio.isShutdown());
         try {
             audio.execute(() -> {
                 // Uncaught here would take down the app; the incomplete delivery already reports it.
-                try { if (host.rig() == rig && rig.isConnected()) rig.sendWaveData(message, delivery); }
+                try { if (delivery.active() && rig.isConnected()) rig.sendWaveData(message, delivery); }
                 catch (RuntimeException error) { Log.e(TAG, "Network audio send failed", error); }
             });
-        } catch (RejectedExecutionException closing) {
-            Log.w(TAG, "Session closed before network audio was sent");
+        } catch (RejectedExecutionException unavailable) {
+            delivery.cancel();
+            Log.w(TAG, "Network audio sender busy or closed, skipping waveform");
         }
     }
 }

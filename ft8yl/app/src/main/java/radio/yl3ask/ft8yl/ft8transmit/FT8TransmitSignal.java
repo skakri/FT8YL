@@ -546,6 +546,7 @@ public class FT8TransmitSignal {
                 Thread.currentThread().interrupt();
             }
             boolean sent = isTransmitting && !Thread.currentThread().isInterrupted() && delivery.complete();
+            delivery.cancel(); // No pending packet may escape this playback window.
             afterPlayAudio();
             if (sent) sentSuccessfully(msg, sentOrder, sentFreeText, revision, slotSettings, thisPlayback, null);
             else GeneralVariables.log(TAG, "Review unconfirmed network transmission: " + msg.getMessageText());

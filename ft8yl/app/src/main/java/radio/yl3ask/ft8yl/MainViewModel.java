@@ -28,14 +28,10 @@ import static radio.yl3ask.ft8yl.GeneralVariables.getStringFromResource;
 
 import radio.yl3ask.ft8yl.database.DatabaseWork;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
-import androidx.core.app.ActivityCompat;
 
 import android.annotation.SuppressLint;
-import android.bluetooth.BluetoothAdapter;
+import radio.yl3ask.ft8yl.bluetooth.BluetoothAccess;
 import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.media.AudioManager;
 import android.os.Handler;
@@ -87,7 +83,6 @@ import radio.yl3ask.ft8yl.wave.HamRecorder;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -100,8 +95,6 @@ import androidx.annotation.NonNull;
 import java.util.function.Consumer;
 
 import android.content.Context;
-import androidx.core.app.ActivityCompat;
-import android.content.pm.PackageManager;
 
 import android.app.Activity;
 
@@ -1427,41 +1420,32 @@ public class MainViewModel extends AndroidViewModel {
 	
 	
 
-	public void connectBluetoothRig(Context context, String btname) { // given a BT name, find the device, then connect via the overload below
-		
-		if (btname == null || btname.isEmpty()) {
-			LogExt.e(TAG, "connectBluetoothRig: btname is null or empty, skip");
-			return;
-		}
-		
-		//BV6LC 2025/5/30
+    @SuppressLint("MissingPermission")
+    public void connectBluetoothRig(Context context, String name) {
+        if (name == null || name.isEmpty()) return;
+        try {
+            for (BluetoothDevice device : BluetoothAccess.requireAdapter(context).getBondedDevices()) {
+                if (name.equals(device.getName()) || name.equals(device.getAddress())) {
+                    connectBluetoothRig(context, device);
+                    return;
+                }
+            }
+        } catch (SecurityException | IllegalStateException unavailable) {
+            ToastMessage.show(unavailable.getMessage());
+        }
+    }
 
-	
-	
-		BluetoothAdapter bluetoothAdapter;
-		bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
-		// check the permission is granted
-		if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-			// ask for permission
-			ToastMessage.show("Bluetooth permission is required.");
-			return;
-		}
-		if (bluetoothAdapter == null) {
-            return;
+    public boolean connectBluetoothRig(Context context, BluetoothDevice device) {
+        try {
+            BluetoothAccess.requireAdapter(context);
+        } catch (SecurityException | IllegalStateException unavailable) {
+            ToastMessage.show(unavailable.getMessage());
+            return false;
         }
-		// search the phone's paired devices
-		for (BluetoothDevice device : bluetoothAdapter.getBondedDevices()) {
-			//if (device.getName().equals(btname) ) {
-			if ( Objects.equals(btname, device.getName()) ) {	// null-safe
-				connectBluetoothRig(context,device);
-				//continue; // connect when found and continue
-				return ; // stop once found
-			}
-        }
-	}
-    public void connectBluetoothRig(Context context, BluetoothDevice device) {
-        connectHamlibLocal("bluetooth/" + device.getAddress(), ControlMode.CAT, this::setBlueToothOn,
-                rig -> new BluetoothRigConnector(context, device.getAddress(), ControlMode.CAT));
+        String address = device.getAddress();
+        connectHamlibLocal("bluetooth/" + address, ControlMode.CAT, this::setBlueToothOn,
+                rig -> new BluetoothRigConnector(context, address, ControlMode.CAT));
+        return true;
     }
 
     /** Attach the selected radio's CAT rig to Digibrig. */
@@ -1706,15 +1690,8 @@ public class MainViewModel extends AndroidViewModel {
      *
      * @return true if connected
      */
-    @SuppressLint("MissingPermission")
     public boolean isBTConnected() {
-        BluetoothAdapter blueAdapter = BluetoothAdapter.getDefaultAdapter();
-        if (blueAdapter == null) return false;
-
-        //Bluetooth headset with voice in/out
-        int headset = blueAdapter.getProfileConnectionState(BluetoothProfile.HEADSET);
-        int a2dp = blueAdapter.getProfileConnectionState(BluetoothProfile.A2DP);
-        return headset == BluetoothAdapter.STATE_CONNECTED || a2dp == BluetoothAdapter.STATE_CONNECTED;
+        return BluetoothAccess.headsetConnected(application);
     }
 
 	/**

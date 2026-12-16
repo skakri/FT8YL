@@ -38,7 +38,7 @@ public class FlexRadio {
     private static final String TAG = "FlexRadio";
     public static int streamPort = 7051;
     private int flexStreamPort = 4993;
-    public boolean isPttOn = false;
+    public volatile boolean isPttOn = false;
     public long streamTxId = 0x084000000;
 
     public static int getStreamPort() {//Get the UDP port for streaming; incremented to avoid reuse
@@ -91,7 +91,7 @@ public class FlexRadio {
 
     private final StringBuilder buffer = new StringBuilder();//Command buffer
     private final RadioTcpClient tcpClient = new RadioTcpClient();
-    private RadioUdpClient streamClient;
+    private volatile RadioUdpClient streamClient;
 
     private boolean allFlexRadioStatusEvent = false;
     private String clientID = "";
@@ -442,103 +442,33 @@ public class FlexRadio {
         tcpClient.disconnect();
     }
 
-    /**
-     * FlexRadio TX sample rate is 24000, and mono must be converted to stereo
-     * @param data audio
-     */
-    /** Bumped per transmission: a stream from a cancelled transmission stops when a new one starts. */
-    private final java.util.concurrent.atomic.AtomicInteger txGeneration = new java.util.concurrent.atomic.AtomicInteger();
+    /** Paced on the bridge's single audio worker. Each mono sample becomes a stereo pair. */
     public void sendWaveData(float[] data, AudioDelivery delivery) {
-        final int generation = txGeneration.incrementAndGet();
-        if (data == null || data.length == 0) return;
-        float[] temp = new float[data.length * 2];
-        delivery.expect((temp.length + 255) / 256);
-        //Convert to stereo, 24000 sample rate
-        for (int i = 0; i < data.length; i++) {
-            temp[i * 2] = data[i];
-            temp[i * 2 + 1] = data[i];
-        }
-
-
-        //port=4991;
-        //streamTxId=0x084000001;
-        // class id=0x00 00 1c 2d 53 4c 01 23????
-        //One packet every 5 ms? Stereo, 256 floats total
-        Log.e(TAG, String.format("sendWaveData: streamid:0x%x,ip:%s,port:%d",streamTxId,ip, port) );
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-
-                VITA vita = new VITA();
-
-                int count = 0;
-                int packetCount=0;
-                long nextPacket = System.nanoTime();
-                while (count<temp.length && isPttOn && txGeneration.get() == generation){
-
-
-
-                    float[] voice=new float[256];//Stereo, 240*2
-
-
-                    int length = Math.min(voice.length, temp.length - count);
-                    System.arraycopy(temp, count, voice, 0, length);
-                    count += length;
-                        vita.streamId=daxTxAudioStreamId;
-                        vita.classId = 0x534c0123;
-                        vita.classId64 = 0x00001c2d534c0123L;
-                        byte[] send = vita.audioFloatDataToVita(packetCount,  voice);
-                        packetCount++;
-                        try {
-                            //Log.e(TAG, String.format("run: send ip:%s, port:%d",ip,4993) );
-                            streamClient.sendData(send, ip, 4993, delivery);
-                        } catch (UnknownHostException e) {
-                            throw new RuntimeException(e);
-                        }
-                        if (count>temp.length) break;
-                    //}
-                    // The old spin loop waited at least 4 ms per 256 floats; keep that pace without spinning.
-                    nextPacket += 4_000_000L;
-                    java.util.concurrent.locks.LockSupport.parkNanos(nextPacket - System.nanoTime());
-                    if (!isPttOn){
-                       // Log.e(TAG, String.format("count:%d,temp.length:%d",count,temp.length ));
-                    }
-
-                }
-
-
-//                for (int i = 0; i < (temp.length / (24 * 2 * 40)); i++) {//40 ms worth of data
-//                    if (!isPttOn) return;
-//                    long now = System.currentTimeMillis() - 1;//Get current time
-//
-//                    float[] voice = new float[24 * 2 * 10];
-//                    for (int j = 0; j < 24 * 2 *10; j++) {
-//                        voice[j] = temp[i * 24 * 2 * 10 + j];
-//                    }
-//                    //Log.e(TAG, "sendWaveData: "+floatToStr(voice) );
-//                    //streamTxId=0x84000001;
-//                    byte[] send = vita.audioDataToVita(count, streamTxId, voice);
-//                    count++;
-//
-//                    try {
-//                        streamClient.sendData(send, ip, port);
-//                    } catch (UnknownHostException e) {
-//                        throw new RuntimeException(e);
-//                    }
-//
-//                    while (isPttOn) {
-//                        if (System.currentTimeMillis() - now >= 41) {//40 ms period, 3 packets per period, 64 floats per packet.
-//                            break;
-//                        }
-//                    }
-//                }
+        RadioUdpClient client = streamClient;
+        if (client == null || data == null || data.length == 0) return;
+        VITA vita = new VITA();
+        vita.streamId = daxTxAudioStreamId;
+        vita.classId = 0x534c0123;
+        vita.classId64 = 0x00001c2d534c0123L;
+        int packet = 0;
+        delivery.expect((data.length + 127) / 128);
+        long nextPacket = System.nanoTime();
+        for (int offset = 0; offset < data.length; offset += 128) {
+            if (!delivery.active() || !isPttOn || client != streamClient || Thread.currentThread().isInterrupted()) return;
+            float[] stereo = new float[256];
+            for (int i = 0; i < 128 && offset + i < data.length; i++) {
+                stereo[2 * i] = stereo[2 * i + 1] = data[offset + i];
             }
-        }).start();
-
-
-        //Set up sending audio packets
-        //streamClient.sendData();
+            try {
+                client.sendData(vita.audioFloatDataToVita(packet++, stereo), ip, 4993, delivery);
+            } catch (UnknownHostException error) {
+                throw new IllegalStateException(error);
+            }
+            nextPacket += 4_000_000L;
+            java.util.concurrent.locks.LockSupport.parkNanos(nextPacket - System.nanoTime());
+        }
     }
+
     @SuppressLint("DefaultLocale")
     public static String floatToStr(float[] data) {
         StringBuilder s = new StringBuilder();

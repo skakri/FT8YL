@@ -172,4 +172,80 @@ public class TransmitRadioBridgeTest {
         assertFalse(failed.complete());
         assertTrue("one failed send broke later audio", next.complete());
     }
+
+    @Test public void slowNetworkSenderIsSerialAndBounded() throws Exception {
+        settings().load("connectMode", String.valueOf(ConnectMode.NETWORK));
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch second = new CountDownLatch(1);
+        java.util.List<Integer> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        host.rig = new Rig() {
+            @Override public void sendWaveData(Ft8Message wave, AudioDelivery delivery) {
+                order.add(wave.snr);
+                blocked.countDown();
+                try { release.await(5, TimeUnit.SECONDS); }
+                catch (InterruptedException stopped) { return; }
+                super.sendWaveData(wave, delivery);
+                if (wave.snr == 1) second.countDown();
+            }
+        };
+        AudioDelivery[] deliveries = new AudioDelivery[32];
+        try {
+            for (int i = 0; i < deliveries.length; i++) {
+                Ft8Message wave = new Ft8Message(message);
+                wave.snr = i;
+                bridge.onTransmitByWifi(wave, deliveries[i] = new AudioDelivery());
+                if (i == 0) assertTrue(blocked.await(2, TimeUnit.SECONDS));
+            }
+            assertFalse("concurrent waveform sends " + order, order.size() > 1);
+        } finally {
+            release.countDown();
+        }
+        assertTrue(second.await(2, TimeUnit.SECONDS));
+        assertEquals(java.util.Arrays.asList(0, 1), order);
+        assertTrue(deliveries[0].complete());
+        assertTrue(deliveries[1].complete());
+        for (int i = 2; i < deliveries.length; i++) assertFalse(deliveries[i].complete());
+    }
+
+    @Test public void reconnectAndShutdownRetireActiveAndWaitingAudio() throws Exception {
+        settings().load("connectMode", String.valueOf(ConnectMode.NETWORK));
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch replacement = new CountDownLatch(1);
+        CountDownLatch interrupted = new CountDownLatch(1);
+        Rig old = new Rig() {
+            @Override public void sendWaveData(Ft8Message wave, AudioDelivery delivery) {
+                blocked.countDown();
+                try { release.await(5, TimeUnit.SECONDS); }
+                catch (InterruptedException stopped) { return; }
+                if (delivery.active()) super.sendWaveData(wave, delivery);
+            }
+        };
+        host.rig = old;
+        AudioDelivery first = new AudioDelivery(), waiting = new AudioDelivery();
+        bridge.onTransmitByWifi(message, first);
+        assertTrue(blocked.await(2, TimeUnit.SECONDS));
+        bridge.onTransmitByWifi(message, waiting);
+        bridge.forgetNetworkSimplex();
+        host.rig = new Rig() {
+            @Override public void sendWaveData(Ft8Message wave, AudioDelivery delivery) {
+                replacement.countDown();
+                try { Thread.sleep(5000); }
+                catch (InterruptedException stopped) { interrupted.countDown(); }
+            }
+        };
+        AudioDelivery active = new AudioDelivery(), pending = new AudioDelivery();
+        bridge.onTransmitByWifi(message, active);
+        release.countDown();
+        assertTrue(replacement.await(2, TimeUnit.SECONDS));
+        assertFalse(first.active());
+        assertFalse(waiting.active());
+        assertEquals(0, old.sends.get());
+        bridge.onTransmitByWifi(message, pending);
+        bridge.shutdown();
+        assertTrue(interrupted.await(2, TimeUnit.SECONDS));
+        assertFalse(active.active());
+        assertFalse(pending.active());
+    }
 }

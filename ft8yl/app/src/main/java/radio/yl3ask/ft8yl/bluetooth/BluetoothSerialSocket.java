@@ -46,11 +46,6 @@ public class BluetoothSerialSocket implements Runnable {
         };
     }
 
-    @SuppressLint("MissingPermission")
-    String getName() {
-        return device.getName() != null ? device.getName() : device.getAddress();
-    }
-
     /**
      * connect-success and most connect-errors are returned asynchronously to listener
      */

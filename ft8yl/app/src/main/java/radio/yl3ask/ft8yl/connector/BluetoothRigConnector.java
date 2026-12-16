@@ -1,6 +1,6 @@
 package radio.yl3ask.ft8yl.connector;
 
-import android.bluetooth.BluetoothAdapter;
+import radio.yl3ask.ft8yl.bluetooth.BluetoothAccess;
 import android.bluetooth.BluetoothDevice;
 import android.content.ComponentName;
 import android.content.Context;
@@ -111,8 +111,7 @@ public class BluetoothRigConnector extends BaseRigConnector implements ServiceCo
     private synchronized void socketConnect() {
         if (closed || service == null || connected == Connected.Pending) return;
         try {
-            BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
-            BluetoothDevice device = bluetoothAdapter.getRemoteDevice(deviceAddress);
+            BluetoothDevice device = BluetoothAccess.requireAdapter(context).getRemoteDevice(deviceAddress);
             Log.d(TAG, "connecting..."+connected);
             connected = Connected.Pending;
             BluetoothSerialSocket socket = new BluetoothSerialSocket(context, device);

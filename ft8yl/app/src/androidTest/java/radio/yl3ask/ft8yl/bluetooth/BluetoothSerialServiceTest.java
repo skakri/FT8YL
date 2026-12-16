@@ -20,7 +20,7 @@ public class BluetoothSerialServiceTest {
 
     private static BluetoothSerialListener listener(List<String> log, String name) {
         return new BluetoothSerialListener() {
-            @Override public void onSerialConnect() { log.add(name); }
+            @Override public void onSerialConnect() { log.add(android.os.Looper.myLooper() == android.os.Looper.getMainLooper() ? name : "wrong thread"); }
             @Override public void onSerialConnectError(Exception e) { log.add(name + " failed"); }
             @Override public void onSerialRead(byte[] data) { log.add(name + " data"); }
             @Override public void onSerialIoError(Exception e) { log.add(name + " lost"); }

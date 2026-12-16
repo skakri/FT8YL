@@ -1046,10 +1046,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
             binding.connectModeRadioGroup.addView(digibrigRadioButton);
         }
-        if ((preferences().controlMode == ControlMode.CAT)
-                //&& BluetoothConstants.checkBluetoothIsOpen()
-            ) {
-            //This should be VISIBLE
+        if (preferences().controlMode == ControlMode.CAT) {
             binding.connectModeLayout.setVisibility(View.VISIBLE);
             binding.serialLayout.setVisibility(View.VISIBLE);
         } else {

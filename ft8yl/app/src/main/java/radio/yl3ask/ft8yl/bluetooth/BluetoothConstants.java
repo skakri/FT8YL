@@ -1,7 +1,6 @@
 package radio.yl3ask.ft8yl.bluetooth;
 
 import android.annotation.SuppressLint;
-import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.os.ParcelUuid;
 
@@ -21,15 +20,6 @@ public class BluetoothConstants {
     // values have to be unique within each app
     static final int NOTIFY_MANAGER_START_FOREGROUND_SERVICE = 1001;
 
-
-    public static boolean checkBluetoothIsOpen(){
-        BluetoothAdapter adapter=BluetoothAdapter.getDefaultAdapter();
-        if (adapter==null){
-            return false;
-        }else {
-            return adapter.isEnabled();
-        }
-    }
 
     public static boolean checkIsSpp(BluetoothDevice device) {
         @SuppressLint("MissingPermission") ParcelUuid[] parcelUuids = device.getUuids();

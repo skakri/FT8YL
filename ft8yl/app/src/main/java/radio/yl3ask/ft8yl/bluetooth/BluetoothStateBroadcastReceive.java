@@ -8,7 +8,6 @@ package radio.yl3ask.ft8yl.bluetooth;
 import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -20,56 +19,33 @@ import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 public class BluetoothStateBroadcastReceive extends BroadcastReceiver {
-    private static final String TAG="BluetoothStateBroadcastReceive";
-    private Context context;
-    private MainViewModel mainViewModel;
+    private final MainViewModel mainViewModel;
 
-    public BluetoothStateBroadcastReceive(Context context, MainViewModel mainViewModel) {
-        this.context = context;
+    public BluetoothStateBroadcastReceive(MainViewModel mainViewModel) {
         this.mainViewModel = mainViewModel;
     }
 
     @SuppressLint("MissingPermission")
     @Override
     public void onReceive(Context context, Intent intent) {
-        this.context=context;
         String action = intent.getAction();
-
-        BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-        BluetoothAdapter blueAdapter = BluetoothAdapter.getDefaultAdapter();
-        int headset=-1;
-        int a2dp=-1;
-        if (blueAdapter!=null) {
-            headset = blueAdapter.getProfileConnectionState(BluetoothProfile.HEADSET);
-            a2dp = blueAdapter.getProfileConnectionState(BluetoothProfile.A2DP);
-        }
+        if (action == null) return;
         switch (action) {
             case BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED:
-            //case BluetoothAdapter.EXTRA_CONNECTION_STATE: BV6LC
-            //case BluetoothAdapter.EXTRA_STATE: BV6LC
-                if(headset == BluetoothProfile.STATE_CONNECTED ||a2dp==BluetoothProfile.STATE_CONNECTED){
-                //if(headset == BluetoothProfile.STATE_CONNECTED){
-                //if(a2dp==BluetoothProfile.STATE_CONNECTED){
-                    //mainViewModel.setBlueToothOn(); 
-					//mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(),GeneralVariables.btName);
-                }else {
-						mainViewModel.setBlueToothOff();
-                }
+                if (!BluetoothAccess.headsetConnected(context)) mainViewModel.setBlueToothOff();
                 break;
 
             case BluetoothDevice.ACTION_ACL_CONNECTED:
-                if (device!=null) {
-                    ToastMessage.show(String.format(
-                            GeneralVariables.getStringFromResource(R.string.bluetooth_is_connected)
-                            ,device.getName()));
-                }
-                break;
-
             case BluetoothDevice.ACTION_ACL_DISCONNECTED:
-                if (device!=null) {
-                    ToastMessage.show(String.format(
-                            GeneralVariables.getStringFromResource(R.string.bluetooth_is_diconnected)
-                            ,device.getName()));
+                BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                if (device == null) return;
+                try {
+                    BluetoothAccess.requireAdapter(context);
+                    int label = BluetoothDevice.ACTION_ACL_CONNECTED.equals(action)
+                            ? R.string.bluetooth_is_connected : R.string.bluetooth_is_diconnected;
+                    ToastMessage.show(String.format(GeneralVariables.getStringFromResource(label), device.getName()));
+                } catch (SecurityException | IllegalStateException unavailable) {
+                    // A queued broadcast can outlive permission to read the device name.
                 }
                 break;
 
@@ -93,18 +69,4 @@ public class BluetoothStateBroadcastReceive extends BroadcastReceiver {
         }
     }
 
-//    static final int PROFILE_HEADSET = 0;
-//    static final int PROFILE_A2DP  = 1;
-//    static final int PROFILE_OPP  = 2;
-//    static final int PROFILE_HID = 3;
-//    static final int PROFILE_PANU  = 4;
-//    static final int PROFILE_NAP  = 5;
-//    static final int PROFILE_A2DP_SINK  = 6;
-//
-//    private boolean checkBluetoothClass(BluetoothClass bluetoothClass,int proFile){
-//        if (proFile==PROFILE_A2DP){
-//            bluetoothClass.hasService(BluetoothClass.Service.RENDER);
-//            return true;
-//        }
-//    }
 }

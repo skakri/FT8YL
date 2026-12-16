@@ -6,7 +6,7 @@ package radio.yl3ask.ft8yl.ui;
  */
 
 import android.annotation.SuppressLint;
-import android.bluetooth.BluetoothAdapter;
+import radio.yl3ask.ft8yl.bluetooth.BluetoothAccess;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.os.Bundle;
@@ -28,24 +28,30 @@ import radio.yl3ask.ft8yl.bluetooth.BluetoothConstants;
 import java.util.ArrayList;
 
 public class SelectBluetoothDialog extends DeviceSelectionDialog {
-    class BluetoothDeviceInfo {
-        BluetoothDevice device;
-        boolean isSPP;
-        boolean isHeadSet;
+    private static final class BluetoothDeviceInfo {
+        final BluetoothDevice device;
+        final String name;
+        final String address;
+        final boolean isSPP;
+        final boolean isHeadSet;
 
-        public BluetoothDeviceInfo(BluetoothDevice device, boolean isSPP,boolean isHeadSet) {
+        @SuppressLint("MissingPermission")
+        BluetoothDeviceInfo(BluetoothDevice device) {
             this.device = device;
-            this.isSPP = isSPP;
-            this.isHeadSet=isHeadSet;
+            String label = device.getName();
+            address = device.getAddress();
+            name = label == null ? address : label;
+            isSPP = BluetoothConstants.checkIsSpp(device);
+            isHeadSet = BluetoothConstants.checkIsHeadSet(device);
         }
     }
+
 	// Callback with the selected device
     public interface OnBluetoothSelectedListener {
         void onBluetoothSelected(String selectedDevice);
     }
 	private OnBluetoothSelectedListener listener;
     private MainViewModel mainViewModel;
-    private BluetoothAdapter bluetoothAdapter;
     private final ArrayList<BluetoothDeviceInfo> devices = new ArrayList<>();
     private RecyclerView devicesRecyclerView;
     private BluetoothDevicesAdapter blueToothListAdapter;
@@ -64,23 +70,20 @@ public class SelectBluetoothDialog extends DeviceSelectionDialog {
 
 
     @SuppressLint({"MissingPermission", "NotifyDataSetChanged"})
-    private void getBluetoothDevice() {
+    @Override public void show() {
         devices.clear();
-        if (bluetoothAdapter == null) {
+        try {
+            for (BluetoothDevice device : BluetoothAccess.requireAdapter(getContext()).getBondedDevices()) {
+                BluetoothDeviceInfo info = new BluetoothDeviceInfo(device);
+                if (info.isSPP) devices.add(0, info);
+                else if (info.isHeadSet) devices.add(info);
+            }
+        } catch (SecurityException | IllegalStateException unavailable) {
+            ToastMessage.show(unavailable.getMessage());
             return;
         }
-        for (BluetoothDevice device : bluetoothAdapter.getBondedDevices()) {
-            if (BluetoothConstants.checkIsSpp(device)){//SPP devices first
-                devices.add(0,new BluetoothDeviceInfo(device,true,BluetoothConstants.checkIsHeadSet(device)));
-                continue;
-            }
-            if (BluetoothConstants.checkIsHeadSet(device)){//headset devices last
-                devices.add(new BluetoothDeviceInfo(device, false,BluetoothConstants.checkIsHeadSet(device)));
-                continue;
-            }
-        }
-
-        blueToothListAdapter.notifyDataSetChanged();
+        if (blueToothListAdapter != null) blueToothListAdapter.notifyDataSetChanged();
+        super.show();
     }
 
     @Override
@@ -88,12 +91,10 @@ public class SelectBluetoothDialog extends DeviceSelectionDialog {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.select_bluetooth_dialog_layout);
         devicesRecyclerView = (RecyclerView) findViewById(R.id.bluetoothListRecyclerView);
-        bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
         blueToothListAdapter = new BluetoothDevicesAdapter();
         devicesRecyclerView.setAdapter(blueToothListAdapter);
         upImage=(ImageView) findViewById(R.id.bluetoothScrollUpImageView);
         downImage=(ImageView)findViewById(R.id.bluetoothScrollDownImageView);
-        getBluetoothDevice();
 
         configureList(devicesRecyclerView, upImage, downImage);
     }
@@ -109,11 +110,10 @@ public class SelectBluetoothDialog extends DeviceSelectionDialog {
             return holder;
         }
 
-        @SuppressLint("MissingPermission")
         @Override
         public void onBindViewHolder(@NonNull BluetoothHolder holder, int position) {
             holder.device = devices.get(position);
-            holder.bluetoothNameTextView.setText(holder.device.device.getName());
+            holder.bluetoothNameTextView.setText(holder.device.name);
             if (holder.device.isSPP){
                 holder.bluetoothNameTextView.setTextColor(getContext().getResources().getColor(
                         R.color.bluetooth_device_enable_color));
@@ -121,31 +121,25 @@ public class SelectBluetoothDialog extends DeviceSelectionDialog {
                 holder.bluetoothNameTextView.setTextColor(getContext().getResources().getColor(
                         R.color.bluetooth_device_disable_color));
             }
-            if (BluetoothConstants.checkIsHeadSet(holder.device.device)){
+            if (holder.device.isHeadSet){
                 holder.headsetImageView.setVisibility(View.VISIBLE);
             }else {
                 holder.headsetImageView.setVisibility(View.GONE);
             }
-            if (BluetoothConstants.checkIsSpp(holder.device.device)){
+            if (holder.device.isSPP){
                 holder.sppDeviceImageView.setVisibility(View.VISIBLE);
             }else {
                 holder.sppDeviceImageView.setVisibility(View.GONE);
             }
-            holder.bluetoothAddressTextView.setText(holder.device.device.getAddress());
+            holder.bluetoothAddressTextView.setText(holder.device.address);
 
             holder.bluetoothListConstraintLayout.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
-                    ToastMessage.show(String.format(
-                            GeneralVariables.getStringFromResource(R.string.select_bluetooth_device)
-                            ,holder.device.device.getName()));
-					// Connect
-                    mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(), holder.device.device);
-					/*  Return the Bluetooth device name */
-					if (listener != null) {
-						listener.onBluetoothSelected(holder.device.device.getName());// return the device name
-					}
-
+                    if (!mainViewModel.connectBluetoothRig(getContext(), holder.device.device)) return;
+                    ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
+                            R.string.select_bluetooth_device), holder.device.name));
+                    if (listener != null) listener.onBluetoothSelected(holder.device.name);
                     dismiss();
                 }
             });

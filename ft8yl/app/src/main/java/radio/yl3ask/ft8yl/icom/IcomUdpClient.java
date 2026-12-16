@@ -8,6 +8,7 @@ package radio.yl3ask.ft8yl.icom;
  */
 
 import radio.yl3ask.ft8yl.connector.AudioDelivery;
+import radio.yl3ask.ft8yl.connector.UdpSender;
 import android.util.Log;
 
 import java.io.IOException;
@@ -26,15 +27,13 @@ public class IcomUdpClient {
 
 
     private final int MAX_BUFFER_SIZE = 1024 * 2;
-    private DatagramSocket sendSocket;
+    private volatile DatagramSocket sendSocket;
     //private int remotePort;
     private int localPort = -1;
-    private boolean activated = false;
+    private volatile boolean activated;
     private OnUdpEvents onUdpEvents = null;
     private final ExecutorService doReceiveThreadPool = Executors.newCachedThreadPool();
-    private DoReceiveRunnable doReceiveRunnable = new DoReceiveRunnable(this);
-    // One sender thread: packets go out in order and none is overwritten before it is sent.
-    private final ExecutorService sendDataThreadPool = Executors.newSingleThreadExecutor();
+    private final UdpSender sender = new UdpSender();
 
     public IcomUdpClient() {//Random local port
         localPort = -1;
@@ -44,109 +43,70 @@ public class IcomUdpClient {
         this.localPort = localPort;
     }
 
-    public void sendData(byte[] data, String ip, int port) throws UnknownHostException {
-        sendData(data, ip, port, null);
+    public synchronized void sendData(byte[] data, String ip, int port) throws UnknownHostException {
+        send(data, ip, port, false, null);
     }
 
+    /** Audio includes uncounted silence packets. */
     public synchronized void sendData(byte[] data, String ip, int port, AudioDelivery delivery)
             throws UnknownHostException {
-        if (!activated) return;
+        send(data, ip, port, true, delivery);
+    }
 
-        InetAddress address = InetAddress.getByName(ip);
-        sendDataThreadPool.execute(() -> {
-            try {
-                DatagramSocket socket = sendSocket;
-                if (socket != null) {
-                    socket.send(new DatagramPacket(data, data.length, address, port));
-                    if (delivery != null) delivery.packetSent();
-                }
-            } catch (IOException e) {
-                Log.e(TAG, "IComUdpClient: " + e.getMessage());
-                if (onUdpEvents != null) onUdpEvents.OnUdpSendIOException(e);
-            }
+    private void send(byte[] data, String ip, int port, boolean audio, AudioDelivery delivery)
+            throws UnknownHostException {
+        if (!activated) return;
+        DatagramPacket packet = new DatagramPacket(data, data.length, InetAddress.getByName(ip), port);
+        sender.send(packet, audio, delivery, error -> {
+            Log.e(TAG, "UDP send failed: " + error.getMessage());
+            if (onUdpEvents != null) onUdpEvents.OnUdpSendIOException(error);
         });
-//        new Thread(new Runnable() {
-//            @Override
-//            public void run() {
-//                DatagramPacket packet = new DatagramPacket(data, data.length, address, port);
-//                synchronized (this) {
-//                    try {
-//                        sendSocket.send(packet);
-//                    } catch (IOException e) {
-//                        e.printStackTrace();
-//                        Log.e(TAG, "IComUdpClient: " + e.getMessage());
-//                        if (onUdpEvents!=null){
-//                            onUdpEvents.OnUdpSendIOException(e);
-//                        }
-//                    }
-//                }
-//            }
-//        }).start();
     }
 
     public boolean isActivated() {
         return activated;
     }
 
-    public synchronized void setActivated(boolean activated) throws SocketException {
-        this.activated = activated;
-        if (activated) {//activated decides whether to end the receive thread and clear the sendSocket reference
-            sendSocket = new DatagramSocket();
-            //new DatagramSocket(null);//Bound to a random port
-            sendSocket.setReuseAddress(true);
-            if (localPort != -1) {//Bind the given local port
-                sendSocket.bind(new InetSocketAddress(localPort));
+    public synchronized void setActivated(boolean enable) throws SocketException {
+        if (activated == enable) return;
+        if (enable) {
+            DatagramSocket socket = new DatagramSocket(null);
+            try {
+                socket.setReuseAddress(true);
+                socket.bind(new InetSocketAddress(localPort < 0 ? 0 : localPort));
+            } catch (SocketException | RuntimeException error) {
+                socket.close();
+                throw error;
             }
-
-            //Update the local port value
-            localPort = sendSocket.getLocalPort();
-            Log.e(TAG, "openUdpPort: " + sendSocket.getLocalPort());
-            //Log.e(TAG, "openUdpIp: " + sendSocket.getLocalAddress());
-
-
+            localPort = socket.getLocalPort();
+            sendSocket = socket;
+            sender.attach(sendSocket);
+            activated = true;
             receiveData();
         } else {
-            // Let queued packets, such as a PTT off sent just before closing, go out first.
-            try { sendDataThreadPool.submit(() -> { }).get(300, java.util.concurrent.TimeUnit.MILLISECONDS); }
-            catch (Exception ignored) { }
-            if (sendSocket != null) {
-                sendSocket.close();
-                try {
-                    Thread.sleep(100);
-                } catch (InterruptedException e) {
-                    e.printStackTrace();
-                }
-            }
+            activated = false;
+            sender.detach(true);
+            sendSocket.close();
+            sendSocket = null;
         }
     }
 
     private void receiveData() {
-        doReceiveThreadPool.execute(doReceiveRunnable);
-//        new Thread(new Runnable() {
-//            @Override
-//            public void run() {
-//                while (activated) {
-//                    byte[] data = new byte[MAX_BUFFER_SIZE];
-//                    DatagramPacket packet = new DatagramPacket(data, data.length);
-//                    try {
-//                        sendSocket.receive(packet);
-//                        if (onUdpEvents != null) {
-//                            byte[] temp = Arrays.copyOf(packet.getData(), packet.getLength());
-//                            onUdpEvents.OnReceiveData(sendSocket, packet, temp);
-//                        }
-//                        //Log.d(TAG, "receiveData:host ip: " + packet.getAddress().getHostName());
-//                    } catch (IOException e) {
-//                        e.printStackTrace();
-//                        Log.e(TAG, "receiveData: error:" + e.getMessage());
-//                    }
-//
-//                }
-//                Log.e(TAG, "udpClient: is exit!");
-//                sendSocket.close();
-//                sendSocket = null;
-//            }
-//        }).start();
-
+        DatagramSocket socket = sendSocket;
+        doReceiveThreadPool.execute(() -> {
+            while (activated && socket == sendSocket && !socket.isClosed()) {
+                byte[] data = new byte[MAX_BUFFER_SIZE];
+                DatagramPacket packet = new DatagramPacket(data, data.length);
+                try {
+                    socket.receive(packet);
+                    OnUdpEvents listener = onUdpEvents;
+                    if (listener != null && activated && socket == sendSocket)
+                        listener.OnReceiveData(socket, packet, Arrays.copyOf(data, packet.getLength()));
+                } catch (IOException error) {
+                    if (!socket.isClosed()) Log.e(TAG, "UDP receive failed: " + error.getMessage());
+                }
+            }
+        });
     }
 
     public void setOnUdpEvents(OnUdpEvents onUdpEvents) {
@@ -160,55 +120,19 @@ public class IcomUdpClient {
     }
 
     public int getLocalPort() {
-        if (sendSocket != null) {
-            return sendSocket.getLocalPort();
-        } else {
-            return 0;
-        }
+        DatagramSocket socket = sendSocket;
+        return socket == null ? 0 : socket.getLocalPort();
     }
 
     public String getLocalIp() {
-        if (sendSocket != null) {
-            return sendSocket.getLocalAddress().toString();
-        } else {
-            return "127.0.0.1";
-        }
+        DatagramSocket socket = sendSocket;
+        InetAddress local = socket == null ? null : socket.getLocalAddress();
+        return local == null ? "127.0.0.1" : local.toString();
     }
 
     public DatagramSocket getSendSocket() {
         return sendSocket;
     }
 
-
-    private static class DoReceiveRunnable implements Runnable {
-        IcomUdpClient icomUdpClient;
-
-        public DoReceiveRunnable(IcomUdpClient icomUdpClient) {
-            this.icomUdpClient = icomUdpClient;
-        }
-
-        @Override
-        public void run() {
-            while (icomUdpClient.activated) {
-                byte[] data = new byte[icomUdpClient.MAX_BUFFER_SIZE];
-                DatagramPacket packet = new DatagramPacket(data, data.length);
-                try {
-                    icomUdpClient.sendSocket.receive(packet);
-                    if (icomUdpClient.onUdpEvents != null) {
-                        byte[] temp = Arrays.copyOf(packet.getData(), packet.getLength());
-                        icomUdpClient.onUdpEvents.OnReceiveData(icomUdpClient.sendSocket, packet, temp);
-                    }
-                    //Log.d(TAG, "receiveData:host ip: " + packet.getAddress().getHostName());
-                } catch (IOException e) {
-                    e.printStackTrace();
-                    Log.e(TAG, "receiveData: error:" + e.getMessage());
-                }
-
-            }
-            Log.e(TAG, "udpClient: is exit!");
-            icomUdpClient.sendSocket.close();
-            icomUdpClient.sendSocket = null;
-        }
-    }
 
 }

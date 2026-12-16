@@ -1006,7 +1006,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
      */
     private void registerBluetoothReceiver() {
         if (mReceive != null) return;
-        mReceive = new BluetoothStateBroadcastReceive(getApplicationContext(), mainViewModel);
+        mReceive = new BluetoothStateBroadcastReceive(mainViewModel);
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
         intentFilter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
