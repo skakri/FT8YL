@@ -7,7 +7,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -145,11 +144,9 @@ public class RadioSessionTest {
         });
         await("Activity destruction", active::isDestroyed);
         // A slow pending release must neither stall the main looper nor overlap a new core.
-        java.lang.reflect.Field executor = MainViewModel.class.getDeclaredField("pttExecutor");
-        executor.setAccessible(true);
         CountDownLatch blocked = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        ((ExecutorService) executor.get(original.model)).execute(() -> {
+        original.model.transmit.ptt.execute(() -> {
             blocked.countDown();
             try { release.await(5, TimeUnit.SECONDS); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }

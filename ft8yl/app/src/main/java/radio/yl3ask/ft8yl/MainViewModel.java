@@ -337,9 +337,7 @@ public class MainViewModel extends AndroidViewModel {
     private final QthLookup qth = new QthLookup(GeneralVariables.MESSAGE_COUNT,
             rows -> CallsignDatabase.getMessagesLocation(GeneralVariables.callsignDatabase.getDb(), rows),
             handler::post, () -> mutableFt8MessageList.setValue(ft8Messages));
-    private final ExecutorService sendWaveDataThreadPool = Executors.newCachedThreadPool();
     /** Radio PTT I/O runs here in order: off the main thread, and a key can't overtake a pending unkey. */
-    private final ExecutorService pttExecutor = Executors.newSingleThreadExecutor();
 	
 	// decode duration (ms)
     private volatile long lastDecodeAt;
@@ -413,7 +411,7 @@ public class MainViewModel extends AndroidViewModel {
             BaseRig rig = current();
             if (rig == null) return;
             stopListening();
-            confirmedNetworkSimplex = null;
+            transmit.forgetNetworkSimplex();
             panel.connectionLost();
             if (GeneralVariables.btListen) {
                 GeneralVariables.btListen = false;
@@ -427,7 +425,7 @@ public class MainViewModel extends AndroidViewModel {
             if (connectedRig == null) return;
             BaseRigConnector link = connectedRig.getConnector();
             if (link instanceof DigibrigConnector) RadioLinkLocks.hold(application);
-            confirmedNetworkSimplex = null;
+            transmit.forgetNetworkSimplex();
             if (connectedRig instanceof HamlibDigibrigRig)
                 ((HamlibDigibrigRig) connectedRig).readInitialState();
             if (current() == null) return;
@@ -685,161 +683,7 @@ public class MainViewModel extends AndroidViewModel {
 
 
         //create the transmitter; callbacks: before TX, after TX, after QSL
-        ft8TransmitSignal = new FT8TransmitSignal(databaseOpr, new OnDoTransmitted() {
-            private boolean needControlSco() {// whether the control mode needs Bluetooth SCO audio
-                if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-                    return false;
-                }
-                if (liveControlMode() != ControlMode.CAT) {
-                    return true;
-                }
-                return baseRig != null;
-            }
-
-            @Override
-            public void onBeforeTransmit(Ft8Message message, int functionOder) {
-                int control = liveControlMode();
-                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && (control == ControlMode.CAT
-                        || control == ControlMode.RTS || control == ControlMode.DTR)) {
-                    final BaseRig baseRig = MainViewModel.this.baseRig;
-                    if (baseRig != null) awaitPtt(pttExecutor.submit(() -> {
-                        //if (GeneralVariables.connectMode != ConnectMode.NETWORK) stopSco();
-                        // btListen=true keeps the BT SCO channel so the audio reaches the radio over BT
-                        if (needControlSco() && !GeneralVariables.btListen) stopSco();
-                        // BT audio: switch to COMMUNICATION mode so the AudioTrack goes over SCO
-                        if (GeneralVariables.btListen) {
-                            AudioManager am = (AudioManager) getContext()
-                                    .getSystemService(Context.AUDIO_SERVICE);
-                            if (am != null) am.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                        }
-                        if (GeneralVariables.connectMode == ConnectMode.NETWORK
-                                && (confirmedNetworkSimplex != baseRig || baseRig.getFreq() != message.band))
-                            throw new IllegalStateException("Radio connection or RX dial changed before transmit");
-                        // This task can wait behind other CAT work: check again right before keying.
-                        FT8TransmitSignal tx = ft8TransmitSignal;
-                        if (MainViewModel.this.baseRig != baseRig || tx == null || !tx.mayKey(message))
-                            throw new FT8TransmitSignal.KeySkipped("transmission cancelled or slot passed before keying");
-                        baseRig.setPTT(true);
-                    }), ft8TransmitSignal);
-                }
-                // The lists show our transmission as a transient row (transmitRow), not a logged message.
-            }
-
-            @Override
-            public void onAfterTransmit(Ft8Message message, int functionOder) {
-                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) return;
-                int control = liveControlMode();
-                if (control == ControlMode.CAT || control == ControlMode.RTS || control == ControlMode.DTR) {
-                    final BaseRig baseRig = MainViewModel.this.baseRig;
-                    if (baseRig == null) return;
-                    Runnable release = () -> {
-                        // A radio left keyed is the worst outcome: retry at once, then stop transmitting.
-                        RuntimeException failure = null;
-                        for (int attempt = 0; attempt < 3; attempt++) {
-                            try {
-                                baseRig.setPTT(false);
-                                failure = null;
-                                break;
-                            } catch (RuntimeException error) {
-                                failure = error;
-                                try { Thread.sleep(300); }
-                                catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
-                            }
-                        }
-                        if (failure != null) {
-                            Log.e(TAG, "Could not release radio PTT", failure);
-                            FT8TransmitSignal tx = ft8TransmitSignal;
-                            if (tx != null) tx.setActivated(false);
-                            ToastMessage.show("The radio may still be transmitting: PTT release failed ("
-                                    + failure.getMessage() + "). Transmit is off; check the radio.");
-                        }
-                        //if (GeneralVariables.connectMode != ConnectMode.NETWORK) startSco();
-                        if (needControlSco() && !GeneralVariables.btListen) startSco();
-                        // BT audio: back to NORMAL mode
-                        if (GeneralVariables.btListen) {
-                            AudioManager am = (AudioManager) getContext()
-                                    .getSystemService(Context.AUDIO_SERVICE);
-                            if (am != null) am.setMode(AudioManager.MODE_NORMAL);
-                        }
-                    };
-                    // Closing: run the unkey here rather than drop it.
-                    try { pttExecutor.execute(release); }
-                    catch (java.util.concurrent.RejectedExecutionException closing) { release.run(); }
-                }
-            }
-
-            @Override public boolean validatesTransmitRf() {
-                return baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig
-                        || GeneralVariables.connectMode == ConnectMode.DIGIBRIG;
-            }
-
-            @Override
-            public RadioController.Plan onPrepareLocalTransmit(long receiveHz, float audioHz) throws java.io.IOException {
-                BaseRig rig = baseRig;
-                if (GeneralVariables.connectMode == ConnectMode.NETWORK
-                        && (rig == null || confirmedNetworkSimplex != rig || !rig.isConnected()))
-                    throw new java.io.IOException("Confirm simplex in the radio panel before transmitting");
-                if (!(rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)) return null;
-                panel.requireValidated(rig == null ? null : new RigLink(rig));
-                awaitPtt(pttExecutor.submit(() -> { }), ft8TransmitSignal); // a pending unkey clears the prepared plan
-                return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig)
-                        .prepareForTransmit(receiveHz, audioHz);
-            }
-
-            @Override
-            public void onPrestageDigibrig(long receiveHz, int audioHz) {
-                BaseRig rig = baseRig;
-                try { panel.requireValidated(rig == null ? null : new RigLink(rig)); } catch (java.io.IOException pending) { return; }
-                if (rig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
-                        && ((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) rig).isModeReady()
-                        && rig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-                    ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector)rig.getConnector())
-                            .prestageHamlibTransmit(receiveHz, audioHz);
-            }
-
-            @Override
-            public RadioController.Plan onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException {
-                if (baseRig == null || !(baseRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector))
-                    throw new java.io.IOException("Digibrig connection unavailable");
-                panel.requireValidated(link());
-                radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
-                        (radio.yl3ask.ft8yl.digibrig.DigibrigConnector) baseRig.getConnector();
-                if (!(baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig))
-                    throw new java.io.IOException("Hamlib CAT session unavailable");
-                if (!((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) baseRig).isModeReady())
-                    throw new java.io.IOException("Radio mode is not ready");
-                return connector.prepareHamlibTransmit(receiveHz, audioHz);
-            }
-
-            @Override
-            public void onTransmitDigibrig(float[] samples, int pttDelayMillis, radio.yl3ask.ft8yl.radio.RadioController.Plan plan,
-                                   java.util.function.IntConsumer progress) throws java.io.IOException {
-                if (baseRig == null || !(baseRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector))
-                    throw new java.io.IOException("Digibrig connection unavailable");
-                radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
-                        (radio.yl3ask.ft8yl.digibrig.DigibrigConnector) baseRig.getConnector();
-                if (!(baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig))
-                    throw new java.io.IOException("Hamlib CAT session unavailable");
-                radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig selectedRig =
-                        (radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) baseRig;
-                connector.transmitHamlib(samples, GeneralVariables.volumePercent, pttDelayMillis,
-                        plan, progress, action -> selectedRig.runIfModeReady(() -> {
-                            if (baseRig != selectedRig || selectedRig.getConnector() != connector)
-                                throw new java.io.IOException("Radio connection changed");
-                            action.check();
-                        }));
-            }
-
-            @Override
-            public void onTransmitByWifi(Ft8Message msg, AudioDelivery delivery) {
-                BaseRig rig = baseRig;
-                if (GeneralVariables.connectMode != ConnectMode.NETWORK || rig == null || !rig.isConnected()) return;
-                sendWaveDataThreadPool.execute(() -> {
-                    if (baseRig == rig && rig.isConnected()) rig.sendWaveData(msg, delivery);
-                });
-            }
-
-        }, new OnTransmitSuccess() {//on a successful QSO
+        ft8TransmitSignal = new FT8TransmitSignal(databaseOpr, transmit, new OnTransmitSuccess() {//on a successful QSO
             @Override
             public void doAfterTransmit(QSLRecord qslRecord) {
                 databaseOpr.addQSL_Callsign(qslRecord);//record both the callsign and the QSL
@@ -1148,7 +992,31 @@ public class MainViewModel extends AndroidViewModel {
     public final StateFlow<RadioPanelController.RadioPanelState> radioPanel = FlowKt.asStateFlow(panelUpdates);
     private final MutableStateFlow<RadioPanelController.ReceiveControls> controlUpdates = StateFlowKt.MutableStateFlow(null);
     public final StateFlow<RadioPanelController.ReceiveControls> receiveControls = FlowKt.asStateFlow(controlUpdates);
-    private volatile BaseRig confirmedNetworkSimplex;
+    final TransmitRadioBridge transmit = new TransmitRadioBridge(new TransmitRadioBridge.Host() {
+        @Override public BaseRig rig() { return baseRig; }
+        @Override public int controlMode() { return liveControlMode(); }
+        @Override public boolean mayKey(Ft8Message message) {
+            FT8TransmitSignal tx = ft8TransmitSignal;
+            return tx != null && tx.mayKey(message);
+        }
+        @Override public long msUntilLatestStart() {
+            FT8TransmitSignal tx = ft8TransmitSignal;
+            return tx == null ? -1 : tx.msUntilLatestStart();
+        }
+        @Override public void stopTransmitting() {
+            FT8TransmitSignal tx = ft8TransmitSignal;
+            if (tx != null) tx.setActivated(false);
+        }
+        @Override public void requireValidated(BaseRig rig) throws java.io.IOException {
+            panel.requireValidated(rig == null ? null : new RigLink(rig));
+        }
+        @Override public void startSco() { MainViewModel.this.startSco(); }
+        @Override public void stopSco() { MainViewModel.this.stopSco(); }
+        @Override public void communicationMode(boolean on) {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) am.setMode(on ? AudioManager.MODE_IN_COMMUNICATION : AudioManager.MODE_NORMAL);
+        }
+    });
     final RadioPanelController panel = new RadioPanelController(new PanelHost());
     private final java.util.concurrent.ScheduledExecutorService radioCommands = panel.commands();
 
@@ -1322,7 +1190,7 @@ public class MainViewModel extends AndroidViewModel {
 
     public void confirmNetworkSimplex() {
         if (GeneralVariables.connectMode == ConnectMode.NETWORK && isRigConnected())
-            confirmedNetworkSimplex = baseRig;
+            transmit.confirmNetworkSimplex(baseRig);
     }
 
     public void requestReceiveDial(long hz) {
@@ -1495,7 +1363,7 @@ public class MainViewModel extends AndroidViewModel {
                 if (!cleared && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
             }
         }
-        confirmedNetworkSimplex = null;
+        transmit.forgetNetworkSimplex();
         panel.disconnected();
         if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
 		LogExt.d(TAG, "### disconnectRig() called");
@@ -1889,31 +1757,6 @@ public class MainViewModel extends AndroidViewModel {
 	 * must not hold the transmit thread. A task still queued then does not key, as its own check
 	 * fails; one stuck mid-key is followed by the unkey the caller queues on failure.
 	 */
-	private static void awaitPtt(java.util.concurrent.Future<?> task, FT8TransmitSignal tx) {
-		long deadline = android.os.SystemClock.elapsedRealtime() + (tx == null ? 3000 : tx.msUntilLatestStart() + 500);
-		boolean interrupted = false;
-		try {
-			while (true) {
-				long left = deadline - android.os.SystemClock.elapsedRealtime();
-				try {
-					task.get(Math.max(1, left), java.util.concurrent.TimeUnit.MILLISECONDS);
-					return;
-				} catch (java.util.concurrent.TimeoutException e) {
-					throw new IllegalStateException("Radio did not key in time; CAT is not answering");
-				} catch (InterruptedException e) {
-					interrupted = true;
-				} catch (java.util.concurrent.ExecutionException e) {
-					Throwable cause = e.getCause();
-					if (cause instanceof RuntimeException) throw (RuntimeException) cause;
-					if (cause instanceof Error) throw (Error) cause;
-					throw new IllegalStateException(cause);
-				}
-			}
-		} finally {
-			if (interrupted) Thread.currentThread().interrupt();
-		}
-	}
-
 	@Override
     protected void onCleared() {
         cleared = true;
@@ -1932,8 +1775,7 @@ public class MainViewModel extends AndroidViewModel {
         }
         if (spectrumListener != null) spectrumListener.close();
         if (hamRecorder != null) hamRecorder.stopRecord();
-        sendWaveDataThreadPool.shutdown();
-        pttExecutor.shutdown();
+        transmit.shutdown();
         // Free the ports now: a replacement session may start its servers before cleanup ends.
         if (httpServer != null) httpServer.stop();
         if (sseServer != null) {
@@ -1946,13 +1788,7 @@ public class MainViewModel extends AndroidViewModel {
 
     private void closeConnections() {
         // Preserve the bounded release window without blocking Service.onDestroy.
-        try {
-            if (!pttExecutor.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                Log.w(TAG, "Timed out waiting for PTT release during shutdown");
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        transmit.awaitRelease(2000);
         try {
             disconnectRig();
         } finally {
