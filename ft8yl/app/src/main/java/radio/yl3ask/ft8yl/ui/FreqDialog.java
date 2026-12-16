@@ -33,7 +33,7 @@ public final class FreqDialog extends SettingsPanelDialog {
     private final RadioSettingsBinding ui;
     private final Observer<Float> offsetObserver = ignored -> render(modelPanel());
 
-    private MainViewModel.RadioPanelState modelPanel() { return model.radioPanel.getValue(); }
+    private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState modelPanel() { return model.radioPanel.getValue(); }
 
     public FreqDialog(Context context, MainViewModel model) {
         super(context, R.string.settings_radio);
@@ -78,7 +78,7 @@ public final class FreqDialog extends SettingsPanelDialog {
 
     private String text(int id) { return getContext().getString(id); }
 
-    private void render(MainViewModel.RadioPanelState panel) {
+    private void render(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState panel) {
         RadioController.State state = panel == null ? null : panel.radio;
         boolean idle = !model.isTransmitAudioActive();
         long rx = state == null ? GeneralVariables.band : state.rxHz;
@@ -182,7 +182,7 @@ public final class FreqDialog extends SettingsPanelDialog {
 
     private String pair(long rx, long tx) { return "RX " + name(rx) + "   →   TX " + name(tx); }
 
-    private void chooseRoute(MainViewModel.RadioPanelState panel, boolean split) {
+    private void chooseRoute(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState panel, boolean split) {
         ArrayList<String> labels = new ArrayList<>();
         ArrayList<Runnable> actions = new ArrayList<>();
         for (long rx : panel.vfos) {

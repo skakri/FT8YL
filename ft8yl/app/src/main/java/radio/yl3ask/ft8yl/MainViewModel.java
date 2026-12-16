@@ -413,9 +413,8 @@ public class MainViewModel extends AndroidViewModel {
             BaseRig rig = current();
             if (rig == null) return;
             stopListening();
-            validatedRadio = null;
             confirmedNetworkSimplex = null;
-            clearRadioPanel();
+            panel.connectionLost();
             if (GeneralVariables.btListen) {
                 GeneralVariables.btListen = false;
                 rig.SSE_disConnect(TAG);
@@ -433,19 +432,10 @@ public class MainViewModel extends AndroidViewModel {
                 ((HamlibDigibrigRig) connectedRig).readInitialState();
             if (current() == null) return;
             if (connectedRig instanceof HamlibDigibrigRig || connectedRig instanceof HamlibLocalRig) {
-                validatedRadio = null;
-                SplitProfile profile = splitProfile;
+                panel.unconfirmRoute();
                 if (link instanceof DigibrigConnector)
-                    ((DigibrigConnector) link).setSettings(radio -> {
-                        if (current() == null || profile != splitProfile)
-                            throw new java.io.IOException("Radio connection changed");
-                        return reapplySettings((HamlibRig) radio, profile);
-                    });
-                queueRouteCommand(rig -> {
-                    if (current() == null || profile != splitProfile)
-                        throw new java.io.IOException("Radio connection changed");
-                    reapplySettings(rig, profile);
-                });
+                    ((DigibrigConnector) link).setSettings(panel.settingsCheck(() -> current() != null));
+                panel.reapplySettings(() -> current() != null);
             }
             refreshRadioPanel();
             connectedRig.SSE_connect(TAG);
@@ -790,7 +780,7 @@ public class MainViewModel extends AndroidViewModel {
                         && (rig == null || confirmedNetworkSimplex != rig || !rig.isConnected()))
                     throw new java.io.IOException("Confirm simplex in the radio panel before transmitting");
                 if (!(rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)) return null;
-                requireValidatedRadio(rig);
+                panel.requireValidated(rig == null ? null : new RigLink(rig));
                 awaitPtt(pttExecutor.submit(() -> { }), ft8TransmitSignal); // a pending unkey clears the prepared plan
                 return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig)
                         .prepareForTransmit(receiveHz, audioHz);
@@ -799,7 +789,7 @@ public class MainViewModel extends AndroidViewModel {
             @Override
             public void onPrestageDigibrig(long receiveHz, int audioHz) {
                 BaseRig rig = baseRig;
-                try { requireValidatedRadio(rig); } catch (java.io.IOException pending) { return; }
+                try { panel.requireValidated(rig == null ? null : new RigLink(rig)); } catch (java.io.IOException pending) { return; }
                 if (rig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
                         && ((radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig) rig).isModeReady()
                         && rig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
@@ -811,7 +801,7 @@ public class MainViewModel extends AndroidViewModel {
             public RadioController.Plan onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException {
                 if (baseRig == null || !(baseRig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector))
                     throw new java.io.IOException("Digibrig connection unavailable");
-                requireValidatedRadio(baseRig);
+                panel.requireValidated(link());
                 radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector =
                         (radio.yl3ask.ft8yl.digibrig.DigibrigConnector) baseRig.getConnector();
                 if (!(baseRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig))
@@ -1153,360 +1143,93 @@ public class MainViewModel extends AndroidViewModel {
             receiveMonitor.offer(count, samples);
     }
 
-    // Bind compatibility to the connected model, never a pending spinner choice.
-    private volatile HamlibModels.Model connectedModel;
-    private volatile SplitProfile splitProfile;
-    private volatile HamlibRig validatedRadio;
-
-    private void selectSplitProfile(String endpoint, HamlibModels.Model model) {
-        validatedRadio = null;
-        txPolicy = RadioController.Policy.FIXED_DIAL;
-        splitProfile = new SplitProfile(application.getSharedPreferences("split_routes", 0), endpoint,
-                model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1);
-    }
-
-    private void requireValidatedRadio(BaseRig owner) throws java.io.IOException {
-        HamlibRig current = hamlib(owner);
-        if (current == null || current != validatedRadio)
-            throw new java.io.IOException("Confirm radio split settings before transmitting");
-    }
-    private volatile String mappedPhoneMode;
-
-    private boolean useG90Compatibility() {
-        HamlibModels.Model model = connectedModel;
-        return GeneralVariables.phoneMode && model != null && model.isG90()
-                && application.getSharedPreferences(HamlibModels.PREFERENCES, 0)
-                    .getBoolean(HamlibModels.G90_ACC, false);
-    }
-
-    public String hardwareReceiveMode(String requested) {
-        HamlibModels.Model model = connectedModel;
-        return model == null ? requested : model.receiveMode(requested, GeneralVariables.phoneMode,
-                useG90Compatibility());
-    }
-
-    public String selectedReceiveMode(String actual) {
-        HamlibModels.Model model = connectedModel;
-        return model != null && useG90Compatibility()
-                ? model.originalPhoneMode(actual, mappedPhoneMode) : actual;
-    }
-
-    private void applyReceiveMode(radio.yl3ask.ft8yl.hamlib.HamlibRig rig, String requested)
-            throws java.io.IOException {
-        boolean phone = GeneralVariables.phoneMode;
-        String actual = hardwareReceiveMode(requested);
-        rig.setReceiveMode(actual);
-        BaseRig owner = baseRig;
-        if (phone != GeneralVariables.phoneMode || owner == null || rig != hamlib(owner)) return;
-        mappedPhoneMode = actual.equals(requested) ? null : requested;
-        GeneralVariables.receiveContext.incrementAndGet();
-        if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
-        // Keep the user's choice separate from the mode reported by CAT.
-        application.getSharedPreferences("radio_modes", 0).edit()
-                .putString(phone ? "phone" : "mgm", requested).apply();
-    }
-
-    public void requestReceiveMode(String mode) {
-        boolean phone = GeneralVariables.phoneMode;
-        queueRadioCommand(rig -> {
-            if (phone == GeneralVariables.phoneMode) applyReceiveMode(rig, mode);
-        }, false);
-    }
-
-    public void onG90CompatibilityChanged() {
-        HamlibModels.Model model = connectedModel;
-        if (model == null || !model.isG90() || !GeneralVariables.phoneMode || !isRigConnected()) return;
-        queueRadioCommand(rig -> {
-            if (!GeneralVariables.phoneMode || connectedModel != model) return;
-            String actual = rig.read(false).rxMode;
-            String requested = model.originalPhoneMode(actual, mappedPhoneMode);
-            if (!actual.equals(hardwareReceiveMode(requested))) applyReceiveMode(rig, requested);
-        }, false);
-    }
-
-    private final MutableStateFlow<RadioPanelState> panelUpdates = StateFlowKt.MutableStateFlow(null);
-    public final StateFlow<RadioPanelState> radioPanel = FlowKt.asStateFlow(panelUpdates);
-    private final java.util.concurrent.ScheduledExecutorService radioCommands =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-    private final java.util.concurrent.atomic.AtomicReference<BaseRig> pendingPanelRead =
-            new java.util.concurrent.atomic.AtomicReference<>();
+    // The radio panel, its CAT queue, split profile, TX policy and settings reapply.
+    private final MutableStateFlow<RadioPanelController.RadioPanelState> panelUpdates = StateFlowKt.MutableStateFlow(null);
+    public final StateFlow<RadioPanelController.RadioPanelState> radioPanel = FlowKt.asStateFlow(panelUpdates);
+    private final MutableStateFlow<RadioPanelController.ReceiveControls> controlUpdates = StateFlowKt.MutableStateFlow(null);
+    public final StateFlow<RadioPanelController.ReceiveControls> receiveControls = FlowKt.asStateFlow(controlUpdates);
     private volatile BaseRig confirmedNetworkSimplex;
-    private BaseRig observedRadioOwner;
-    private RadioController.State observedRadio;
-    private volatile RadioController.Policy txPolicy = RadioController.Policy.FIXED_DIAL;
+    final RadioPanelController panel = new RadioPanelController(new PanelHost());
+    private final java.util.concurrent.ScheduledExecutorService radioCommands = panel.commands();
 
-    public static final class RadioPanelState {
-        public final RadioController.State radio;
-        public final java.util.List<Long> vfos;
-        public final boolean canSetSplit, nativeNetwork;
-        public final RadioController.Policy policy;
-        /** The connection this snapshot came from; a command for another connection is refused. */
-        final long connection;
-        /** Whether the radio is reached through Hamlib CAT rather than a native network link. */
-        final boolean cat;
-        private final boolean connected, cachedTxDial;
-
-        public boolean automaticDial() {
-            return radio != null && ((radio.split == RadioController.Split.ON && policy == RadioController.Policy.CENTER_TONE)
-                    || (radio.split == RadioController.Split.OFF && policy == RadioController.Policy.FAKE_IT));
+    /** BaseRig as the panel sees it; one instance per connection, so identity marks the connection. */
+    private static final class RigLink implements RadioPanelController.Link {
+        final BaseRig rig;
+        RigLink(BaseRig rig) { this.rig = rig; }
+        private radio.yl3ask.ft8yl.digibrig.DigibrigConnector digibrig() {
+            return rig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector
+                    ? (radio.yl3ask.ft8yl.digibrig.DigibrigConnector) rig.getConnector() : null;
         }
-
-        public boolean usesCachedTxDial() { return cachedTxDial; }
-
-        /** The TX dial minus the RX dial for this tone: 0 in simplex or when the TX dial is unknown. */
-        public long txDialOffsetHz(float toneHz) {
-            if (radio == null || radio.rxHz <= 0) return 0;
-            if (automaticDial()) return RadioController.centeredDial(radio.rxHz, toneHz) - radio.rxHz;
-            if (radio.split == RadioController.Split.ON && radio.txHz > 0) return radio.txHz - radio.rxHz;
-            return 0;
+        @Override public HamlibRig hamlib() throws java.io.IOException {
+            if (rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig).rig();
+            radio.yl3ask.ft8yl.digibrig.DigibrigConnector digibrig = digibrig();
+            return digibrig == null ? null : digibrig.hamlibRig();
         }
-
-        public boolean hasRadio() { return connected; }
-
-        public boolean sameSession(RadioPanelState other) {
-            return other != null && connection == other.connection;
+        @Override public boolean connected() { return rig.isConnected(); }
+        @Override public boolean catSettled() {
+            radio.yl3ask.ft8yl.digibrig.DigibrigConnector digibrig = digibrig();
+            return digibrig == null || digibrig.receiveCatSettled();
         }
-
-        public boolean sameRoute(RadioPanelState other) {
-            return sameSession(other) && (radio == null ? other.radio == null
-                    : other.radio != null && radio.sameRoute(other.radio));
+        @Override public void invalidatePreparedTransmit() {
+            radio.yl3ask.ft8yl.digibrig.DigibrigConnector digibrig = digibrig();
+            if (digibrig != null) digibrig.invalidatePreparedTransmit();
         }
-
-        RadioPanelState(RadioController.State radio, long[] vfos, boolean canSetSplit,
-                        boolean nativeNetwork, RadioController.Policy policy, long connection,
-                        boolean connected, boolean cat, boolean cachedTxDial) {
-            this.radio = radio;
-            java.util.List<Long> routes = new ArrayList<>(vfos.length);
-            for (long vfo : vfos) routes.add(vfo);
-            this.vfos = java.util.Collections.unmodifiableList(routes);
-            this.canSetSplit = canSetSplit;
-            this.nativeNetwork = nativeNetwork;
-            this.policy = policy;
-            this.connection = connection;
-            this.connected = connected;
-            this.cat = cat;
-            this.cachedTxDial = cachedTxDial;
+        @Override public void setTxPolicy(RadioController.Policy policy) {
+            if (rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig).setTxPolicy(policy);
+            radio.yl3ask.ft8yl.digibrig.DigibrigConnector digibrig = digibrig();
+            if (digibrig != null) digibrig.setTxPolicy(policy);
         }
-    }
-
-    /** A snapshot of this connection: capabilities are captured, the rig objects stay here.
-     * Package-private for tests. */
-    RadioPanelState panel(RadioController.State state, long[] vfos, boolean canSetSplit,
-                                  boolean nativeNetwork, BaseRig owner, radio.yl3ask.ft8yl.hamlib.HamlibRig backend) {
-        return new RadioPanelState(state, vfos, canSetSplit, nativeNetwork, txPolicy, connectionGeneration.get(),
-                owner != null && owner.isConnected(), backend != null, backend != null && backend.usesCachedTxDial());
-    }
-
-    private radio.yl3ask.ft8yl.hamlib.HamlibRig hamlib(BaseRig rig) throws java.io.IOException {
-        if (rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
-            return ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) rig).rig();
-        if (rig != null && rig.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-            return ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) rig.getConnector()).hamlibRig();
-        return null;
-    }
-
-    private interface RadioCommand {
-        void run(radio.yl3ask.ft8yl.hamlib.HamlibRig rig) throws java.io.IOException;
-    }
-
-    private void publishRadio(BaseRig owner, radio.yl3ask.ft8yl.hamlib.HamlibRig rig)
-            throws java.io.IOException {
-        if (baseRig != owner) return;
-        if (rig == null) {
-            panelUpdates.setValue(panel(null, new long[0], false,
-                    owner != null && GeneralVariables.connectMode == ConnectMode.NETWORK, owner, null));
-            return;
+        @Override public void logCatTrace() {
+            radio.yl3ask.ft8yl.digibrig.DigibrigConnector digibrig = digibrig();
+            if (digibrig != null) digibrig.logModeFailureCatTrace();
         }
-        publishRadio(owner, rig, rig.read(false));
+        @Override public long frequency() { return rig.getFreq(); }
+        @Override public void setFrequency(long hz) { rig.setFreq(hz); }
+        @Override public boolean tuneNetworkReceive(long hz) { return rig.tuneNetworkReceive(hz); }
     }
 
-    private void publishRadio(BaseRig owner, radio.yl3ask.ft8yl.hamlib.HamlibRig rig,
-                              RadioController.State state) throws java.io.IOException {
-        if (owner != baseRig || hamlib(owner) != rig) return;
-        HamlibModels.Model model = connectedModel;
-        String requested = mappedPhoneMode;
-        if (requested != null && (model == null || !GeneralVariables.phoneMode
-                || !requested.equals(model.originalPhoneMode(state.rxMode, requested)))) mappedPhoneMode = null;
-        GeneralVariables.receiveSpectrum = ReceiveSpectrum.fromMode(state.rxMode);
-        if (owner != observedRadioOwner || observedRadio == null || observedRadio.rxVfo != state.rxVfo
-                || !observedRadio.rxMode.equals(state.rxMode)) {
-            GeneralVariables.receiveContext.incrementAndGet();
-            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
-        }
-        observedRadioOwner = owner;
-        observedRadio = state;
-        if (owner.getFreq() != state.rxHz) owner.setFreq(state.rxHz);
-        panelUpdates.setValue(panel(state, rig.listVfos(), rig.canSetSplit(), false, owner, rig));
+    private RigLink link;
+
+    /** The link for the current rig, made once per connection. */
+    synchronized RadioPanelController.Link link() {
+        BaseRig rig = baseRig;
+        if (rig == null) return null;
+        if (link == null || link.rig != rig) link = new RigLink(rig);
+        return link;
     }
 
-    private void queueRadioCommand(RadioCommand command, boolean readOnly) {
-        queueRadioCommand(command, readOnly, false);
+    private final class PanelHost implements RadioPanelController.Host {
+        @Override public RadioPanelController.Link link() { return MainViewModel.this.link(); }
+        @Override public long connection() { return connectionGeneration.get(); }
+        @Override public boolean closed() { return cleared; }
+        @Override public boolean transmitting() { return isTransmitAudioActive(); }
+        @Override public boolean dialBusy() { return dial.hasWork(); }
+        @Override public void invalidateDsp() { if (ft8SignalListener != null) ft8SignalListener.invalidateDsp(); }
+        @Override public void reportError(String message) { reportRigError(message); }
+        @Override public void notice(String message) { ToastMessage.show(message); }
+        @Override public void post(Runnable task) { handler.post(task); }
+        @Override public void prestage() { if (ft8TransmitSignal != null) ft8TransmitSignal.prestageDigibrig(); }
+        @Override public void publish(RadioPanelController.RadioPanelState state) { panelUpdates.setValue(state); }
+        @Override public void publishControls(RadioPanelController.ReceiveControls controls) { controlUpdates.setValue(controls); }
+        @Override public void restoreBandSelection() { GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex); }
+        @Override public android.content.SharedPreferences preferences(String name) { return application.getSharedPreferences(name, 0); }
     }
 
-    private void queueRouteCommand(RadioCommand command) {
-        queueRadioCommand(command, false, true);
-    }
-
-    private void queueRadioCommand(RadioCommand command, boolean readOnly, boolean validateRoute) {
-        BaseRig owner = baseRig;
-        if (cleared) return;
-        boolean panelRead = readOnly && command == null && owner != null;
-        if (panelRead && pendingPanelRead.getAndSet(owner) == owner) return;
-        radioCommands.execute(() -> {
-            try {
-                if (owner != baseRig || isTransmitAudioActive()) return;
-                if (readOnly && command == null && dial.hasWork()) return;
-                if (!receiveCatReady(owner, readOnly)) return;
-                radio.yl3ask.ft8yl.hamlib.HamlibRig rig = hamlib(owner);
-                if (rig == null) {
-                    if (readOnly) publishRadio(owner, null);
-                    else if (owner != null && owner.isConnected())
-                        ToastMessage.show("This connection does not expose that radio control");
-                    return;
-                }
-                synchronized (rig) {
-                    if (owner != baseRig || hamlib(owner) != rig || isTransmitAudioActive()) return;
-                    // TX may have completed while this command waited for the rig.
-                    if (!receiveCatReady(owner, readOnly)) return;
-                    if (readOnly && command != null) {
-                        command.run(rig);
-                        return;
-                    }
-                    if (!readOnly) {
-                        rig.controller().invalidatePlans();
-                        if (owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-                            ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).invalidatePreparedTransmit();
-                        if (command != null) command.run(rig);
-                        if (owner instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig)
-                            ((radio.yl3ask.ft8yl.rigs.HamlibLocalRig) owner).setTxPolicy(txPolicy);
-                        if (owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-                            ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).setTxPolicy(txPolicy);
-                    }
-                    if (readOnly)
-                        publishRadio(owner, rig, rig.readActivePanel());
-                    else
-                        publishRadio(owner, rig);
-                    if (validateRoute && owner == baseRig && hamlib(owner) == rig) {
-                        validatedRadio = rig;
-                        handler.post(() -> {
-                            if (validatedRadio == rig && ft8TransmitSignal != null)
-                                ft8TransmitSignal.prestageDigibrig();
-                        });
-                    }
-                }
-            } catch (java.io.IOException | RuntimeException error) {
-                if (owner == baseRig && !readOnly) {
-                    // Debug builds log the CAT bytes behind a rejected command.
-                    if (owner != null && owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-                        ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).logModeFailureCatTrace();
-                    reportRigError(error.getMessage());
-                    GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
-                }
-                // Only a lost session blanks the panel; one rejected command keeps the last known state.
-                if (owner == baseRig) {
-                    boolean sessionLost;
-                    try { sessionLost = owner == null || !owner.isConnected() || hamlib(owner) == null; }
-                    catch (java.io.IOException gone) { sessionLost = true; }
-                    if (sessionLost) clearRadioPanel();
-                    else if (!readOnly) refreshRadioPanel();
-                }
-            } finally {
-                if (panelRead) pendingPanelRead.compareAndSet(owner, null);
-            }
-        });
-    }
-
-    /**
-     * Read the radio and put back what this connection needs: the saved VFO route, split and TX
-     * policy, the receive mode, and in split a TX VFO mode matching the receive mode. Only what
-     * differs is written. Runs on connect, from the radio panel, and before each prestaged
-     * transmission, so settings changed on the radio itself are restored while TX is enabled.
-     */
-    private RadioController.Policy reapplySettings(radio.yl3ask.ft8yl.hamlib.HamlibRig rig, SplitProfile profile)
-            throws java.io.IOException {
-        rig.takeAdjusted();
-        rig.forgetSelectedVfo();
-        RadioController.Policy policy = profile.restore(rig);
-        txPolicy = policy;
-        if (useG90Compatibility()) {
-            applyReceiveMode(rig, application.getSharedPreferences("radio_modes", 0).getString("phone", "USB"));
-        } else if (!GeneralVariables.phoneMode) {
-            applyMgmMode(rig);
-            // The transmit-mode check before keying still rejects a mode FT8 cannot use.
-            try { rig.matchTxMode(); }
-            catch (java.io.IOException error) { ToastMessage.show("Could not match the TX VFO mode: " + error.getMessage()); }
-        }
-        if (rig.takeAdjusted()) {
-            android.util.Log.i(TAG, "Radio settings restored");
-            ToastMessage.show("Radio settings restored");
-            GeneralVariables.receiveContext.incrementAndGet();
-            if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
-        }
-        return policy;
-    }
-
-    public void requestReapplySettings() {
-        SplitProfile profile = splitProfile;
-        if (profile == null) return;
-        queueRouteCommand(rig -> {
-            if (profile != splitProfile) throw new java.io.IOException("Radio connection changed");
-            reapplySettings(rig, profile);
-        });
-    }
-
-    private boolean receiveCatReady(BaseRig owner, boolean readOnly) {
-        BaseRigConnector link = owner == null ? null : owner.getConnector();
-        if (!(link instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-                || ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) link).receiveCatSettled()) return true;
-        if (!readOnly) reportRigError("Radio is returning to receive");
-        return false;
-    }
-
-    private final MutableStateFlow<ReceiveControls> controlUpdates = StateFlowKt.MutableStateFlow(null);
-    public final StateFlow<ReceiveControls> receiveControls = FlowKt.asStateFlow(controlUpdates);
-
-    public static final class ReceiveControls {
-        public final java.util.List<String> modes, agc;
-        public final double gain, agcValue;
-        public final boolean setGain;
-
-        ReceiveControls(String[] modes, String[] agc, double gain, double agcValue, boolean setGain) {
-            this.modes = java.util.Collections.unmodifiableList(java.util.Arrays.asList(modes.clone()));
-            this.agc = java.util.Collections.unmodifiableList(java.util.Arrays.asList(agc.clone()));
-            this.gain = gain;
-            this.agcValue = agcValue;
-            this.setGain = setGain;
-        }
-    }
-
-    private void clearRadioPanel() {
-        controlUpdates.setValue(null);
-        panelUpdates.setValue(null);
-    }
-
-    public void refreshReceiveControls() {
-        controlUpdates.setValue(null);
-        readReceiveControls();
-    }
-
-    private void readReceiveControls() {
-        queueRadioCommand(rig -> controlUpdates.setValue(new ReceiveControls(
-                rig.receiveModes(), rig.agcOptions(), rig.receiveLevel(true),
-                rig.receiveLevel(false), rig.canSetReceiveLevel(true))), true);
-    }
-
-    public void requestReceiveLevel(boolean gain, double value) {
-        queueRadioCommand(rig -> rig.setReceiveLevel(gain, value), false);
-        readReceiveControls();
-    }
+    public String hardwareReceiveMode(String requested) { return panel.hardwareReceiveMode(requested); }
+    public String selectedReceiveMode(String actual) { return panel.selectedReceiveMode(actual); }
+    public void requestReceiveMode(String mode) { panel.requestReceiveMode(mode); }
+    public void onG90CompatibilityChanged() { panel.onG90CompatibilityChanged(); }
+    public void requestReapplySettings() { panel.reapplySettings(() -> true); }
+    public void refreshReceiveControls() { panel.refreshReceiveControls(); }
+    public void requestReceiveLevel(boolean gain, double value) { panel.requestReceiveLevel(gain, value); }
 
     // Preserve the dial and frequency. Publishing zero for every TX gesture would
     // conflate all TX changes with the idle state in StateFlow.
     public static final class DialRequest {
-        final RadioPanelState panel;
+        final RadioPanelController.RadioPanelState panel;
         public final boolean tx;
         public final long hz;
-        DialRequest(RadioPanelState panel, boolean tx, long hz) {
+        DialRequest(RadioPanelController.RadioPanelState panel, boolean tx, long hz) {
             this.panel = panel;
             this.tx = tx;
             this.hz = hz;
@@ -1516,7 +1239,7 @@ public class MainViewModel extends AndroidViewModel {
     private final MutableStateFlow<DialRequest> previewUpdates = StateFlowKt.MutableStateFlow(null);
     public final StateFlow<DialRequest> spectrumDialPreview = FlowKt.asStateFlow(previewUpdates);
 
-    public long spectrumTarget(RadioPanelState panel, boolean tx, long confirmed) {
+    public long spectrumTarget(RadioPanelController.RadioPanelState panel, boolean tx, long confirmed) {
         DialRequest preview = dial.preview();
         if (preview == null || panel == null || preview.tx != tx || !panel.sameRoute(preview.panel))
             return confirmed;
@@ -1575,111 +1298,27 @@ public class MainViewModel extends AndroidViewModel {
                 BaseRigOperation.getFrequencyAllInfo(hz)));
     }
 
-    public void requestSpectrumDial(RadioPanelState panel, boolean tx, long hz) {
+    public void requestSpectrumDial(RadioPanelController.RadioPanelState panel, boolean tx, long hz) {
         if (cleared || hz <= 0 || panel == null || !panel.hasRadio() || (tx && panel.automaticDial())) return;
         dial.request(new DialRequest(panel, tx, hz), Looper.myLooper() == Looper.getMainLooper());
     }
 
     private void applySpectrumDial(DialRequest request) throws java.io.IOException {
-        RadioPanelState panel = request.panel;
-        BaseRig owner = baseRig;
-        // The same frequency on a new connection is still another radio session.
-        if (panel.connection != connectionGeneration.get()) throw new java.io.IOException("Radio session changed");
-        if (owner == null || !owner.isConnected() || isTransmitAudioActive())
-            throw new java.io.IOException("Radio tuning is unavailable");
-        radio.yl3ask.ft8yl.hamlib.HamlibRig backend = panel.cat ? hamlib(owner) : null;
-        if (!panel.cat) {
-            if (request.tx || !owner.tuneNetworkReceive(request.hz))
-                throw new java.io.IOException("This connection cannot tune the selected VFO");
-            return;
-        }
-        if (backend == null) throw new java.io.IOException("Radio session changed");
-        synchronized (backend) {
-            if (owner != baseRig || panel.connection != connectionGeneration.get()
-                    || backend != hamlib(owner) || isTransmitAudioActive())
-                throw new java.io.IOException("Radio session changed");
-            if (owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector
-                    && !((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).receiveCatSettled())
-                throw new java.io.IOException("Radio is returning to receive");
-            RadioController.State current = request.tx ? backend.read(false)
-                    : backend.readReceiveTuneRoute();
-            if (!panel.radio.sameRoute(current)) throw new java.io.IOException("Radio VFO route changed");
-            // A CAT read can outlast several drag positions. Write the latest target on this route.
+        RadioPanelController.RadioPanelState snapshot = request.panel;
+        panel.applyDial(snapshot, request.tx, request.hz, current -> {
             DialRequest latest = dial.takeMatching(candidate -> candidate.tx == request.tx
-                    && panel.sameSession(candidate.panel) && candidate.panel.radio.sameRoute(current));
-            long target = latest == null ? request.hz : latest.hz;
-            backend.controller().invalidatePlans();
-            if (owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-                ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).invalidatePreparedTransmit();
-            RadioController.State confirmed;
-            if (request.tx) {
-                if (txPolicy != RadioController.Policy.FIXED_DIAL || current.split != RadioController.Split.ON || current.txVfo == 0)
-                    throw new java.io.IOException("TX VFO is unavailable");
-                if (target != current.txHz) backend.writeTx(current, target);
-                confirmed = target == current.txHz ? current : backend.read(false);
-                if (!current.sameRoute(confirmed) || confirmed.txHz != target)
-                    throw new java.io.IOException("Transmit route or dial did not match");
-            } else {
-                if (target != current.rxHz && ft8SignalListener != null) ft8SignalListener.invalidateDsp();
-                confirmed = backend.tuneReceive(current, target);
-            }
-            publishRadio(owner, backend, confirmed);
-        }
-    }
-
-
-    public void refreshRadioPanel() { queueRadioCommand(null, true); }
-
-    private void saveRoute(RadioPanelState panel, long rx, long tx, RadioController.Policy policy) {
-        SplitProfile profile = splitProfile;
-        queueRouteCommand(rig -> {
-            if (panel.connection != connectionGeneration.get() || profile != splitProfile)
-                throw new java.io.IOException("Radio connection changed");
-            RadioController.State current = rig.readActivePanel();
-            if (!panel.radio.sameRoute(current)) throw new java.io.IOException("Radio VFO route changed");
-            validatedRadio = null;
-            profile.save(rig, rx, tx, policy);
-            txPolicy = policy;
-            if (ft8SignalListener != null && rx != current.rxVfo) ft8SignalListener.invalidateDsp();
+                    && snapshot.sameSession(candidate.panel) && candidate.panel.radio.sameRoute(current));
+            return latest == null ? null : latest.hz;
         });
     }
 
-    public void requestVfoRoute(RadioPanelState panel, long rx, long tx) {
-        RadioController.Policy policy = panel.policy;
-        if (tx != 0 && policy == RadioController.Policy.FAKE_IT) policy = RadioController.Policy.CENTER_TONE;
-        if (tx == 0 && policy == RadioController.Policy.CENTER_TONE) policy = RadioController.Policy.FIXED_DIAL;
-        saveRoute(panel, rx, tx, policy);
-    }
 
-    public void requestSimplex(RadioPanelState panel, boolean fake) {
-        saveRoute(panel, panel.radio.rxVfo, 0,
-                fake ? RadioController.Policy.FAKE_IT : RadioController.Policy.FIXED_DIAL);
-    }
-
-    /** An explicit refresh may switch VFOs, so serialize it like a dial change. */
-    public void refreshSplitDial() {
-        queueRadioCommand(null, false);
-    }
-
-    public void requestTransmitDial(long hz) {
-        if (hz <= 0) return;
-        queueRadioCommand(rig -> {
-            RadioController.State state = rig.read(false);
-            if (txPolicy != RadioController.Policy.FIXED_DIAL
-                    || state.split != RadioController.Split.ON || state.txVfo == 0)
-                throw new java.io.IOException("No writable fixed split dial");
-            rig.writeTx(state, hz);
-            if (rig.read(false).txHz != hz) throw new java.io.IOException("Transmit dial did not match");
-        }, false);
-    }
-
-    public void setTxPolicy(RadioPanelState panel, RadioController.Policy value) {
-        if (panel.radio.split != RadioController.Split.ON || panel.radio.txVfo == 0) {
-            ToastMessage.show("Choose the RX / TX pair first");
-            return;
-        }
-        saveRoute(panel, panel.radio.rxVfo, panel.radio.txVfo, value);
-    }
+    public void refreshRadioPanel() { panel.refresh(); }
+    public void requestVfoRoute(RadioPanelController.RadioPanelState state, long rx, long tx) { panel.requestVfoRoute(state, rx, tx); }
+    public void requestSimplex(RadioPanelController.RadioPanelState state, boolean fake) { panel.requestSimplex(state, fake); }
+    public void refreshSplitDial() { panel.refreshSplitDial(); }
+    public void requestTransmitDial(long hz) { panel.requestTransmitDial(hz); }
+    public void setTxPolicy(RadioPanelController.RadioPanelState state, RadioController.Policy value) { panel.setTxPolicy(state, value); }
 
     public void confirmNetworkSimplex() {
         if (GeneralVariables.connectMode == ConnectMode.NETWORK && isRigConnected())
@@ -1695,13 +1334,13 @@ public class MainViewModel extends AndroidViewModel {
         BaseRig rig = baseRig;
         if ((rig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
                 || rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) && isRigConnected()) {
-            queueRadioCommand(cat -> {
+            panel.queue(cat -> {
                 if (bandRequestGeneration.get() != request) return;
                 cat.tuneReceive(hz);
-                applyMgmMode(cat);
+                panel.applyMgmMode(cat);
             }, false);
         } else if (rig != null && rig.isConnected() && GeneralVariables.connectMode == ConnectMode.NETWORK) {
-            requestSpectrumDial(panel(null, new long[0], false, true, rig, null), false, hz);
+            requestSpectrumDial(panel.panel(null, new long[0], false, true, link(), null), false, hz);
         } else if (GeneralVariables.band != hz) {
             onOperatingFrequency(hz, false);
             setOperationBand();
@@ -1740,10 +1379,10 @@ public class MainViewModel extends AndroidViewModel {
         if (requestedRig == null || !isRigConnected()) return;
         if (requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
                 || requestedRig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) {
-            queueRadioCommand(cat -> {
+            panel.queue(cat -> {
                 if (bandRequestGeneration.get() != request) return;
                 cat.tuneReceive(requestedFrequency);
-                applyMgmMode(cat);
+                panel.applyMgmMode(cat);
             }, false);
             return;
         }
@@ -1751,26 +1390,12 @@ public class MainViewModel extends AndroidViewModel {
         Runnable tune = () -> {
             if (bandRequestGeneration.get() != request || baseRig != requestedRig
                     || GeneralVariables.band != requestedFrequency || !isRigConnected()) return;
-            requestSpectrumDial(panel(null, new long[0], false, true, requestedRig, null), false, requestedFrequency);
+            requestSpectrumDial(panel.panel(null, new long[0], false, true, link(), null), false, requestedFrequency);
         };
         if (GeneralVariables.phoneMode) { tune.run(); return; }
         requestedRig.setUsbModeToRig();
         // Some rigs require a delay between mode and frequency commands.
         handler.postDelayed(tune, 800);
-    }
-
-    /** MGM keeps the radio on the saved data mode (PKTUSB by default); phone mode leaves the mode alone. */
-    private void applyMgmMode(radio.yl3ask.ft8yl.hamlib.HamlibRig rig) {
-        if (GeneralVariables.phoneMode) return;
-        String mode = application.getSharedPreferences("radio_modes", 0).getString("mgm", "PKTUSB");
-        // A mode failure must not undo a band change that already succeeded.
-        try { rig.setReceiveMode(mode); }
-        catch (java.io.IOException error) {
-            BaseRig owner = baseRig;
-            if (owner != null && owner.getConnector() instanceof radio.yl3ask.ft8yl.digibrig.DigibrigConnector)
-                ((radio.yl3ask.ft8yl.digibrig.DigibrigConnector) owner.getConnector()).logModeFailureCatTrace();
-            ToastMessage.show("Could not set " + mode + ": " + error.getMessage());
-        }
     }
 
     public void setCivAddress() {
@@ -1846,9 +1471,8 @@ public class MainViewModel extends AndroidViewModel {
                     ready.readFreqFromRig();
                 }),
                 lost -> handler.post(() -> { if (!cleared && baseRig == lost && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false); }));
-        selectSplitProfile(profile, model);
-        rig.setTxPolicy(txPolicy);
-        connectedModel = model;
+        panel.connected(profile, model);
+        rig.setTxPolicy(panel.txPolicy());
         baseRig = rig;
         BaseRigConnector connector = transport.apply(rig);
         rig.attachTransport(connector);
@@ -1861,9 +1485,6 @@ public class MainViewModel extends AndroidViewModel {
             connectionGeneration.incrementAndGet();
             dial.reset();
         }
-        validatedRadio = null;
-        connectedModel = null;
-        mappedPhoneMode = null;
         GeneralVariables.receiveSpectrum = ReceiveSpectrum.AUDIO;
         GeneralVariables.receiveContext.incrementAndGet();
         stopListening();
@@ -1875,7 +1496,7 @@ public class MainViewModel extends AndroidViewModel {
             }
         }
         confirmedNetworkSimplex = null;
-        clearRadioPanel();
+        panel.disconnected();
         if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
 		LogExt.d(TAG, "### disconnectRig() called");
         // Detach first so late callbacks see no rig, then close the transport even if the rig fails.
@@ -1960,8 +1581,7 @@ public class MainViewModel extends AndroidViewModel {
         disconnectRig();
         long generation = connectionGeneration.get();
         GeneralVariables.setConnectMode(ConnectMode.DIGIBRIG);
-        selectSplitProfile("digibrig/" + address, model);
-        connectedModel = model;
+        panel.connected("digibrig/" + address, model);
         baseRig = new radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig(GeneralVariables.civAddress, model.toString(), transmitter);
         hamRecorder.setDataFromLan();
         mutableIsFlexRadio.postValue(false);
@@ -1990,7 +1610,7 @@ public class MainViewModel extends AndroidViewModel {
                             if (ft8SignalListener != null) ft8SignalListener.invalidateDsp();
                             if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
                         }, transmitter);
-        connector.setTxPolicy(txPolicy);
+        connector.setTxPolicy(panel.txPolicy());
         connector.setReceiveRate(GeneralVariables.phoneMode ? 48000 : digitalReceiveRate());
         baseRig.setControlMode(ControlMode.CAT);
         baseRig.setOnRigStateChanged(new RigCallbacks());
@@ -2302,7 +1922,7 @@ public class MainViewModel extends AndroidViewModel {
         ready.setValue(false);
         timeSync.close();
         handler.removeCallbacksAndMessages(null);
-        radioCommands.shutdownNow();
+        panel.close();
         if (UiUtcClockTimer != null) UiUtcClockTimer.stop();
         if (ft8SignalListener != null) ft8SignalListener.close();
         if (ft8TransmitSignal != null) {

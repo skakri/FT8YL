@@ -55,15 +55,15 @@ final class SpectrumVfoEditor {
     private boolean shown, touching, editing;
     private android.app.Dialog dialog;
     private TextView rxDial, txDial, tuningHint;
-    private MainViewModel.RadioPanelState selectedPanel;
+    private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState selectedPanel;
     private boolean selectedTx;
     private long selectedStep;
     private DialDrag waterfallDrag;
     private long shownRx, shownTx;
     private boolean shownSplit;
     private String shownMode = "";
-    private MainViewModel.ReceiveControls lastControls;
-    private MainViewModel.RadioPanelState lastPanel;
+    private radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls lastControls;
+    private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState lastPanel;
 
     SpectrumVfoEditor(MainViewModel model, View fft, LinearLayout panel, LifecycleOwner owner,
                       java.util.function.Consumer<Boolean> visibilityChanged) {
@@ -116,8 +116,8 @@ final class SpectrumVfoEditor {
 
     private void render(boolean force) {
         if (!shown || touching || editing) return;
-        MainViewModel.RadioPanelState snapshot = model.radioPanel.getValue();
-        MainViewModel.ReceiveControls controls = model.receiveControls.getValue();
+        radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot = model.radioPanel.getValue();
+        radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls = model.receiveControls.getValue();
         RadioController.State state = snapshot == null ? null : snapshot.radio;
         String rxLabel = state == null ? "" : receiveModeLabel(model.selectedReceiveMode(state.rxMode), state.rxMode);
         boolean automatic = snapshot != null && snapshot.automaticDial();
@@ -187,7 +187,7 @@ final class SpectrumVfoEditor {
 
     private RadioController.State lastState;
 
-    private TextView addDial(String label, long hz, MainViewModel.RadioPanelState snapshot,
+    private TextView addDial(String label, long hz, radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot,
                              boolean tx, boolean enabled) {
         LinearLayout row = new LinearLayout(panel.getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -242,7 +242,7 @@ final class SpectrumVfoEditor {
     boolean onWaterfallTouch(View view, MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             waterfallDrag = null;
-            MainViewModel.RadioPanelState snapshot = model.radioPanel.getValue();
+            radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot = model.radioPanel.getValue();
             if (!shown || selectedPanel == null) return false;
             // Do not fall through to audio-offset tuning during a route change.
             if (editing || snapshot == null || !snapshot.sameRoute(selectedPanel)
@@ -282,13 +282,13 @@ final class SpectrumVfoEditor {
     }
 
     private final class DigitDrag implements View.OnTouchListener {
-        private final MainViewModel.RadioPanelState snapshot;
+        private final radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot;
         private final boolean tx;
         private final long hz;
         private final TextView dial;
         private DialDrag drag;
 
-        DigitDrag(MainViewModel.RadioPanelState snapshot, boolean tx, long hz, TextView dial) {
+        DigitDrag(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean tx, long hz, TextView dial) {
             this.snapshot = snapshot;
             this.tx = tx;
             this.hz = hz;
@@ -338,7 +338,7 @@ final class SpectrumVfoEditor {
     }
 
     private final class DialDrag {
-        final MainViewModel.RadioPanelState snapshot;
+        final radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot;
         final boolean tx;
         final long hz, step;
         final float start;
@@ -346,7 +346,7 @@ final class SpectrumVfoEditor {
         long requested;
         boolean moved;
 
-        DialDrag(MainViewModel.RadioPanelState snapshot, boolean tx, long hz, long step, float start,
+        DialDrag(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean tx, long hz, long step, float start,
                  int waterfallSideband, int width) {
             this.width = width;
             this.spanHz = GeneralVariables.receiveSpectrum.spanHz(GeneralVariables.phoneMode);
@@ -399,7 +399,7 @@ final class SpectrumVfoEditor {
         return display;
     }
 
-    private void edit(MainViewModel.RadioPanelState snapshot, boolean tx, long hz) {
+    private void edit(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean tx, long hz) {
         EditText input = new EditText(panel.getContext());
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         input.setText(hz > 0 ? DialFrequency.format(hz) : "");
@@ -418,7 +418,7 @@ final class SpectrumVfoEditor {
         });
     }
 
-    private void addReceiverControls(RadioController.State state, MainViewModel.ReceiveControls controls, boolean idle) {
+    private void addReceiverControls(RadioController.State state, radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls, boolean idle) {
         LinearLayout row = new LinearLayout(panel.getContext());
         row.setPaddingRelative(dp(12), 0, dp(12), dp(8));
         if (!controls.modes.isEmpty()) row.addView(button(shownMode, idle, () -> {

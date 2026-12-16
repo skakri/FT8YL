@@ -29,7 +29,7 @@ public class RulerFrequencyView extends View {
     private int spanHz = 3000;
     private final Paint zonePaint = new Paint();
     private final Paint sentPaint = new Paint();
-    private MainViewModel.RadioPanelState radioPanel;
+    private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState radioPanel;
 
     public void setSpanHz(int hz) {
         if (spanHz == hz) return;
@@ -124,7 +124,7 @@ public class RulerFrequencyView extends View {
         int half = getHeight() / 2;
         drawSentAudio(canvas, pixelsPerHz, half);
         drawZones(canvas, pixelsPerHz, 0, half, 0, 0, 200, 2800, 3000);
-        MainViewModel.RadioPanelState panel = radioPanel;
+        radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState panel = radioPanel;
         long txOffset = panel == null ? 0 : panel.txDialOffsetHz(freq);
         drawZones(canvas, pixelsPerHz, half, getHeight(), txOffset, 1000, 1500, 2500, 2800);
     }
@@ -193,7 +193,7 @@ public class RulerFrequencyView extends View {
         return pixelsPerHz * hz;
     }
 
-    public void setRadioPanel(MainViewModel.RadioPanelState panel) {
+    public void setRadioPanel(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState panel) {
         radioPanel = panel;
         invalidate();
     }

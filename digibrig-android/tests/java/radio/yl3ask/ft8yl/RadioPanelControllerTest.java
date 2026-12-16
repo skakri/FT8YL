@@ -1,0 +1,170 @@
+package radio.yl3ask.ft8yl;
+
+import android.content.SharedPreferences;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import radio.yl3ask.ft8yl.hamlib.HamlibRig;
+import radio.yl3ask.ft8yl.radio.RadioController;
+
+/** RadioPanelController against a real HamlibRig on a fake native layer, without Android. */
+public final class RadioPanelControllerTest {
+    static final class Preferences implements SharedPreferences {
+        final Map<String, Object> values = new HashMap<>();
+        @Override public String getString(String k, String f) { return (String) values.getOrDefault(k, f); }
+        @Override public long getLong(String k, long f) { return (Long) values.getOrDefault(k, f); }
+        @Override public int getInt(String k, int f) { return (Integer) values.getOrDefault(k, f); }
+        @Override public boolean getBoolean(String k, boolean f) { return (Boolean) values.getOrDefault(k, f); }
+        @Override public Editor edit() {
+            return new Editor() {
+                @Override public Editor putString(String k, String v) { values.put(k, v); return this; }
+                @Override public Editor putLong(String k, long v) { values.put(k, v); return this; }
+                @Override public Editor putInt(String k, int v) { values.put(k, v); return this; }
+                @Override public Editor putBoolean(String k, boolean v) { values.put(k, v); return this; }
+                @Override public Editor remove(String k) { values.remove(k); return this; }
+                @Override public void apply() { }
+            };
+        }
+    }
+
+    static final class Link implements RadioPanelController.Link {
+        final HamlibRig rig;
+        boolean connected = true;
+        int invalidations;
+        long frequency;
+        Link(HamlibRig rig) { this.rig = rig; }
+        // A link whose CAT session is gone throws, as HamlibLocalRig and DigibrigConnector do.
+        @Override public HamlibRig hamlib() throws IOException {
+            if (!connected) throw new IOException("Hamlib CAT session unavailable");
+            return rig;
+        }
+        @Override public boolean connected() { return connected; }
+        @Override public boolean catSettled() { return true; }
+        @Override public void invalidatePreparedTransmit() { invalidations++; }
+        @Override public void setTxPolicy(RadioController.Policy policy) { }
+        @Override public void logCatTrace() { }
+        @Override public long frequency() { return frequency; }
+        @Override public void setFrequency(long hz) { frequency = hz; }
+        @Override public boolean tuneNetworkReceive(long hz) { return false; }
+    }
+
+    static final class Host implements RadioPanelController.Host {
+        volatile Link link;
+        volatile long connection = 1;
+        final List<RadioPanelController.RadioPanelState> panels = new ArrayList<>();
+        final List<String> errors = new ArrayList<>();
+        int prestaged;
+        final Map<String, Preferences> preferences = new HashMap<>();
+        @Override public RadioPanelController.Link link() { return link; }
+        @Override public long connection() { return connection; }
+        @Override public boolean closed() { return false; }
+        @Override public boolean transmitting() { return false; }
+        @Override public boolean dialBusy() { return false; }
+        @Override public void invalidateDsp() { }
+        @Override public synchronized void reportError(String message) { errors.add(message); }
+        @Override public void notice(String message) { }
+        @Override public void post(Runnable task) { task.run(); }
+        @Override public synchronized void prestage() { prestaged++; }
+        @Override public synchronized void publish(RadioPanelController.RadioPanelState panel) { panels.add(panel); }
+        @Override public void publishControls(RadioPanelController.ReceiveControls controls) { }
+        @Override public void restoreBandSelection() { }
+        @Override public SharedPreferences preferences(String name) {
+            return preferences.computeIfAbsent(name, n -> new Preferences());
+        }
+        synchronized RadioPanelController.RadioPanelState last() { return panels.isEmpty() ? null : panels.get(panels.size() - 1); }
+    }
+
+    private static void check(boolean condition, String reason) {
+        if (!condition) throw new AssertionError(reason);
+    }
+
+    private static void settle(RadioPanelController panel) throws Exception {
+        panel.commands().submit(() -> { }).get(); // the command queue is single-threaded
+    }
+
+    public static void main(String[] args) throws Exception {
+        Host host = new Host();
+        RadioPanelController panel = new RadioPanelController(host);
+        try {
+            HamlibRig rig = new HamlibRig(1, "/dev/fake", -1);
+            Link link = new Link(rig);
+            host.link = link;
+            panel.connected("usb/test", radio.yl3ask.ft8yl.digibrig.HamlibModels.parse(new String[]{"3088\tXiegu\tG90"}).get(0));
+
+            // Reapply on connect confirms the route, which transmitting requires.
+            try { panel.requireValidated(link); throw new AssertionError("transmit allowed before the route was confirmed"); }
+            catch (IOException expected) { }
+            panel.reapplySettings(() -> true);
+            settle(panel);
+            panel.requireValidated(link);
+            check(host.prestaged == 1, "confirming the route did not prestage the transmission");
+            check(host.last() != null && host.last().hasRadio(), "reapply did not publish the panel");
+
+            // Keying checks the confirmed route without another CAT poll.
+            int reads = readCount();
+            panel.requireValidated(link);
+            check(readCount() == reads, "the key-time check polled the radio");
+
+            // A write command, such as reapplying on demand, drops a transmit plan prepared before it.
+            RadioController.Plan plan = rig.controller().prepare(7074000, 1500, RadioController.Policy.FIXED_DIAL);
+            int invalidations = link.invalidations;
+            panel.reapplySettings(() -> true);
+            settle(panel);
+            check(link.invalidations == invalidations + 1, "the prepared transmission was not invalidated");
+            try { rig.controller().begin(plan); throw new AssertionError("a plan from before reapply keyed"); }
+            catch (IOException expected) { }
+
+            // The check before a prestaged transmission applies the same saved settings.
+            check(panel.settingsCheck(() -> true).apply(rig) == RadioController.Policy.FIXED_DIAL,
+                    "the prestage check returned another policy");
+            try { panel.settingsCheck(() -> false).apply(rig); throw new AssertionError("a retired connection reapplied"); }
+            catch (IOException expected) { }
+
+            // A failed read keeps the last panel; the session is still there.
+            RadioPanelController.RadioPanelState shown = host.last();
+            setFail(true);
+            panel.queue(r -> r.read(false), false);
+            settle(panel);
+            settle(panel); // the refresh it queues
+            setFail(false);
+            check(host.errors.size() == 1, "the failure was not reported");
+            check(host.last() != null && host.last().sameSession(shown), "a failed read cleared the panel");
+
+            // Losing the session clears it.
+            link.connected = false;
+            panel.queue(r -> { throw new IOException("gone"); }, false);
+            settle(panel);
+            check(host.last() == null, "a lost session kept its panel");
+
+            // A snapshot from an earlier connection is refused, even at the same frequency.
+            link.connected = true;
+            panel.refresh();
+            settle(panel);
+            RadioPanelController.RadioPanelState old = host.last();
+            host.connection = 2;
+            try {
+                panel.applyDial(old, false, 7074000, current -> null);
+                throw new AssertionError("a stale snapshot tuned the radio");
+            } catch (IOException expected) {
+                check(expected.getMessage().contains("session"), expected.getMessage());
+            }
+            System.out.println("Radio panel controller tests passed");
+        } finally {
+            panel.close();
+        }
+    }
+
+    private static int readCount() throws Exception {
+        java.lang.reflect.Field field = Class.forName("radio.yl3ask.ft8yl.hamlib.HamlibNative").getDeclaredField("reads");
+        field.setAccessible(true);
+        return field.getInt(null);
+    }
+
+    private static void setFail(boolean fail) throws Exception {
+        java.lang.reflect.Field field = Class.forName("radio.yl3ask.ft8yl.hamlib.HamlibNative").getDeclaredField("fail");
+        field.setAccessible(true);
+        field.setBoolean(null, fail);
+    }
+}

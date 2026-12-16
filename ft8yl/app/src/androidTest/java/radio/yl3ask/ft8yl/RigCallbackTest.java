@@ -119,14 +119,14 @@ public class RigCallbackTest {
         var runner = InstrumentationRegistry.getInstrumentation();
         MainViewModel[] model = new MainViewModel[1];
         Rig first = new Rig(), next = new Rig();
-        MainViewModel.RadioPanelState[] panels = new MainViewModel.RadioPanelState[2];
+        radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState[] panels = new radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState[2];
         runner.runOnMainSync(() -> {
             model[0] = new MainViewModel((Application) runner.getTargetContext().getApplicationContext());
             model[0].attachNetworkRig(first, false, new Link(), 60_000);
-            panels[0] = model[0].panel(null, new long[0], false, true, first, null);
+            panels[0] = model[0].panel.panel(null, new long[0], false, true, model[0].link(), null);
             model[0].disconnectRig();
             model[0].attachNetworkRig(next, false, new Link(), 60_000);
-            panels[1] = model[0].panel(null, new long[0], false, true, next, null);
+            panels[1] = model[0].panel.panel(null, new long[0], false, true, model[0].link(), null);
             assertFalse(panels[1].sameSession(panels[0]));
             // The same frequency as before, from a snapshot of the old connection.
             model[0].requestSpectrumDial(panels[0], false, 7_074_000);
