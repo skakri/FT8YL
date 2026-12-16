@@ -1,5 +1,8 @@
 package radio.yl3ask.ft8yl.log;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
+
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -22,23 +25,23 @@ import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import static org.junit.Assert.*;
 
 public class PskSpotterTest {
-    private final String station = GeneralVariables.myCallsign;
-    private final String antenna = GeneralVariables.antenna;
-    private final String rig = GeneralVariables.rigName;
+    private final String station = preferences().myCallsign;
+    private final String antenna = preferences().antenna;
+    private final String rig = preferences().rigName;
     private final SseServer sse = GeneralVariables.sseServer;
     private final BlockingQueue<byte[]> packets = new LinkedBlockingQueue<>();
 
     @Before public void setup() {
-        GeneralVariables.myCallsign = "N0CALL";
-        GeneralVariables.antenna = "";
-        GeneralVariables.rigName = "IC-705";
+        settings().load("callsign", "N0CALL");
+        settings().load("antenna", "");
+        settings().load("rigName", "IC-705");
         GeneralVariables.sseServer = null;
     }
 
     @After public void restore() {
-        GeneralVariables.myCallsign = station;
-        GeneralVariables.antenna = antenna;
-        GeneralVariables.rigName = rig;
+        settings().load("callsign", station);
+        settings().load("antenna", antenna);
+        settings().load("rigName", rig);
         GeneralVariables.sseServer = sse;
     }
 
@@ -66,9 +69,9 @@ public class PskSpotterTest {
     @Test public void metadataFailureAndInvalidSpotsDoNotLoseNeighbors() throws Exception {
         try (PskSpotter spotter = new PskSpotter(packets::add)) {
             spotter.setEnabled(true);
-            GeneralVariables.antenna = new String(new char[256]);
+            settings().load("antenna", new String(new char[256]));
             spotter.report(Arrays.asList(row("BAD", 0)), false, null);
-            GeneralVariables.antenna = "Dipole";
+            settings().load("antenna", "Dipole");
             spotter.report(Arrays.asList(row("N0CALL", 0)), false, null);
             spotter.report(Arrays.asList(row("K1ABC", -12), row("BAD", 128), row("N0CALL/P", 0),
                     row("K2ABC", 10)), true, null);
@@ -76,7 +79,7 @@ public class PskSpotterTest {
             assertTrue(first.contains("K1ABC") && first.contains("K2ABC"));
             assertFalse(first.contains("BAD") || first.contains("N0CALL/P"));
             assertTrue(first.contains("FT4") && first.contains("Dipole") && first.contains("IC-705"));
-            GeneralVariables.rigName = "IC-7300";
+            settings().load("rigName", "IC-7300");
             spotter.report(Arrays.asList(row("K3ABC", 7)), false, null);
             String second = fields(next());
             assertTrue(second.contains("FT8") && second.contains("IC-7300"));

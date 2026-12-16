@@ -1,12 +1,14 @@
 package radio.yl3ask.ft8yl.ui;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.AdapterView;
-import android.widget.EditText;
 import android.widget.Spinner;
 
 import androidx.annotation.StringRes;
@@ -20,7 +22,6 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.BandSelection;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.database.OperationBand;
 import radio.yl3ask.ft8yl.databinding.OperatingSettingsBinding;
 
 /**
@@ -106,11 +107,10 @@ public final class OperatingSettings {
             if (ft4 != GeneralVariables.isFT4) ui.ft4ft8ModeSpinner.setSelection(GeneralVariables.isFT4 ? 0 : 1);
         }));
 
-        ui.messageModeRadioGroup.check(GeneralVariables.simpleCallItemMode
+        ui.messageModeRadioGroup.check(preferences().simpleCallItemMode
                 ? ui.msgSimpleRadioButton.getId() : ui.msgStandardRadioButton.getId());
         View.OnClickListener messageMode = view -> {
-            GeneralVariables.simpleCallItemMode = view == ui.msgSimpleRadioButton;
-            save("msgMode", GeneralVariables.simpleCallItemMode ? "1" : "0");
+            settings().setSimpleCallItemMode(view == ui.msgSimpleRadioButton);
         };
         ui.msgStandardRadioButton.setOnClickListener(messageMode);
         ui.msgSimpleRadioButton.setOnClickListener(messageMode);
@@ -118,42 +118,37 @@ public final class OperatingSettings {
 
     private void bindDecoding() {
         IntChoiceAdapter depth = IntChoiceAdapter.resource(activity, R.array.decode_mode_str_array);
-        choice(ui.decodeModeSpinner, depth, depth.getPosition(GeneralVariables.deepDecodeMode),
-                depth::getValue, () -> GeneralVariables.deepDecodeMode,
-                value -> GeneralVariables.deepDecodeMode = value, "deepMode");
+        choice(ui.decodeModeSpinner, depth, depth.getPosition(preferences().deepDecodeMode),
+                depth::getValue, () -> preferences().deepDecodeMode,
+                settings()::setDeepDecodeMode);
     }
 
     private void bindTransmit() {
         ui.inputFreqEditor.setText(GeneralVariables.getBaseFrequencyStr());
-        ui.inputFreqEditor.setEnabled(!GeneralVariables.synFrequency);
+        ui.inputFreqEditor.setEnabled(!preferences().synFrequency);
         ui.inputFreqEditor.addTextChangedListener(afterChange(this::saveTone));
-        ui.synFrequencySwitch.setChecked(GeneralVariables.synFrequency);
+        ui.synFrequencySwitch.setChecked(preferences().synFrequency);
         ui.synFrequencySwitch.setOnCheckedChangeListener((button, follow) -> {
-            GeneralVariables.synFrequency = follow;
-            save("synFreq", follow ? "1" : "0");
+            settings().setSynFrequency(follow);
             // Leaving it on returns to the tone in the box.
             if (!follow) saveTone(ui.inputFreqEditor.getText().toString());
             ui.inputFreqEditor.setEnabled(!follow);
         });
 
         ui.inputTransDelayEdit.setText(GeneralVariables.getTransmitDelayStr());
-        ui.inputTransDelayEdit.addTextChangedListener(afterChange(text -> {
-            int delay = text.matches("^\\d{1,4}$") ? Integer.parseInt(text) : 1000;
-            GeneralVariables.transmitDelay = delay;
-            save("transDelay", Integer.toString(delay));
-        }));
+        ui.inputTransDelayEdit.addTextChangedListener(afterChange(settings()::editTransmitDelay));
 
         // 0-190 ms in 10 ms steps.
-        choice(ui.pttDelayOffsetSpinner, IntChoiceAdapter.delays(activity), GeneralVariables.pttDelay / 10,
-                index -> index * 10, () -> GeneralVariables.pttDelay,
-                value -> GeneralVariables.pttDelay = value, "pttDelay");
+        choice(ui.pttDelayOffsetSpinner, IntChoiceAdapter.delays(activity), preferences().pttDelay / 10,
+                index -> index * 10, () -> preferences().pttDelay,
+                settings()::setPttDelay);
         IntChoiceAdapter supervision = IntChoiceAdapter.supervision(activity);
-        choice(ui.launchSupervisionSpinner, supervision, IntChoiceAdapter.supervisionPosition(GeneralVariables.launchSupervision),
-                supervision::getValue, () -> GeneralVariables.launchSupervision,
-                value -> GeneralVariables.launchSupervision = value, "launchSupervision");
-        choice(ui.noResponseCountSpinner, IntChoiceAdapter.replyLimits(activity), GeneralVariables.noReplyLimit,
-                index -> index, () -> GeneralVariables.noReplyLimit,
-                value -> GeneralVariables.noReplyLimit = value, "noReplyLimit");
+        choice(ui.launchSupervisionSpinner, supervision, IntChoiceAdapter.supervisionPosition(preferences().launchSupervision),
+                supervision::getValue, () -> preferences().launchSupervision,
+                settings()::setLaunchSupervision);
+        choice(ui.noResponseCountSpinner, IntChoiceAdapter.replyLimits(activity), preferences().noReplyLimit,
+                index -> index, () -> preferences().noReplyLimit,
+                settings()::setNoReplyLimit);
     }
 
     @SuppressLint("DefaultLocale")
@@ -169,19 +164,18 @@ public final class OperatingSettings {
     }
 
     private void bindCalling() {
-        ui.followCQSwitch.setChecked(GeneralVariables.autoFollowCQ);
+        ui.followCQSwitch.setChecked(preferences().autoFollowCQ);
         ui.followCQSwitch.setOnCheckedChangeListener((button, follow) -> {
-            GeneralVariables.autoFollowCQ = follow;
-            save("callingAutoFollowCQ", follow ? "1" : "0");
+            settings().setAutoFollowCQ(follow);
         });
         IntChoiceAdapter order = IntChoiceAdapter.resource(activity, R.array.cq_order_opt_str_array);
-        choice(ui.cqOrderOptSpinner, order, order.getPosition(GeneralVariables.autoFollowCQOrder),
-                order::getValue, () -> GeneralVariables.autoFollowCQOrder,
-                value -> GeneralVariables.autoFollowCQOrder = value, "cqOrderOpt");
+        choice(ui.cqOrderOptSpinner, order, order.getPosition(preferences().autoFollowCQOrder),
+                order::getValue, () -> preferences().autoFollowCQOrder,
+                settings()::setAutoFollowCQOrder);
         IntChoiceAdapter filter = IntChoiceAdapter.resource(activity, R.array.cq_filter_opt_str_array);
-        choice(ui.cqFilterOptSpinner, filter, filter.getPosition(GeneralVariables.qsoFilterOpt),
-                filter::getValue, () -> GeneralVariables.qsoFilterOpt,
-                value -> GeneralVariables.qsoFilterOpt = value, "qsoFilterOpt");
+        choice(ui.cqFilterOptSpinner, filter, filter.getPosition(preferences().qsoFilterOpt),
+                filter::getValue, () -> preferences().qsoFilterOpt,
+                settings()::setQsoFilterOpt);
         ui.clearHiddenButton.setOnClickListener(v -> GeneralVariables.clearHiddenCallsigns());
 
         ui.addFollowCallButton.setOnClickListener(v -> {
@@ -196,10 +190,9 @@ public final class OperatingSettings {
             GeneralVariables.addExcludedCallsigns(text);
             save("excludedCallsigns", GeneralVariables.getExcludeCallsigns());
         }));
-        ui.inputSotaMatEdit.setText(GeneralVariables.sotamat);
+        ui.inputSotaMatEdit.setText(preferences().sotamat);
         ui.inputSotaMatEdit.addTextChangedListener(afterChange(text -> {
-            GeneralVariables.sotamat = text.toUpperCase().trim();
-            save("sotamat", GeneralVariables.sotamat);
+            settings().setSotamat(text.toUpperCase().trim());
         }));
     }
 
@@ -228,14 +221,13 @@ public final class OperatingSettings {
      */
     private void choice(Spinner spinner, android.widget.SpinnerAdapter adapter, int position,
                         IntUnaryOperator valueAt, java.util.function.IntSupplier current,
-                        IntConsumer apply, String key) {
+                        IntConsumer apply) {
         spinner.setAdapter(adapter);
         spinner.setSelection(position, false);
         spinner.setOnItemSelectedListener(selected(index -> {
             int value = valueAt.applyAsInt(index);
             if (value == current.getAsInt()) return;
             apply.accept(value);
-            save(key, String.valueOf(value));
         }));
     }
 

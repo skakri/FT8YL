@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,10 +26,10 @@ public final class CallingCommandsTest {
     }
 
     private static void fresh() {
-        GeneralVariables.myCallsign = ME;
-        GeneralVariables.setMyMaidenheadGrid("KO26");
-        GeneralVariables.autoFollowCQ = true;
-        GeneralVariables.synFrequency = false;
+        preferences().myCallsign = ME;
+        preferences().myMaidenheadGrid = "KO26";
+        preferences().autoFollowCQ = true;
+        preferences().synFrequency = false;
         GeneralVariables.phoneMode = false;
         UtcTimer.now = 14000; // past the latest start: transmitNow only reports the missed slot
         OnDoTransmitted transmitted = (OnDoTransmitted) Proxy.newProxyInstance(
@@ -119,7 +121,7 @@ public final class CallingCommandsTest {
         calls.toggleTransmit(); // on again: resume
         check(signal.isActivated() && DX.equals(target()) && targets() == before + 1, "enabling did not resume the station");
 
-        check(GeneralVariables.autoFollowCQ, "a calling command changed Auto");
+        check(preferences().autoFollowCQ, "a calling command changed Auto");
         System.out.println("Calling command tests passed");
     }
 }

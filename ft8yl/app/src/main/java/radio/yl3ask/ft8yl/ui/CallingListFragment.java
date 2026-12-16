@@ -1,4 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * Decode screen
  * @author BGY70Z
@@ -41,7 +44,6 @@ import radio.yl3ask.ft8yl.database.ControlMode;
 
 import java.util.ArrayList;
 
-import androidx.constraintlayout.widget.ConstraintLayout;
 
 public class CallingListFragment extends Fragment {
     private static final String TAG = "[CallingListFragment]";
@@ -163,13 +165,9 @@ public class CallingListFragment extends Fragment {
         });
 
         //Show the Maidenhead grid
-        GeneralVariables.mutableMyMaidenheadGrid.observe(getViewLifecycleOwner(), new Observer<String>() {
-            @Override
-            public void onChanged(String s) {
+        StateFlows.observe(getViewLifecycleOwner(), settings().getGrid(), grid ->
                 binding.callingListToolsBar.maidenheadTextView.setText(String.format(
-                        getString(R.string.my_grid), s));
-            }
-        });
+                        getString(R.string.my_grid), grid)));
 
         //Observe whether decoding is in progress
         mainViewModel.mutableIsDecoding.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
@@ -206,7 +204,7 @@ public class CallingListFragment extends Fragment {
         mainViewModel.mutableIsRecording.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
             @Override
             public void onChanged(Boolean aBoolean) {
-                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+                if (preferences().connectMode == ConnectMode.DIGIBRIG) {
                     binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_radio);
                     binding.callingListToolsBar.timerImageButton.setContentDescription(getString(R.string.digibrig_audio_toggle));
                     if (Boolean.TRUE.equals(aBoolean)) {
@@ -217,15 +215,15 @@ public class CallingListFragment extends Fragment {
                     return;
                 }
                 if (aBoolean) {
-					if ( (GeneralVariables.controlMode == ControlMode.CAT) &&  
-					     (GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) ){
+					if ( (preferences().controlMode == ControlMode.CAT) &&
+					     (preferences().connectMode == ConnectMode.BLUE_TOOTH) ){
 						if( (GeneralVariables.btListen) /*|| (mainViewModel.isBTConnected())*/ ){
 							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_bluetooth);
 						}
 						else
 						{
 							
-							mainViewModel.connectBluetoothRig(requireContext().getApplicationContext(), GeneralVariables.btName);
+							mainViewModel.connectBluetoothRig(requireContext().getApplicationContext(), preferences().btName);
 							
 							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_alert);
 						}
@@ -254,11 +252,11 @@ public class CallingListFragment extends Fragment {
         binding.callingListToolsBar.getRoot().setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                GeneralVariables.simpleCallItemMode=!GeneralVariables.simpleCallItemMode;
+                settings().setSimpleCallItemMode(!preferences().simpleCallItemMode);
                 callListRecyclerView.setAdapter(callingListAdapter);
                 callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
                 callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
-                if (GeneralVariables.simpleCallItemMode){
+                if (preferences().simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));
                 }else {
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_standard_mode));
@@ -476,7 +474,6 @@ public class CallingListFragment extends Fragment {
 				
 			}
 		
-		GeneralVariables.mutableMyMaidenheadGrid.removeObservers(getViewLifecycleOwner());
 
 
 		// 3. Other: null out ContextMenu, listener, binding

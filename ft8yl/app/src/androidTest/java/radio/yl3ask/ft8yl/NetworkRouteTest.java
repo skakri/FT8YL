@@ -1,5 +1,8 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
+
 import androidx.test.platform.app.InstrumentationRegistry;
 import android.view.ContextThemeWrapper;
 import android.widget.TextView;
@@ -64,33 +67,33 @@ public class NetworkRouteTest {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         runner.runOnMainSync(() -> {
             ContextThemeWrapper context = new ContextThemeWrapper(runner.getTargetContext(), R.style.Theme_FT8YL);
-            int previousMode = GeneralVariables.connectMode;
-            int previousInstruction = GeneralVariables.instructionSet;
-            String previousPassword = GeneralVariables.icomPassword;
+            int previousMode = preferences().connectMode;
+            int previousInstruction = preferences().instructionSet;
+            String previousPassword = preferences().icomPassword;
             try {
-                GeneralVariables.connectMode = ConnectMode.NETWORK;
-                GeneralVariables.icomPassword = "test";
+                settings().load("connectMode", String.valueOf(ConnectMode.NETWORK));
+                settings().load("icomPassword", "test");
                 for (int id : new int[]{0, 13}) {
-                    GeneralVariables.instructionSet = id;
+                    settings().load("instruction", String.valueOf(id));
                     NetworkRoute route = NetworkRoute.forProfile(ConnectMode.NETWORK, id);
                     ArrayList<NetworkRoute> attempts = new ArrayList<>();
                     LoginIcomRadioDialog dialog = new LoginIcomRadioDialog(context, route,
-                            attempts::add, (key, value) -> fail("Rendering wrote " + key));
+                            attempts::add);
                     dialog.create();
                     android.view.View button = dialog.findViewById(R.id.icomLoginButton);
                     assertTrue(button.isEnabled());
                     button.performClick();
                     assertEquals(java.util.Collections.singletonList(route), attempts);
-                    GeneralVariables.instructionSet = 9;
+                    settings().load("instruction", String.valueOf(9));
                     button.performClick();
                     assertEquals(1, attempts.size());
                     TextView help = dialog.findViewById(R.id.selectIcomHelpMessage);
                     assertEquals(context.getString(R.string.network_selection_changed), help.getText().toString());
                 }
             } finally {
-                GeneralVariables.connectMode = previousMode;
-                GeneralVariables.instructionSet = previousInstruction;
-                GeneralVariables.icomPassword = previousPassword;
+                settings().load("connectMode", String.valueOf(previousMode));
+                settings().load("instruction", String.valueOf(previousInstruction));
+                settings().load("icomPassword", previousPassword);
             }
         });
     }

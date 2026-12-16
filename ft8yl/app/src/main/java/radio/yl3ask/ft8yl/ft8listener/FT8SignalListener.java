@@ -1,5 +1,9 @@
 package radio.yl3ask.ft8yl.ft8listener;
 
+import radio.yl3ask.ft8yl.settings.Settings;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import android.util.Log;
 import radio.yl3ask.ft8yl.LogExt;
 
@@ -112,6 +116,7 @@ public class FT8SignalListener {
         final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal transmit = transmitter.get();
         if (transmit == null || timerGeneration.get() != ticket) return;
         transmit.announceSlot();
+        Settings slotSettings = preferences();
 
         // Reserve time after capture for decode and preparation for the next slot.
         int duration = (int) slot - (scheduledFt4 ? 1600 : 1200);
@@ -127,7 +132,7 @@ public class FT8SignalListener {
                 && GeneralVariables.band == recordedBand;
         if (scheduledFt4 || onFt8Listen == null || transmit.isTransmitting()) {
             onWaveDataListener.captureSlot(duration, startMonoMs, 0, null, data -> {
-                if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data);
+                if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data, slotSettings);
             });
             return;
         }
@@ -139,21 +144,21 @@ public class FT8SignalListener {
                 && System.nanoTime() < earlyDeadline
                 && !transmit.isTransmitting();
         onWaveDataListener.captureSlot(duration, startMonoMs, FT8_EARLY_CAPTURE_MS,
-                snapshot -> decodeEarlyFt8(utc, recordedBand, snapshot, canPreview),
+                snapshot -> decodeEarlyFt8(utc, recordedBand, snapshot, canPreview, slotSettings),
                 data -> {
                     finalCaptureReady.set(true);
-                    if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data);
+                    if (slotIsCurrent.getAsBoolean()) decodeFt8(utc, data, slotSettings);
                 });
     }
 
-    private void decodeEarlyFt8(long utc, long band, float[] snapshot, BooleanSupplier canPreview) {
+    private void decodeEarlyFt8(long utc, long band, float[] snapshot, BooleanSupplier canPreview, Settings slotSettings) {
         if (!canPreview.getAsBoolean()) return;
         dspWorker.submit(ticket -> {
             if (!canPreview.getAsBoolean()) return;
             ArrayList<Ft8Message> messages;
             Trace.beginSection("FT8YL FT8 early decode");
             try {
-                messages = runDecode(snapshot, utc, false, false, band, FT8_FAST_DECODE);
+                messages = runDecode(snapshot, utc, false, false, band, FT8_FAST_DECODE, slotSettings.myCallsign);
             } finally {
                 Trace.endSection();
             }
@@ -171,12 +176,15 @@ public class FT8SignalListener {
     }
 
     public void decodeFt8(long utc, float[] voiceData) {
+        decodeFt8(utc, voiceData, preferences());
+    }
+
+    private void decodeFt8(long utc, float[] voiceData, Settings slotSettings) {
         if (GeneralVariables.phoneMode) return;
 
 		LogExt.d(TAG , instanceId+" decodeFt8" + UtcTimer.getTimeStr(UtcTimer.getSystemTime()) );
         final boolean ft4 = GeneralVariables.isFT4;
         final long band = GeneralVariables.band;
-        final int decodeMode = GeneralVariables.deepDecodeMode;
         final long captureTimerGeneration = timerGeneration.get();
         dspWorker.submit(ticket -> {
             if (!dspWorker.isCurrent(ticket) || timerGeneration.get() != captureTimerGeneration
@@ -190,7 +198,7 @@ public class FT8SignalListener {
 				ArrayList<Ft8Message> msgs;
                 Trace.beginSection(ft4 ? "FT8YL FT4 decode" : "FT8YL FT8 decode");
                 try {
-                    msgs = runDecode(voiceData, utc, false, ft4, band, decodeMode);
+                    msgs = runDecode(voiceData, utc, false, ft4, band, slotSettings.deepDecodeMode, slotSettings.myCallsign);
                 } finally {
                     Trace.endSection();
                 }
@@ -207,13 +215,13 @@ public class FT8SignalListener {
                 }
                 long durationMs = SystemClock.elapsedRealtime() - startedMs;
                 if (onFt8Listen != null) {
-                    onFt8Listen.afterDecode(utc, averageOffset(allMsg), ft4, durationMs, msgs, false);
+                    onFt8Listen.afterDecode(utc, averageOffset(allMsg), ft4, durationMs, msgs, false, slotSettings);
                 }
                 Log.d(TAG, "Decode took " + durationMs + " ms");
         }, true);
     }
 
-	private ArrayList<Ft8Message> runDecode(float[] voiceData, long utc, boolean isDeep, boolean ft4, long band, int decodeMode) {	
+	private ArrayList<Ft8Message> runDecode(float[] voiceData, long utc, boolean isDeep, boolean ft4, long band, int decodeMode, String myCallsign) {
         ArrayList<Ft8Message> ft8Messages = new ArrayList<>();
         Ft8Message ft8Message = new Ft8Message(FT8Common.FT8_MODE);
 
@@ -247,11 +255,11 @@ public class FT8SignalListener {
 		for (Ft8DecodedMessage msg : messages) {
 			
 			Ft8Message newmsg = new Ft8Message(ft8Message);// copy: hashed callsigns may replace <...>
-			LogExt.i(TAG,  " ➡️ " +msg.callsignTo + " "+ msg.callsignFrom + " "+msg.maidenGrid+" SNR:" + msg.snr + " I3:"+ msg.i3 + " N3:"+msg.n3 +" Time:"+msg.time_sec+ " "+GeneralVariables.myCallsign);
+			LogExt.i(TAG,  " ➡️ " +msg.callsignTo + " "+ msg.callsignFrom + " "+msg.maidenGrid+" SNR:" + msg.snr + " I3:"+ msg.i3 + " N3:"+msg.n3 +" Time:"+msg.time_sec+ " "+myCallsign);
 			
 			newmsg.callsignFrom=msg.callsignFrom;
 			
-			if( msg.callsignFrom != null && msg.callsignFrom.equalsIgnoreCase(GeneralVariables.myCallsign) ) // skip my own transmissions
+			if( msg.callsignFrom != null && msg.callsignFrom.equalsIgnoreCase(myCallsign) ) // skip my own transmissions
 				continue;
 			
 			newmsg.callsignTo=msg.callsignTo;

@@ -1,5 +1,8 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
+
 import org.junit.After;
 import org.junit.Test;
 import java.util.ArrayList;
@@ -109,9 +112,9 @@ public class IcomMeterTest {
             @Override public void sendData(byte[] data) { sent.add(data); }
             @Override public void setPttOn(boolean on) { sent.add(on); }
         };
-        int saved = GeneralVariables.connectMode;
+        int saved = preferences().connectMode;
         try {
-            GeneralVariables.connectMode = radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE;
+            settings().load("connectMode", String.valueOf(radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE));
             rig.setConnector(lan);
             rig.setPTT(true);
             assertEquals(2, sent.size());
@@ -121,7 +124,7 @@ public class IcomMeterTest {
             rig.setPTT(false);
             assertEquals(Boolean.FALSE, sent.get(2));
         } finally {
-            GeneralVariables.connectMode = saved;
+            settings().load("connectMode", String.valueOf(saved));
         }
     }
 }

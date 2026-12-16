@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.grid_tracker;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Main grid tracker window.
  *
@@ -296,7 +298,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 openMessage();
             }
         });
-        trackerMap.initMap(GeneralVariables.getMyMaidenheadGrid());
+        trackerMap.initMap(preferences().myMaidenheadGrid);
         binding.azimuthalMap.restoreViewport(getPreferences(MODE_PRIVATE));
         initAzimuthalMap();
         bindDots(binding.cqDots, "cqDots", true);
@@ -744,7 +746,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     if (message != null) {
                         //Cannot call ourselves
                         if (!message.getCallsignFrom().equals("<...>")
-                                //&& !message.getCallsignFrom().equals(GeneralVariables.myCallsign)
+                                //&& !message.getCallsignFrom().equals(preferences().myCallsign)
                                 && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
                                 && !(message.i3 == 0 && message.n3 == 0)) {
                             doCallNow(message);

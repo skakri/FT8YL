@@ -1,5 +1,8 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 
+import radio.yl3ask.ft8yl.settings.Settings;
+
+
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
@@ -37,11 +40,12 @@ final class QsoSequencer {
     private static final double WEIGHT_POTA_SOTA = 500;
 
     /**
-     * Applies the auto-follow priority (GeneralVariables.autoFollowCQOrder): 0 soonest,
+     * Applies the auto-follow priority: 0 soonest,
      * 1 far, 2 near, 3 any new zone, 4 new ITU zone, 5 new CQ zone, 6 new DXCC entity.
      * Every call starts from the defaults, so switching priorities never adds weights together.
      */
     void setScoreWeight(int priority) {
+        if (priority == appliedPriority) return;
         appliedPriority = priority;
         weightCqZone = 20.0;
         weightItuZone = 20.0;
@@ -92,8 +96,8 @@ final class QsoSequencer {
      * The step a picked station has reached with us: what it sent if it was talking to us,
      * otherwise 0, so a followed station busy with someone else gets a fresh call, not their 73.
      */
-    static int orderWithUs(Ft8Message msg, int heardOrder) {
-        return GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) ? heardOrder : 0;
+    static int orderWithUs(Ft8Message msg, int heardOrder, String myCallsign) {
+        return GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), myCallsign) ? heardOrder : 0;
     }
 
     /** The step that answers a station heard sending {@code heardOrder}. */
@@ -104,7 +108,7 @@ final class QsoSequencer {
 
     /** A call to us that still needs an answer (not RR73, RRR or 73) and is not our own. */
     static boolean callsMe(Ft8Message msg, String myCallsign) {
-        return GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())
+        return GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), myCallsign)
                 && !GeneralVariables.checkFun4(msg.extraInfo)
                 && !GeneralVariables.checkFun5(msg.extraInfo)
                 && !myCallsign.equals(msg.getCallsignFrom());
@@ -114,17 +118,18 @@ final class QsoSequencer {
      * Stations left out of scoring: excluded prefixes, the current target, and stations on the
      * fail list unless they are calling us.
      */
-    static boolean ignores(Ft8Message msg, String target, boolean failed) {
+    static boolean ignores(Ft8Message msg, String target, boolean failed, Settings slot) {
+        String myCallsign = slot.myCallsign;
         String from = msg.getCallsignFrom();
         if (failed
-                && !(GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())
+                && !(GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), myCallsign)
                 && !GeneralVariables.checkFun4(msg.extraInfo)
                 && !GeneralVariables.checkFun5(msg.extraInfo))) {
             return true;
         }
         if (GeneralVariables.checkIsExcludeCallsign(from)) return true;
         // Hidden with a swipe: not queued or picked until the Exclude QSOs window passes.
-        if (GeneralVariables.isHiddenCallsign(from)) return true;
+        if (GeneralVariables.isHiddenCallsign(from, slot.qsoFilterOpt)) return true;
         return target != null && target.equals(from);
     }
 
@@ -135,8 +140,6 @@ final class QsoSequencer {
      */
     double score(Ft8Message msg, int heardOrder, int snr, String grid, String myGrid,
                  String myCallsign) {
-        // The setting can change in Settings or load after this object was built.
-        if (GeneralVariables.autoFollowCQOrder != appliedPriority) setScoreWeight(GeneralVariables.autoFollowCQOrder);
         double score = 0;
         if (GeneralVariables.callsignInFollow(msg.getCallsignFrom()) && !msg.isQSL_Callsign) {
             score += WEIGHT_FOLLOWED;

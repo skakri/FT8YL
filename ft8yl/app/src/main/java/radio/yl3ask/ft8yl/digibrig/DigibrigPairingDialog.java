@@ -1,7 +1,9 @@
 package radio.yl3ask.ft8yl.digibrig;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
+
 import android.app.Dialog;
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
@@ -83,16 +85,14 @@ public final class DigibrigPairingDialog extends DialogFragment {
         ArrayAdapter<String> modelAdapter = new ArrayAdapter<>(requireContext(),
                 android.R.layout.simple_spinner_dropdown_item, modelLabels);
         radioModel.setAdapter(modelAdapter);
-        int savedModel = requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
-                .getInt(HamlibModels.MODEL_ID, 0);
+        int savedModel = preferences().hamlibModel;
         if (savedState != null) savedModel = savedState.getInt(HamlibModels.MODEL_ID, savedModel);
         HamlibModels.Model selectedModel = HamlibModels.byId(models, savedModel);
         if (selectedModel != null) radioModel.setSelection(models.indexOf(selectedModel) + 1);
         layout.addView(radioModel);
         g90Acc = new CheckBox(requireContext());
         g90Acc.setText(R.string.g90_acc_compatibility);
-        boolean savedAcc = requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
-                .getBoolean(HamlibModels.G90_ACC, false);
+        boolean savedAcc = preferences().g90Acc;
         g90Acc.setChecked(savedState == null ? savedAcc : savedState.getBoolean(HamlibModels.G90_ACC, savedAcc));
         g90Acc.setVisibility(selectedModel != null && selectedModel.isG90() ? View.VISIBLE : View.GONE);
         layout.addView(g90Acc);
@@ -223,9 +223,7 @@ public final class DigibrigPairingDialog extends DialogFragment {
                 android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
                 main.post(() -> {
                     if (!isAdded()) return;
-                    android.content.SharedPreferences.Editor config = app.getSharedPreferences(HamlibModels.PREFERENCES, 0).edit();
-                    if (isG90) config.putBoolean(HamlibModels.G90_ACC, compatibility);
-                    config.apply();
+                    if (isG90) settings().setG90Acc(compatibility);
                     completed = true;
                     ((Listener) getParentFragment()).onDigibrigPairing(endpoint, material, modelId);
                     dismiss();

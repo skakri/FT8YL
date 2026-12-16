@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.maidenhead;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Maidenhead grid handling: lat/lon conversion and distance calculation.
  * @author BGY70Z
@@ -10,16 +12,11 @@ import android.content.Context;
 import android.location.Location;
 import android.location.LocationManager;
 
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 
 import java.util.List;
 
-import android.os.Build;
-import android.content.res.Resources;
-import java.util.Locale;
 
-import android.util.Log;
 
 public class MaidenheadGrid {
     private static final String TAG = "MaidenheadGrid";
@@ -344,7 +341,7 @@ public class MaidenheadGrid {
     /** Distance in the unit chosen in Settings (kilometres by default); empty for 0. */
     public static String formatDistance(double km) {
         if (km == 0) return "";
-        return GeneralVariables.useMiles ? Math.round(km * 0.621371) + " mi" : Math.round(km) + " km";
+        return preferences().useMiles ? Math.round(km * 0.621371) + " mi" : Math.round(km) + " km";
     }
 
     /**

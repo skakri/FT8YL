@@ -87,6 +87,10 @@ public class SettingsRepositoryTest {
                     if (id == 1) repository.setWavelogUploadPeriod(i % 4);
                     if (id == 2) repository.setSaveDecodes(i % 2 == 0);
                     if (id == 3) repository.setWavelogUrl("u" + i);
+                    if (id == 4) repository.setMyCallsign("A" + i);
+                    if (id == 5) repository.setBaudRate(9600 + i);
+                    if (id == 6) repository.setPttDelay(i % 100);
+                    if (id == 7) repository.setConnectMode(i % 3);
                 }
             });
             workers.add(worker);
@@ -101,7 +105,12 @@ public class SettingsRepositoryTest {
         assertEquals("u" + (rounds - 1), last.wavelogUrl);
         // The saved row and the snapshot agree on the contested key: one write per change, in order.
         assertEquals(last.wavelogStationId, table.rows.get("wavelogStationId"));
-        assertEquals(threads * rounds + 4 * rounds, table.writes);
+        assertEquals(threads * rounds + 8 * rounds, table.writes);
+        assertEquals("A" + (rounds - 1), last.myCallsign);
+        assertEquals(9600 + rounds - 1, last.baudRate);
+        assertEquals((rounds - 1) % 100, last.pttDelay);
+        assertEquals((rounds - 1) % 3, last.connectMode);
+        assertEquals(last, restore(table));
     }
 
     @Test public void volumeRestoresAndOnlyEditsSave() {
@@ -128,5 +137,131 @@ public class SettingsRepositoryTest {
         String stored = EncryptionUtil.encryptPassword("API-KEY", context);
         assertNotEquals("API-KEY", stored);
         assertEquals("API-KEY", EncryptionUtil.decryptPassword(stored, context));
+    }
+
+    private static Settings restore(Table table) {
+        SettingsRepository reader = new SettingsRepository((k, v, s) -> fail("loading wrote " + k));
+        table.rows.forEach((key, value) -> assertTrue(key, reader.load(key, value)));
+        return reader.getCurrent();
+    }
+
+    @Test public void stationRigAndOperatingEditsRoundTripTogether() {
+        Table table = new Table();
+        SettingsRepository repo = new SettingsRepository(table);
+        repo.setQrzApiKey("log-key");
+        repo.setMyCallsign("N0CALL/P");
+        repo.setMyMaidenheadGrid("KO26AB12");
+        repo.setGpsPrecision(1);
+        repo.setAntenna("Dipole");
+        repo.setToModifier("DX");
+        repo.setSotamat("TEST");
+        Settings before = repo.getSettings().getValue();
+        assertEquals("KO26AB", before.displayGrid());
+        assertEquals("KO26", before.grid4());
+        repo.selectRig(7, "IC-705", 3, 0xa4, 115200);
+        repo.setControlMode(2);
+        repo.setConnectMode(1);
+        repo.setBtName("device");
+        repo.setSerialDataBits(7);
+        repo.setSerialParity(2);
+        repo.setSerialStopBits(2);
+        repo.setIcomIp("192.0.2.1");
+        repo.setIcomUdpPort(50100);
+        repo.setIcomUserName("user");
+        repo.setIcomPassword("pass");
+        repo.setFlexMaxRfPower(50);
+        repo.setFlexMaxTunePower(20);
+        repo.setSynFrequency(true);
+        repo.editTransmitDelay("750");
+        repo.setPttDelay(90);
+        repo.setLaunchSupervision(0);
+        repo.setNoReplyLimit(3);
+        repo.setAutoFollowCQ(true);
+        repo.setAutoFollowCQOrder(6);
+        repo.setQsoFilterOpt(2);
+        repo.setDeepDecodeMode(2);
+        repo.setSwrAlcAlert(false);
+        repo.setAudioSampleRate(48000);
+        repo.setSimpleCallItemMode(true);
+        repo.setVibrateOn73(false);
+        repo.setUseMiles(true);
+        assertEquals("A4", table.rows.get("civ"));
+        assertEquals("mi", table.rows.get("distanceUnit"));
+        assertEquals("1", table.rows.get("callingAutoFollowCQ"));
+        assertEquals("0", table.rows.get("vibrate73"));
+        assertEquals(0, before.connectMode);
+        assertEquals(1, repo.getSettings().getValue().connectMode);
+        assertEquals(500, before.transmitDelay);
+        assertEquals(repo.getCurrent(), restore(table));
+        repo.resetSerialFormat();
+        Settings reset = restore(table);
+        assertEquals(8, reset.serialDataBits);
+        assertEquals(1, reset.serialStopBits);
+        assertEquals(0, reset.serialParity);
+        assertEquals("log-key", reset.qrzApiKey);
+        assertEquals(115200, reset.baudRate);
+        assertEquals("N0CALL/P", reset.myCallsign);
+    }
+
+    @Test public void oldRowsAndMissingValuesKeepLegacyDefaults() {
+        SettingsRepository repo = new SettingsRepository((k, v, s) -> fail("loading wrote " + k));
+        repo.load("CALLSIGN", "N0CALL");
+        repo.load("audioBits", "0");
+        repo.load("icomIp", "");
+        repo.load("icomPort", "");
+        repo.load("civ", "zz");
+        repo.load("transDelay", "10000");
+        repo.load("qsoFilterOpt", "7");
+        repo.load("cqOrderOpt", " 6 ");
+        repo.load("model", "27");
+        repo.resolveRig(4, 8);
+        Settings saved = repo.getCurrent();
+        assertEquals("N0CALL", saved.myCallsign);
+        assertEquals("", saved.grid4());
+        assertFalse(saved.audioOutput32Bit);
+        assertEquals("255.255.255.255", saved.icomIp);
+        assertEquals(50001, saved.icomUdpPort);
+        assertEquals(0xa4, saved.civAddress);
+        assertEquals(500, saved.transmitDelay);
+        assertEquals(900000, saved.launchSupervision);
+        assertEquals(0, saved.qsoFilterOpt);
+        assertEquals(6, saved.autoFollowCQOrder);
+        assertEquals(4, saved.modelNo);
+        assertEquals(8, saved.instructionSet);
+    }
+
+    @Test public void hamlibPreservesTypedKeysAndUnrelatedPreferences() {
+        android.content.Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String file = "test_hamlib_settings";
+        android.content.SharedPreferences prefs = context.getSharedPreferences(file, 0);
+        android.content.SharedPreferences modes = context.getSharedPreferences(file + "_modes", 0);
+        try {
+            prefs.edit().clear().putInt("model_id", 42).putString("other", "keep").apply();
+            SettingsRepository.Store noSql = (k, v, s) -> fail("unexpected config write " + k);
+            modes.edit().clear().putString("mgm", "USB").putInt("digibrig_rx_hz", 48000).apply();
+            SettingsRepository repo = new SettingsRepository(noSql, prefs, modes);
+            assertEquals("USB", repo.getCurrent().modulation(false));
+            assertEquals(48000, repo.getCurrent().digitalReceiveRate);
+            repo.setModulation(true, "LSB");
+            repo.setModulation(false, "PKTUSB");
+            repo.setDigitalReceiveRate(12000);
+            assertEquals("LSB", modes.getString("phone", ""));
+            assertEquals("PKTUSB", modes.getString("mgm", ""));
+            assertEquals(12000, modes.getInt("digibrig_rx_hz", 0));
+            assertEquals(42, repo.getCurrent().hamlibModel);
+            assertFalse(repo.getCurrent().g90Acc);
+            repo.setHamlibModel(123);
+            repo.setG90Acc(true);
+            assertEquals(123, prefs.getInt("model_id", 0));
+            assertTrue(prefs.getBoolean("g90_acc_compatibility", false));
+            assertEquals("keep", prefs.getString("other", ""));
+            assertEquals(repo.getCurrent(), new SettingsRepository(noSql, prefs, modes).getCurrent());
+        } finally {
+            // Wait for pending apply() writes before deleting these test files.
+            assertTrue(prefs.edit().clear().commit());
+            assertTrue(modes.edit().clear().commit());
+            context.deleteSharedPreferences(file);
+            context.deleteSharedPreferences(file + "_modes");
+        }
     }
 }

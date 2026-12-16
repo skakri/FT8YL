@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.connector;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.Log;
@@ -44,8 +46,8 @@ public class FlexConnector extends BaseRigConnector {
     public FlexConnector(Context context, FlexRadio flexRadio, int controlMode) {
         super(controlMode);
         this.flexRadio = flexRadio;
-        maxTunePower=GeneralVariables.flexMaxTunePower;
-        maxRfPower=GeneralVariables.flexMaxRfPower;
+        maxTunePower=preferences().flexMaxTunePower;
+        maxRfPower=preferences().flexMaxRfPower;
         setFlexRadioInterface();
         //connect();
     }
@@ -216,13 +218,11 @@ public class FlexConnector extends BaseRigConnector {
     }
     public void setMaxRfPower(int power){
         maxRfPower=power;
-        GeneralVariables.flexMaxRfPower=power;
         flexRadio.commandSetRfPower(maxRfPower);//Set TX power
 
     }
     public void setMaxTunePower(int power){
         maxTunePower=power;
-        GeneralVariables.flexMaxTunePower=power;
         flexRadio.commandSetTunePower(maxTunePower);//Set tune power
 
     }

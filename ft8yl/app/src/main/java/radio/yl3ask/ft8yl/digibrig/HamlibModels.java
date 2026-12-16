@@ -1,6 +1,5 @@
 package radio.yl3ask.ft8yl.digibrig;
 
-import android.content.Context;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -73,10 +72,6 @@ public final class HamlibModels {
         return byId(models, savedId);
     }
 
-    public static Model resolve(Context context) {
-        int saved = context.getApplicationContext().getSharedPreferences(PREFERENCES, 0).getInt(MODEL_ID, 0);
-        return resolve(list(), saved);
-    }
 
     public static Model byId(List<Model> models, int id) {
         for (Model model : models) if (model.id == id) return model;

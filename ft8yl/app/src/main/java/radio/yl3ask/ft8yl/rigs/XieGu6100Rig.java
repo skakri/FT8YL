@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.rigs;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import static radio.yl3ask.ft8yl.GeneralVariables.QUERY_FREQ_TIMEOUT;
 import static radio.yl3ask.ft8yl.GeneralVariables.START_QUERY_FREQ_DELAY;
@@ -10,9 +12,7 @@ import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 
-import radio.yl3ask.ft8yl.ft8transmit.GenerateFT8;
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
-import radio.yl3ask.ft8yl.LogExt;
 
 
 import java.util.Timer;
@@ -105,7 +105,7 @@ public class XieGu6100Rig extends CivRig {
 
     private void showAlert() {
 		
-        if (GeneralVariables.enableswrAlcAlert && swr >= IcomRigConstant.swr_alert_max) {
+        if (preferences().swrAlcAlert && swr >= IcomRigConstant.swr_alert_max) {
             if (!swrAlert) {
                 swrAlert = true;
                 meterWarning(R.string.swr_high_alert);
@@ -116,7 +116,7 @@ public class XieGu6100Rig extends CivRig {
 		
 		//Xiegu ALC value is within the specified range
         //ALC too high
-        if (GeneralVariables.enableswrAlcAlert && (alc > IcomRigConstant.xiegu_alc_alert_max)
+        if (preferences().swrAlcAlert && (alc > IcomRigConstant.xiegu_alc_alert_max)
                 ) {//No ALC warning in network mode
             if (!alcMaxAlert) {
                 alcMaxAlert = true;
@@ -126,7 +126,7 @@ public class XieGu6100Rig extends CivRig {
             alcMaxAlert = false;
         }
         //ALC too low
-        if (GeneralVariables.enableswrAlcAlert && (alc < IcomRigConstant.xiegu_alc_alert_min)
+        if (preferences().swrAlcAlert && (alc < IcomRigConstant.xiegu_alc_alert_min)
                 ) {//No ALC warning in network mode
             if (!alcMinAlert) {
                 alcMinAlert = true;

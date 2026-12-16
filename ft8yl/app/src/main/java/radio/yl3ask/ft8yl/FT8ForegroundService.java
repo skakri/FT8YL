@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
 
 import android.app.Notification;
@@ -185,7 +187,7 @@ public class FT8ForegroundService extends LifecycleService {
 
     /** A short buzz when a station sends us RR73 or 73, once per message. */
     private void vibrateOn73(String from, String decoded, long slotUtc) {
-        if (!GeneralVariables.vibrateOn73) return;
+        if (!preferences().vibrateOn73) return;
         String[] words = decoded.split("\\s+");
         String last = words[words.length - 1];
         if (!last.equals("73") && !last.equals("RR73")) return;

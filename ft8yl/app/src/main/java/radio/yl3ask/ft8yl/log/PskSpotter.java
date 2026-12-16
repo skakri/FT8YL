@@ -1,5 +1,9 @@
 package radio.yl3ask.ft8yl.log;
 
+import radio.yl3ask.ft8yl.settings.Settings;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import android.util.Log;
 
 import java.io.IOException;
@@ -57,16 +61,20 @@ public final class PskSpotter implements AutoCloseable {
     }
 
     public void report(List<Ft8Message> messages, boolean ft4, DatabaseOpr db) {
+        report(messages, ft4, db, preferences());
+    }
+
+    public void report(List<Ft8Message> messages, boolean ft4, DatabaseOpr db, Settings snapshot) {
         final PSKReporter batch;
         final boolean first;
         try {
             synchronized (this) {
                 if (!enabled) return;
-                String call = GeneralVariables.myCallsign;
+                String call = snapshot.myCallsign;
                 if (call.isEmpty()) return;
-                String grid = GeneralVariables.getMyGridBySetting();
-                String antenna = GeneralVariables.antenna;
-                String software = GeneralVariables.APP_NAME + " " + GeneralVariables.VERSION + " " + GeneralVariables.rigName;
+                String grid = snapshot.displayGrid();
+                String antenna = snapshot.antenna;
+                String software = GeneralVariables.APP_NAME + " " + GeneralVariables.VERSION + " " + snapshot.rigName;
                 first = packet == null || !packet.matches(call, grid, antenna, software);
                 if (first) {
                     PSKReporter next = new PSKReporter(call, grid, antenna, software);
@@ -86,7 +94,7 @@ public final class PskSpotter implements AutoCloseable {
             try {
                 String call = message.getCallsignFrom();
                 int snr = message.snr;
-                if (call.isEmpty() || GeneralVariables.checkIsMyCallsign(call)
+                if (call.isEmpty() || GeneralVariables.checkIsMyCallsign(call, snapshot.myCallsign)
                         || snr < Byte.MIN_VALUE || snr > Byte.MAX_VALUE) continue;
                 String grid = message.getMaidenheadGrid(db);
                 int hz = (int) message.band + (int) message.freq_hz;

@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Message list adapter, used by the decode, calling and grid tracker screens.
  * Each cycle gets a different background; there are 4 background colors.
@@ -11,7 +13,6 @@ package radio.yl3ask.ft8yl.ui;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Paint;
-import android.view.ContextMenu;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,20 +35,16 @@ import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 
-import radio.yl3ask.ft8yl.callsign.OnAfterQueryCallsignLocation;
-import radio.yl3ask.ft8yl.callsign.CallsignInfo;
 
 import java.util.ArrayList;
 
 //import android.util.Log; // BV6LC Test
-import radio.yl3ask.ft8yl.LogExt;
 
 import android.graphics.Color;
 
 
 import com.google.android.material.card.MaterialCardView;
 
-import android.widget.FrameLayout;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 
@@ -61,7 +58,6 @@ import android.widget.PopupWindow;
 
 import android.graphics.drawable.ColorDrawable;
 
-import android.app.Activity;
 
 public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.CallingListItemHolder> {
     public enum ShowMode{CALLING_LIST,MY_CALLING,TRACKER}
@@ -202,7 +198,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     public CallingListItemHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         ViewGroup item = (ViewGroup) inflater.inflate(R.layout.call_list_slot_item, parent, false);
-        int rowLayout = GeneralVariables.simpleCallItemMode
+        int rowLayout = preferences().simpleCallItemMode
                 ? R.layout.call_list_holder_simple_item : R.layout.call_list_holder_item;
         inflater.inflate(rowLayout, item, true);
         return new CallingListItemHolder(item, onItemClickListener);
@@ -354,7 +350,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
         //Compute distance
         holder.callingListDistTextView.setText(MaidenheadGrid.getDistStr(
-                GeneralVariables.getMyMaidenheadGrid()
+                preferences().myMaidenheadGrid
                 , holder.ft8Message.getMaidenheadGrid(mainViewModel.databaseOpr)));
 				
         holder.callingListCallsignToTextView.setText("");//callee
@@ -403,7 +399,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
             holder.dxccFromImageView.setVisibility(View.GONE);
             holder.ituFromImageView.setVisibility(View.GONE);
             holder.cqFromImageView.setVisibility(View.GONE);
-        } else if (GeneralVariables.simpleCallItemMode){//compact list mode
+        } else if (preferences().simpleCallItemMode){//compact list mode
             holder.callingListDistTextView.setVisibility(View.GONE);
             holder.callingListCommandIInfoTextView.setVisibility(View.GONE);
             holder.callingListCallsignToTextView.setVisibility(View.GONE);

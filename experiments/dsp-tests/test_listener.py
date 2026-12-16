@@ -24,7 +24,14 @@ public class SystemClock {
     "radio/yl3ask/ft8yl/FT8Common.java": "package radio.yl3ask.ft8yl; public class FT8Common { public static final int FT4_SLOT_TIME_MILLISECOND=7500,FT8_SLOT_TIME_MILLISECOND=15000,FT8_MODE=8,FT4_MODE=4; }",
     "radio/yl3ask/ft8yl/Ft8Message.java": """package radio.yl3ask.ft8yl; public class Ft8Message { public long utcTime,band; public int signalFormat,snr,i3,n3; public float time_sec,freq_hz; public boolean isValid; public String callsignFrom="",callsignTo="",maidenGrid="",extraInfo=""; public Ft8Message(int mode){} public Ft8Message(Ft8Message x){utcTime=x.utcTime;band=x.band;} public String getMessageText(){return callsignFrom+callsignTo+extraInfo;} }""",
     "radio/yl3ask/ft8yl/ft8transmit/FT8TransmitSignal.java": """package radio.yl3ask.ft8yl.ft8transmit; import androidx.lifecycle.MutableLiveData; public class FT8TransmitSignal { public int sequential; public boolean isTransmitting(){return false;} public MutableLiveData<Integer> mutableSequential=new MutableLiveData<>(); public void announceSlot(){ mutableSequential.postValue(sequential); } }""",
-    "radio/yl3ask/ft8yl/GeneralVariables.java": """package radio.yl3ask.ft8yl; import java.io.File; import androidx.lifecycle.MutableLiveData; public class GeneralVariables { public static volatile boolean isFT4,phoneMode; public static volatile long band=7074000; public static int deepDecodeMode=1; public static String myCallsign="MYCALL"; public static final Recorder hamRecorder=new Recorder(); public static Context getMainContext(){return new Context();} public static class Context { public File getCacheDir(){return new File(\"/tmp\");} } public static class Recorder { public float[] getLatestAudioSegment(int n){return new float[16];} } }""",
+    "radio/yl3ask/ft8yl/settings/Settings.java": """package radio.yl3ask.ft8yl.settings;
+        public class Settings { public int deepDecodeMode=1; public String myCallsign="MYCALL"; }""",
+    "radio/yl3ask/ft8yl/AppContext.java": """package radio.yl3ask.ft8yl;
+        public class AppContext {
+            public static volatile radio.yl3ask.ft8yl.settings.Settings current = new radio.yl3ask.ft8yl.settings.Settings();
+            public static radio.yl3ask.ft8yl.settings.Settings preferences() { return current; }
+        }""",
+    "radio/yl3ask/ft8yl/GeneralVariables.java": """package radio.yl3ask.ft8yl; import java.io.File; import androidx.lifecycle.MutableLiveData; public class GeneralVariables { public static volatile boolean isFT4,phoneMode; public static volatile long band=7074000; public static final Recorder hamRecorder=new Recorder(); public static Context getMainContext(){return new Context();} public static class Context { public File getCacheDir(){return new File(\"/tmp\");} } public static class Recorder { public float[] getLatestAudioSegment(int n){return new float[16];} } }""",
     "radio/yl3ask/ft8yl/Ft8DecodedMessage.java": """package radio.yl3ask.ft8yl; import java.nio.*; import java.util.concurrent.*; public class Ft8DecodedMessage { public int i3,n3,snr; public float time_sec,freq_hz; public String callsignFrom=\"K1ABC\",callsignTo=\"CQ\",maidenGrid=\"AA00\"; public static volatile CountDownLatch entered,release; public static volatile String thread; public static volatile int first,bufferId; public static Ft8DecodedMessage[] decodeFromVoice(ByteBuffer b,int max,int mode,boolean ft4){thread=Thread.currentThread().getName();first=(int)b.asFloatBuffer().get(0);bufferId=System.identityHashCode(b); CountDownLatch e=entered,r=release;if(e!=null)e.countDown();if(r!=null)try{r.await();}catch(InterruptedException x){Thread.currentThread().interrupt();} return new Ft8DecodedMessage[]{new Ft8DecodedMessage()};} }""",
     "radio/yl3ask/ft8yl/database/DatabaseOpr.java": "package radio.yl3ask.ft8yl.database; public class DatabaseOpr {}",
     "radio/yl3ask/ft8yl/ft8signal/FT8Package.java": "package radio.yl3ask.ft8yl.ft8signal; public class FT8Package {}",
@@ -37,12 +44,14 @@ public class ListenerTest {
  static class Observer implements OnFt8Listen {
   volatile CountDownLatch done=new CountDownLatch(1);
   volatile int count;
+  volatile radio.yl3ask.ft8yl.settings.Settings received;
   volatile CountDownLatch early=new CountDownLatch(1);
   long simulatedMs, receivedMs;
   boolean receivedFt4, reply;
   public void onEarlyDecode(ArrayList<Ft8Message> m){if(!m.isEmpty())early.countDown();}
   public void beforeListen(long t){android.os.SystemClock.now += simulatedMs;}
-  public void afterDecode(long t,float d,boolean ft4,long durationMs,ArrayList<Ft8Message> m,boolean deep){
+  public void afterDecode(long t,float d,boolean ft4,long durationMs,ArrayList<Ft8Message> m,boolean deep,radio.yl3ask.ft8yl.settings.Settings settings){
+   received = settings;
    receivedMs = durationMs;
    receivedFt4 = ft4;
    reply = OnFt8Listen.canReply(ft4, durationMs, 100);
@@ -93,6 +102,13 @@ public class ListenerTest {
   if (captures.get()!=4) throw new AssertionError("a frozen callback skipped the slot");
   if (Math.abs(starts.get() + 1500) > 20) throw new AssertionError("late capture start " + starts.get());
   o.done=new CountDownLatch(1);
+  var original = AppContext.current;
+  block(); listener.decodeFt8(0,new float[]{1}); waitFor(Ft8DecodedMessage.entered);
+  AppContext.current = new radio.yl3ask.ft8yl.settings.Settings();
+  AppContext.current.myCallsign = "NEWCALL";
+  unblock(); waitFor(o.done);
+  if(o.received != original) throw new AssertionError("mixed settings within a slot");
+  o.done = new CountDownLatch(1);
   block(); listener.decodeFt8(1,new float[]{1}); waitFor(Ft8DecodedMessage.entered); listener.decodeFt8(2,new float[]{2}); listener.decodeFt8(3,new float[]{3}); unblock(); waitFor(o.done); if(!\"ft8yl-dsp\".equals(Ft8DecodedMessage.thread))throw new AssertionError(\"wrong FT8 thread\");
   for(int n=0;n<100&&Ft8DecodedMessage.first!=3;n++)Thread.sleep(10); if(Ft8DecodedMessage.first!=3)throw new AssertionError(\"latest FT8 job lost\");
   Thread.sleep(100); int count=o.count; block(); listener.decodeFt8(4,new float[]{4}); waitFor(Ft8DecodedMessage.entered); GeneralVariables.band=14074000; unblock(); Thread.sleep(150); if(o.count!=count)throw new AssertionError(\"stale band published\");

@@ -1,5 +1,8 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
+
 import android.app.Application;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.lang.reflect.Proxy;
@@ -192,29 +195,29 @@ public class RigCallbackTest {
     @Test public void connectionsLeaveTheSavedControlModeAlone() {
         var runner = InstrumentationRegistry.getInstrumentation();
         runner.runOnMainSync(() -> {
-            int savedControl = GeneralVariables.controlMode, savedConnect = GeneralVariables.connectMode;
-            String savedIp = GeneralVariables.icomIp;
+            int savedControl = preferences().controlMode, savedConnect = preferences().connectMode;
+            String savedIp = preferences().icomIp;
             MainViewModel model = new MainViewModel((Application) runner.getTargetContext().getApplicationContext());
             try {
-                GeneralVariables.controlMode = radio.yl3ask.ft8yl.database.ControlMode.RTS;
-                GeneralVariables.connectMode = radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE;
-                GeneralVariables.icomIp = "127.0.0.1";
+                settings().load("ctrMode", String.valueOf(radio.yl3ask.ft8yl.database.ControlMode.RTS));
+                settings().load("connectMode", String.valueOf(radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE));
+                settings().load("icomIp", "127.0.0.1");
                 // A network login refused because the saved profile is local: nothing changes.
                 model.connectWifiRig(radio.yl3ask.ft8yl.rigs.NetworkRoute.ICOM);
                 assertNull(model.baseRig);
-                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, GeneralVariables.controlMode);
+                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, preferences().controlMode);
                 // A connected network rig keys over CAT without touching the saved RTS choice.
                 model.attachNetworkRig(new Rig(), false, new Link(), 60_000);
                 assertEquals(radio.yl3ask.ft8yl.database.ControlMode.CAT, model.liveControlMode());
-                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, GeneralVariables.controlMode);
+                assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, preferences().controlMode);
                 // Back to the saved local profile.
                 model.disconnectRig();
                 assertEquals(radio.yl3ask.ft8yl.database.ControlMode.RTS, model.liveControlMode());
             } finally {
                 model.onCleared();
-                GeneralVariables.controlMode = savedControl;
-                GeneralVariables.connectMode = savedConnect;
-                GeneralVariables.icomIp = savedIp;
+                settings().load("ctrMode", String.valueOf(savedControl));
+                settings().load("connectMode", String.valueOf(savedConnect));
+                settings().load("icomIp", savedIp);
             }
         });
     }

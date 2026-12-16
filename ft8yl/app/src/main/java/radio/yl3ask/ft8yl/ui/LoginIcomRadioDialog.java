@@ -1,4 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * Network mode login dialog for ICOM.
  *
@@ -23,7 +26,6 @@ import android.widget.ImageButton;
 import androidx.annotation.NonNull;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.rigs.NetworkRoute;
@@ -31,7 +33,6 @@ import radio.yl3ask.ft8yl.rigs.NetworkRoute;
 public class LoginIcomRadioDialog extends Dialog {
     private final NetworkRoute route;
     private final Consumer<NetworkRoute> connect;
-    private final BiConsumer<String, String> save;
     private EditText inputIcomAddressEdit;
     private EditText inputIcomPortEdit;
     private EditText inputIcomUserNameEdit;
@@ -41,10 +42,9 @@ public class LoginIcomRadioDialog extends Dialog {
 
 
     public LoginIcomRadioDialog(@NonNull Context context, NetworkRoute route,
-                                Consumer<NetworkRoute> connect, BiConsumer<String, String> save) {
+                                Consumer<NetworkRoute> connect) {
         super(context);
         this.connect = connect;
-        this.save = save;
         this.route = route;
     }
 
@@ -60,21 +60,21 @@ public class LoginIcomRadioDialog extends Dialog {
         icomLoginButton = (Button) findViewById(R.id.icomLoginButton);
         ImageButton showPassImageButton = (ImageButton) findViewById(R.id.showPassImageButton);
 
-        inputIcomAddressEdit.setText(GeneralVariables.icomIp);
-        inputIcomPortEdit.setText(String.valueOf(GeneralVariables.icomUdpPort));
-        inputIcomUserNameEdit.setText(GeneralVariables.icomUserName);
-        inputIcomPasswordEdit.setText(GeneralVariables.icomPassword);
+        inputIcomAddressEdit.setText(preferences().icomIp);
+        inputIcomPortEdit.setText(String.valueOf(preferences().icomUdpPort));
+        inputIcomUserNameEdit.setText(preferences().icomUserName);
+        inputIcomPasswordEdit.setText(preferences().icomPassword);
         checkInput();
         android.widget.TextView help = findViewById(R.id.selectIcomHelpMessage);
         if (route == NetworkRoute.XIEGU) help.setText(R.string.login_xiegu_help);
         icomLoginButton.setOnClickListener(view -> {
-            if (route != NetworkRoute.forProfile(GeneralVariables.connectMode, GeneralVariables.instructionSet)) {
+            if (route != NetworkRoute.forProfile(preferences().connectMode, preferences().instructionSet)) {
                 help.setText(R.string.network_selection_changed);
                 return;
             }
             connect.accept(route);
             int message = route == NetworkRoute.XIEGU ? R.string.connect_xiegu_ip : R.string.connect_icom_ip;
-            ToastMessage.show(getContext().getString(message, GeneralVariables.icomIp));
+            ToastMessage.show(getContext().getString(message, preferences().icomIp));
             dismiss();
         });
 
@@ -92,8 +92,7 @@ public class LoginIcomRadioDialog extends Dialog {
             @Override
             public void afterTextChanged(Editable editable) {
                 checkInput();
-                GeneralVariables.icomIp = inputIcomAddressEdit.getText().toString().trim();
-                save.accept("icomIp", inputIcomAddressEdit.getText().toString().trim());
+                settings().setIcomIp(inputIcomAddressEdit.getText().toString().trim());
             }
         });
 
@@ -112,8 +111,7 @@ public class LoginIcomRadioDialog extends Dialog {
             public void afterTextChanged(Editable editable) {
                 checkInput();
                 if (GeneralVariables.isInteger(inputIcomPortEdit.getText().toString().trim())) {
-                    save.accept("icomPort", inputIcomPortEdit.getText().toString().trim());
-                    GeneralVariables.icomUdpPort = Integer.parseInt(inputIcomPortEdit.getText().toString().trim());
+                    settings().setIcomUdpPort(Integer.parseInt(inputIcomPortEdit.getText().toString().trim()));
                 }
             }
         });
@@ -131,8 +129,7 @@ public class LoginIcomRadioDialog extends Dialog {
             @Override
             public void afterTextChanged(Editable editable) {
                 checkInput();
-                save.accept("icomUserName", inputIcomUserNameEdit.getText().toString().trim());
-                GeneralVariables.icomUserName = inputIcomUserNameEdit.getText().toString().trim();
+                settings().setIcomUserName(inputIcomUserNameEdit.getText().toString().trim());
             }
         });
         inputIcomPasswordEdit.addTextChangedListener(new TextWatcher() {
@@ -149,8 +146,7 @@ public class LoginIcomRadioDialog extends Dialog {
             @Override
             public void afterTextChanged(Editable editable) {
                 checkInput();
-                save.accept("icomPassword", inputIcomPasswordEdit.getText().toString());
-                GeneralVariables.icomPassword = inputIcomPasswordEdit.getText().toString();
+                settings().setIcomPassword(inputIcomPasswordEdit.getText().toString());
             }
         });
 

@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import android.content.SharedPreferences;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -151,7 +153,7 @@ public final class RadioPanelController {
         validatedRadio = null;
         txPolicy = RadioController.Policy.FIXED_DIAL;
         splitProfile = new SplitProfile(host.preferences("split_routes"), profile,
-                model.id, model.usesCivAddress() ? GeneralVariables.civAddress : -1);
+                model.id, model.usesCivAddress() ? preferences().civAddress : -1);
         connectedModel = model;
     }
 
@@ -180,7 +182,7 @@ public final class RadioPanelController {
     private boolean useG90Compatibility() {
         HamlibModels.Model model = connectedModel;
         return GeneralVariables.phoneMode && model != null && model.isG90()
-                && host.preferences(HamlibModels.PREFERENCES).getBoolean(HamlibModels.G90_ACC, false);
+                && preferences().g90Acc;
     }
 
     public String hardwareReceiveMode(String requested) {
@@ -205,7 +207,7 @@ public final class RadioPanelController {
         GeneralVariables.receiveContext.incrementAndGet();
         host.invalidateDsp();
         // Keep the user's choice separate from the mode reported by CAT.
-        host.preferences("radio_modes").edit().putString(phone ? "phone" : "mgm", requested).apply();
+        AppContext.settings().setModulation(phone, requested);
     }
 
     public void requestReceiveMode(String mode) {
@@ -238,7 +240,7 @@ public final class RadioPanelController {
         if (host.link() != owner) return;
         if (rig == null) {
             host.publish(panel(null, new long[0], false,
-                    owner != null && GeneralVariables.connectMode == ConnectMode.NETWORK, owner, null));
+                    owner != null && preferences().connectMode == ConnectMode.NETWORK, owner, null));
             return;
         }
         publish(owner, rig, rig.read(false));
@@ -356,7 +358,7 @@ public final class RadioPanelController {
         RadioController.Policy policy = profile.restore(rig);
         txPolicy = policy;
         if (useG90Compatibility()) {
-            applyReceiveMode(rig, host.preferences("radio_modes").getString("phone", "USB"));
+            applyReceiveMode(rig, preferences().phoneModulation);
         } else if (!GeneralVariables.phoneMode) {
             applyMgmMode(rig);
             // The transmit-mode check before keying still rejects a mode FT8 cannot use.
@@ -520,7 +522,7 @@ public final class RadioPanelController {
     /** MGM keeps the radio on the saved data mode (PKTUSB by default); phone mode leaves the mode alone. */
     public void applyMgmMode(HamlibRig rig) {
         if (GeneralVariables.phoneMode) return;
-        String mode = host.preferences("radio_modes").getString("mgm", "PKTUSB");
+        String mode = preferences().digitalModulation;
         // A mode failure must not undo a band change that already succeeded.
         try { rig.setReceiveMode(mode); }
         catch (IOException error) {

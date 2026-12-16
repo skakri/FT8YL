@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Main spectrum screen.
  * @author BGY70Z
@@ -130,7 +132,7 @@ public class SpectrumFragment extends Fragment {
             public void onChanged(Long aLong) {
                 binding.decodeDurationTextView.setText(String.format(
                         //GeneralVariables.getStringFromResource(R.string.decoding_takes_milliseconds), aLong));
-						 GeneralVariables.getStringFromResource(R.string.decoding_takes_milliseconds), aLong) + (aLong > (GeneralVariables.transmitDelay+GeneralVariables.pttDelay) ? "⚠️" :"")  );
+						 GeneralVariables.getStringFromResource(R.string.decoding_takes_milliseconds), aLong) + (aLong > (preferences().transmitDelay+preferences().pttDelay) ? "⚠️" :"")  );
             }
         });
         binding.iqToggle.setOnClickListener(v -> {
@@ -274,7 +276,7 @@ public class SpectrumFragment extends Fragment {
 
     private void updateOperatingControls() {
         if (binding == null) return;
-        boolean bridge = GeneralVariables.connectMode == ConnectMode.DIGIBRIG;
+        boolean bridge = preferences().connectMode == ConnectMode.DIGIBRIG;
         binding.iqToggle.setVisibility(bridge ? View.VISIBLE : View.GONE);
         if (!bridge && binding.panadapter.getVisibility() == View.VISIBLE) showPanadapter(false);
         binding.spectrumOperatingMode.setText(GeneralVariables.phoneMode ? "Phone"
@@ -309,7 +311,7 @@ public class SpectrumFragment extends Fragment {
         long now = android.os.SystemClock.elapsedRealtime();
         if (mainViewModel.isTransmitAudioActive()) transmitAudioSeenAt = now;
         boolean resumingAfterTransmit = transmitAudioSeenAt != 0 && now - transmitAudioSeenAt < RECEIVE_RESUME_GRACE_MS;
-        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+        if (preferences().connectMode == ConnectMode.DIGIBRIG) {
             DigibrigConnector connector = mainViewModel.receiveDigibrig();
             if (connector == null) return R.string.spectrum_disconnected;
             if (connector.isRetryingConnection()) return R.string.spectrum_reconnecting;

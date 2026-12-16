@@ -1,5 +1,8 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
+
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -60,8 +63,8 @@ public class TransmitRadioBridgeTest {
     private final Ft8Message message = new Ft8Message("CQ", "YL3ASK", "KO26");
 
     @Before public void setUp() {
-        savedMode = GeneralVariables.connectMode;
-        GeneralVariables.connectMode = ConnectMode.USB_CABLE;
+        savedMode = preferences().connectMode;
+        settings().load("connectMode", String.valueOf(ConnectMode.USB_CABLE));
         GeneralVariables.btListen = false;
         host = new Host();
         rig = new Rig();
@@ -71,7 +74,7 @@ public class TransmitRadioBridgeTest {
 
     @After public void tearDown() {
         bridge.shutdown();
-        GeneralVariables.connectMode = savedMode;
+        settings().load("connectMode", String.valueOf(savedMode));
     }
 
     @Test public void keysOnlyWhileTheSlotAllows() {
@@ -140,7 +143,7 @@ public class TransmitRadioBridgeTest {
     }
 
     @Test public void failedNetworkAudioLeavesDeliveryIncomplete() throws Exception {
-        GeneralVariables.connectMode = ConnectMode.NETWORK;
+        settings().load("connectMode", String.valueOf(ConnectMode.NETWORK));
         rig.sendFailures.set(1);
         AudioDelivery failed = new AudioDelivery();
         bridge.onTransmitByWifi(message, failed);

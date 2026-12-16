@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -70,7 +72,7 @@ public final class QsoSequencerTest {
      */
     private static void localKeyIsCheckedAgainstItsSlot() throws Exception {
         fresh();
-        GeneralVariables.connectMode = ConnectMode.USB_CABLE;
+        preferences().connectMode = ConnectMode.USB_CABLE;
         Ft8Message sending = rx(DX, ME, "-07", 0), other = rx(DX, ME, "RR73", 0);
         java.lang.reflect.Field current = FT8TransmitSignal.class.getDeclaredField("currentMessage");
         current.setAccessible(true);
@@ -95,10 +97,10 @@ public final class QsoSequencerTest {
         check(!signal.mayKey(sending), "keyed after the FT4 latest start");
         UtcTimer.now = 15_000 + 1_000;                 // an even FT4 slot: the other station's
         check(!signal.mayKey(sending), "keyed in the other FT4 slot");
-        GeneralVariables.connectMode = ConnectMode.DIGIBRIG;
+        preferences().connectMode = ConnectMode.DIGIBRIG;
         UtcTimer.now = 7_500 + 1_000;
         check(signal.msUntilLatestStart() == 500, "Digibrig latest start: " + signal.msUntilLatestStart());
-        GeneralVariables.connectMode = ConnectMode.USB_CABLE;
+        preferences().connectMode = ConnectMode.USB_CABLE;
         GeneralVariables.isFT4 = false;
         UtcTimer.now = 15_000 + 1_000;
         signal.setActivated(false);
@@ -138,7 +140,7 @@ public final class QsoSequencerTest {
      */
     private static void draggedToneWinsUntilTheNextStation() throws Exception {
         fresh();
-        GeneralVariables.synFrequency = true;
+        preferences().synFrequency = true;
         signal.callToCallSign(DX, 0, true, -5, 1200);
         check(txTone() == 1200, "the reply should start on the station's frequency, got " + txTone());
         parse(rx(ME, DX, "-10", -7));
@@ -223,7 +225,7 @@ public final class QsoSequencerTest {
     /** With auto-follow on, CQ picks the best-scoring CQ heard and calls it with our grid. */
     private static void autoFollowPicksAStrongerCq() throws Exception {
         fresh();
-        GeneralVariables.autoFollowCQ = true;
+        preferences().autoFollowCQ = true;
         signal.resetToCQ();
         parse(rx("CQ", "SP5AAA", "KO02", 5), rx("CQ", "OH2XYZ", "KO02", -20));
         expect(1, "SP5AAA", "SP5AAA YL3ASK KO26");
@@ -240,7 +242,7 @@ public final class QsoSequencerTest {
     /** No reply: after noReplyLimit tries the target goes to the fail list and we call CQ. */
     private static void silentStationIsDroppedAfterTheLimit() throws Exception {
         fresh();
-        GeneralVariables.noReplyLimit = 3;
+        preferences().noReplyLimit = 3;
         signal.callToCallSign(DX, 0, true, -5, 1200);
         Ft8Message other = rx("CQ", "OH2XYZ", "KP20", -20);
         parse(other);
@@ -266,8 +268,8 @@ public final class QsoSequencerTest {
      */
     private static void failListWithAutoFollow() throws Exception {
         fresh();
-        GeneralVariables.autoFollowCQ = true;
-        GeneralVariables.noReplyLimit = 1;
+        preferences().autoFollowCQ = true;
+        preferences().noReplyLimit = 1;
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx("CQ", DX, "JO62", 10), rx("CQ", "OH2XYZ", "KP20", -20));
         // DL1ABC sent CQ instead of answering: that is no reply, and the limit is 1.
@@ -285,7 +287,7 @@ public final class QsoSequencerTest {
      */
     private static void twoCallersAnswerOurCq() throws Exception {
         fresh();
-        GeneralVariables.autoFollowCQ = true;
+        preferences().autoFollowCQ = true;
         signal.resetToCQ();
         parse(rx(ME, "OH2XYZ", "KP20", -15), rx(ME, DX, "JO62", -12));
         expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
@@ -349,24 +351,24 @@ public final class QsoSequencerTest {
     /** Switching auto-follow to "far first" after the transmitter was built changes the pick. */
     private static void priorityChangedAfterStartTakesEffect() throws Exception {
         fresh();
-        GeneralVariables.autoFollowCQ = true;
+        preferences().autoFollowCQ = true;
         signal.resetToCQ();
         parse(rx("CQ", "SP5AAA", "KO02", 5), rx("CQ", "W1AW", "FN31", -15));
         expect(1, "SP5AAA", "SP5AAA YL3ASK KO26");
-        GeneralVariables.autoFollowCQOrder = 1; // far first
+        preferences().autoFollowCQOrder = 1; // far first
         try {
             signal.resetToCQ();
             parse(rx("CQ", "SP5AAA", "KO02", 5), rx("CQ", "W1AW", "FN31", -15));
             expect(1, "W1AW", "W1AW YL3ASK KO26");
         } finally {
-            GeneralVariables.autoFollowCQOrder = 0;
+            preferences().autoFollowCQOrder = 0;
         }
     }
 
     /** A followed station finishing a QSO with someone else is called afresh with our grid. */
     private static void followedStationEndingAnotherQsoGetsAFreshCall() throws Exception {
         fresh();
-        GeneralVariables.autoFollowCQ = true;
+        preferences().autoFollowCQ = true;
         synchronized (GeneralVariables.followCallsign) { GeneralVariables.followCallsign.add("OH2XYZ"); }
         try {
             signal.resetToCQ();
@@ -427,8 +429,8 @@ public final class QsoSequencerTest {
         for (int slot : new int[]{15000, 7500}) {
             fresh();
             GeneralVariables.isFT4 = slot == 7500;
-            GeneralVariables.noReplyLimit = 4;
-            GeneralVariables.autoFollowCQ = true;
+            preferences().noReplyLimit = 4;
+            preferences().autoFollowCQ = true;
             signal.setActivated(true);
             signal.callToCallSign(DX, 0, true, -5, 1200);
             parse(rx(ME, DX, "-10", -7));
@@ -527,7 +529,7 @@ public final class QsoSequencerTest {
 
     private static void sessionIsolation() throws Exception {
         fresh();
-        GeneralVariables.noReplyLimit = 1;
+        preferences().noReplyLimit = 1;
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx("CQ", "K1ABC", "FN31", -10));
         signal.selectStation("RM8CZ");
@@ -550,9 +552,9 @@ public final class QsoSequencerTest {
         Ft8Message sent = signal.getFunctionCommand(order);
         sent.band = GeneralVariables.band;
         var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
-                int.class, boolean.class, long.class, int.class, Long.class);
+                int.class, boolean.class, long.class, radio.yl3ask.ft8yl.settings.Settings.class, int.class, Long.class);
         method.setAccessible(true);
-        method.invoke(signal, sent, order, false, field("selection"),
+        method.invoke(signal, sent, order, false, field("selection"), preferences(),
                 ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get(), null);
     }
 
@@ -569,9 +571,9 @@ public final class QsoSequencerTest {
         failSend = fail;
         Ft8Message msg = signal.getFunctionCommand(order);
         msg.band = GeneralVariables.band;
-        msg.modifier = GeneralVariables.toModifier;
+        msg.modifier = preferences().toModifier;
         msg.freq_hz = txTone();
-        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+        if (preferences().connectMode == ConnectMode.DIGIBRIG) {
             signal.prestageDigibrig();
             PreparedWaveforms waveforms = (PreparedWaveforms) field("preparedWaveforms");
             var key = FT8TransmitSignal.class.getDeclaredMethod("waveformKey", Ft8Message.class, float.class, boolean.class);
@@ -585,13 +587,13 @@ public final class QsoSequencerTest {
         }
         signal.setTransmitting(true);
         var play = FT8TransmitSignal.class.getDeclaredMethod("playFT8Signal", Ft8Message.class,
-                int.class, boolean.class, long.class, float.class, RadioController.Plan.class);
+                int.class, boolean.class, long.class, float.class, radio.yl3ask.ft8yl.settings.Settings.class, RadioController.Plan.class);
         play.setAccessible(true);
         AudioTrack.shortWrite = fail;
         AudioTrack.latest = null;
         SystemClock.tick = 15000;
         try {
-            play.invoke(signal, msg, order, false, field("selection"), msg.freq_hz, null);
+            play.invoke(signal, msg, order, false, field("selection"), msg.freq_hz, preferences(), null);
             if (!fail && AudioTrack.latest != null) {
                 AudioTrack.latest.finish();
                 AudioTrack.latest.finish();
@@ -603,10 +605,10 @@ public final class QsoSequencerTest {
     }
 
     private static void completionAcrossLinks() throws Exception {
-        int initial = GeneralVariables.connectMode;
+        int initial = preferences().connectMode;
         for (int link : new int[]{ConnectMode.USB_CABLE, ConnectMode.BLUE_TOOTH,
                 ConnectMode.NETWORK, ConnectMode.DIGIBRIG}) {
-            GeneralVariables.connectMode = link;
+            preferences().connectMode = link;
             fresh();
             signal.setActivated(true);
             signal.resetToCQ();
@@ -648,7 +650,7 @@ public final class QsoSequencerTest {
             play(5, false);
             check(logged.isEmpty() && GeneralVariables.qsoCnt == before + 2, "manual 73 logged " + link);
         }
-        GeneralVariables.connectMode = initial;
+        preferences().connectMode = initial;
     }
 
     private static void incompleteExchanges() throws Exception {
@@ -683,20 +685,20 @@ public final class QsoSequencerTest {
         long revision = (long) field("selection");
         int playback = ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get();
         var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
-                int.class, boolean.class, long.class, int.class, Long.class);
+                int.class, boolean.class, long.class, radio.yl3ask.ft8yl.settings.Settings.class, int.class, Long.class);
         method.setAccessible(true);
         signal.setTransmitting(false);
-        method.invoke(signal, finalMessage, 4, false, revision, playback, null);
+        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback, null);
         check(logged.isEmpty(), "cancelled playback logged");
         finalMessage.extraInfo = "RRR";
-        method.invoke(signal, finalMessage, 4, false, revision, playback + 1, null);
+        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback + 1, null);
         parse(rx("OH2XYZ", DX, "73", -8));
         check(logged.isEmpty(), "plain RRR or unrelated acknowledgment logged");
         parse(rx(ME, DX, "73", -8));
         check(logged.size() == 1, "directed acknowledgment after plain RRR ignored");
         signal.callToCallSign("OH2XYZ", 0, true, -5, 1200);
         finalMessage.extraInfo = "RR73";
-        method.invoke(signal, finalMessage, 4, false, revision, playback + 1, null);
+        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback + 1, null);
         check(logged.size() == 1, "late callback changed a replacement contact");
     }
 
@@ -728,12 +730,12 @@ public final class QsoSequencerTest {
     }
 
     private static void fresh() {
-        GeneralVariables.myCallsign = ME;
-        GeneralVariables.setMyMaidenheadGrid("KO26");
-        GeneralVariables.autoFollowCQ = false;
-        GeneralVariables.autoFollowCQOrder = 0;
-        GeneralVariables.noReplyLimit = 0;
-        GeneralVariables.synFrequency = false;
+        preferences().myCallsign = ME;
+        preferences().myMaidenheadGrid = "KO26";
+        preferences().autoFollowCQ = false;
+        preferences().autoFollowCQOrder = 0;
+        preferences().noReplyLimit = 0;
+        preferences().synFrequency = false;
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.clearHiddenCallsigns();
         logged.clear();

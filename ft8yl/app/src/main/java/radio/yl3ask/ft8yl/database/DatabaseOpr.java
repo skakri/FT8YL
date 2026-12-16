@@ -1,4 +1,7 @@
 package radio.yl3ask.ft8yl.database;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * Database operations. Almost all operations are asynchronous (except HTTP-related ones).
  * The database has gone through several versions, hence onUpgrade.
@@ -18,7 +21,6 @@ import android.database.sqlite.SQLiteOpenHelper;
 import android.os.AsyncTask;
 import android.util.Log;
 
-import radio.yl3ask.ft8yl.FT8Common;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.EncryptionUtil;
@@ -1297,7 +1299,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     , BaseRigOperation.getFrequencyFloat(qslRecord.getBandFreq())
                     , qslRecord.getMyCallsign()
                     , qslRecord.getMyMaidenGrid()
-                    , GeneralVariables.myCallsign//my callsign, not both sides' callsigns
+                    , preferences().myCallsign//my callsign, not both sides' callsigns
                     , qslRecord.getComment()});
 
 
@@ -1685,7 +1687,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 			int qsoFilterMode=0;
 			int qsoFilterValue=0;
 			
-			switch (GeneralVariables.qsoFilterOpt) {
+			switch (preferences().qsoFilterOpt) {
 				case 0:
 					qsoFilterMode=0;
 					qsoFilterValue=0;
@@ -1744,7 +1746,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             Cursor cursor = db.rawQuery(querySQL, new String[]{
                     BaseRigOperation.getMeterFromFreq(	GeneralVariables.band),
 														GeneralVariables.isFT4 ? "FT4" : "FT8",
-														GeneralVariables.myCallsign 
+														preferences().myCallsign
 					});
 			
 			
@@ -1873,12 +1875,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 String result = cursor.getString(cursor.getColumnIndex("Value"));
                 String name = cursor.getString(cursor.getColumnIndex("KeyName"));
 
-                if (name.equalsIgnoreCase("grid")) {
-                    GeneralVariables.setMyMaidenheadGrid(result);
-                }
                 if (name.equalsIgnoreCase("callsign")) {
-                    GeneralVariables.myCallsign = result;
-                    String callsign = GeneralVariables.myCallsign;
+                    String callsign = result == null ? "" : result;
 					
 					int[] hashes;
                     if (callsign.length() > 0) {
@@ -1906,9 +1904,11 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                         }
                     }
                 }
-                if (name.equalsIgnoreCase("toModifier")) {
-                    GeneralVariables.toModifier = result;
+                if (name.equalsIgnoreCase("wavelogApiKey") || name.equalsIgnoreCase("qrzApiKey")) {
+                    try { result = EncryptionUtil.decryptPassword(result, context); }
+                    catch (Exception e) { result = ""; }
                 }
+                if (settings().load(name, result == null ? "" : result)) continue;
                 if (name.equalsIgnoreCase("freq")) {
                     float freq = 1000;
                     try {
@@ -1916,188 +1916,35 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     } catch (Exception e) {
                         Log.e(TAG, "doInBackground: " + e.getMessage());
                     }
-                    //GeneralVariables.setBaseFrequency(result.equals("") ? 1000 : Float.parseFloat(result));
                     GeneralVariables.setBaseFrequency(freq);
-                }
-                if (name.equalsIgnoreCase("synFreq")) {
-                    GeneralVariables.synFrequency = !(result.equals("") || result.equals("0"));
-                }
-                if (name.equalsIgnoreCase("transDelay")) {
-                    if (result.matches("^\\d{1,4}$")) {//regex: a number of 1-4 digits
-                        GeneralVariables.transmitDelay = Integer.parseInt(result);
-                    } else {
-                        GeneralVariables.transmitDelay = FT8Common.FT8_TRANSMIT_DELAY;
-                    }
-                }
-
-                if (name.equalsIgnoreCase("civ")) {
-                    GeneralVariables.civAddress = result.equals("") ? 0xa4 : Integer.parseInt(result, 16);
-                }
-                if (name.equalsIgnoreCase("baudRate")) {
-                    GeneralVariables.baudRate = result.equals("") ? 19200 : Integer.parseInt(result);
                 }
                 if (name.equalsIgnoreCase("bandFreq")) {
                     GeneralVariables.band = result.equals("") ? 14074000 : Long.parseLong(result);
                 }
-
-                if (name.equalsIgnoreCase("vibrate73")) {
-                    GeneralVariables.vibrateOn73 = !result.equals("0");
-                }
-                if (name.equalsIgnoreCase("distanceUnit")) {
-                    GeneralVariables.useMiles = result.equals("mi");
-                }
-                if (name.equalsIgnoreCase("msgMode")) {
-                    GeneralVariables.simpleCallItemMode = result.equals("1") ;
-                }
-				
-				//if (name.equalsIgnoreCase("darkMode")) {
-                //    GeneralVariables.darkModeSetting = Integer.parseInt(result) ;
-                //}
-
-                if (name.equalsIgnoreCase("ctrMode")) {
-                    GeneralVariables.controlMode = result.equals("") ? ControlMode.VOX : Integer.parseInt(result);
-                }
-				// get the default connection mode
-				if (name.equalsIgnoreCase("connectMode")) {
-					GeneralVariables.setConnectMode(result.equals("") ? ConnectMode.USB_CABLE : Integer.parseInt(result));
-                }
-				// get the Bluetooth device name
-				if (name.equalsIgnoreCase("btName")) {
-					GeneralVariables.btName = result;
-				}
-                if (name.equalsIgnoreCase("model")) {//rig model
-                    GeneralVariables.modelNo = result.equals("") ? 0 : Integer.parseInt(result);
-                }
-				
-				if (name.equalsIgnoreCase("rigName")) {//rig model name
-                    GeneralVariables.rigName = result;
-                }
-				
-                if (name.equalsIgnoreCase("instruction")) {//instruction set
-                    GeneralVariables.instructionSet = result.equals("") ? 0 : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("launchSupervision")) {//transmit supervision
-                    GeneralVariables.launchSupervision = result.equals("") ?
-                            GeneralVariables.DEFAULT_LAUNCH_SUPERVISION : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("noReplyLimit")) {//
-                    GeneralVariables.noReplyLimit = result.equals("") ? 0 : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("callingAutoFollowCQ")) {// auto-reply to CQ
-                    GeneralVariables.autoFollowCQ = result.equals("1");
-                }
-                
-				/*
-				if (name.equalsIgnoreCase("autoAddFollow")) {//auto-save FOLLOW
-                    GeneralVariables.autoAddFollow = (result.equals("") || result.equals("1"));
-                }*/
-				
-                if (name.equalsIgnoreCase("pttDelay")) {//PTT delay setting
-                    GeneralVariables.pttDelay = result.equals("") ? 100 : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("icomIp")) {//Icom IP address
-                    GeneralVariables.icomIp = result.equals("") ? "255.255.255.255" : result;
-                }
-                if (name.equalsIgnoreCase("icomPort")) {//Icom port
-                    GeneralVariables.icomUdpPort = result.equals("") ? 50001 : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("icomUserName")) {//Icom user name
-                    GeneralVariables.icomUserName = result.equals("") ? "ic705" : result;
-                }
-                if (name.equalsIgnoreCase("icomPassword")) {//Icom password
-                    GeneralVariables.icomPassword = result;
-                }
                 if (name.equalsIgnoreCase("excludedCallsigns")) {//excluded callsigns
                     GeneralVariables.addExcludedCallsigns(result);
                 }
-                if (name.equalsIgnoreCase("flexMaxRfPower")) {//Flex max RF power
-                    GeneralVariables.flexMaxRfPower = result.equals("") ? 10 : Integer.parseInt(result);
-                }
-                // Upload and logging settings; their API keys are stored encrypted.
-                if (name.equalsIgnoreCase("wavelogApiKey") || name.equalsIgnoreCase("qrzApiKey")) {
-                    try { result = EncryptionUtil.decryptPassword(result, context); }
-                    catch (Exception e) { result = ""; }
-                }
-                if (radio.yl3ask.ft8yl.AppContext.settings().load(name, result)) continue;
-                if (name.equalsIgnoreCase("flexMaxTunePower")) {//Flex max tune power
-                    GeneralVariables.flexMaxTunePower = result.equals("") ? 10 : Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("audioBits")) {//whether output audio is 32-bit float
-                    GeneralVariables.audioOutput32Bit = result.equals("1");
-                }
-                if (name.equalsIgnoreCase("audioRate")) {//output audio sample rate
-                    GeneralVariables.audioSampleRate =Integer.parseInt( result);
-                }
-                //if (name.equalsIgnoreCase("deepMode")) {//whether deep decode mode is on
-                //    GeneralVariables.deepDecodeMode =result.equals("1");
-                //}
-				if (name.equalsIgnoreCase("deepMode")) {//whether deep decode mode is on
-                    GeneralVariables.deepDecodeMode =Integer.parseInt(result);
-                }
-				
-				if (name.equalsIgnoreCase("ft4ft8Mode")) {//FT4 or FT8 mode
+                if (name.equalsIgnoreCase("ft4ft8Mode")) {//FT4 or FT8 mode
                     GeneralVariables.isFT4 = Integer.parseInt(result)==0 ? true : false;
 					Log.d(TAG, "ft4ft8:"+GeneralVariables.isFT4);
 					GeneralVariables.setIsFT4(GeneralVariables.isFT4);
                 }
-				
-				
-                if (name.equalsIgnoreCase("dataBits")) {//serial data bits
-                    GeneralVariables.serialDataBits =Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("stopBits")) {//serial stop bits
-                    GeneralVariables.serialStopBits =Integer.parseInt(result);
-                }
-                if (name.equalsIgnoreCase("parityBits")) {//serial parity
-                    GeneralVariables.serialParity =Integer.parseInt(result);
-                }
-				// antenna
-				if (name.equalsIgnoreCase("antenna")) {
-					GeneralVariables.antenna = result;
-				}
-				// sotamat
-				if (name.equalsIgnoreCase("sotamat")) {
-					GeneralVariables.sotamat = result;
-				}
-				
-				if (name.equalsIgnoreCase("qsoCnt")) { // load QSO count
+                if (name.equalsIgnoreCase("qsoCnt")) { // load QSO count
                     GeneralVariables.qsoCnt = result.equals("") ? 0 : Integer.parseInt(result);
                 }
-
-				if (name.equalsIgnoreCase("qsoFilterOpt")) { // load QSO filter option
-                    GeneralVariables.qsoFilterOpt = parseOpt(result, 6);
-                }
-
-				
-				if (name.equalsIgnoreCase("cqOrderOpt")) { // load CQ priority option
-                    GeneralVariables.autoFollowCQOrder = parseOpt(result, 6);
-                }
-				
-				// SwrAlert
-				if (name.equalsIgnoreCase("swrAlert")) {
-					GeneralVariables.enableswrAlcAlert = result.equals("1");
-				}
-				
-				if (name.equalsIgnoreCase("gpsPrecision")) {//GPS precision
-                    GeneralVariables.gpsPrecision =Integer.parseInt(result);
-                }
-				
-				if (name.equalsIgnoreCase("webPin")) {
+                if (name.equalsIgnoreCase("webPin")) {
 					GeneralVariables.webPin = result;
 				}
 
 
             }
-			
-
-
             cursor.close();
 
             // "model" is a list position, so restore by name. The listed model, not the saved
             // instruction, decides the network route: a model no longer listed has none.
             RigNameList rigs = RigNameList.getInstance(context);
-            GeneralVariables.modelNo = rigs.getIndexByName(GeneralVariables.rigName);
-            GeneralVariables.instructionSet = rigs.getRigNameByIndex(GeneralVariables.modelNo).instructionSet;
+            int model = rigs.getIndexByName(preferences().rigName);
+            settings().resolveRig(model, rigs.getRigNameByIndex(model).instructionSet);
 
             if (!GeneralVariables.webPin.matches("\\d{6}")) {
                 String pin = String.format(java.util.Locale.ROOT, "%06d", new java.security.SecureRandom().nextInt(1000000));
@@ -2118,13 +1965,4 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
 
-    /** A saved option index, clamped to 0..max; anything unreadable is 0. */
-    static int parseOpt(String saved, int max) {
-        try {
-            int value = Integer.parseInt(saved.trim());
-            return value < 0 || value > max ? 0 : value;
-        } catch (RuntimeException e) {
-            return 0;
-        }
-    }
 }

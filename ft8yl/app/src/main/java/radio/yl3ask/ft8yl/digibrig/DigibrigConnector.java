@@ -558,7 +558,7 @@ public final class DigibrigConnector extends BaseRigConnector {
         }
     }
 
-    public void transmitHamlib(float[] samples, float gain, int pttDelayMillis,
+    public void transmitHamlib(float[] samples, float gain, int pttDelayMillis, int transmitDelay,
                                RadioController.Plan plan, java.util.function.IntConsumer progress,
                                HamlibCatSession.LeaseGate leaseGate) throws IOException {
         final long receiveHz = plan.state.rxHz;
@@ -641,7 +641,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                         android.util.Log.i(TAG, "TX prefix confirmed after "
                                 + (System.nanoTime() - stagedAt) / 1_000_000 + " ms");
                         long wait = TxSlotTiming.waitBeforeKey(radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime(), slot,
-                                radio.yl3ask.ft8yl.GeneralVariables.transmitDelay, pttDelayMillis);
+                                transmitDelay, pttDelayMillis);
                         if (wait > 1900) throw new IOException("Configured transmit delay is too long for this slot");
                         try { if (wait > 0) Thread.sleep(wait); }
                         catch (InterruptedException interrupted) {

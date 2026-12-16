@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.ft8transmit;
+
+import radio.yl3ask.ft8yl.settings.Settings;
 /**
  * Transmit callback
  * @author BGY70Z
@@ -16,6 +18,6 @@ public interface OnDoTransmitted {
     default boolean validatesTransmitRf() { return false; }
     radio.yl3ask.ft8yl.radio.RadioController.Plan onPrepareLocalTransmit(long receiveHz, float audioHz) throws java.io.IOException;
     radio.yl3ask.ft8yl.radio.RadioController.Plan onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws java.io.IOException;
-    void onTransmitDigibrig(float[] samples, int pttDelayMillis, radio.yl3ask.ft8yl.radio.RadioController.Plan plan,
+    void onTransmitDigibrig(float[] samples, Settings slotSettings, radio.yl3ask.ft8yl.radio.RadioController.Plan plan,
                                    java.util.function.IntConsumer progress) throws java.io.IOException;
 }

@@ -5,11 +5,9 @@ package radio.yl3ask.ft8yl.ui;
  * @date 2023-03-20
  */
  
-import android.annotation.SuppressLint;
 import androidx.activity.ComponentDialog;
 import android.content.Context;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.WindowManager;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -53,7 +51,7 @@ public class SetVolumeDialog extends ComponentDialog {
             @Override public void onStopTrackingTouch(SeekBar seekBar) { }
         });
         // Collected only while shown: another dialog's change shows here as well.
-        StateFlows.observe(this, settings.getSettings(), saved -> render(saved.volume));
+        StateFlows.observe(this, settings.getVolume(), this::render);
     }
 
     private void render(float volume) {

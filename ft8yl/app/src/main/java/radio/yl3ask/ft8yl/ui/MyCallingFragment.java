@@ -1,4 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * Calling screen.
  * @author BGY70Z
@@ -53,7 +56,6 @@ import android.widget.EditText;
 import androidx.appcompat.app.AlertDialog;   // recommended
 //import android.text.InputType;  // needed if setInputType is used
 
-import radio.yl3ask.ft8yl.LogExt;
 
 public class MyCallingFragment extends Fragment {
     private static final String TAG = "MyCallingFragment";
@@ -298,23 +300,9 @@ public class MyCallingFragment extends Fragment {
         mainViewModel.ft8TransmitSignal.mutableToCallsign.observe(getViewLifecycleOwner(), new Observer<TransmitCallsign>() {
             @Override
             public void onChanged(TransmitCallsign transmitCallsign) {
-				String toModifier=""; //modifier (SOTA)
-				
-			// Check GeneralVariables.toModifier for null first
-			if (GeneralVariables.toModifier != null) {
-				// then transmitCallsign
-				if (transmitCallsign != null) {
-					// finally whether callsign is "CQ"
-					if ("CQ".equals(transmitCallsign.callsign)) {
-						toModifier = GeneralVariables.toModifier;
-					}
-				}
-			}
-
-			// Make sure transmitCallsign and callsign are not null
-			String callsign = (transmitCallsign != null && transmitCallsign.callsign != null) 
-					? transmitCallsign.callsign 
-					: "";
+                String callsign = transmitCallsign != null && transmitCallsign.callsign != null
+                        ? transmitCallsign.callsign : "";
+                String toModifier = "CQ".equals(callsign) ? preferences().toModifier : "";
 
 			// Set text
 			String callsignText = toModifier.isEmpty() 
@@ -362,10 +350,10 @@ public class MyCallingFragment extends Fragment {
 				
                 if (!mainViewModel.ft8TransmitSignal.isActivated()) {
 					// If a Bluetooth device is selected, try connecting first
-					if( (GeneralVariables.controlMode == ControlMode.CAT) &&
-					    (GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) &&
+					if( (preferences().controlMode == ControlMode.CAT) &&
+					    (preferences().connectMode == ConnectMode.BLUE_TOOTH) &&
 						(!GeneralVariables.btListen) ){
-							mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(),GeneralVariables.btName);
+							mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(),preferences().btName);
 						}
 					GeneralVariables.setSwl(0.0f);
                 }
@@ -443,10 +431,9 @@ public class MyCallingFragment extends Fragment {
         });
 		
 
-        binding.callingTransmitControls.callingAutoFollowToggle.setChecked(GeneralVariables.autoFollowCQ);
+        binding.callingTransmitControls.callingAutoFollowToggle.setChecked(preferences().autoFollowCQ);
         binding.callingTransmitControls.callingAutoFollowToggle.setOnCheckedChangeListener((button, checked) -> {
-            GeneralVariables.autoFollowCQ = checked;
-            mainViewModel.databaseOpr.writeConfig("callingAutoFollowCQ", checked ? "1" : "0", null);
+            settings().setAutoFollowCQ(checked);
         });
 
         binding.callingTransmitControls.callingSlotButton.setText(
@@ -531,11 +518,11 @@ public class MyCallingFragment extends Fragment {
         binding.mycallToolsBar.getRoot().setOnClickListener(new View.OnClickListener() { //top toolbar
             @Override
             public void onClick(View view) {
-                GeneralVariables.simpleCallItemMode=!GeneralVariables.simpleCallItemMode;
+                settings().setSimpleCallItemMode(!preferences().simpleCallItemMode);
                 transmitRecycleView.setAdapter(transmitCallListAdapter);
                 transmitCallListAdapter.refresh();
                 transmitRecycleView.scrollToPosition(transmitCallListAdapter.getItemCount() - 1);
-                if (GeneralVariables.simpleCallItemMode){
+                if (preferences().simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));
                 }else {
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_standard_mode));
@@ -569,7 +556,7 @@ public class MyCallingFragment extends Fragment {
     /** Time left before the TX watchdog stops transmitting; shown only while TX is armed and the watchdog is on. */
     private void updateWatchdog() {
         android.widget.TextView view = binding.callingTransmitControls.callingWatchdogText;
-        int limitMs = GeneralVariables.launchSupervision;
+        int limitMs = preferences().launchSupervision;
         if (limitMs <= 0 || !mainViewModel.ft8TransmitSignal.isActivated()) {
             view.setVisibility(View.GONE);
             return;
@@ -581,7 +568,7 @@ public class MyCallingFragment extends Fragment {
 
     private void showFreeTextEdit() {
         if (mainViewModel.getTransitIsFreeText()) {
-			binding.callingTransmitControls.transFreeTextEdit.setText(GeneralVariables.sotamat);
+			binding.callingTransmitControls.transFreeTextEdit.setText(preferences().sotamat);
             binding.callingTransmitControls.transFreeTextEdit.setVisibility(View.VISIBLE);
             binding.callingTransmitControls.functionOrderSpinner.setVisibility(View.GONE);
         } else {

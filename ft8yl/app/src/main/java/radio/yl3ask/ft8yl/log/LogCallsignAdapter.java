@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.log;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * List of worked callsigns in the log
  * @author BGY70Z
@@ -120,7 +122,7 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
                 ,holder.record.getMode()));
         //compute the distance
         holder.callsignQSLDistTextView.setText(MaidenheadGrid.getDistStr(
-                GeneralVariables.getMyMaidenheadGrid()
+                preferences().myMaidenheadGrid
                 , holder.record.getGrid()));
 
         if (holder.record.where==null){

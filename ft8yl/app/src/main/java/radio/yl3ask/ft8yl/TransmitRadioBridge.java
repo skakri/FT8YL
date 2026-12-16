@@ -1,5 +1,9 @@
 package radio.yl3ask.ft8yl;
 
+import radio.yl3ask.ft8yl.settings.Settings;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import android.util.Log;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -77,21 +81,21 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     }
 
     private boolean needControlSco() {
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK) return false;
+        if (preferences().connectMode == ConnectMode.NETWORK) return false;
         if (host.controlMode() != ControlMode.CAT) return true;
         return host.rig() != null;
     }
 
     @Override
     public void onBeforeTransmit(Ft8Message message, int functionOder) {
-        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG || !keyedByApp(host.controlMode())) return;
+        if (preferences().connectMode == ConnectMode.DIGIBRIG || !keyedByApp(host.controlMode())) return;
         BaseRig rig = host.rig();
         if (rig == null) return;
         awaitPtt(ptt.submit(() -> {
             // btListen keeps the SCO channel so transmit audio reaches the radio over Bluetooth.
             if (needControlSco() && !GeneralVariables.btListen) host.stopSco();
             if (GeneralVariables.btListen) host.communicationMode(true);
-            if (GeneralVariables.connectMode == ConnectMode.NETWORK
+            if (preferences().connectMode == ConnectMode.NETWORK
                     && (confirmedNetworkSimplex != rig || rig.getFreq() != message.band))
                 throw new IllegalStateException("Radio connection or RX dial changed before transmit");
             // This task can wait behind other CAT work: check again right before keying.
@@ -103,7 +107,7 @@ final class TransmitRadioBridge implements OnDoTransmitted {
 
     @Override
     public void onAfterTransmit(Ft8Message message, int functionOder) {
-        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG || !keyedByApp(host.controlMode())) return;
+        if (preferences().connectMode == ConnectMode.DIGIBRIG || !keyedByApp(host.controlMode())) return;
         BaseRig rig = host.rig();
         if (rig == null) return;
         Runnable release = () -> {
@@ -161,13 +165,13 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     }
 
     @Override public boolean validatesTransmitRf() {
-        return host.rig() instanceof HamlibLocalRig || GeneralVariables.connectMode == ConnectMode.DIGIBRIG;
+        return host.rig() instanceof HamlibLocalRig || preferences().connectMode == ConnectMode.DIGIBRIG;
     }
 
     @Override
     public RadioController.Plan onPrepareLocalTransmit(long receiveHz, float audioHz) throws IOException {
         BaseRig rig = host.rig();
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK
+        if (preferences().connectMode == ConnectMode.NETWORK
                 && (rig == null || confirmedNetworkSimplex != rig || !rig.isConnected()))
             throw new IOException("Confirm simplex in the radio panel before transmitting");
         if (!(rig instanceof HamlibLocalRig)) return null;
@@ -202,14 +206,14 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     }
 
     @Override
-    public void onTransmitDigibrig(float[] samples, int pttDelayMillis, RadioController.Plan plan,
+    public void onTransmitDigibrig(float[] samples, Settings slotSettings, RadioController.Plan plan,
                                    IntConsumer progress) throws IOException {
         BaseRig rig = host.rig();
         DigibrigConnector connector = digibrig(rig);
         if (connector == null) throw new IOException("Digibrig connection unavailable");
         if (!(rig instanceof HamlibDigibrigRig)) throw new IOException("Hamlib CAT session unavailable");
         HamlibDigibrigRig selected = (HamlibDigibrigRig) rig;
-        connector.transmitHamlib(samples, AppContext.settings().getCurrent().volume, pttDelayMillis,
+        connector.transmitHamlib(samples, slotSettings.volume, slotSettings.pttDelay, slotSettings.transmitDelay,
                 plan, progress, action -> selected.runIfModeReady(() -> {
                     if (host.rig() != selected || selected.getConnector() != connector)
                         throw new IOException("Radio connection changed");
@@ -220,7 +224,7 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     @Override
     public void onTransmitByWifi(Ft8Message message, AudioDelivery delivery) {
         BaseRig rig = host.rig();
-        if (GeneralVariables.connectMode != ConnectMode.NETWORK || rig == null || !rig.isConnected()) return;
+        if (preferences().connectMode != ConnectMode.NETWORK || rig == null || !rig.isConnected()) return;
         try {
             audio.execute(() -> {
                 // Uncaught here would take down the app; the incomplete delivery already reports it.

@@ -1,4 +1,8 @@
 package radio.yl3ask.ft8yl.ft8transmit;
+
+import radio.yl3ask.ft8yl.settings.Settings;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Transmit-related class, including the automatic QSO sequencing logic.
  * @author BGY70Z
@@ -38,7 +42,6 @@ import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
 import radio.yl3ask.ft8yl.timer.OnUtcTimer;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
-import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 
@@ -114,8 +117,8 @@ public class FT8TransmitSignal {
 	/** The station being worked when the operator last set the tone; its frequency is not followed. */
 	private volatile String toneSetFor;
 
-	private boolean followsStation(TransmitCallsign target) {
-		return GeneralVariables.synFrequency && target != null && target.frequency > 0
+	private boolean followsStation(TransmitCallsign target, Settings slotSettings) {
+		return slotSettings.synFrequency && target != null && target.frequency > 0
 				&& !java.util.Objects.equals(target.callsign, toneSetFor);
 	}
 
@@ -224,13 +227,7 @@ public class FT8TransmitSignal {
         GeneralVariables.mutablePower.observeForever(powerObserver);
 
         restartTimer(); // create a 7.5 s or 15 s timer depending on isFT4
-		
-        
-		setScoreWeight(); // set initial weights
     }
-	public void setScoreWeight() {
-		sequencer.setScoreWeight(GeneralVariables.autoFollowCQOrder);
-	}
 	
 
     /**
@@ -238,7 +235,7 @@ public class FT8TransmitSignal {
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     public void transmitNow() {
-        if (GeneralVariables.myCallsign.length() < 3) {
+        if (preferences().myCallsign.length() < 3) {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
             return;
         }
@@ -290,7 +287,7 @@ public class FT8TransmitSignal {
             return;
         }
         synchronized (qsoLock) {
-            if (selectedRetry != null && !eligibleRetry(selectedRetry)) {
+            if (selectedRetry != null && !eligibleRetry(selectedRetry, preferences().noReplyLimit)) {
                 resetCqLocked();
                 return;
             }
@@ -367,48 +364,52 @@ public class FT8TransmitSignal {
      */
 	 
     public Ft8Message getFunctionCommand(int order) {
+        return getFunctionCommand(order, preferences());
+    }
+
+    private Ft8Message getFunctionCommand(int order, Settings slotSettings) {
         synchronized (qsoLock) {
             if (toCallsign == null || toCallsign.callsign == null)
-                return new Ft8Message("CQ", GeneralVariables.myCallsign, GeneralVariables.getMyMaidenhead4Grid());
-            return getFunctionCommand(order, toCallsign.callsign);
+                return new Ft8Message("CQ", slotSettings.myCallsign, slotSettings.grid4());
+            return getFunctionCommand(order, toCallsign.callsign, slotSettings);
         }
     }
 
-    private Ft8Message getFunctionCommand(int order, String toCallsignStr) {
+    private Ft8Message getFunctionCommand(int order, String toCallsignStr, Settings slotSettings) {
         switch (order) {
             //transmit mode 1, BG7YOY BG7YOZ OL50
             case 1:
                 //resetTargetReport();//reset the report sent to the other station to -100
-				//return new Ft8Message(1, 0, toCallsign.callsign, GeneralVariables.myCallsign
-				return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign
-                        , GeneralVariables.getMyMaidenhead4Grid());		
+				//return new Ft8Message(1, 0, toCallsign.callsign, slotSettings.myCallsign
+				return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign
+                        , slotSettings.grid4());
             case 2:
-                return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign, toCallsign.getSnr());
+                return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign, toCallsign.getSnr());
             case 3:
-                return new Ft8Message(1, 0, toCallsignStr, GeneralVariables.myCallsign, "R" + toCallsign.getSnr());
+                return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign, "R" + toCallsign.getSnr());
             //transmit mode 4, BG7YOY BG7YOZ RRR
             case 4:
                 //return new Ft8Message(1, 0, toCallsign.callsign
 				return new Ft8Message(1, 0, toCallsignStr
-                        , GeneralVariables.myCallsign, "RR73");		
+                        , slotSettings.myCallsign, "RR73");
             //transmit mode 5, BG7YOY BG7YOZ 73
             case 5:
                 //return new Ft8Message(1, 0, toCallsign.callsign
 				return new Ft8Message(1, 0, toCallsignStr
-                        , GeneralVariables.myCallsign, "73");
+                        , slotSettings.myCallsign, "73");
 						
             //transmit mode 6, CQ BG7YOZ OL50
             case 6:
                 //resetTargetReport();//reset sent and received signal reports to -100
-                Ft8Message msg = new Ft8Message(1, 0, "CQ", GeneralVariables.myCallsign
-                        , GeneralVariables.getMyMaidenhead4Grid());
-                msg.modifier = GeneralVariables.toModifier;
+                Ft8Message msg = new Ft8Message(1, 0, "CQ", slotSettings.myCallsign
+                        , slotSettings.grid4());
+                msg.modifier = slotSettings.toModifier;
 
                 return msg;
         }
 
-        return new Ft8Message("CQ", GeneralVariables.myCallsign
-                , GeneralVariables.getMyMaidenhead4Grid());
+        return new Ft8Message("CQ", slotSettings.myCallsign
+                , slotSettings.grid4());
     }
 
     /**
@@ -454,7 +455,7 @@ public class FT8TransmitSignal {
     }
 
     private void playFT8Signal(Ft8Message msg, int sentOrder, boolean sentFreeText, long revision,
-                               float localTxTone,
+                               float localTxTone, Settings slotSettings,
                                radio.yl3ask.ft8yl.radio.RadioController.Plan localPlan) {
 
 		
@@ -473,7 +474,7 @@ public class FT8TransmitSignal {
 		else
 			LogExt.d(TAG, "--------------playFT8Signal-----------");
 		
-        if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+        if (slotSettings.connectMode == ConnectMode.DIGIBRIG) {
             try {
                 if (onDoTransmitted == null) throw new java.io.IOException("Digibrig connection unavailable");
                 long receiveDial = msg.band;
@@ -496,9 +497,9 @@ public class FT8TransmitSignal {
                 long slotMs = isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
                 long utc = UtcTimer.getSystemTime();
                 long onAir = android.os.SystemClock.elapsedRealtime()
-                        + Math.round((double) utc / slotMs) * slotMs + GeneralVariables.transmitDelay - utc;
+                        + Math.round((double) utc / slotMs) * slotMs + slotSettings.transmitDelay - utc;
                 // Progress starts after acknowledged PTT and the first successful audio send.
-                onDoTransmitted.onTransmitDigibrig(samples, GeneralVariables.pttDelay, plan,
+                onDoTransmitted.onTransmitDigibrig(samples, slotSettings, plan,
                         new java.util.function.IntConsumer() {
                             private boolean published;
                             @Override public void accept(int percent) {
@@ -510,7 +511,7 @@ public class FT8TransmitSignal {
                             }
                         });
                 onDoTransmitted.onBeforeTransmit(msg, sentOrder);
-                sentSuccessfully(msg, sentOrder, sentFreeText, revision, thisPlayback,
+                sentSuccessfully(msg, sentOrder, sentFreeText, revision, slotSettings, thisPlayback,
                         Math.round(txDial + (double) txTone));
             } catch (java.io.IOException | RuntimeException error) {
                 if (error instanceof DigibrigConnector.OffsetChangedException && error.getSuppressed().length == 0) {
@@ -530,7 +531,7 @@ public class FT8TransmitSignal {
             return;
         }
 
-        if (GeneralVariables.connectMode == ConnectMode.NETWORK) {//network mode does not play audio
+        if (slotSettings.connectMode == ConnectMode.NETWORK) {//network mode does not play audio
             Log.d(TAG, "playFT8Signal: network TX, waiting for audio to send.");
 
 
@@ -546,7 +547,7 @@ public class FT8TransmitSignal {
             }
             boolean sent = isTransmitting && !Thread.currentThread().isInterrupted() && delivery.complete();
             afterPlayAudio();
-            if (sent) sentSuccessfully(msg, sentOrder, sentFreeText, revision, thisPlayback, null);
+            if (sent) sentSuccessfully(msg, sentOrder, sentFreeText, revision, slotSettings, thisPlayback, null);
             else GeneralVariables.log(TAG, "Review unconfirmed network transmission: " + msg.getMessageText());
             return;
         }
@@ -554,7 +555,7 @@ public class FT8TransmitSignal {
         float[] buffer;
         //buffer = GenerateFT8.generateFt8(msg, GeneralVariables.getBaseFrequency()
 
-		int sampleRate = GeneralVariables.audioSampleRate;				
+		int sampleRate = slotSettings.audioSampleRate;
 		
 		LogExt.d(TAG, " TX frequency="+ currentTxFrequency ); 
 		
@@ -586,8 +587,8 @@ public class FT8TransmitSignal {
             durationMs / 1000.0));
 
         Log.d(TAG, String.format("playFT8Signal: preparing sound card playback....format: %s, sample rate: %d"
-                , GeneralVariables.audioOutput32Bit ? "Float32" : "Int16"
-                , GeneralVariables.audioSampleRate));
+                , slotSettings.audioOutput32Bit ? "Float32" : "Int16"
+                , slotSettings.audioSampleRate));
 
         // BT audio mode: use VOICE_COMMUNICATION to route to the BT SCO device
         // non-BT mode: use MEDIA to route to the speaker (original behavior)
@@ -604,15 +605,15 @@ public class FT8TransmitSignal {
         }
 
         //myFormat = new AudioFormat.Builder().setSampleRate(FT8Common.SAMPLE_RATE)
-        myFormat = new AudioFormat.Builder().setSampleRate(GeneralVariables.audioSampleRate)
-                .setEncoding(GeneralVariables.audioOutput32Bit ? //float vs int
+        myFormat = new AudioFormat.Builder().setSampleRate(slotSettings.audioSampleRate)
+                .setEncoding(slotSettings.audioOutput32Bit ? //float vs int
                         AudioFormat.ENCODING_PCM_FLOAT : AudioFormat.ENCODING_PCM_16BIT)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build();
         int mySession = 0;
 
         audioTrack = new AudioTrack(attributes, myFormat
-                , GeneralVariables.audioOutput32Bit ? GeneralVariables.audioSampleRate * 15 * 4
-                : GeneralVariables.audioSampleRate * 15 * 2//float vs int
+                , slotSettings.audioOutput32Bit ? slotSettings.audioSampleRate * 15 * 4
+                : slotSettings.audioSampleRate * 15 * 2//float vs int
                 , AudioTrack.MODE_STATIC
                 , mySession);
 
@@ -654,7 +655,7 @@ public class FT8TransmitSignal {
 
         //distinguish 32-bit float and int
         int writeResult;
-        if (GeneralVariables.audioOutput32Bit) {
+        if (slotSettings.audioOutput32Bit) {
             writeResult = audioTrack.write(buffer, 0, buffer.length
                     , AudioTrack.WRITE_NON_BLOCKING);
         } else {
@@ -679,7 +680,7 @@ public class FT8TransmitSignal {
                 if (FT8TransmitSignal.this.audioTrack != audioTrack || playbackId.get() != thisPlayback
                         || !isTransmitting) return;
                 afterPlayAudio();
-                sentSuccessfully(msg, sentOrder, sentFreeText, revision, thisPlayback,
+                sentSuccessfully(msg, sentOrder, sentFreeText, revision, slotSettings, thisPlayback,
                         localPlan == null ? null : Math.round(localPlan.rfHz));
             }
 
@@ -729,14 +730,14 @@ public class FT8TransmitSignal {
     }
 
     /** All links report only a completed attempt. Stop, reselection and later playback invalidate it. */
-    private void sentSuccessfully(Ft8Message msg, int order, boolean free, long revision, int playback, Long rf) {
+    private void sentSuccessfully(Ft8Message msg, int order, boolean free, long revision, Settings slotSettings, int playback, Long rf) {
         Runnable completed = null;
         synchronized (qsoLock) {
             if (free || revision != selection || playback != playbackId.get() || toCallsign == null
                     || !msg.getCallsignTo().equals(toCallsign.callsign) || order != functionOrder
                     || !matchesExchange(msg)) return;
             lastTransmitFrequency = rf;
-            if (exchange.sent(msg.extraInfo)) completed = completeLocked();
+            if (exchange.sent(msg.extraInfo)) completed = completeLocked(slotSettings);
         }
         if (completed != null) completed.run();
         if (order == 5) finishFinal73(order, msg.getCallsignTo(), free, msg, revision);
@@ -746,10 +747,10 @@ public class FT8TransmitSignal {
         return ft4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
     }
 
-    private boolean eligibleRetry(FinalMessageCompletion.Reply reply) {
+    private boolean eligibleRetry(FinalMessageCompletion.Reply reply, int limit) {
         return reply != null && activated && !transmitFreeText && !GeneralVariables.phoneMode
                 && reply.eligible(UtcTimer.getSystemTime(), GeneralVariables.band,
-                        slotDuration(GeneralVariables.isFT4), sequential, GeneralVariables.noReplyLimit);
+                        slotDuration(GeneralVariables.isFT4), sequential, limit);
     }
 
     private void finishFinal73(int sentOrder, String sentTarget, boolean sentFreeText, Ft8Message sent, long revision) {
@@ -770,15 +771,15 @@ public class FT8TransmitSignal {
     }
 
     // A repeat is a courtesy reply for an already logged QSO. It never enters the caller queue.
-    private boolean retryFinal73(ArrayList<Ft8Message> messages) {
+    private boolean retryFinal73(ArrayList<Ft8Message> messages, Settings slotSettings) {
         FinalMessageCompletion.Reply previous = lastFinal;
-        if (previous == null || !eligibleRetry(previous) || functionOrder != 6
+        if (previous == null || !eligibleRetry(previous, slotSettings.noReplyLimit) || functionOrder != 6
                 || toCallsign == null || !"CQ".equals(toCallsign.callsign)) return false;
         for (Ft8Message m : messages) {
-            if (!previous.matches(m.getCallsignFrom(), GeneralVariables.checkIsMyCallsign(m.getCallsignTo()),
+            if (!previous.matches(m.getCallsignFrom(), GeneralVariables.checkIsMyCallsign(m.getCallsignTo(), slotSettings.myCallsign),
                     m.extraInfo == null ? null : m.extraInfo.trim(), m.band, m.getSlotStartUtc(),
                     slotDuration(m.signalFormat == FT8Common.FT4_MODE))) continue;
-            if (lastFinal != previous || forceOnce || !eligibleRetry(previous)
+            if (lastFinal != previous || forceOnce || !eligibleRetry(previous, slotSettings.noReplyLimit)
                     || GeneralVariables.checkIsExcludeCallsign(previous.station)
                     || GeneralVariables.isHiddenCallsign(previous.station)) return false;
             selectLocked(new TransmitCallsign(0, 0, previous.station, m.freq_hz, m.getSequence(), m.snr),
@@ -811,14 +812,14 @@ public class FT8TransmitSignal {
     }
 
     /** Claim once while the original contact still owns the reports. Persist outside the lock. */
-    private Runnable completeLocked() {
+    private Runnable completeLocked(Settings snapshot) {
         if (saveQso || toCallsign == null || !exchange.exchanged()) return null;
         candidates.remove(toCallsign.callsign);
         saveQso = true;
         if (messageStartTime == 0) messageStartTime = UtcTimer.getSystemTime();
         String station = toCallsign.callsign;
-        String me = GeneralVariables.myCallsign;
-        String grid = GeneralVariables.getMyMaidenhead4Grid();
+        String me = snapshot.myCallsign;
+        String grid = snapshot.grid4();
         String mode = exchange.ft4 ? "FT4" : "FT8";
         long start = messageStartTime, end = UtcTimer.getSystemTime(), band = exchange.band;
         int tx = exchange.sentReport();
@@ -862,12 +863,12 @@ public class FT8TransmitSignal {
      * @param messages message list
      * @return message number
      */
-    private int checkFunctionOrdFromMessages(ArrayList<Ft8Message> messages) {
+    private int checkFunctionOrdFromMessages(ArrayList<Ft8Message> messages, String me) {
         for (int i = messages.size() - 1; i >= 0; i--) {
             Ft8Message msg = messages.get(i);
             if (!matchesExchange(msg)) continue;
             if (SignalReportSelection.observeReply(toCallsign, msg.getCallsignFrom(),
-                    GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()),
+                    GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), me),
                     msg.getSequence(), sequential, msg.snr)) {
                 exchange.heard(msg.extraInfo);
                 return GeneralVariables.checkFunOrder(msg);
@@ -892,7 +893,11 @@ public class FT8TransmitSignal {
 	}
 
     public void parseMessages(ArrayList<Ft8Message> input) {
-        String me = GeneralVariables.myCallsign;
+        parseMessages(input, preferences());
+    }
+
+    public void parseMessages(ArrayList<Ft8Message> input, Settings slotSettings) {
+        String me = slotSettings.myCallsign;
         if (me == null || me.length() < 3) return;
         long revision;
         int slot;
@@ -922,12 +927,12 @@ public class FT8TransmitSignal {
             for (Ft8Message msg : messages) {
                 String to = msg.getCallsignTo();
                 candidates.dropMovedOn(msg.getCallsignFrom(), to,
-                        to != null && GeneralVariables.checkIsMyCallsign(to));
+                        to != null && GeneralVariables.checkIsMyCallsign(to, me));
             }
             if (!receiving) return;
-            int reply = checkFunctionOrdFromMessages(messages);
-            Ft8Message best = chooseLocked(messages, grids, me, now);
-            completed = advanceLocked(messages, reply, best);
+            int reply = checkFunctionOrdFromMessages(messages, me);
+            Ft8Message best = chooseLocked(messages, grids, slotSettings, now);
+            completed = advanceLocked(messages, reply, best, slotSettings);
             waiting = candidates.messages();
             ignored = new ArrayList<>(failed);
         }
@@ -938,12 +943,14 @@ public class FT8TransmitSignal {
         GeneralVariables.SendtoSSE_field("ignorelist", "");
         for (String station : ignored) GeneralVariables.SendtoSSE_field("ignorelist", station);
         GeneralVariables.SendtoSSE_field("cqcnt", String.valueOf(noReplyCount()));
-        GeneralVariables.SendtoSSE_field("maxretry", String.valueOf(GeneralVariables.noReplyLimit));
+        GeneralVariables.SendtoSSE_field("maxretry", String.valueOf(slotSettings.noReplyLimit));
     }
 
     private Ft8Message chooseLocked(List<Ft8Message> messages, Map<Ft8Message, String> grids,
-                                    String me, long now) {
-        String myGrid = GeneralVariables.getMyGrid();
+                                    Settings slotSettings, long now) {
+        String me = slotSettings.myCallsign;
+        String myGrid = slotSettings.grid4();
+        sequencer.setScoreWeight(slotSettings.autoFollowCQOrder);
         String target = toCallsign == null ? null : toCallsign.callsign;
         for (int pass = 0; pass <= 10; pass++) {
             Ft8Message best = null;
@@ -951,12 +958,12 @@ public class FT8TransmitSignal {
             for (int i = messages.size() - 1; i >= 0; i--) {
                 Ft8Message msg = messages.get(i);
                 String from = msg.getCallsignFrom();
-                if (followsStation(toCallsign) && from.equals(target) && msg.freq_hz > 0
+                if (followsStation(toCallsign, slotSettings) && from.equals(target) && msg.freq_hz > 0
                         && Math.abs(currentTxFrequency - msg.freq_hz) > 1) {
                     useTxFrequency(msg.freq_hz);
                     toCallsign.frequency = msg.freq_hz;
                 }
-                if (!grids.containsKey(msg) || QsoSequencer.ignores(msg, target, failed.contains(from))) continue;
+                if (!grids.containsKey(msg) || QsoSequencer.ignores(msg, target, failed.contains(from), slotSettings)) continue;
                 int order = QsoSequencer.heardOrder(msg);
                 if (QsoSequencer.callsMe(msg, me)) {
                     candidates.offer(new CandidateQueue.Caller(from, order, msg.freq_hz, msg.getSequence(),
@@ -964,36 +971,36 @@ public class FT8TransmitSignal {
                     failed.remove(from);
                 }
                 if (order == 4 && "RR73".equalsIgnoreCase(msg.extraInfo.trim())
-                        && GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())) continue;
+                        && GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), me)) continue;
                 double score = sequencer.score(msg, order, msg.snr, grids.get(msg), myGrid, me);
-                if (GeneralVariables.autoFollowCQ && score > highest) {
+                if (slotSettings.autoFollowCQ && score > highest) {
                     highest = score;
                     best = msg;
                 }
             }
-            if (best != null || failed.isEmpty() || !GeneralVariables.autoFollowCQ) return best;
+            if (best != null || failed.isEmpty() || !slotSettings.autoFollowCQ) return best;
             failed.remove(0);
         }
         return null;
     }
 
-    private Runnable advanceLocked(ArrayList<Ft8Message> messages, int reply, Ft8Message best) {
+    private Runnable advanceLocked(ArrayList<Ft8Message> messages, int reply, Ft8Message best, Settings slotSettings) {
         if (forceOnce) {
             forceOnce = false;
             return null;
         }
         if (selectedRetry != null) {
-            if (eligibleRetry(selectedRetry)) return null;
+            if (eligibleRetry(selectedRetry, slotSettings.noReplyLimit)) return null;
             resetCqLocked();
         }
-        if (retryFinal73(messages)) return null;
+        if (retryFinal73(messages, slotSettings)) return null;
         lastFinal = null;
         if (toCallsign == null) {
             resetCqLocked();
             return null;
         }
         if (reply == -1 && !isCQ(toCallsign.callsign)) noReplyCount++;
-        if (reply == -1 && QsoSequencer.givesUp(noReplyCount, GeneralVariables.noReplyLimit)) {
+        if (reply == -1 && QsoSequencer.givesUp(noReplyCount, slotSettings.noReplyLimit)) {
             String station = toCallsign.callsign;
             if (!failed.contains(station)) failed.add(station);
             candidates.remove(station);
@@ -1003,12 +1010,12 @@ public class FT8TransmitSignal {
 
         Runnable completed = null;
         QsoSequencer.Step step;
-        int bestOrder = best == null ? 0 : QsoSequencer.orderWithUs(best, QsoSequencer.heardOrder(best));
+        int bestOrder = best == null ? 0 : QsoSequencer.orderWithUs(best, QsoSequencer.heardOrder(best), slotSettings.myCallsign);
         if (isCQ(toCallsign.callsign)) {
             step = QsoSequencer.whileCallingCq(best != null, bestOrder, candidates.size() == 0);
         } else if (reply != -1) {
             functionOrder = reply + 1;
-            if (QsoSequencer.logsQso(reply, saveQso)) completed = completeLocked();
+            if (QsoSequencer.logsQso(reply, saveQso)) completed = completeLocked(slotSettings);
             step = QsoSequencer.afterReply(reply, candidates.size() == 0);
         } else {
             step = QsoSequencer.withoutReply(functionOrder, candidates.size() == 0);
@@ -1043,7 +1050,7 @@ public class FT8TransmitSignal {
     }
 
     public boolean isSynFrequency() {
-        return GeneralVariables.synFrequency;
+        return preferences().synFrequency;
     }
 
 
@@ -1090,7 +1097,7 @@ public class FT8TransmitSignal {
 
     public void setTransmitting(boolean transmitting) {
         if (transmitting && GeneralVariables.phoneMode) return;
-        if (GeneralVariables.myCallsign.length() < 3 && transmitting) {
+        if (preferences().myCallsign.length() < 3 && transmitting) {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
             return;
         }
@@ -1111,7 +1118,7 @@ public class FT8TransmitSignal {
                 try { if (track.getState() != AudioTrack.STATE_UNINITIALIZED) track.pause(); }
                 catch (IllegalStateException released) { /* already released by the TX thread */ }
             }
-            if (onDoTransmitted != null && (hadAudio || (wasTransmitting && GeneralVariables.connectMode != ConnectMode.DIGIBRIG)))
+            if (onDoTransmitted != null && (hadAudio || (wasTransmitting && preferences().connectMode != ConnectMode.DIGIBRIG)))
                 onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
         }
         mutableIsTransmittingWriter.postValue(transmitting);
@@ -1123,7 +1130,7 @@ public class FT8TransmitSignal {
     }
 
     public void restTransmittingAndChangeSeq() {
-        if (GeneralVariables.myCallsign != null && GeneralVariables.myCallsign.length() >= 3) selectSlot((UtcTimer.getNowSequential() + 1) % 2);
+        if (preferences().myCallsign.length() >= 3) selectSlot((UtcTimer.getNowSequential() + 1) % 2);
     }
 
     private void resetTargetReport() {
@@ -1155,13 +1162,13 @@ public class FT8TransmitSignal {
     }
 
     private void resetCqLocked() {
-        String me = GeneralVariables.myCallsign;
+        String me = preferences().myCallsign;
         int i3 = me == null || me.length() < 3 ? 1 : GenerateFT8.checkI3ByCallsign(me);
         selectLocked(new TransmitCallsign(i3, 0, "CQ", sequential), 6, "");
     }
 
     public void callToCallSign(String station, int otherSlot, boolean next, int snr, float frequency) {
-        if (GeneralVariables.myCallsign == null || GeneralVariables.myCallsign.length() < 3) {
+        if (preferences().myCallsign.length() < 3) {
             ToastMessage.show("My callsign is empty");
             return;
         }
@@ -1173,7 +1180,7 @@ public class FT8TransmitSignal {
     }
 
     public void selectStation(String station) {
-        if (GeneralVariables.myCallsign == null || GeneralVariables.myCallsign.length() < 3) {
+        if (preferences().myCallsign.length() < 3) {
             ToastMessage.show("My callsign is empty");
             return;
         }
@@ -1185,7 +1192,7 @@ public class FT8TransmitSignal {
     }
 
     public void resumeCalling() {
-        if (GeneralVariables.myCallsign == null || GeneralVariables.myCallsign.length() < 3) return;
+        if (preferences().myCallsign.length() < 3) return;
         synchronized (qsoLock) {
             if (toCallsign == null || isCQ(toCallsign.callsign)) return;
             boolean forced = forceOnce;
@@ -1196,8 +1203,8 @@ public class FT8TransmitSignal {
     }
 
     private void callLocked(String station, int snr, float frequency) {
-        int i3 = GenerateFT8.checkI3ByCallsign(GeneralVariables.myCallsign);
-        float tone = GeneralVariables.synFrequency && frequency > 0 ? frequency : GeneralVariables.getBaseFrequency();
+        int i3 = GenerateFT8.checkI3ByCallsign(preferences().myCallsign);
+        float tone = preferences().synFrequency && frequency > 0 ? frequency : GeneralVariables.getBaseFrequency();
         selectLocked(new TransmitCallsign(i3, 0, station, tone, sequential, snr), 1, "");
     }
 
@@ -1244,6 +1251,7 @@ public class FT8TransmitSignal {
         @SuppressLint("DefaultLocale")
         @Override
         public void run() {
+            Settings slotSettings = preferences();
             Ft8Message msg;
             int order, attempt;
             boolean free;
@@ -1255,12 +1263,12 @@ public class FT8TransmitSignal {
                 attempt = selectedRetry == null ? noReplyCount + 1 : selectedRetry.sent + 1;
                 if (order == 1 || order == 2 || messageStartTime == 0) messageStartTime = UtcTimer.getSystemTime();
                 if (free) {
-                    msg = new Ft8Message("CQ", GeneralVariables.myCallsign, freeText);
+                    msg = new Ft8Message("CQ", slotSettings.myCallsign, freeText);
                     msg.i3 = msg.n3 = 0;
                 } else {
-                    msg = getFunctionCommand(order);
+                    msg = getFunctionCommand(order, slotSettings);
                 }
-                msg.modifier = GeneralVariables.toModifier;
+                msg.modifier = slotSettings.toModifier;
                 msg.freq_hz = currentTxFrequency;
                 msg.band = GeneralVariables.band;
                 currentMessage = msg;
@@ -1289,7 +1297,7 @@ public class FT8TransmitSignal {
             try {
             float localTxTone = msg.freq_hz;
             radio.yl3ask.ft8yl.radio.RadioController.Plan localPlan = null;
-            if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && transmitSignal.onDoTransmitted != null) {
+            if (slotSettings.connectMode != ConnectMode.DIGIBRIG && transmitSignal.onDoTransmitted != null) {
                 try {
                     localPlan = transmitSignal.onDoTransmitted.onPrepareLocalTransmit(msg.band, localTxTone);
                     if (localPlan != null) localTxTone = localPlan.audioHz;
@@ -1320,7 +1328,7 @@ public class FT8TransmitSignal {
                 }
             }
             if (cancelled) {
-                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG && onDoTransmitted != null)
+                if (slotSettings.connectMode != ConnectMode.DIGIBRIG && onDoTransmitted != null)
                     onDoTransmitted.onAfterTransmit(msg, order);
                 return;
             }
@@ -1341,16 +1349,16 @@ public class FT8TransmitSignal {
 			LogExt.d(TAG ,  " TX start Ord:"+order+String.format(" TX:(%.0fHz) %s Cnt=%d/%d"
                     //, GeneralVariables.getBaseFrequency()
 					, currentTxFrequency
-                    , msg.getMessageText() ,attempt, GeneralVariables.noReplyLimit) );
+                    , msg.getMessageText() ,attempt, slotSettings.noReplyLimit) );
 			
 			//mutableSequentialWriter.postValue(toCallsign.sequential^1);//notify the transmit sequence changed
 			
 			GeneralVariables.SendtoSSE_field("cq",msg.getMessageText());	
-			GeneralVariables.SendtoSSE_field("maxretry",String.valueOf(GeneralVariables.noReplyLimit));			
+			GeneralVariables.SendtoSSE_field("maxretry",String.valueOf(slotSettings.noReplyLimit));
 
             long delay = 0;
-            if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG)
-                delay = Math.max(500, GeneralVariables.transmitDelay + GeneralVariables.pttDelay);
+            if (slotSettings.connectMode != ConnectMode.DIGIBRIG)
+                delay = Math.max(500, slotSettings.transmitDelay + slotSettings.pttDelay);
 				
 
             //the rig may need some delay, so the timing is not exact
@@ -1358,20 +1366,20 @@ public class FT8TransmitSignal {
                 Thread.sleep(delay); //after the PTT command, give the rig time to respond, default 100 ms (set in Config)
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                if (GeneralVariables.connectMode == ConnectMode.DIGIBRIG) {
+                if (slotSettings.connectMode == ConnectMode.DIGIBRIG) {
                     transmitSignal.finishDigibrigTransmission();
                     return;
                 }
             }
 
             if (!activated || !isTransmitting || Thread.currentThread().isInterrupted()) {
-                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
+                if (slotSettings.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
                 return;
             }
             try {
-                transmitSignal.playFT8Signal(msg, order, free, revision, localTxTone, localPlan);
+                transmitSignal.playFT8Signal(msg, order, free, revision, localTxTone, slotSettings, localPlan);
             } catch (RuntimeException error) {
-                if (GeneralVariables.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
+                if (slotSettings.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
                 throw error;
             }
             // Playback now owns local PTT release.
@@ -1426,7 +1434,7 @@ public class FT8TransmitSignal {
 	}
 
 	private static long latestStartMs(boolean ft4) {
-		return GeneralVariables.connectMode == ConnectMode.DIGIBRIG ? 1500 : ft4 ? 1900 : 2500;
+		return preferences().connectMode == ConnectMode.DIGIBRIG ? 1500 : ft4 ? 1900 : 2500;
 	}
 
 	/** Stops the slot timer and transmit workers for good; call after setActivated(false). */
@@ -1462,7 +1470,7 @@ public class FT8TransmitSignal {
 					}
 
 					if (UtcTimer.sequential(utc) == sequential && activated) {
-						if (GeneralVariables.myCallsign.length() < 3) {
+						if (preferences().myCallsign.length() < 3) {
 							ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
 							return;
 						}
@@ -1483,17 +1491,18 @@ public class FT8TransmitSignal {
 
     /** Prepare CAT asynchronously before the transmit slot when settings change. */
     public void prestageDigibrig() {
+        Settings slotSettings = preferences();
         long receiveDial = GeneralVariables.band;
-        if (!activated || isTransmitAudioActive() || GeneralVariables.connectMode != ConnectMode.DIGIBRIG
+        if (!activated || isTransmitAudioActive() || slotSettings.connectMode != ConnectMode.DIGIBRIG
                 || onDoTransmitted == null || receiveDial <= 0) return;
         float tone = currentTxFrequency;
         int audioHz = Math.round(tone);
         if (audioHz >= 200 && audioHz <= 3000) {
             Ft8Message message = transmitFreeText
-                    ? new Ft8Message("CQ", GeneralVariables.myCallsign, freeText)
-                    : getFunctionCommand(functionOrder);
+                    ? new Ft8Message("CQ", slotSettings.myCallsign, freeText)
+                    : getFunctionCommand(functionOrder, slotSettings);
             if (transmitFreeText) { message.i3 = 0; message.n3 = 0; }
-            message.modifier = GeneralVariables.toModifier;
+            message.modifier = slotSettings.toModifier;
             boolean ft4 = GeneralVariables.isFT4;
             Object key = waveformKey(message, tone, ft4);
             preparedWaveforms.prepare(key, tone, ft4,
@@ -1507,7 +1516,7 @@ public class FT8TransmitSignal {
 		if (toCallsign == null || "CQ".equalsIgnoreCase(toCallsign.callsign)) {
 			useTxFrequency(GeneralVariables.getBaseFrequency());
 		} else {
-			if (followsStation(toCallsign)) {
+			if (followsStation(toCallsign, preferences())) {
 				useTxFrequency(toCallsign.frequency);
 			} else {
 				useTxFrequency(GeneralVariables.getBaseFrequency());

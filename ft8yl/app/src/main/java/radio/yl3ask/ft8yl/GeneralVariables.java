@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum;
 /**
  * Shared globals. The application context comes from AppContext.
@@ -11,20 +13,15 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.lifecycle.MutableLiveData;
-import androidx.appcompat.app.AppCompatDelegate;
 
 import radio.yl3ask.ft8yl.callsign.CallsignDatabase;
 import radio.yl3ask.ft8yl.callsign.CallsignInfo; //BV6LC
-import radio.yl3ask.ft8yl.connector.ConnectMode;
-import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.ft8transmit.QslRecordList;
 import radio.yl3ask.ft8yl.html.HtmlContext;
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
-import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 
-import radio.yl3ask.ft8yl.wave.HamRecorder;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,7 +29,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import java.util.List;
 import java.text.SimpleDateFormat;
 import java.util.Locale;
 import java.util.Date;
@@ -61,9 +57,6 @@ import radio.yl3ask.ft8yl.LogExt;
 import android.os.Handler;
 import android.os.Looper;
 
-
-
-
 public class GeneralVariables {
     private static final String TAG = "GeneralVariables";
     /** How the app names itself to other software: PSKReporter, HTTP User-Agent, ADIF. */
@@ -76,23 +69,7 @@ public class GeneralVariables {
     }
     public static final String BUILD_DATE = BuildConfig.apkBuildTime; // build time
     public static final int MESSAGE_COUNT = 3000; // maximum number of cached messages
-	
-	public static String antenna="";// antenna model for PSK Reporter
-	public static int gpsPrecision=1; //0:low 1:medinu 2:high 3:Ultra High
-	
-	public static boolean enableswrAlcAlert=true;//SWR/ALC alerts
-	
-	
-	public static String sotamat="";// SOTAmat info
-	public static String rigName ="";// rig name
-	
-	
-    //public static boolean deepDecodeMode=false;//deep decode enabled
-	public static int deepDecodeMode=1;//decode depth (0 fast, 1 balanced, 2 deep)
 
-    public static boolean audioOutput32Bit =true;//audio output type: true=float, false=int16
-    public static int audioSampleRate=12000;//TX audio sample rate
-	
 	// Written on the main thread (settings, config load). Read by decode, timer and TX workers, which
 	// capture it once per slot decision and compare it again to drop work started in the other mode.
 	public static volatile boolean isFT4 = false; //FT4 mode
@@ -100,9 +77,7 @@ public class GeneralVariables {
 	public static int darkModeSetting = 2;  // 0=follow system, 1=light, 2=dark
 	//observe dark mode
 	public static final MutableLiveData<Integer> mutableDarkModeSetting = new MutableLiveData<>();
-	
-	
-	
+
 	public static MutableLiveData<Boolean> mutableIsFT4 = new MutableLiveData<>(false); // observe isFT4
 	
 	public static void setIsFT4(boolean value) {
@@ -111,22 +86,11 @@ public class GeneralVariables {
 			   mutableIsFT4.setValue(value);
 	   });
     }
-	
-	
-	
-	
-	
-	
 
-	
 	public static MutableLiveData<Float> mutableSwr = new MutableLiveData<>(); // SWR value
 	
 	//public static Float Power=0f; // power while transmitting
 	public static final MutableLiveData<Float> mutablePower = new MutableLiveData<>(0f);
-	
-
-    public static int flexMaxRfPower=10;//Flex max RF power
-    public static int flexMaxTunePower=10;//Flex max tune power
 
     public static CallsignDatabase callsignDatabase = null;
 
@@ -160,7 +124,6 @@ public class GeneralVariables {
 	
 	public static int qsoCnt=0; //worked-before count
 	
-	public static int qsoFilterOpt=0;
 	//public static int qsoFilterMode=0; //worked-before filter, 0: forever 1: last Value days 2: last Value hours
 	//public static int qsoFilterValue=0; //worked-before filter value
 	
@@ -169,9 +132,7 @@ public class GeneralVariables {
 	static {
 		timeFormatter.setTimeZone(TimeZone.getDefault()); // phone's current timezone
 	}
-	
-	
-	
+
 	//public static boolean hasShownUsbSelectDialog = false; //USB device already chosen
 
     /**
@@ -235,25 +196,10 @@ public class GeneralVariables {
     //QSO records, successful and not
     public static QslRecordList qslRecordList = new QslRecordList();
 
-
-
     public static final int QUERY_FREQ_TIMEOUT = 2000;//frequency polling interval, 2 s
     public static final int START_QUERY_FREQ_DELAY = 2000;//delay before frequency polling starts
 
-    public static final int DEFAULT_LAUNCH_SUPERVISION = 15 * 60 * 1000;//default TX supervision, 15 min (the options have 15 min but no 10 min)
-    private static String myMaidenheadGrid = "";
-    public static MutableLiveData<String> mutableMyMaidenheadGrid = new MutableLiveData<>();
-
-    // Written through setConnectMode on the main thread or the config loader; read by connect paths,
-    // TX workers and services.
-    public static volatile int connectMode = ConnectMode.USB_CABLE;//connection: USB==0, BLUE_TOOTH==1
-	public static MutableLiveData<Integer> mutableconnectMode = new MutableLiveData<>();
-
-	
-
-	
-	public static String btName = "";		// Bluetooth device MAC BV6LC
-	public static boolean btListen = false;	// Bluetooth listening  BV6LC
+    public static boolean btListen = false;	// Bluetooth listening  BV6LC
 
     //public static String bluetoothDeviceAddress=null;//Bluetooth device address to connect to
 
@@ -263,83 +209,22 @@ public class GeneralVariables {
     public static final Map<String, String> callsignAndGrids = new ConcurrentHashMap<>();
     //private static final Map<String,String> callsignAndGrids=new HashMap<>();
 
-    public static String myCallsign = "";//my callsign
-    public static String toModifier = ""; // CQ modifier
     private static float baseFrequency = 1000; // audio frequency
-	
-
-    public static boolean simpleCallItemMode=false; // compact message list
-    public static boolean vibrateOn73 = true; // short vibration when a station sends us RR73/73
-    public static boolean useMiles = false; // distance unit; kilometres unless chosen in Settings
 
     public static MutableLiveData<Float> mutableBaseFrequency = new MutableLiveData<>();
 	
 	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
 
-    public static boolean synFrequency = false;//transmit on the same frequency
-    // transmitDelay and pttDelay are independent settings written by the UI or config loader and read
-    // once per transmission by the TX path.
-    public static volatile int transmitDelay = 500;//TX delay; also the decode time left for the previous slot
-    public static volatile int pttDelay = 100;//PTT response time: rigs take a moment to respond to PTT; default 100 ms
-    public static int civAddress = 0xa4;//CI-V address
-    public static int baudRate = 19200;//baud rate
     public static final java.util.concurrent.atomic.AtomicLong receiveContext = new java.util.concurrent.atomic.AtomicLong();
     public static volatile boolean phoneMode;
     public static volatile ReceiveSpectrum receiveSpectrum = ReceiveSpectrum.AUDIO;
     public static volatile long band = 14074000;//carrier frequency
-    public static int serialDataBits=8;//default 8
-    public static int serialParity = 0;//UsbSerialPort.PARITY_NONE, default 0 (none)
-    public static int serialStopBits=1;//stop bits mapping: 1=1, 2=3, 3=1.5
-    public static int instructionSet = 0;//instruction set: 0 ICOM, 1 Yaesu gen 2, 2 Yaesu gen 3
-    // Written by the UI, config loader and connect paths; read by rigs, connectors and the PTT executor.
-    public static volatile int controlMode = ControlMode.VOX;
-    public static int modelNo = 0;
-    public static int launchSupervision = DEFAULT_LAUNCH_SUPERVISION;//TX supervision
     private static volatile long launchSupervisionStart = android.os.SystemClock.elapsedRealtime();// Last user interaction, including time spent asleep.
-    public static int noReplyLimit = 0;//max unanswered calls, 0 = ignore
 
-
-    //the 4 fields below are for ICOM network connections
-    public static String icomIp = "255.255.255.255";
-    public static int icomUdpPort = 50001;
-    public static String icomUserName = "ic705";
-    public static String icomPassword = "";
-
-
-    public static boolean autoFollowCQ = false;//auto-follow CQ (autoCallFollow)
-    //public static boolean autoAddFollow = true;//auto-call followed callsigns (CQ order)
-	
-	public static int autoFollowCQOrder = 0;//auto CQ order
-	
     public static ArrayList<String> QSL_Callsign_list = new ArrayList<>();//callsigns with a successful QSL
     public static ArrayList<String> QSL_Callsign_list_other_band = new ArrayList<>();//callsigns QSLed on other bands
 
     public static final ArrayList<String> followCallsign = new ArrayList<>();//followed callsigns
-
-	
-	
-
-    public static void setMyMaidenheadGrid(String grid) {
-        myMaidenheadGrid = grid;
-        mutableMyMaidenheadGrid.postValue(grid);
-    }
-
-    public static String getMyMaidenheadGrid() {
-        return myMaidenheadGrid;
-    }
-	
-	public static String getMyMaidenheadGrid(int length) {
-		String grid;
-		grid=myMaidenheadGrid;
-		
-		grid = grid.substring(0, 
-							  Math.min( length,
-										grid.length()
-									   )
-							);
-									
-        return grid;
-    }
 
     public static float getBaseFrequency() {
         return baseFrequency;
@@ -353,17 +238,6 @@ public class GeneralVariables {
 	public static void setSwl(float swl) {
         mutableSwr.postValue(swl);
     }
-	
-
-	
-	
-	/** Set the connection mode, then publish it, so observers receive the new value. */
-	public static void setConnectMode(int mode){
-		connectMode = mode;
-		mutableconnectMode.postValue(mode);
-	}
-
-	
 
     @SuppressLint("DefaultLocale")
     public static String getBaseFrequencyStr() {
@@ -371,11 +245,11 @@ public class GeneralVariables {
     }
 
     public static String getCivAddressStr() {
-        return String.format("%2X", civAddress);
+        return String.format("%2X", preferences().civAddress);
     }
 
     public static String getTransmitDelayStr() {
-        return String.valueOf(transmitDelay);
+        return String.valueOf(preferences().transmitDelay);
     }
 
     public static String getBandString() {
@@ -408,12 +282,13 @@ public class GeneralVariables {
      * @return boolean
      */
     static public boolean checkIsMyCallsign(String callsign){
-        if ( GeneralVariables.myCallsign == null || GeneralVariables.myCallsign.length() == 0 || callsign==null || callsign.trim().length() == 0) return false;
-        //String temp = getShortCallsign(GeneralVariables.myCallsign);
-        //return callsign.contains(temp);
-		//2025/11/28 fixed messages not addressed to me matching too
-		String myCall = GeneralVariables.myCallsign.trim().toUpperCase();
-		String msgCall = callsign.trim().toUpperCase();
+        return checkIsMyCallsign(callsign, preferences().myCallsign);
+    }
+
+    public static boolean checkIsMyCallsign(String callsign, String station) {
+        if (station.isEmpty() || callsign == null || callsign.trim().isEmpty()) return false;
+        String myCall = station.trim().toUpperCase();
+        String msgCall = callsign.trim().toUpperCase();
     
 		return msgCall.equals(myCall) // BV6LC → BV6LC ✅
 			|| msgCall.startsWith(myCall + "/") //BV6LC/P → ✅
@@ -464,31 +339,6 @@ public class GeneralVariables {
         }
     }
 
-    public static String getMyMaidenhead4Grid() {
-        if (myMaidenheadGrid!=null && myMaidenheadGrid.length() > 4) {
-            return myMaidenheadGrid.substring(0, 4);
-        }
-        return myMaidenheadGrid;
-    }
-
-    public static String getMyGrid(){
-		if (myMaidenheadGrid!=null && myMaidenheadGrid.length() > 4) {
-			return myMaidenheadGrid.substring(0, 4);
-		}
-		return myMaidenheadGrid;
-    }
-	
-	public static String getMyGridBySetting(){
-		String grid;
-		grid=myMaidenheadGrid;
-		
-		grid=grid.substring(0, Math.min( (GeneralVariables.gpsPrecision*2+4),
-																				grid.length() )
-														);
-		
-        return grid;
-    }
-
     /**
      * Reset the automation start time
      */
@@ -507,6 +357,7 @@ public class GeneralVariables {
     }
 
     public static boolean isLaunchSupervisionTimeout() {
+        int launchSupervision = preferences().launchSupervision;
         if (launchSupervision == 0) return false;//0 = no supervision
         return launchSupervisionCount() > launchSupervision;
     }
@@ -927,9 +778,7 @@ public class GeneralVariables {
             // Handle exception
         }
     }
-	
-	
-	
+
 	/** Stations hidden with a swipe, and when: auto-calling skips them for the "Exclude QSOs" window. */
 	private static final Map<String, Long> hiddenCallsigns = new ConcurrentHashMap<>();
 	public static final androidx.lifecycle.MutableLiveData<Integer> mutableHiddenCount =
@@ -948,9 +797,13 @@ public class GeneralVariables {
 
 	/** True while the swipe-hide is inside the window chosen under "Exclude QSOs". */
 	public static boolean isHiddenCallsign(String callsign) {
+        return isHiddenCallsign(callsign, preferences().qsoFilterOpt);
+    }
+
+    public static boolean isHiddenCallsign(String callsign, int filter) {
 		Long hiddenAt = hiddenCallsigns.get(callsign);
 		if (hiddenAt == null) return false;
-		if (hiddenUntilExpired(hiddenAt, UtcTimer.getSystemTime(), qsoFilterOpt)) return true;
+		if (hiddenUntilExpired(hiddenAt, UtcTimer.getSystemTime(), filter)) return true;
 		hiddenCallsigns.remove(callsign);
 		mutableHiddenCount.postValue(hiddenCallsigns.size());
 		return false;
@@ -1088,9 +941,6 @@ public class GeneralVariables {
 			return;
 		}
 		throttledLogMap.put(key, now);
-		
-		
-		
 
 		// Write the line to the log file
 		try {
@@ -1112,9 +962,7 @@ public class GeneralVariables {
             Log.e("CustomLog", "Failed to clear log file", e);
         }
     }
-	
-	
-	
+
 	public static String getLocalIpAddress() {
 		try {
 			for (Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces(); en.hasMoreElements();) {
@@ -1144,6 +992,4 @@ public class GeneralVariables {
 	}
 	
 }
-
-
 

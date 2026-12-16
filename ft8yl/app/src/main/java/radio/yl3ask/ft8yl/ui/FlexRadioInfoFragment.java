@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.ui;
+
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * FlexRadio meter screen.
  * @author BGY70Z
@@ -191,10 +193,8 @@ public class FlexRadioInfoFragment extends Fragment {
         binding.tunePowerSeekBar.setProgress(connector.maxTunePower);
         connector.setMaxTunePower(connector.maxTunePower);
 
-        mainViewModel.databaseOpr.writeConfig("flexMaxRfPower"
-                ,String.valueOf(connector.maxRfPower),null);
-        mainViewModel.databaseOpr.writeConfig("flexMaxTunePower"
-                ,String.valueOf(connector.maxTunePower),null);
+        settings().setFlexMaxRfPower(connector.maxRfPower);
+        settings().setFlexMaxTunePower(connector.maxTunePower);
     }
 
 }

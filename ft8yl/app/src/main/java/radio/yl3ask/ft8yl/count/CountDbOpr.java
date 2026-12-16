@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.count;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * Database queries for QSO log statistics.
  * Note: location stats are grid-based. Callsign-prefix stats would be more accurate but too slow for interactive use.
@@ -94,7 +96,7 @@ public class CountDbOpr {
 
                 while (cursor.moveToNext()) {
                     String grid = cursor.getString(cursor.getColumnIndex("g"));
-                    double distance = MaidenheadGrid.getDist(grid, GeneralVariables.getMyMaidenheadGrid());
+                    double distance = MaidenheadGrid.getDist(grid, preferences().myMaidenheadGrid);
                     if (distance > maxDistance) {
                         maxDistance = distance;
                         maxDistanceGrid = grid;

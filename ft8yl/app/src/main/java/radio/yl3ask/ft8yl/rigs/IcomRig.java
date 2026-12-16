@@ -1,19 +1,17 @@
 package radio.yl3ask.ft8yl.rigs;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 /**
  * IcomRig is the generic Icom radio control class. In WiFi mode the actual control goes through IComWifiConnector (extends WifiConnector)
  * IComWifiConnector holds the IComWifiRig that drives the radio
  */
 
-import android.util.Log;
 
-import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.connector.BaseRigConnector;
 
-import radio.yl3ask.ft8yl.ft8transmit.GenerateFT8;
-import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 
 import radio.yl3ask.ft8yl.icom.IComPacketTypes;
 
@@ -119,7 +117,7 @@ public class IcomRig extends CivRig {
 
     private void showAlert() {
 		
-        if (GeneralVariables.enableswrAlcAlert && swr >= IcomRigConstant.swr_alert_max) {
+        if (preferences().swrAlcAlert && swr >= IcomRigConstant.swr_alert_max) {
             if (!swrAlert) {
                 swrAlert = true;
                 meterWarning(R.string.swr_high_alert);

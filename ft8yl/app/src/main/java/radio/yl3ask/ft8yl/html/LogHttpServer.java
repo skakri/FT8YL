@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.html;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * HTTP server pages. Database access does not need to be async.
  *
@@ -32,7 +34,6 @@ import radio.yl3ask.ft8yl.timer.UtcTimer;
 import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -47,18 +48,12 @@ import org.nanohttpd.protocols.http.NanoHTTPD;
 import org.nanohttpd.protocols.http.request.Method;
 import org.nanohttpd.protocols.http.response.Response;
 import org.nanohttpd.protocols.http.response.Status;
-import org.nanohttpd.protocols.http.HTTPSession;
 
-import java.io.PipedInputStream;
-import java.io.PipedOutputStream;
-import java.io.OutputStreamWriter;
-import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 
 import java.util.List;
 
 import java.util.Arrays;
-import java.io.BufferedWriter;
 
 @SuppressWarnings("ConstantConditions")
 public class LogHttpServer extends NanoHTTPD {
@@ -704,7 +699,7 @@ public class LogHttpServer extends NanoHTTPD {
             HtmlContext.tableCell(result
                     , cursor.getString(cursor.getColumnIndex("callsign"))
                     , cursor.getString(cursor.getColumnIndex("grid"))
-                    , MaidenheadGrid.getDistStr(GeneralVariables.getMyMaidenhead4Grid()
+                    , MaidenheadGrid.getDistStr(preferences().grid4()
                             , cursor.getString(cursor.getColumnIndex("grid")))
                     , formatTime.format(date)
             ).append("\n");
@@ -915,6 +910,7 @@ public class LogHttpServer extends NanoHTTPD {
      */
     @SuppressLint("DefaultLocale")
     private String showDebug() {
+        final var saved = preferences();
         StringBuilder result = new StringBuilder();
         result.append("<script language=\"JavaScript\">\n" +
                 "function myrefresh(){\n" +
@@ -935,11 +931,11 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_my_callsign)
-                , GeneralVariables.myCallsign);
+                , saved.myCallsign);
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_my_grid)
-                , GeneralVariables.getMyMaidenheadGrid());
+                , saved.myMaidenheadGrid);
 
         HtmlContext.tableKeyRow(result, true//max cached messages
                 , GeneralVariables.getStringFromResource(R.string.html_max_message_cache)
@@ -947,18 +943,18 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, false//volume
                 , GeneralVariables.getStringFromResource(R.string.signal_strength)
-                , String.format("%.0f%%\n", radio.yl3ask.ft8yl.AppContext.settings().getCurrent().volume * 100f));
+                , String.format("%.0f%%\n", saved.volume * 100f));
 
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_audio_bits)
-                , GeneralVariables.audioOutput32Bit ?
+                , saved.audioOutput32Bit ?
                         GeneralVariables.getStringFromResource(R.string.audio32_bit)
                         : GeneralVariables.getStringFromResource(R.string.audio16_bit));
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_audio_rate)
-                , String.format("%dHz", GeneralVariables.audioSampleRate));
+                , String.format("%dHz", saved.audioSampleRate));
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_decodes_in_this_cycle)
@@ -966,12 +962,12 @@ public class LogHttpServer extends NanoHTTPD {
 
         //HtmlContext.tableKeyRow(result, false
         //        , GeneralVariables.getStringFromResource(R.string.decode_mode_text)
-        //        , GeneralVariables.deepDecodeMode
+        //        , saved.deepDecodeMode
         //                ? GeneralVariables.getStringFromResource(R.string.deep_mode)
 						
 		HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.decode_mode_text)
-                , String.format("%d", GeneralVariables.deepDecodeMode)
+                , String.format("%d", saved.deepDecodeMode)
                         );				
 
 
@@ -1002,12 +998,12 @@ public class LogHttpServer extends NanoHTTPD {
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_transmission_delay_time)
                 , String.format(GeneralVariables.getStringFromResource(R.string.html_milliseconds)
-                        , GeneralVariables.transmitDelay));
+                        , saved.transmitDelay));
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_launch_supervision)
                 , String.format(GeneralVariables.getStringFromResource(R.string.html_milliseconds)
-                        , GeneralVariables.launchSupervision));
+                        , saved.launchSupervision));
 
 		long ms = GeneralVariables.launchSupervisionCount();
 		// Convert to seconds first
@@ -1041,7 +1037,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_no_reply_limit)
-                , GeneralVariables.noReplyLimit);
+                , saved.noReplyLimit);
 
         FT8TransmitSignal transmitter = mainViewModel.ft8TransmitSignal;
         HtmlContext.tableKeyRow(result, false
@@ -1050,7 +1046,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.follow_cq)
-                , String.valueOf(GeneralVariables.autoFollowCQ));
+                , String.valueOf(saved.autoFollowCQ));
 
 
         HtmlContext.tableKeyRow(result, true
@@ -1064,20 +1060,20 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.synFrequency)
-                , String.valueOf(GeneralVariables.synFrequency));
+                , String.valueOf(saved.synFrequency));
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.tran_delay)
-                , GeneralVariables.transmitDelay);
+                , saved.transmitDelay);
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.ptt_delay)
-                , GeneralVariables.pttDelay);
+                , saved.pttDelay);
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.rig_name)
                 , RigNameList.getInstance(
-                        radio.yl3ask.ft8yl.AppContext.getContext()).getRigNameByIndex(GeneralVariables.modelNo).modelName);
+                        radio.yl3ask.ft8yl.AppContext.getContext()).getRigNameByIndex(saved.modelNo).modelName);
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_mark_message)
@@ -1087,15 +1083,15 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_operation_mode)
-                , ControlMode.getControlModeStr(GeneralVariables.controlMode));
+                , ControlMode.getControlModeStr(saved.controlMode));
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_civ_address)
-                , String.format("0x%2X", GeneralVariables.civAddress));
+                , String.format("0x%2X", saved.civAddress));
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_baud_rate)
-                , GeneralVariables.baudRate);
+                , saved.baudRate);
 
         result.append("<tr>");
         result.append("<td class=\"default\" >");
@@ -1120,12 +1116,12 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_connect_mode)
-                , (GeneralVariables.controlMode == ControlMode.VOX) ? "-"
-                        : ConnectMode.getModeStr(GeneralVariables.connectMode));
+                , (saved.controlMode == ControlMode.VOX) ? "-"
+                        : ConnectMode.getModeStr(saved.connectMode));
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_baud_rate)
-                , GeneralVariables.baudRate);
+                , saved.baudRate);
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_carrier_frequency_band)
@@ -1138,11 +1134,11 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.html_flex_max_rf_power)
-                , String.format("%d W", GeneralVariables.flexMaxRfPower));
+                , String.format("%d W", saved.flexMaxRfPower));
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_atu_tune_power)
-                , String.format("%d W", GeneralVariables.flexMaxTunePower));
+                , String.format("%d W", saved.flexMaxTunePower));
 
         HtmlContext.tableKeyRow(result, false
                 , GeneralVariables.getStringFromResource(R.string.be_excluded_callsigns)
@@ -1972,7 +1968,7 @@ public class LogHttpServer extends NanoHTTPD {
                 sotaTime = timeOn.substring(0, 2) + ":" + timeOn.substring(2, 4);
             }
             String myCall = (stationCallsign != null && !stationCallsign.isEmpty())
-                    ? stationCallsign : GeneralVariables.myCallsign;
+                    ? stationCallsign : preferences().myCallsign;
 
             sb.append(String.format("V2,%s,%s,%s,%s,%s,DATA,%s,,%s\n",
                     myCall, summit, sotaDate, sotaTime, bandToSotaFreq(band), call, mode));
@@ -2025,7 +2021,7 @@ public class LogHttpServer extends NanoHTTPD {
 
             String sotaFreq = bandToSotaFreq(band);
             String myCall = (stationCallsign != null && !stationCallsign.isEmpty())
-                    ? stationCallsign : GeneralVariables.myCallsign;
+                    ? stationCallsign : preferences().myCallsign;
 
             // V2,MyCall,Summit,Date,Time,Freq,ModeCat,TheirCall,TheirSummit(blank unless S2S),Mode
             result.append(String.format("V2,%s,%s,%s,%s,%s,DATA,%s,,%s\n",

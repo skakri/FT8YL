@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import android.os.Handler;
 import android.os.Looper;
 
@@ -91,7 +93,7 @@ final class SpotFeed {
     private static List<String> wantedTopics() {
         String mode = GeneralVariables.isFT4 ? "FT4" : "FT8";
         return PskTopics.forUser(PskTopics.band(GeneralVariables.band), mode,
-                GeneralVariables.myCallsign, GeneralVariables.getMyMaidenheadGrid());
+                preferences().myCallsign, preferences().myMaidenheadGrid);
     }
 
     private void run() {
@@ -127,7 +129,7 @@ final class SpotFeed {
 
     /** "FT8YL-callsign-random", as the feed asks: the program, a contact, unique per connection. */
     private static String clientId() {
-        String call = GeneralVariables.myCallsign == null ? "" : GeneralVariables.myCallsign
+        String call = preferences().myCallsign == null ? "" : preferences().myCallsign
                 .toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", ".");
         return "FT8YL-" + (call.isEmpty() ? "NOCALL" : call) + "-"
                 + Long.toHexString(Double.doubleToLongBits(Math.random())).substring(0, 8);

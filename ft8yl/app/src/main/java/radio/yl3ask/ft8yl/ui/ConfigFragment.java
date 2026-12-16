@@ -1,4 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * Settings screen.
  * @author BGY70Z
@@ -28,7 +31,6 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.Spinner;
-import android.widget.CompoundButton;
 
 
 import androidx.fragment.app.Fragment;
@@ -42,7 +44,6 @@ import android.net.Uri;
 
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.EncryptionUtil;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
@@ -52,7 +53,6 @@ import radio.yl3ask.ft8yl.databinding.FragmentConfigBinding;
 import radio.yl3ask.ft8yl.log.ThirdPartyService;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 import radio.yl3ask.ft8yl.rigs.NetworkRoute;
-import radio.yl3ask.ft8yl.timer.UtcTimer;
 
 
 
@@ -66,7 +66,6 @@ import java.util.Date; // BV6LC
 import android.util.Log;
 
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
-import radio.yl3ask.ft8yl.LogExt;
 
 
 import android.widget.RadioButton;
@@ -177,8 +176,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 						s.append(Character.toLowerCase(binding.inputMyGridEdit.getText().charAt(j)));
 					}
 				}
-				writeConfig("grid", s.toString());
-				GeneralVariables.setMyMaidenheadGrid(s.toString());
+				settings().setMyMaidenheadGrid(s.toString());
 			}
 		};
 
@@ -196,7 +194,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 			@Override
 			public void afterTextChanged(Editable editable) {
-				writeConfig("callsign", editable.toString().toUpperCase().trim());
 				String callsign = editable.toString().toUpperCase().trim();
 				if (callsign.length() > 0) {
 					
@@ -206,19 +203,19 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					Ft8Message.hashList.addHash(hashes[2], callsign); // h10
 					
 				}
-				GeneralVariables.myCallsign = (editable.toString().toUpperCase().trim());
+				settings().setMyCallsign(callsign);
 			}
 		};
 
 		// Wavelog: server URL, API key (stored encrypted, like the QRZ key) and station profile ID.
 		private final TextWatcher onWavelogUrlChanged = afterTextChanged(text -> {
-			radio.yl3ask.ft8yl.AppContext.settings().setWavelogUrl(text);
+			settings().setWavelogUrl(text);
 		});
 		private final TextWatcher onWavelogApiKeyChanged = afterTextChanged(text -> {
-			radio.yl3ask.ft8yl.AppContext.settings().setWavelogApiKey(text);
+			settings().setWavelogApiKey(text);
 		});
 		private final TextWatcher onWavelogStationIdChanged = afterTextChanged(text -> {
-			radio.yl3ask.ft8yl.AppContext.settings().setWavelogStationId(text);
+			settings().setWavelogStationId(text);
 		});
 
 		private static TextWatcher afterTextChanged(java.util.function.Consumer<String> onChange) {
@@ -242,7 +239,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 			@Override
 			public void afterTextChanged(Editable editable) {
-				radio.yl3ask.ft8yl.AppContext.settings().setQrzApiKey(editable.toString());
+				settings().setQrzApiKey(editable.toString());
 							
 			}
 		};
@@ -261,8 +258,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 			@Override
 			public void afterTextChanged(Editable editable) {
-				writeConfig("antenna", editable.toString().toUpperCase().trim());
-				GeneralVariables.antenna =  editable.toString().toUpperCase().trim();
+				settings().setAntenna(editable.toString().toUpperCase().trim());
 			}
 		};
 
@@ -284,8 +280,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				if (editable.toString().toUpperCase().trim().matches("[0-9]{3}|[A-Z]{1,4}")
 						||editable.toString().trim().length()==0){
 					binding.modifierEdit.setTextColor(requireContext().getColor(R.color.text_view_color));
-					GeneralVariables.toModifier=editable.toString().toUpperCase().trim();
-					writeConfig("toModifier", GeneralVariables.toModifier);
+					settings().setToModifier(editable.toString().toUpperCase().trim());
 				}else{
 					binding.modifierEdit.setTextColor(requireContext().getColor(R.color.text_view_error_color));
 				}
@@ -312,8 +307,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				String s = "0x" + editable.toString();
 				if (s.matches("\\b0[xX][0-9a-fA-F]+\\b")) {//hexadecimal
 					String temp = editable.toString().substring(0, 2).toUpperCase();
-					writeConfig("civ", temp);
-					GeneralVariables.civAddress = Integer.parseInt(temp, 16);
+					int value = Integer.parseInt(temp, 16);
+					if (value != preferences().civAddress) settings().setCivAddress(value);
 					mainViewModel.setCivAddress();
 				}
 			}
@@ -357,10 +352,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         setAudioOutputRateMode();
 
         setDistanceUnit();
-        binding.vibrate73Switch.setChecked(GeneralVariables.vibrateOn73);
+        binding.vibrate73Switch.setChecked(preferences().vibrateOn73);
         binding.vibrate73Switch.setOnCheckedChangeListener((button, checked) -> {
-            GeneralVariables.vibrateOn73 = checked;
-            writeConfig("vibrate73", checked ? "1" : "0");
+            settings().setVibrateOn73(checked);
         });
 		
 		// Theme
@@ -410,12 +404,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
         //Maidenhead grid
         binding.inputMyGridEdit.removeTextChangedListener(onGridEditorChanged);
-        binding.inputMyGridEdit.setText(GeneralVariables.getMyMaidenheadGrid());
+        binding.inputMyGridEdit.setText(preferences().myMaidenheadGrid);
         binding.inputMyGridEdit.addTextChangedListener(onGridEditorChanged);
 
         //My callsign
         binding.inputMycallEdit.removeTextChangedListener(onMyCallEditorChanged);
-        binding.inputMycallEdit.setText(GeneralVariables.myCallsign);
+        binding.inputMycallEdit.setText(preferences().myCallsign);
         binding.inputMycallEdit.addTextChangedListener(onMyCallEditorChanged);
 		
 		String callsign = binding.inputMycallEdit.getText().toString().trim();
@@ -440,7 +434,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
         //Modifier
         binding.modifierEdit.removeTextChangedListener(onModifierEditorChanged);
-        binding.modifierEdit.setText(GeneralVariables.toModifier);
+        binding.modifierEdit.setText(preferences().toModifier);
         binding.modifierEdit.addTextChangedListener(onModifierEditorChanged);
 
 
@@ -450,7 +444,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.civAddressEdit.addTextChangedListener(onCIVAddressEditorChanged);
 
         // Wavelog
-        radio.yl3ask.ft8yl.settings.Settings logSettings = radio.yl3ask.ft8yl.AppContext.settings().getCurrent();
+        radio.yl3ask.ft8yl.settings.Settings logSettings = preferences();
         binding.wavelogUrlEdit.removeTextChangedListener(onWavelogUrlChanged);
         binding.wavelogUrlEdit.setText(logSettings.wavelogUrl);
         binding.wavelogUrlEdit.addTextChangedListener(onWavelogUrlChanged);
@@ -487,48 +481,36 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 		//My antenna
         binding.inputAntennaEdit.removeTextChangedListener(onAntennaEditorChanged);
-        binding.inputAntennaEdit.setText(GeneralVariables.antenna);
+        binding.inputAntennaEdit.setText(preferences().antenna);
         binding.inputAntennaEdit.addTextChangedListener(onAntennaEditorChanged);
 
 		// SWR/ALC Alert
 		binding.swrAlcAlertSwitch.setOnCheckedChangeListener(null);
-        binding.swrAlcAlertSwitch.setChecked(GeneralVariables.enableswrAlcAlert); // SWR/Alc
+        binding.swrAlcAlertSwitch.setChecked(preferences().swrAlcAlert); // SWR/Alc
 
 		
-		binding.swrAlcAlertSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-			@Override
-			public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-				GeneralVariables.enableswrAlcAlert = binding.swrAlcAlertSwitch.isChecked();
-				if (binding.swrAlcAlertSwitch.isChecked()) {
-					mainViewModel.databaseOpr.writeConfig("swrAlert", "1", null);
-
-				} else {
-					mainViewModel.databaseOpr.writeConfig("swrAlert", "0", null);
-
-				}
-
-			}
-		});
+        binding.swrAlcAlertSwitch.setOnCheckedChangeListener((button, checked) ->
+                settings().setSwrAlcAlert(checked));
 
         //Radio model
-        binding.rigNameSpinner.setSelection(GeneralVariables.modelNo);
+        binding.rigNameSpinner.setSelection(preferences().modelNo);
 
 	
 		// Get the RigName object for this option
 		
 		
         //Serial data bits
-        binding.dataBitsSpinner.setSelection(dataBitsSpinnerAdapter.getPosition(GeneralVariables.serialDataBits));
+        binding.dataBitsSpinner.setSelection(dataBitsSpinnerAdapter.getPosition(preferences().serialDataBits));
         //Serial stop bits
-        binding.stopBitsSpinner.setSelection(stopBitsSpinnerAdapter.getPosition(GeneralVariables.serialStopBits));
-        binding.parityBitsSpinner.setSelection(parityBitsSpinnerAdapter.getPosition(GeneralVariables.serialParity));
+        binding.stopBitsSpinner.setSelection(stopBitsSpinnerAdapter.getPosition(preferences().serialStopBits));
+        binding.parityBitsSpinner.setSelection(parityBitsSpinnerAdapter.getPosition(preferences().serialParity));
         //Baud rate
         binding.baudRateSpinner.setSelection(bauRateSpinnerAdapter.getPosition(
-                GeneralVariables.baudRate));
+                preferences().baudRate));
 
         binding.enableWavelogSwitch.setOnCheckedChangeListener(null);
         binding.enableWavelogSwitch.setChecked(logSettings.wavelog);
-        binding.enableWavelogSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setWavelog(checked));
+        binding.enableWavelogSwitch.setOnCheckedChangeListener((button, checked) -> settings().setWavelog(checked));
         radio.yl3ask.ft8yl.log.UploadQueue.mutablePending.observe(getViewLifecycleOwner(), pending -> {
             if (binding != null) binding.uploadPendingText.setText(getString(R.string.upload_pending, pending));
         });
@@ -551,24 +533,24 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		
         binding.enableQrzSwitch.setOnCheckedChangeListener(null);
         binding.enableQrzSwitch.setChecked(logSettings.qrz);
-        binding.enableQrzSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setQrz(checked));
+        binding.enableQrzSwitch.setOnCheckedChangeListener((button, checked) -> settings().setQrz(checked));
 
         //Save SWL option
         binding.saveSWLSwitch.setOnCheckedChangeListener(null);
         binding.saveSWLSwitch.setChecked(logSettings.saveDecodes);
-        binding.saveSWLSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setSaveDecodes(checked));
+        binding.saveSWLSwitch.setOnCheckedChangeListener((button, checked) -> settings().setSaveDecodes(checked));
 
         //Save SWL option
         binding.saveSWLQSOSwitch.setOnCheckedChangeListener(null);
         binding.saveSWLQSOSwitch.setChecked(logSettings.saveSwlQsos);
-        binding.saveSWLQSOSwitch.setOnCheckedChangeListener((button, checked) -> radio.yl3ask.ft8yl.AppContext.settings().setSaveSwlQsos(checked));
+        binding.saveSWLQSOSwitch.setOnCheckedChangeListener((button, checked) -> settings().setSaveSwlQsos(checked));
 
 
         //Get the Maidenhead grid
         binding.configGetGridImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                String grid = MaidenheadGrid.getMyMaidenheadGrid(getContext(), (GeneralVariables.gpsPrecision*2+4));
+                String grid = MaidenheadGrid.getMyMaidenheadGrid(getContext(), (preferences().gpsPrecision*2+4));
 				
 				if (!grid.equals("")) {
 					ToastMessage.show(String.format("Get Grid from GPS:%s",grid));
@@ -584,18 +566,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.serialDefaultButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                GeneralVariables.serialParity = 0;
-                GeneralVariables.serialDataBits = 8;
-                GeneralVariables.serialStopBits = 1;
+                settings().resetSerialFormat();
                 requireActivity().runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         binding.parityBitsSpinner.setSelection(
-                                parityBitsSpinnerAdapter.getPosition(GeneralVariables.serialParity));
+                                parityBitsSpinnerAdapter.getPosition(preferences().serialParity));
                         binding.dataBitsSpinner.setSelection(
-                                dataBitsSpinnerAdapter.getPosition(GeneralVariables.serialDataBits));
+                                dataBitsSpinnerAdapter.getPosition(preferences().serialDataBits));
                         binding.stopBitsSpinner.setSelection(
-                                stopBitsSpinnerAdapter.getPosition(GeneralVariables.serialStopBits));
+                                stopBitsSpinnerAdapter.getPosition(preferences().serialStopBits));
                     }
                 });
 
@@ -620,22 +600,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					binding.rigNameSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-                            if (i == GeneralVariables.modelNo) return;
-							GeneralVariables.modelNo = i;
-							writeConfig("model", String.valueOf(i));
-							setAddrAndBauRate(rigNameSpinnerAdapter.getRigName(i));
-							GeneralVariables.rigName=rigNameSpinnerAdapter.getRigDesc(i);
-							writeConfig("rigName", GeneralVariables.rigName);
-
-							//Instruction set
-							GeneralVariables.instructionSet = rigNameSpinnerAdapter.getRigName(i).instructionSet;
-							writeConfig("instruction", String.valueOf(GeneralVariables.instructionSet));
-							
-							
-							// Reconnect after switching radio
-							
-							
-						}
+                            if (i == preferences().modelNo) return;
+                            RigNameList.RigName rig = rigNameSpinnerAdapter.getRigName(i);
+                            settings().selectRig(i, rigNameSpinnerAdapter.getRigDesc(i),
+                                    rig.instructionSet, rig.address, rig.bauRate);
+                            setAddrAndBauRate(rig);
+                        }
 
 						@Override
 						public void onNothingSelected(AdapterView<?> adapterView) {
@@ -646,8 +616,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					binding.baudRateSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-							GeneralVariables.baudRate = bauRateSpinnerAdapter.getValue(i);
-							writeConfig("baudRate", String.valueOf(GeneralVariables.baudRate));
+							int value = bauRateSpinnerAdapter.getValue(i);
+							if (value != preferences().baudRate) settings().setBaudRate(value);
 						}
 
 						@Override
@@ -659,8 +629,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					binding.dataBitsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-							GeneralVariables.serialDataBits =  dataBitsSpinnerAdapter.getValue(i);
-							writeConfig("dataBits", String.valueOf(GeneralVariables.serialDataBits));
+							int value = dataBitsSpinnerAdapter.getValue(i);
+							if (value != preferences().serialDataBits) settings().setSerialDataBits(value);
 						}
 
 						@Override
@@ -673,8 +643,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					binding.stopBitsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-							GeneralVariables.serialStopBits =  stopBitsSpinnerAdapter.getValue(i);
-							writeConfig("stopBits", String.valueOf(GeneralVariables.serialStopBits));
+							int value = stopBitsSpinnerAdapter.getValue(i);
+							if (value != preferences().serialStopBits) settings().setSerialStopBits(value);
 						}
 
 						@Override
@@ -687,8 +657,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 					binding.parityBitsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 						@Override
 						public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-							GeneralVariables.serialParity =  parityBitsSpinnerAdapter.getValue(i);
-							writeConfig("parityBits", String.valueOf(GeneralVariables.serialParity));
+							int value = parityBitsSpinnerAdapter.getValue(i);
+							if (value != preferences().serialParity) settings().setSerialParity(value);
 						}
 
 						@Override
@@ -706,9 +676,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * @param rigName radio model
      */
     private void setAddrAndBauRate(RigNameList.RigName rigName) {
-        GeneralVariables.civAddress = rigName.address;
         mainViewModel.setCivAddress();
-        GeneralVariables.baudRate = rigName.bauRate;
         binding.civAddressEdit.setText(String.format("%X", rigName.address));
         binding.baudRateSpinner.setSelection(
                 bauRateSpinnerAdapter.getPosition(rigName.bauRate));
@@ -763,44 +731,21 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		binding.precisionSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-				// Save the setting for the selected item
-				String selectedPrecision = parent.getItemAtPosition(position).toString();
-				String maidenheadGrid;
-				
-				// Save the specific setting by position or value
-				if (position == GeneralVariables.gpsPrecision) return;
-				writeConfig("gpsPrecision", selectedPrecision);
-				GeneralVariables.gpsPrecision = position;
-
-				maidenheadGrid=GeneralVariables.getMyMaidenheadGrid((GeneralVariables.gpsPrecision*2+4));
-				/*maidenheadGrid=maidenheadGrid.substring(0, Math.min( (GeneralVariables.gpsPrecision*2+4),
-																				maidenheadGrid.length() )
-														);*/
-				
-				// Update if a GPS fix is available
-				String Gpsgrid = MaidenheadGrid.getMyMaidenheadGrid(getContext() , (GeneralVariables.gpsPrecision*2+4));
-                /*Gpsgrid = Gpsgrid.substring(0, Math.min( (GeneralVariables.gpsPrecision*2+4),
-																				Gpsgrid.length() )
-														);*/
-				if (!Gpsgrid.equals("")) {
-					maidenheadGrid=Gpsgrid;
-                }													
-														
-
-				GeneralVariables.setMyMaidenheadGrid(maidenheadGrid);
-				binding.inputMyGridEdit.setText(GeneralVariables.getMyMaidenheadGrid());
+                if (position == preferences().gpsPrecision) return;
+                settings().setGpsPrecision(position);
+                String grid = MaidenheadGrid.getMyMaidenheadGrid(getContext(), position * 2 + 4);
+                binding.inputMyGridEdit.setText(grid.isEmpty() ? preferences().displayGrid() : grid);
 			}
 
 			@Override
 			public void onNothingSelected(AdapterView<?> parent) {
 				// Default option, low precision
-				writeConfig("gpsPrecision", "0");
-				GeneralVariables.gpsPrecision = 0;
+				settings().setGpsPrecision(0);
 			}
 		});
 
 		// Select based on the saved setting
-		int savedPrecision = GeneralVariables.gpsPrecision; // saved setting
+		int savedPrecision = preferences().gpsPrecision; // saved setting
 		binding.precisionSpinner.setSelection(savedPrecision);
 
     }
@@ -858,22 +803,21 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(requireContext(),
                 android.R.layout.simple_spinner_dropdown_item, labels);
         binding.hamlibModelSpinner.setAdapter(adapter);
-        android.content.SharedPreferences prefs = requireContext().getSharedPreferences(
-                HamlibModels.PREFERENCES, 0);
+
         HamlibModels.Model selected = HamlibModels.resolve(
-                models, prefs.getInt(HamlibModels.MODEL_ID, 0));
+                models, preferences().hamlibModel);
         binding.hamlibModelSpinner.setSelection(selected == null ? 0 : models.indexOf(selected) + 1);
-        binding.g90AccCompatibility.setChecked(prefs.getBoolean(HamlibModels.G90_ACC, false));
+        binding.g90AccCompatibility.setChecked(preferences().g90Acc);
         binding.g90AccCompatibility.setOnCheckedChangeListener((button, checked) -> {
-            if (prefs.getBoolean(HamlibModels.G90_ACC, false) == checked) return;
-            prefs.edit().putBoolean(HamlibModels.G90_ACC, checked).apply();
+            if (preferences().g90Acc == checked) return;
+            settings().setG90Acc(checked);
             mainViewModel.onG90CompatibilityChanged();
         });
         binding.hamlibModelSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 int next = position > 0 && position <= models.size() ? models.get(position - 1).id : 0;
                 HamlibModels.Model current = HamlibModels.resolve(
-                        models, prefs.getInt(HamlibModels.MODEL_ID, 0));
+                        models, preferences().hamlibModel);
                 int currentId = current == null ? 0 : current.id;
                 if (next == currentId) {
                     updateHamlibModelVisibility();
@@ -888,7 +832,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                     if (mainViewModel.ft8TransmitSignal != null) mainViewModel.ft8TransmitSignal.setActivated(false);
                     mainViewModel.disconnectRig();
                 }
-                prefs.edit().putInt(HamlibModels.MODEL_ID, next).apply();
+                settings().setHamlibModel(next);
                 updateHamlibModelVisibility();
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
@@ -896,7 +840,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     }
 
     private void updateHamlibModelVisibility() {
-        boolean hamlib = GeneralVariables.connectMode != ConnectMode.NETWORK;
+        boolean hamlib = preferences().connectMode != ConnectMode.NETWORK;
         binding.hamlibModelSpinner.setVisibility(hamlib ? View.VISIBLE : View.INVISIBLE);
         binding.rigNameSpinner.setVisibility(hamlib ? View.INVISIBLE : View.VISIBLE);
         int index = binding.hamlibModelSpinner.getSelectedItemPosition() - 1;
@@ -910,27 +854,12 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      */
     private void setAudioOutputBitsMode() {
         binding.audioBitsRadioGroup.clearCheck();
-        binding.audio32BitsRadioButton.setChecked(GeneralVariables.audioOutput32Bit);
-        binding.audio16BitsRadioButton.setChecked(!GeneralVariables.audioOutput32Bit);
+        binding.audio32BitsRadioButton.setChecked(preferences().audioOutput32Bit);
+        binding.audio16BitsRadioButton.setChecked(!preferences().audioOutput32Bit);
 
 
-		//BV6LC: the code does not implement this, so spare users from adjusting it
-		binding.audio32BitsRadioButton.setChecked(true);
-		GeneralVariables.audioOutput32Bit = true;
-		binding.audio32BitsRadioButton.setEnabled(false);
-		binding.audio16BitsRadioButton.setEnabled(false);
-
-        View.OnClickListener listener = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                int buttonId = binding.audioBitsRadioGroup.getCheckedRadioButtonId();
-                GeneralVariables.audioOutput32Bit= buttonId ==binding.audio32BitsRadioButton.getId();
-                writeConfig("audioBits", GeneralVariables.audioOutput32Bit? "1" : "0");
-            }
-        };
-
-        binding.audio32BitsRadioButton.setOnClickListener(listener);
-        binding.audio16BitsRadioButton.setOnClickListener(listener);
+        binding.audio32BitsRadioButton.setEnabled(false);
+        binding.audio16BitsRadioButton.setEnabled(false);
 
     }
 
@@ -939,17 +868,16 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      */
     private void setAudioOutputRateMode() {
         binding.audioRateRadioGroup.clearCheck();
-        binding.audio12kRadioButton.setChecked(GeneralVariables.audioSampleRate==12000);
-        binding.audio24kRadioButton.setChecked(GeneralVariables.audioSampleRate==24000);
-        binding.audio48kRadioButton.setChecked(GeneralVariables.audioSampleRate==48000);
+        binding.audio12kRadioButton.setChecked(preferences().audioSampleRate==12000);
+        binding.audio24kRadioButton.setChecked(preferences().audioSampleRate==24000);
+        binding.audio48kRadioButton.setChecked(preferences().audioSampleRate==48000);
 
         View.OnClickListener listener = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if (binding.audio12kRadioButton.isChecked()) GeneralVariables.audioSampleRate=12000;
-                if (binding.audio24kRadioButton.isChecked()) GeneralVariables.audioSampleRate=24000;
-                if (binding.audio48kRadioButton.isChecked()) GeneralVariables.audioSampleRate=48000;
-                writeConfig("audioRate", String.valueOf(GeneralVariables.audioSampleRate));
+                if (binding.audio12kRadioButton.isChecked()) settings().setAudioSampleRate(12000);
+                if (binding.audio24kRadioButton.isChecked()) settings().setAudioSampleRate(24000);
+                if (binding.audio48kRadioButton.isChecked()) settings().setAudioSampleRate(48000);
             }
         };
 
@@ -965,10 +893,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     /** Distance unit for decode and log lists; kilometres by default. */
     private void setDistanceUnit() {
         binding.distanceUnitRadioGroup.clearCheck();
-        (GeneralVariables.useMiles ? binding.distanceMilesRadioButton : binding.distanceKmRadioButton).setChecked(true);
+        (preferences().useMiles ? binding.distanceMilesRadioButton : binding.distanceKmRadioButton).setChecked(true);
         View.OnClickListener listener = view -> {
-            GeneralVariables.useMiles = view == binding.distanceMilesRadioButton;
-            writeConfig("distanceUnit", GeneralVariables.useMiles ? "mi" : "km");
+            settings().setUseMiles(view == binding.distanceMilesRadioButton);
         };
         binding.distanceKmRadioButton.setOnClickListener(listener);
         binding.distanceMilesRadioButton.setOnClickListener(listener);
@@ -1037,7 +964,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setControlMode() {
         binding.controlModeRadioGroup.clearCheck();
 
-        switch (GeneralVariables.controlMode) {
+        switch (preferences().controlMode) {
             case ControlMode.CAT:
             case ConnectMode.NETWORK:
                 binding.ctrCATradioButton.setChecked(true);
@@ -1058,23 +985,23 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             public void onClick(View view) { // VOX/CAT/RTS/DTR option pressed
                 int buttonId = binding.controlModeRadioGroup.getCheckedRadioButtonId();
                 if (buttonId == binding.ctrVOXradioButton.getId()) {
-                    GeneralVariables.controlMode = ControlMode.VOX;
+                    settings().setControlMode(ControlMode.VOX);
                 } else if (buttonId == binding.ctrCATradioButton.getId()) {//CAT mode
-                    GeneralVariables.controlMode = ControlMode.CAT;
+                    settings().setControlMode(ControlMode.CAT);
 					
 					//neralVariables.hasShownUsbSelectDialog = false; // selecting CAT lets the user choose
 					mainViewModel.getUsbDevice(); // trigger device selection
                 } else if (buttonId == binding.ctrRTSradioButton.getId()) {//RTS mode
-                    GeneralVariables.controlMode = ControlMode.RTS;
+                    settings().setControlMode(ControlMode.RTS);
                 } else if (buttonId == binding.ctrDTRradioButton.getId()) {//DTR mode
-                    GeneralVariables.controlMode = ControlMode.DTR;
+                    settings().setControlMode(ControlMode.DTR);
                 }
                 mainViewModel.setControlMode();//notify the radio control mode change
 				
                 //CI-V commands still work with both CAT and RTS; both use the serial port
-                if (GeneralVariables.controlMode == ControlMode.CAT
-                        || GeneralVariables.controlMode == ControlMode.RTS
-                        || GeneralVariables.controlMode == ControlMode.DTR) {
+                if (preferences().controlMode == ControlMode.CAT
+                        || preferences().controlMode == ControlMode.RTS
+                        || preferences().controlMode == ControlMode.DTR) {
                     if (!mainViewModel.isRigConnected()) {
 						//GeneralVariables.hasShownUsbSelectDialog = false; // let the user choose
                         mainViewModel.getUsbDevice();
@@ -1083,7 +1010,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                     }
                 }
 				/* Save Control Mode */
-                writeConfig("ctrMode", String.valueOf(GeneralVariables.controlMode));
                 setConnectMode();
             }
         };
@@ -1099,16 +1025,11 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      */
     @Override public void onDigibrigPairing(String address,
             radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing, int modelId) {
-        requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
-                .edit().putInt(HamlibModels.MODEL_ID, modelId).apply();
+        settings().setHamlibModel(modelId);
         HamlibModels.Model selected = HamlibModels.byId(hamlibModels, modelId);
         binding.hamlibModelSpinner.setSelection(hamlibModels.indexOf(selected) + 1);
-        binding.g90AccCompatibility.setChecked(requireContext().getSharedPreferences(HamlibModels.PREFERENCES, 0)
-                .getBoolean(HamlibModels.G90_ACC, false));
-        boolean started = mainViewModel.connectDigibrig(address, pairing);
-        if (started) {
-            writeConfig("connectMode", String.valueOf(ConnectMode.DIGIBRIG));
-        }
+        binding.g90AccCompatibility.setChecked(preferences().g90Acc);
+        mainViewModel.connectDigibrig(address, pairing);
         setConnectMode();
     }
 
@@ -1125,7 +1046,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
             binding.connectModeRadioGroup.addView(digibrigRadioButton);
         }
-        if ((GeneralVariables.controlMode == ControlMode.CAT)
+        if ((preferences().controlMode == ControlMode.CAT)
                 //&& BluetoothConstants.checkBluetoothIsOpen()
             ) {
             //This should be VISIBLE
@@ -1136,7 +1057,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             binding.serialLayout.setVisibility(View.GONE);
         }
         binding.connectModeRadioGroup.clearCheck();
-        switch (GeneralVariables.connectMode) {
+        switch (preferences().connectMode) {
             case ConnectMode.USB_CABLE:
                 binding.cableConnectRadioButton.setChecked(true);
                 break;
@@ -1154,31 +1075,30 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             @Override
             public void onClick(View view) { // CABLE/BLUETOOTH/NETWORK option pressed
                 int buttonId = binding.connectModeRadioGroup.getCheckedRadioButtonId();
-                int previousMode = GeneralVariables.connectMode;
+                int previousMode = preferences().connectMode;
                 if (buttonId == digibrigRadioButton.getId()) {
                     new radio.yl3ask.ft8yl.digibrig.DigibrigPairingDialog()
                             .show(getChildFragmentManager(), "digibrig-pairing");
                     return;
                 }
                 if (buttonId == binding.cableConnectRadioButton.getId()) {
-                    GeneralVariables.setConnectMode(ConnectMode.USB_CABLE);
+                    settings().setConnectMode(ConnectMode.USB_CABLE);
 					
 					//neralVariables.hasShownUsbSelectDialog = false;  // let the user choose USB
 					//inViewModel.getUsbDevice(); // trigger device selection
 					
                 } else if (buttonId == binding.bluetoothConnectRadioButton.getId()) {
-                    GeneralVariables.setConnectMode(ConnectMode.BLUE_TOOTH);
+                    settings().setConnectMode(ConnectMode.BLUE_TOOTH);
                 }else if (buttonId==binding.networkConnectRadioButton.getId()){
-                    GeneralVariables.setConnectMode(ConnectMode.NETWORK);
+                    settings().setConnectMode(ConnectMode.NETWORK);
                 }
 				
                 if (previousMode == ConnectMode.DIGIBRIG
-                        && GeneralVariables.connectMode != ConnectMode.DIGIBRIG
+                        && preferences().connectMode != ConnectMode.DIGIBRIG
                         && mainViewModel != null) mainViewModel.disconnectRig();
 
                 updateHamlibModelVisibility();
 				/* Save Connect Mode */
-                writeConfig("connectMode", String.valueOf(GeneralVariables.connectMode));
 				
 				
 				// BV6LC trigger USB check
@@ -1189,7 +1109,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				}
 				
 				
-				if (GeneralVariables.connectMode == ConnectMode.USB_CABLE) {
+				if (preferences().connectMode == ConnectMode.USB_CABLE) {
 					if (!mainViewModel.isRigConnected()) {
 						mainViewModel.getUsbDevice();
 					} else {
@@ -1198,7 +1118,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				}
 
                 //------Show the Bluetooth list, select, then connect
-                if (GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) {
+                if (preferences().connectMode == ConnectMode.BLUE_TOOTH) {
                     //Android 12+ requires a Bluetooth permission check:
                     new SelectBluetoothDialog(
 							requireContext(),
@@ -1207,8 +1127,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 								@Override
 								public void onBluetoothSelected(String selectedDevice) {
 								// Save the selected Bluetooth device string
-								GeneralVariables.btName=selectedDevice;
-								writeConfig("btName", GeneralVariables.btName);
+								settings().setBtName(selectedDevice);
 								}
 							}
 					).show();
@@ -1217,9 +1136,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				{
 				}
 
-                if (GeneralVariables.connectMode == ConnectMode.NETWORK) {
-                    NetworkRoute route = NetworkRoute.forProfile(GeneralVariables.connectMode,
-                            GeneralVariables.instructionSet);
+                if (preferences().connectMode == ConnectMode.NETWORK) {
+                    NetworkRoute route = NetworkRoute.forProfile(preferences().connectMode,
+                            preferences().instructionSet);
                     switch (route) {
                         case FLEX:
                             new SelectFlexRadioDialog(requireContext(), mainViewModel).show();
@@ -1227,7 +1146,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
                         case ICOM:
                         case XIEGU:
                             new LoginIcomRadioDialog(requireContext(), route,
-                                    mainViewModel::connectWifiRig, ConfigFragment.this::writeConfig).show();
+                                    mainViewModel::connectWifiRig).show();
                             break;
                         case UNAVAILABLE:
                             ToastMessage.show(getString(R.string.network_model_unavailable));
@@ -1262,9 +1181,6 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * @param KeyName key
      * @param Value   value
      */
-    private void writeConfig(String KeyName, String Value) {
-        mainViewModel.databaseOpr.writeConfig(KeyName, Value, null);
-    }
 
     private void bindActions() {
         SettingsHelp.bind(requireActivity(), binding);
@@ -1319,9 +1235,9 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         });		
 
 		bindBulkUpload(binding.UploadQrzButton, binding.UploadQrzOptSpinner, "qrz",
-				() -> radio.yl3ask.ft8yl.AppContext.settings().getCurrent().qrzUploadPeriod, radio.yl3ask.ft8yl.AppContext.settings()::setQrzUploadPeriod);
+				() -> preferences().qrzUploadPeriod, settings()::setQrzUploadPeriod);
 		bindBulkUpload(binding.uploadWavelogButton, binding.uploadWavelogOptSpinner, "wavelog",
-				() -> radio.yl3ask.ft8yl.AppContext.settings().getCurrent().wavelogUploadPeriod, radio.yl3ask.ft8yl.AppContext.settings()::setWavelogUploadPeriod);
+				() -> preferences().wavelogUploadPeriod, settings()::setWavelogUploadPeriod);
 
         binding.clearFollowButton.setOnClickListener(new View.OnClickListener() {
             @Override

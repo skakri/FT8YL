@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.connector;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * USB serial port handling. USB serial drivers live in the serialport package, mainly CDC, CH34x, CP21xx, FTDI, etc.
  *
@@ -187,12 +189,13 @@ public class CableSerialPort {
             usbSerialPort.open(usbConnection);
             //Baud rate, stop bits
             //usbSerialPort.setParameters(baudRate, 8, 1, UsbSerialPort.PARITY_NONE);
+            final var snapshot = preferences();
             Log.d(TAG,String.format("serial:baud rate:%d,data bits:%d,stop bits:%d,parity bit:%d"
-                    ,baudRate,GeneralVariables.serialDataBits
-                    ,GeneralVariables.serialStopBits
-                    ,GeneralVariables.serialParity));
-            usbSerialPort.setParameters(baudRate, GeneralVariables.serialDataBits
-                    , GeneralVariables.serialStopBits, GeneralVariables.serialParity);
+                    ,baudRate,snapshot.serialDataBits
+                    ,snapshot.serialStopBits
+                    ,snapshot.serialParity));
+            usbSerialPort.setParameters(baudRate, snapshot.serialDataBits
+                    , snapshot.serialStopBits, snapshot.serialParity);
             usbIoManager = new SerialInputOutputManager(usbSerialPort, new SerialInputOutputManager.Listener() {
                 @Override
                 public void onNewData(byte[] data) {

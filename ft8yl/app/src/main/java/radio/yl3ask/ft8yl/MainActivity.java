@@ -1,4 +1,7 @@
 package radio.yl3ask.ft8yl;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * Main Activity. The app is built on Fragments, each implementing one feature.
  * ----2022.5.6-----
@@ -22,7 +25,6 @@ import android.app.AlertDialog;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.media.AudioManager;
@@ -60,8 +62,6 @@ import radio.yl3ask.ft8yl.databinding.MainActivityBinding;
 import radio.yl3ask.ft8yl.floatview.FloatView;
 import radio.yl3ask.ft8yl.floatview.FloatViewButton;
 import radio.yl3ask.ft8yl.grid_tracker.GridTrackerMainActivity;
-import radio.yl3ask.ft8yl.log.ImportSharedLogs;
-import radio.yl3ask.ft8yl.log.OnShareLogEvents;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.FreqDialog;
 import radio.yl3ask.ft8yl.ui.OperatingSettings;
@@ -71,11 +71,6 @@ import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 import radio.yl3ask.ft8yl.ui.ErrorActivity;
 
-import java.io.IOException;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.BufferedReader;
-import java.io.FileReader;
 
 
 import java.util.ArrayList;
@@ -83,8 +78,6 @@ import java.util.ArrayList;
 
 
 
-import java.io.StringWriter;
-import java.io.PrintWriter;
 
 
 import android.hardware.usb.UsbDevice;
@@ -102,15 +95,12 @@ import android.view.Window;
 import android.util.TypedValue;       // dp->px conversion
 import android.view.ViewGroup;        // MarginLayoutParams
 
-import android.widget.FrameLayout;
-import android.view.Gravity;
 
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintLayout.LayoutParams;
 
 import android.content.res.ColorStateList;
 
-import android.content.res.Configuration;
 
 import androidx.core.view.WindowInsetsControllerCompat;
 
@@ -122,7 +112,6 @@ import android.os.Handler;
 
 import android.view.ViewTreeObserver;
 
-import android.content.pm.ActivityInfo;
 
 
 import android.content.SharedPreferences;
@@ -468,8 +457,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             @Override
             public void onChanged(ArrayList<CableSerialPort.SerialPort> serialPorts) {
 				// only let the user choose in CAT + USB_CABLE mode
-				if ( GeneralVariables.controlMode == ControlMode.CAT && 
-						GeneralVariables.connectMode == ConnectMode.USB_CABLE) {
+				if ( preferences().controlMode == ControlMode.CAT &&
+						preferences().connectMode == ConnectMode.USB_CABLE) {
 					Log.d(TAG, "setSelectUsbDevice------A !!!! "+GeneralVariables.btListen);	
 					// reset the dialog flag when the USB device list changes
 					if(!GeneralVariables.btListen)
@@ -561,31 +550,11 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			registerReceiver(usbReceiver, filter);
 		}
 
-		if( GeneralVariables.controlMode == ControlMode.CAT && 
-			GeneralVariables.connectMode == ConnectMode.BLUE_TOOTH) {
-			registerBluetoothReceiver();//register the Bluetooth action broadcast (BV6LC 2025/1/5 change
-		}
-		
-		
-		//observe Connect Mode changes
-        GeneralVariables.mutableconnectMode.observe(this, new Observer<Integer>() {
-            @Override
-            public void onChanged(Integer s) {
-				
-                if (GeneralVariables.controlMode == ControlMode.CAT && s==ConnectMode.BLUE_TOOTH) { // monitor only in Bluetooth mode
-                    registerBluetoothReceiver();
-                } else {
-                    unregisterBluetoothReceiver();
-                }
-				
-				// dynamic USB device detection BV6LC
-				//	Log.d(TAG, "Switched to CAT+USB_CABLE, resetting USB selection dialog state");
-				//}
-				
-				
-				//}
-				
-				
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getBluetoothCat(), enabled -> {
+            if (enabled) {
+                registerBluetoothReceiver();
+            } else {
+                unregisterBluetoothReceiver();
             }
         });
 
@@ -919,7 +888,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         }
 
         //serial device picker dialog
-		if (ports.size() >= 1 && GeneralVariables.connectMode == ConnectMode.USB_CABLE) {	
+		if (ports.size() >= 1 && preferences().connectMode == ConnectMode.USB_CABLE) {
             binding.selectSerialPortLayout.setVisibility(View.VISIBLE);
 			//GeneralVariables.hasShownUsbSelectDialog = true;  // set true once shown
         } else {//no recognized driver: don't show the picker
@@ -1036,9 +1005,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
      * Register the Bluetooth action broadcast
      */
     private void registerBluetoothReceiver() {
-        if (mReceive == null) {
-            mReceive = new BluetoothStateBroadcastReceive(getApplicationContext(), mainViewModel);
-        }
+        if (mReceive != null) return;
+        mReceive = new BluetoothStateBroadcastReceive(getApplicationContext(), mainViewModel);
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
         intentFilter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);

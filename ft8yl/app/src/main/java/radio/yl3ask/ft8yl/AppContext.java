@@ -2,6 +2,7 @@ package radio.yl3ask.ft8yl;
 
 import android.app.Application;
 import android.content.Context;
+import radio.yl3ask.ft8yl.settings.Settings;
 import radio.yl3ask.ft8yl.settings.SettingsRepository;
 import radio.yl3ask.ft8yl.utils.CrashHandler;
 
@@ -33,7 +34,7 @@ public class AppContext extends Application {
 
     private static SettingsRepository settings;
 
-    /** Upload and logging settings for this process, saved in the config table. */
+    /** Process preferences backed by the config table and existing radio preferences. */
     public static synchronized SettingsRepository settings() {
         if (settings == null) settings = new SettingsRepository((key, value, secret) -> {
             String stored = value;
@@ -45,8 +46,13 @@ public class AppContext extends Application {
                 }
             }
             radio.yl3ask.ft8yl.database.DatabaseOpr.getInstance(context, "data.db").writeConfig(key, stored, null);
-        });
+        }, context.getSharedPreferences(radio.yl3ask.ft8yl.digibrig.HamlibModels.PREFERENCES, 0),
+                context.getSharedPreferences("radio_modes", 0));
         return settings;
+    }
+
+    public static Settings preferences() {
+        return settings().getCurrent();
     }
 
     public static Context getContext() {

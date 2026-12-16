@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 
+import static radio.yl3ask.ft8yl.AppContext.preferences;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -361,7 +363,7 @@ final class TrackerMap implements MapOverlay {
 
     private PathLine pathFor(Ft8Message msg, DatabaseOpr db) {
         // Our own end is our locator: our call is rarely in the callsign database.
-        double[] mine = latLon(GeneralVariables.getMyMaidenheadGrid());
+        double[] mine = latLon(preferences().myMaidenheadGrid);
         double[] from = GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom()) ? mine : latLon(msg.getMaidenheadGrid(db));
         double[] to = GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) ? mine : latLon(msg.getToMaidenheadGrid(db));
         if (from == null && msg.fromLatLng != null) from = new double[]{msg.fromLatLng.latitude, msg.fromLatLng.longitude};
@@ -458,7 +460,7 @@ final class TrackerMap implements MapOverlay {
         String grid = MaidenheadGrid.getGridSquare(new LatLng(s.lat, s.lon));
         TrackerPopups.setCqTexts(v, s.msg.getMessageText(),
                 String.format(java.util.Locale.US, "%d dBm , %.1f ms", s.msg.snr, s.msg.time_sec),
-                String.format("%s , %s", MaidenheadGrid.getDistStr(grid, GeneralVariables.getMyMaidenheadGrid()),
+                String.format("%s , %s", MaidenheadGrid.getDistStr(grid, preferences().myMaidenheadGrid),
                         s.msg.fromWhere));
         pin(v, s.lat, s.lon, 6 * density);
     }
@@ -543,7 +545,7 @@ final class TrackerMap implements MapOverlay {
         synchronized (this) { current = spots; }
         if (current.isEmpty()) return;
         long now = System.currentTimeMillis() / 1000;
-        String me = GeneralVariables.myCallsign == null ? "" : GeneralVariables.myCallsign.trim();
+        String me = preferences().myCallsign == null ? "" : preferences().myCallsign.trim();
         float[] at = new float[2];
         for (radio.yl3ask.ft8yl.spots.Spot s : current) {
             double[] where = locators.get(s.receiverLocator);
