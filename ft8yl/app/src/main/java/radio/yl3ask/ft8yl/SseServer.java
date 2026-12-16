@@ -2,7 +2,6 @@ package radio.yl3ask.ft8yl;
 
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
-import com.google.common.net.HttpHeaders;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PipedInputStream;
@@ -122,9 +121,9 @@ public class SseServer extends NanoHTTPD {
     public Response serve(IHTTPSession session) {
         if ("OPTIONS".equalsIgnoreCase(session.getMethod().name())) {
             Response o = Response.newFixedLengthResponse(Status.OK, NanoHTTPD.MIME_PLAINTEXT, "");
-            o.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
-            o.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "GET, OPTIONS");
-            o.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, HttpHeaders.CONTENT_TYPE);
+            o.addHeader("Access-Control-Allow-Origin", "*");
+            o.addHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+            o.addHeader("Access-Control-Allow-Headers", "Content-Type");
             return o;
         }
         if (!LogHttpServer.pinMatches(session.getParms().get("pin")) && !LogHttpServer.pinAccepted(session)) {
@@ -140,7 +139,7 @@ public class SseServer extends NanoHTTPD {
                 Response resp = Response.newChunkedResponse(Status.OK, "text/event-stream; charset=utf-8", in);
                 resp.setUseGzip(false);
                 resp.addHeader("Cache-Control", "no-cache");
-                resp.addHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+                resp.addHeader("Access-Control-Allow-Origin", "*");
                 return resp;
             } catch (Exception e) {
                 return Response.newFixedLengthResponse(Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "SSE server failed to start: " + e.getMessage());

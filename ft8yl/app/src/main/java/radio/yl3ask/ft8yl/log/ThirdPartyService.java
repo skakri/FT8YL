@@ -8,7 +8,6 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.LogExt;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
-import com.google.common.net.HttpHeaders;
 import java.util.TimeZone;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -162,8 +161,8 @@ public class ThirdPartyService {
             conn.setConnectTimeout(10_000);
             conn.setReadTimeout(20_000);
             conn.setRequestMethod(method);
-            conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, contentType);
-            conn.setRequestProperty(HttpHeaders.USER_AGENT, GeneralVariables.APP_NAME + "/" + GeneralVariables.VERSION);
+            conn.setRequestProperty("Content-Type", contentType);
+            conn.setRequestProperty("User-Agent", GeneralVariables.APP_NAME + "/" + GeneralVariables.VERSION);
             if (body != null) {
                 conn.setDoOutput(true);
                 try (OutputStream os = conn.getOutputStream()) { os.write(body); }
