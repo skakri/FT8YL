@@ -178,9 +178,15 @@ public class FT8TransmitSignal {
     private final DoTransmitRunnable doTransmitRunnable = new DoTransmitRunnable(this);
 
 
-    private final Observer<Float> volumeObserver = volume -> {
-        if (audioTrack != null && volume != null) audioTrack.setVolume(volume);
-    };
+    // Transmit audio level, 0 to 1; the session pushes each saved change here.
+    private volatile float volume = 0.8f;
+
+    public void setVolume(float level) {
+        volume = level;
+        AudioTrack track = audioTrack;
+        if (track != null) track.setVolume(level);
+    }
+
     private final Observer<Float> powerObserver = power -> {
         if (power != null && currentMessage != null && power > 0) {
             mutableTransmittingMessage.postValue(String.format(" (%.0fHz) %s (%.1fw)",
@@ -205,7 +211,6 @@ public class FT8TransmitSignal {
         setActivated(false);
 
 
-        GeneralVariables.mutableVolumePercent.observeForever(volumeObserver);
         GeneralVariables.mutablePower.observeForever(powerObserver);
 
         restartTimer(); // create a 7.5 s or 15 s timer depending on isFT4
@@ -685,7 +690,7 @@ public class FT8TransmitSignal {
 				radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(buffer, sampleRate, localTxTone, isFT4,
 						localPlan == null ? 0 : localPlan.txDialHz - localPlan.state.rxHz, usesSplit(localPlan),
 						android.os.SystemClock.elapsedRealtime());
-				audioTrack.setVolume(GeneralVariables.volumePercent);
+				audioTrack.setVolume(volume);
 				// The marker is the only unkey; if the device vanishes mid-playback it never fires.
 				final AudioTrack playing = audioTrack;
 				mainHandler.postDelayed(() -> {
@@ -1411,7 +1416,6 @@ public class FT8TransmitSignal {
 
 	/** Stops the slot timer and transmit workers for good; call after setActivated(false). */
 	public void dispose() {
-        GeneralVariables.mutableVolumePercent.removeObserver(volumeObserver);
         GeneralVariables.mutablePower.removeObserver(powerObserver);
 		if (transmitSlotTimer != null) {
 			transmitSlotTimer.stop();

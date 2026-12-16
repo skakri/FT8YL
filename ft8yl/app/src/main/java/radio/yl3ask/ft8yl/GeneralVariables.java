@@ -118,8 +118,6 @@ public class GeneralVariables {
 	
 	
 
-    public static MutableLiveData<Float> mutableVolumePercent = new MutableLiveData<>();
-    public static float volumePercent = 0.8f;//playback volume as a fraction //default changed from 0.5f to 0.8f
 	
 	public static MutableLiveData<Float> mutableSwr = new MutableLiveData<>(); // SWR value
 	

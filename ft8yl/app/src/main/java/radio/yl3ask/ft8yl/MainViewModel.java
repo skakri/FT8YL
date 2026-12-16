@@ -688,6 +688,11 @@ public class MainViewModel extends AndroidViewModel {
                 }
             }
         });
+        // The saved transmit level follows into this transmitter while the session lives.
+        if (volumeUpdates != null) volumeUpdates.cancel(null);
+        FT8TransmitSignal tx = ft8TransmitSignal;
+        volumeUpdates = radio.yl3ask.ft8yl.ui.StateFlows.collect(androidx.lifecycle.ViewModelKt.getViewModelScope(this),
+                AppContext.settings().getSettings(), settings -> tx.setVolume(settings.volume));
         ft8TransmitSignal.mutableIsTransmitting.observeForever(transmittingObserver);
 	
         // The log web server and its SSE event stream live as long as this session.
@@ -982,6 +987,7 @@ public class MainViewModel extends AndroidViewModel {
     public final StateFlow<RadioPanelController.RadioPanelState> radioPanel = FlowKt.asStateFlow(panelUpdates);
     private final MutableStateFlow<RadioPanelController.ReceiveControls> controlUpdates = StateFlowKt.MutableStateFlow(null);
     public final StateFlow<RadioPanelController.ReceiveControls> receiveControls = FlowKt.asStateFlow(controlUpdates);
+    private kotlinx.coroutines.Job volumeUpdates;
     final TransmitRadioBridge transmit = new TransmitRadioBridge(new TransmitRadioBridge.Host() {
         @Override public BaseRig rig() { return baseRig; }
         @Override public int controlMode() { return liveControlMode(); }

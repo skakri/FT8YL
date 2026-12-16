@@ -80,12 +80,13 @@ public class IcomAudioUdp extends AudioUdp {
                 icomAudioUdp.innerSeq++;
 
                 Arrays.fill(audioPacket,(byte)0x00);
+                float volume = radio.yl3ask.ft8yl.AppContext.settings().getCurrent().volume;
                 if (i>=3) {//Let the first two empty packets go out
                     for (int j = 0; j < IComPacketTypes.TX_BUFFER_SIZE; j++) {
                         if ((i-3) * IComPacketTypes.TX_BUFFER_SIZE + j < audioData.length) {
                             System.arraycopy(IComPacketTypes.shortToBigEndian((short)
                                             (audioData[(i-3) * IComPacketTypes.TX_BUFFER_SIZE + j]
-                                                    * GeneralVariables.volumePercent))//Scale by the volume ratio
+                                                    * volume))//Scale by the volume ratio
                                     , 0, audioPacket, j * 2, 2);
                         }
                     }

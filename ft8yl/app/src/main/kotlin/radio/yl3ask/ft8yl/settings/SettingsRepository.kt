@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Upload and logging settings, one immutable snapshot. Defaults match a fresh install. */
+/** Upload, logging and transmit volume settings, one immutable snapshot. Defaults match a fresh install. */
 data class Settings(
     @JvmField val pskReporter: Boolean = true,
     @JvmField val wavelog: Boolean = false,
@@ -17,6 +17,8 @@ data class Settings(
     @JvmField val qrzUploadPeriod: Int = 0,
     @JvmField val saveDecodes: Boolean = false,
     @JvmField val saveSwlQsos: Boolean = false,
+    /** Transmit audio level, 0 to 1. */
+    @JvmField val volume: Float = 0.8f,
 )
 
 /**
@@ -33,6 +35,8 @@ class SettingsRepository(private val store: Store) {
     private val state = MutableStateFlow(Settings())
     val settings: StateFlow<Settings> = state.asStateFlow()
     val current: Settings get() = state.value
+    /** How many collectors are watching; a closed session or dialog must leave none of its own. */
+    val observers: StateFlow<Int> = state.subscriptionCount
 
     /** A saved config row, secrets already decrypted. False when the key is not in this group. */
     fun load(key: String, value: String): Boolean {
@@ -48,6 +52,7 @@ class SettingsRepository(private val store: Store) {
             "qrzuploadopt" -> { s -> s.copy(qrzUploadPeriod = period(value)) }
             "saveswl" -> { s -> s.copy(saveDecodes = value == "1") }
             "saveswlqso" -> { s -> s.copy(saveSwlQsos = value == "1") }
+            "volumevalue" -> { s -> s.copy(volume = volume(value)) }
             else -> return false
         }
         synchronized(this) { state.value = change(state.value) }
@@ -70,6 +75,12 @@ class SettingsRepository(private val store: Store) {
     fun setSaveDecodes(on: Boolean) = edit("saveSWL", flag(on)) { it.copy(saveDecodes = on) }
     fun setSaveSwlQsos(on: Boolean) = edit("saveSWLQSO", flag(on)) { it.copy(saveSwlQsos = on) }
 
+    /** A volume the user chose, in whole percent as it is saved. */
+    fun setVolumePercent(percent: Int) {
+        val level = percent.coerceIn(0, 100)
+        edit("volumeValue", level.toString()) { it.copy(volume = level / 100f) }
+    }
+
     // One lock orders the snapshot and the write together, so the last change wins in both.
     @Synchronized
     private fun edit(key: String, stored: String, secret: Boolean = false, change: (Settings) -> Settings) {
@@ -82,5 +93,8 @@ class SettingsRepository(private val store: Store) {
 
         /** Bulk upload periods 0 to 3; anything else, as before, means 0. */
         fun period(saved: String) = saved.trim().toIntOrNull()?.takeIf { it in 0..3 } ?: 0
+
+        /** Saved as a percent; empty or unreadable means the 80% default. */
+        fun volume(saved: String) = saved.trim().toFloatOrNull()?.let { it / 100f } ?: 0.8f
     }
 }

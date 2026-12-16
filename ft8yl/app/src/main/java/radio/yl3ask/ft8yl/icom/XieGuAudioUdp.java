@@ -88,10 +88,11 @@ public class XieGuAudioUdp extends AudioUdp {
             delivery.expect((audioBytes + audioPacket.length - 1) / audioPacket.length);
             this.delivery = delivery;
             java.util.Arrays.fill(ft8Audio, (byte) 0);
+            float volume = radio.yl3ask.ft8yl.AppContext.settings().getCurrent().volume;
             for (int i = 0; i < audioData.length; i++) {
                 System.arraycopy(IComPacketTypes.shortToBigEndian((short)
                                 (audioData[i]
-                                        * GeneralVariables.volumePercent))//Scale by the volume ratio
+                                        * volume))//Scale by the volume ratio
                         , 0, ft8Audio, i * 2, 2);
             }
             index = 0;

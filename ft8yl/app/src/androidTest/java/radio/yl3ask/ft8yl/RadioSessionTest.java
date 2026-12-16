@@ -135,6 +135,30 @@ public class RadioSessionTest {
             assertEquals(Lifecycle.State.DESTROYED, shown[0].getCurrentState());
         });
         LogViewModel[] logs = new LogViewModel[1];
+        // The volume dialog shows the saved level, follows changes made elsewhere without saving
+        // them again, and a recreated dialog starts from the latest value.
+        java.util.List<String> volumeWrites = new java.util.ArrayList<>();
+        radio.yl3ask.ft8yl.settings.SettingsRepository volume =
+                new radio.yl3ask.ft8yl.settings.SettingsRepository((key, value, secret) -> volumeWrites.add(value));
+        volume.load("volumeValue", "35");
+        radio.yl3ask.ft8yl.ui.SetVolumeDialog[] volumeDialog = new radio.yl3ask.ft8yl.ui.SetVolumeDialog[1];
+        runner.runOnMainSync(() -> {
+            volumeDialog[0] = new radio.yl3ask.ft8yl.ui.SetVolumeDialog(first, volume);
+            volumeDialog[0].show();
+            assertEquals(35, ((android.widget.SeekBar) volumeDialog[0].findViewById(R.id.volumeSeekBar)).getProgress());
+        });
+        runner.runOnMainSync(() -> volume.setVolumePercent(50)); // the other dialog, in the tracker
+        await("Volume shown", () -> ((android.widget.SeekBar) volumeDialog[0].findViewById(R.id.volumeSeekBar)).getProgress() == 50);
+        assertEquals("rendering a saved value saved it again", java.util.Collections.singletonList("50"), volumeWrites);
+        runner.runOnMainSync(() -> {
+            volumeDialog[0].dismiss();
+            volumeDialog[0] = new radio.yl3ask.ft8yl.ui.SetVolumeDialog(first, volume);
+            volumeDialog[0].show();
+            assertEquals(50, ((android.widget.SeekBar) volumeDialog[0].findViewById(R.id.volumeSeekBar)).getProgress());
+            volumeDialog[0].dismiss();
+        });
+        await("Volume dialog released", () -> volume.getObservers().getValue() == 0);
+        assertEquals(1, volumeWrites.size());
         runner.runOnMainSync(() -> {
             MainViewModel model = original.model;
             assertNotNull(model.ft8TransmitSignal);
@@ -215,6 +239,6 @@ public class RadioSessionTest {
         assertFalse(replacementSse.isAlive());
         assertFalse("shutdown leaves the recorder running", replacementModel.hamRecorder.isRunning());
         assertFalse(GeneralVariables.mutablePower.hasObservers());
-        assertFalse(GeneralVariables.mutableVolumePercent.hasObservers());
+        assertEquals("a closed session still follows the volume", 0, (int) AppContext.settings().getObservers().getValue());
     }
 }

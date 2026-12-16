@@ -104,6 +104,25 @@ public class SettingsRepositoryTest {
         assertEquals(threads * rounds + 4 * rounds, table.writes);
     }
 
+    @Test public void volumeRestoresAndOnlyEditsSave() {
+        assertEquals(0.8f, new SettingsRepository((k, v, s) -> fail()).getCurrent().volume, 0f); // first launch
+        Table table = new Table();
+        SettingsRepository repository = new SettingsRepository(table);
+        assertTrue(repository.load("volumeValue", "35"));
+        assertEquals(0.35f, repository.getCurrent().volume, 1e-6f);
+        assertEquals("restoring saved a value", 0, table.writes);
+        repository.load("volumeValue", "");
+        assertEquals(0.8f, repository.getCurrent().volume, 0f);
+        repository.load("volumeValue", "loud");
+        assertEquals(0.8f, repository.getCurrent().volume, 0f);
+        repository.setVolumePercent(42);
+        assertEquals("42", table.rows.get("volumeValue"));
+        assertEquals(0.42f, repository.getCurrent().volume, 1e-6f);
+        repository.setVolumePercent(150);
+        assertEquals("100", table.rows.get("volumeValue"));
+        assertEquals(2, table.writes);
+    }
+
     @Test public void secretsSurviveEncryption() throws Exception {
         android.content.Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String stored = EncryptionUtil.encryptPassword("API-KEY", context);

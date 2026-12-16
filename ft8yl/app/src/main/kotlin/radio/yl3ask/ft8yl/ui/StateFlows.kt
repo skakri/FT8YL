@@ -6,6 +6,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.function.Consumer
@@ -22,3 +24,10 @@ fun <T> observe(
         }
     }
 }
+
+/** Collect in [scope] until it is cancelled, for owners without a lifecycle such as a view model. */
+fun <T> collect(
+    scope: CoroutineScope,
+    state: StateFlow<T>,
+    action: Consumer<T>,
+): Job = scope.launch { state.collect(action::accept) }

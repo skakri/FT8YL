@@ -745,7 +745,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
-                        new SetVolumeDialog(binding.container.getContext(), mainViewModel).show();
+                        new SetVolumeDialog(binding.container.getContext(), AppContext.settings()).show();
                     }
                 });
         //open the grid tracker

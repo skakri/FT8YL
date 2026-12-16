@@ -581,7 +581,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 , new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
-                        new SetVolumeDialog(binding.trackConstraint.getContext(), mainViewModel).show();
+                        new SetVolumeDialog(binding.trackConstraint.getContext(), radio.yl3ask.ft8yl.AppContext.settings()).show();
                     }
                 });
         floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config", R.drawable.lucide_settings,

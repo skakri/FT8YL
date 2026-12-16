@@ -209,7 +209,7 @@ final class TransmitRadioBridge implements OnDoTransmitted {
         if (connector == null) throw new IOException("Digibrig connection unavailable");
         if (!(rig instanceof HamlibDigibrigRig)) throw new IOException("Hamlib CAT session unavailable");
         HamlibDigibrigRig selected = (HamlibDigibrigRig) rig;
-        connector.transmitHamlib(samples, GeneralVariables.volumePercent, pttDelayMillis,
+        connector.transmitHamlib(samples, AppContext.settings().getCurrent().volume, pttDelayMillis,
                 plan, progress, action -> selected.runIfModeReady(() -> {
                     if (host.rig() != selected || selected.getConnector() != connector)
                         throw new IOException("Radio connection changed");

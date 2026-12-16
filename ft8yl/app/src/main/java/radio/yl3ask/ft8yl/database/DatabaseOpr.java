@@ -2008,18 +2008,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("icomPassword")) {//Icom password
                     GeneralVariables.icomPassword = result;
                 }
-                if (name.equalsIgnoreCase("volumeValue")) {//output volume
-                   // GeneralVariables.volumePercent = result.equals("") ? 1.0f : Float.parseFloat(result) / 100f;
-					
-					try {
-						GeneralVariables.volumePercent = (result.equals("")) ? 0.8f : Float.parseFloat(result) / 100f;
-					} catch (Exception e) {
-					GeneralVariables.volumePercent = 0.8f; // safeguard, default 80%
-					}
-									
-					
-					
-                }
                 if (name.equalsIgnoreCase("excludedCallsigns")) {//excluded callsigns
                     GeneralVariables.addExcludedCallsigns(result);
                 }

@@ -16,24 +16,21 @@ import android.widget.TextView;
 
 
 import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.settings.SettingsRepository;
 import radio.yl3ask.ft8yl.R;
 
+/** Shows the saved transmit level; only a drag by the user saves a new one. */
 public class SetVolumeDialog extends ComponentDialog {
-    private static final String TAG = "SetVolumeDialog";
     private TextView volumeValueMessage;
     private SeekBar volumeSeekBar;
-    private final MainViewModel mainViewModel;
+    private final SettingsRepository settings;
     private VolumeProgress volumeProgress;
 
-    public SetVolumeDialog(Context context, MainViewModel mainViewModel) {
-        //super(context);
+    public SetVolumeDialog(Context context, SettingsRepository settings) {
 		super(context, R.style.HelpDialog);
-        this.mainViewModel = mainViewModel;
+        this.settings = settings;
     }
 
-
-    @SuppressLint({"NotifyDataSetChanged", "MissingInflatedId"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -43,47 +40,28 @@ public class SetVolumeDialog extends ComponentDialog {
 		volumeProgress=(VolumeProgress) findViewById(R.id.volumeProgress);
 		volumeProgress.setAlarmValue(1.1f);
 		volumeProgress.setValueColor(getContext().getColor(R.color.volume_progress_value));//white
-		setVolumeText(GeneralVariables.volumePercent);
-		volumeSeekBar.setProgress((int) (GeneralVariables.volumePercent*100));
-
+        render(settings.getCurrent().volume);
         volumeSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void onProgressChanged(SeekBar seekBar, int i, boolean b) {
-                GeneralVariables.volumePercent=i/100f;
-                GeneralVariables.mutableVolumePercent.postValue(i/100f);
-                mainViewModel.databaseOpr.writeConfig("volumeValue",String.valueOf(i),null);
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                // Rendering a saved value moves the bar too; that must not save it again.
+                if (fromUser) settings.setVolumePercent(progress);
             }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
 
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-
-            }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { }
         });
-		
-
+        // Collected only while shown: another dialog's change shows here as well.
+        StateFlows.observe(this, settings.getSettings(), saved -> render(saved.volume));
     }
 
-    private void setVolumeText(Float vol){
+    private void render(float volume) {
         volumeValueMessage.setText(String.format(
-                GeneralVariables.getStringFromResource(R.string.volume_percent)
-                , vol*100f));
-
-        volumeProgress.setPercent(vol);
-
-    }
-
-    /**
-     * Write a config value to the database
-     *
-     * @param Value value
-     */
-    private void writeConfig(String Value) {
-        mainViewModel.databaseOpr.writeConfig("volumeValue", Value, null);
+                GeneralVariables.getStringFromResource(R.string.volume_percent), volume * 100f));
+        volumeProgress.setPercent(volume);
+        int percent = Math.round(volume * 100f);
+        if (volumeSeekBar.getProgress() != percent) volumeSeekBar.setProgress(percent);
     }
 
     @Override
@@ -101,10 +79,5 @@ public class SetVolumeDialog extends ComponentDialog {
             //params.height = (int) (height * 0.5);
         }
         getWindow().setAttributes(params);
-    }
-
-    @Override protected void onStart() {
-        super.onStart();
-        GeneralVariables.mutableVolumePercent.observe(this, this::setVolumeText);
     }
 }

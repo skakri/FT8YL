@@ -947,7 +947,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, false//volume
                 , GeneralVariables.getStringFromResource(R.string.signal_strength)
-                , String.format("%.0f%%\n", GeneralVariables.volumePercent * 100f));
+                , String.format("%.0f%%\n", radio.yl3ask.ft8yl.AppContext.settings().getCurrent().volume * 100f));
 
 
         HtmlContext.tableKeyRow(result, true
