@@ -96,6 +96,19 @@ public final class ToastMessage {
         if (next != null) present(next, false);
     }
 
+    /** As wide as its text, centred at the bottom, instead of a bar across the screen. */
+    private static void wrapWidth(View view) {
+        android.view.ViewGroup.LayoutParams params = view.getLayoutParams();
+        params.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+        int gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
+        if (params instanceof android.widget.FrameLayout.LayoutParams) {
+            ((android.widget.FrameLayout.LayoutParams) params).gravity = gravity;
+        } else if (params instanceof androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams) {
+            ((androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams) params).gravity = gravity;
+        }
+        view.setLayoutParams(params);
+    }
+
     private static void present(String message, boolean frequency) {
         View root = host.get();
         if (root == null || !root.isAttachedToWindow()) return;
@@ -105,6 +118,7 @@ public final class ToastMessage {
         notice.setTextColor(0xfff0f5f7);
         notice.setTextMaxLines(4);
         notice.getView().setOnClickListener(v -> notice.dismiss());
+        wrapWidth(notice.getView());
         View bottomNavigation = anchor.get();
         if (bottomNavigation != null && bottomNavigation.isShown()) notice.setAnchorView(bottomNavigation);
         notice.addCallback(new Snackbar.Callback() {
