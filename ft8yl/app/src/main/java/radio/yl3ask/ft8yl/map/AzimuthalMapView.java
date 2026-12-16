@@ -60,7 +60,7 @@ public class AzimuthalMapView extends View {
     private MapOverlay overlay;
     /** Zoom over the whole-world view, and the map centre's offset from the view centre in px. */
     private float zoom = 1, panX, panY;
-    private int leftInset;
+    private int rightInset, bottomInset;
     private MapFrame frame;
     // Day/night shading over the km plane, recomputed each minute and when the centre moves.
     private static final int SHADE_SIZE = 160;
@@ -280,8 +280,8 @@ public class AzimuthalMapView extends View {
     public float[] visibleKm() {
         if (frame == null || frame.pxPerKm <= 0 || getHeight() == 0) return null;
         return new float[]{(middleX() - frame.centerX) / frame.pxPerKm,
-                (frame.centerY - getHeight() / 2f) / frame.pxPerKm,
-                visibleWidth() / frame.pxPerKm, getHeight() / frame.pxPerKm};
+                (frame.centerY - middleY()) / frame.pxPerKm,
+                visibleWidth() / frame.pxPerKm, visibleHeight() / frame.pxPerKm};
     }
 
     /** Called once zooming and panning have paused, e.g. to recompute a cell layer for the new view. */
@@ -346,7 +346,7 @@ public class AzimuthalMapView extends View {
             minX = Math.min(minX, km[0]); maxX = Math.max(maxX, km[0]);
             minY = Math.min(minY, km[1]); maxY = Math.max(maxY, km[1]);
         }
-        float usable = Math.min(visibleWidth(), getHeight()) - 2 * 48 * density;
+        float usable = Math.min(visibleWidth(), visibleHeight()) - 2 * 48 * density;
         double spanKm = Math.max(Math.max(maxX - minX, maxY - minY), 200);
         float pxPerKmAtZoom1 = (float) (baseRadius() / AzimuthalProjection.RIM_KM);
         zoom = (float) Math.max(1, Math.min(MAX_ZOOM, usable / (spanKm * pxPerKmAtZoom1)));
@@ -399,35 +399,46 @@ public class AzimuthalMapView extends View {
         return true;
     }
 
-    /** Pixels along the left edge covered by another view (the tracker's message list). */
-    public void setLeftInset(int px) {
-        if (px == leftInset) return;
-        leftInset = Math.max(0, px);
+    /** Pixels along the right and bottom edges covered by another view (the tracker's message list). */
+    public void setInsets(int right, int bottom) {
+        right = Math.max(0, right);
+        bottom = Math.max(0, bottom);
+        if (right == rightInset && bottom == bottomInset) return;
+        rightInset = right;
+        bottomInset = bottom;
         clampPan();
         invalidate();
         viewportChanged();
     }
 
     private float visibleWidth() {
-        return Math.max(1, getWidth() - leftInset);
+        return Math.max(1, getWidth() - rightInset);
+    }
+
+    private float visibleHeight() {
+        return Math.max(1, getHeight() - bottomInset);
     }
 
     /** The middle of the uncovered part, where the map is centred. */
     private float middleX() {
-        return leftInset + visibleWidth() / 2f;
+        return visibleWidth() / 2f;
+    }
+
+    private float middleY() {
+        return visibleHeight() / 2f;
     }
 
     private float baseRadius() {
-        return Math.max(1, Math.min(visibleWidth(), getHeight()) / 2f - 18 * density);
+        return Math.max(1, Math.min(visibleWidth(), visibleHeight()) / 2f - 18 * density);
     }
 
     private void zoomAround(float x, float y, float factor) {
         float next = Math.max(1, Math.min(MAX_ZOOM, zoom * factor));
         float applied = next / zoom;
         // Keep the map point under the fingers where it is.
-        float cx = middleX() + panX, cy = getHeight() / 2f + panY;
+        float cx = middleX() + panX, cy = middleY() + panY;
         panX = x - middleX() - (x - cx) * applied;
-        panY = y - getHeight() / 2f - (y - cy) * applied;
+        panY = y - middleY() - (y - cy) * applied;
         zoom = next;
         clampPan();
         invalidate();
@@ -452,7 +463,7 @@ public class AzimuthalMapView extends View {
             removeCallbacks(viewportSettled);
             post(viewportSettled);
         }
-        frame = new MapFrame(projection, middleX() + panX, getHeight() / 2f + panY,
+        frame = new MapFrame(projection, middleX() + panX, middleY() + panY,
                 (float) (baseRadius() * zoom / AzimuthalProjection.RIM_KM));
         source.draw(canvas, frame);
         if (dayNight) drawShade(canvas, frame);
@@ -469,7 +480,7 @@ public class AzimuthalMapView extends View {
     }
 
     private void drawLegend(Canvas canvas) {
-        float pad = 6 * density, maxWidth = visibleWidth() - 16 * density - 2 * pad;
+        float pad = 6 * density, maxWidth = visibleWidth() - getPaddingRight() - 16 * density - 2 * pad;
         java.util.List<String> lines = new java.util.ArrayList<>();
         for (String line : legend) if (line != null && !line.isEmpty()) wrap(line, maxWidth, lines);
         if (lines.isEmpty()) {
@@ -480,7 +491,8 @@ public class AzimuthalMapView extends View {
         for (String line : lines) width = Math.max(width, label.measureText(line));
         width += 2 * pad;
         float height = lines.size() * lineHeight + 2 * pad - (lineHeight - label.getTextSize());
-        float left = leftInset + 8 * density, top = getHeight() - height - 8 * density;
+        // Right and bottom padding stay clear for the controls on those edges (the list's open and close buttons).
+        float left = 8 * density, top = visibleHeight() - getPaddingBottom() - height - 8 * density;
         legendTop = top;
         legendBubble.setColor(0xd0101820);
         canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, legendBubble);

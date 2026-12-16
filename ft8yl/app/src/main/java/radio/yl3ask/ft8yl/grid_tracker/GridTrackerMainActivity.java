@@ -12,13 +12,14 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
 
 import radio.yl3ask.ft8yl.database.DatabaseWork;
 
-import android.animation.Animator;
-import android.animation.AnimatorSet;
-import android.animation.ObjectAnimator;
+
+
+
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import radio.yl3ask.ft8yl.ui.SettingsPanelDialog;
+import radio.yl3ask.ft8yl.ui.SlidingListPanel;
 import radio.yl3ask.ft8yl.databinding.TrackerSettingsBinding;
 import radio.yl3ask.ft8yl.map.OutlineSource;
 import radio.yl3ask.ft8yl.map.PlainSource;
@@ -98,9 +99,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
     private RecyclerView callMessagesRecyclerView;
     private CallingListAdapter callingListAdapter;
-    private boolean messageListIsClose = true;
     private static final String INFER_REPLIES = "inferReplies";
     private SettingsPanelDialog settings;
+    private SlidingListPanel messages;
     private QSLRecordStr qlsRecorder = null;//for showing log records
     private MutableLiveData<ArrayList<QSLRecordStr>> qslRecordList = new MutableLiveData<>();
     public static final int DRAW_LINE = 1;
@@ -191,7 +192,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 if (msg.checkIsCQ()) {
                     trackerMap.focusCq(msg, mainViewModel.databaseOpr);
                 } else if (trackerMap.focusPath(msg, mainViewModel.databaseOpr)) {
-                    closeMessages();
+                    messages.close();
                 }
             }
         });
@@ -279,20 +280,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         }));
 
-        //Close message panel button
-        binding.closeMessageImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                closeMessages();
-            }
-        });
-        //Open message panel button
-        binding.openMessagesImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                openMessage();
-            }
-        });
         trackerMap.initMap(preferences().myMaidenheadGrid);
         binding.azimuthalMap.restoreViewport(getPreferences(MODE_PRIVATE));
         initAzimuthalMap();
@@ -311,10 +298,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
 
-        // Keep the message panel measured for its slide-in animation without shifting the first frame.
-        binding.callingListConstraintLayout.setVisibility(View.INVISIBLE);
-        binding.closeMessageImageButton.setVisibility(View.GONE);
-        binding.openMessagesImageButton.setVisibility(View.VISIBLE);
+        messages = new SlidingListPanel(binding.azimuthalMap, binding.callingListConstraintLayout,
+                binding.openMessagesImageButton, binding.closeMessageImageButton,
+                binding.azimuthalMap::setInsets,
+                java.util.Arrays.asList(binding.trackerSampleLayout, binding.trackerTargetTextView,
+                        binding.gridMessageLayout, binding.transmittingLayout));
         setContentView(binding.getRoot());
         doAfterCreate();
     }
@@ -456,83 +444,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         panel.cqTips.setVisibility(visibility);
         panel.pathTips.setVisibility(visibility);
     }
-
-    private void openMessage() {
-        if (!messageListIsClose) return;
-        messageListIsClose = false;
-        binding.callingListConstraintLayout.setVisibility(View.VISIBLE);
-        ObjectAnimator openMessageAnimator = ObjectAnimator.ofFloat(binding.callingListConstraintLayout
-                , "translationX", 0);
-        //openMessageAnimator.setDuration(500);
-        openMessageAnimator.setFloatValues(-binding.callingListConstraintLayout.getWidth() - 10, 0);
-
-        AnimatorSet animatorSet = new AnimatorSet();
-        animatorSet.playTogether(openMessageAnimator);
-        animatorSet.addListener(new Animator.AnimatorListener() {
-            @Override
-            public void onAnimationStart(Animator animator) {
-                binding.openMessagesImageButton.setVisibility(View.GONE);
-                binding.azimuthalMap.setLeftInset(binding.callingListConstraintLayout.getRight());
-            }
-
-            @Override
-            public void onAnimationEnd(Animator animator) {
-                binding.closeMessageImageButton.setVisibility(View.VISIBLE);
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animator) {
-
-            }
-
-            @Override
-            public void onAnimationRepeat(Animator animator) {
-
-            }
-        });
-
-        animatorSet.start();
-    }
-
-    /**
-     * Close the message panel with animation
-     */
-    private void closeMessages() {
-        if (messageListIsClose) return;
-        messageListIsClose = true;
-        ObjectAnimator closeMessageAnimator = ObjectAnimator.ofFloat(binding.callingListConstraintLayout
-                , "translationX", 0);
-        //closeMessageAnimator.setDuration(500);
-        closeMessageAnimator.setFloatValues(0, -binding.callingListConstraintLayout.getWidth() - 10);
-
-        AnimatorSet animatorSet = new AnimatorSet();
-        animatorSet.playTogether(closeMessageAnimator);
-        animatorSet.addListener(new Animator.AnimatorListener() {
-            @Override
-            public void onAnimationStart(Animator animator) {
-                binding.closeMessageImageButton.setVisibility(View.GONE);
-                binding.azimuthalMap.setLeftInset(0);
-            }
-
-            @Override
-            public void onAnimationEnd(Animator animator) {
-                binding.openMessagesImageButton.setVisibility(View.VISIBLE);
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animator) {
-
-            }
-
-            @Override
-            public void onAnimationRepeat(Animator animator) {
-
-            }
-        });
-
-        animatorSet.start();
-    }
-
 
     /**
      * Add floating buttons
