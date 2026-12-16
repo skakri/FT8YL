@@ -264,6 +264,18 @@ public class MainViewModel extends AndroidViewModel {
      */
     private final MutableLiveData<Ft8Message> transmitRowWriter = new MutableLiveData<>();
     public final LiveData<Ft8Message> transmitRow = transmitRowWriter;
+    private final MutableStateFlow<TxStatus> txUpdates = StateFlowKt.MutableStateFlow(TxStatus.OFF);
+    /** Off, enabled or transmitting (unavailable in phone mode), for the tab bar's TX readout. */
+    public final StateFlow<TxStatus> txStatus = FlowKt.asStateFlow(txUpdates);
+    private final androidx.lifecycle.Observer<Boolean> txStatusObserver = changed -> publishTxStatus();
+
+    private void publishTxStatus() {
+        FT8TransmitSignal tx = ft8TransmitSignal;
+        txUpdates.setValue(TxStatus.of(Boolean.TRUE.equals(phoneModeWriter.getValue()),
+                tx == null ? null : tx.mutableIsActivated.getValue(),
+                tx == null ? null : tx.mutableIsTransmitting.getValue()));
+    }
+
     private final androidx.lifecycle.Observer<Boolean> transmittingObserver = on -> {
         if (Boolean.TRUE.equals(on)) showTransmitRow(); else finishTransmitRow();
     };
@@ -756,6 +768,8 @@ public class MainViewModel extends AndroidViewModel {
         volumeUpdates = radio.yl3ask.ft8yl.ui.StateFlows.collect(androidx.lifecycle.ViewModelKt.getViewModelScope(this),
                 settings().getVolume(), tx::setVolume);
         ft8TransmitSignal.mutableIsTransmitting.observeForever(transmittingObserver);
+        ft8TransmitSignal.mutableIsActivated.observeForever(txStatusObserver);
+        ft8TransmitSignal.mutableIsTransmitting.observeForever(txStatusObserver);
 	
         // The log web server and its SSE event stream live as long as this session.
         sseServer = new SseServer(SseServer.DEFAULT_PORT);
@@ -954,6 +968,7 @@ public class MainViewModel extends AndroidViewModel {
         radioState.mode(phone, ft4);
         mutableIsDecodingWriter.postValue(false);
         phoneModeWriter.setValue(phone);
+        publishTxStatus();
         DigibrigConnector link = receiveDigibrig();
         if (changed && link != null) link.setReceiveRate(phone ? 48000 : digitalReceiveRate());
         if (phone) {
@@ -1743,6 +1758,8 @@ public class MainViewModel extends AndroidViewModel {
         if (ft8TransmitSignal != null) {
             ft8TransmitSignal.setActivated(false);
             ft8TransmitSignal.mutableIsTransmitting.removeObserver(transmittingObserver);
+            ft8TransmitSignal.mutableIsActivated.removeObserver(txStatusObserver);
+            ft8TransmitSignal.mutableIsTransmitting.removeObserver(txStatusObserver);
             ft8TransmitSignal.dispose();
         }
         if (spectrumListener != null) spectrumListener.close();
