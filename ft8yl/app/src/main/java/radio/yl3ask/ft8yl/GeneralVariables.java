@@ -291,8 +291,6 @@ public class GeneralVariables {
     public static int serialParity = 0;//UsbSerialPort.PARITY_NONE, default 0 (none)
     public static int serialStopBits=1;//stop bits mapping: 1=1, 2=3, 3=1.5
     public static int instructionSet = 0;//instruction set: 0 ICOM, 1 Yaesu gen 2, 2 Yaesu gen 3
-    public static int bandListIndex = -1;//band index
-    public static MutableLiveData<Integer> mutableBandChange = new MutableLiveData<>();//band index changes
     // Written by the UI, config loader and connect paths; read by rigs, connectors and the PTT executor.
     public static volatile int controlMode = ControlMode.VOX;
     public static int modelNo = 0;

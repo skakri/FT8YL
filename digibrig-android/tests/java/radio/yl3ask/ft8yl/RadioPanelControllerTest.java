@@ -69,7 +69,6 @@ public final class RadioPanelControllerTest {
         @Override public synchronized void prestage() { prestaged++; }
         @Override public synchronized void publish(RadioPanelController.RadioPanelState panel) { panels.add(panel); }
         @Override public void publishControls(RadioPanelController.ReceiveControls controls) { }
-        @Override public void restoreBandSelection() { }
         @Override public SharedPreferences preferences(String name) {
             return preferences.computeIfAbsent(name, n -> new Preferences());
         }

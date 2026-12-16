@@ -645,7 +645,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         mainViewModel.transmitRow.observe(this, row -> {
             trackerMap.setTransmission(row, mainViewModel.databaseOpr);
         });
-        GeneralVariables.mutableBandChange.observe(this, index -> {
+        // Only a dial the radio confirmed changes the band; replays and pending requests do not.
+        long[] shownHz = {mainViewModel.bands.getCurrent().confirmedHz};
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.bands.getStates(), state -> {
+            if (state.confirmedHz == shownHz[0]) return;
+            shownHz[0] = state.confirmedHz;
             mufOverlay.refresh();
             if (spotsOn && spotFeed != null) spotFeed.start(); // follows the new band
         });

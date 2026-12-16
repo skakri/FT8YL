@@ -135,6 +135,21 @@ public class RadioSessionTest {
             assertEquals(Lifecycle.State.DESTROYED, shown[0].getCurrentState());
         });
         LogViewModel[] logs = new LogViewModel[1];
+        // Opening the operating panel, and opening it again, renders the bands without tuning,
+        // saving or starting a request.
+        BandSelection.State bandsBefore = original.model.bands.getCurrent();
+        long dialBefore = GeneralVariables.band;
+        for (int i = 0; i < 2; i++) {
+            radio.yl3ask.ft8yl.ui.SettingsPanelDialog[] panel = new radio.yl3ask.ft8yl.ui.SettingsPanelDialog[1];
+            runner.runOnMainSync(() -> panel[0] = radio.yl3ask.ft8yl.ui.OperatingSettings.open(first, original.model));
+            android.os.SystemClock.sleep(300);
+            runner.runOnMainSync(() -> {
+                assertEquals("showing the band list changed the selection", bandsBefore, original.model.bands.getCurrent());
+                assertEquals(dialBefore, GeneralVariables.band);
+            });
+            runner.runOnMainSync(() -> panel[0].dismiss());
+            android.os.SystemClock.sleep(200);
+        }
         // The volume dialog shows the saved level, follows changes made elsewhere without saving
         // them again, and a recreated dialog starts from the latest value.
         java.util.List<String> volumeWrites = new java.util.ArrayList<>();
@@ -164,7 +179,7 @@ public class RadioSessionTest {
             assertNotNull(model.ft8TransmitSignal);
             assertNotNull(model.ft8SignalListener);
             assertNotNull(model.spectrumListener);
-            assertNotNull(model.operationBand);
+            assertFalse("the session has no band rows", model.bands.getCurrent().rows.isEmpty());
             logs[0] = new ViewModelProvider(first).get(LogViewModel.class);
             first.recreate();
         });

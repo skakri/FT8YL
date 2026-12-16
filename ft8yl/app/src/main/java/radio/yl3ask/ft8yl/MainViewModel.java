@@ -136,7 +136,6 @@ public class MainViewModel extends AndroidViewModel {
 
     private void loadConfiguration() {
         if (cleared) return;
-        operationBand = OperationBand.getInstance(application, GeneralVariables.isFT4);
         databaseOpr.getQslDxccToMap();
         databaseOpr.getAllConfigParameter(new OnAfterQueryConfig() {
             @Override public void doOnBeforeQueryConfig(String key) {}
@@ -162,11 +161,7 @@ public class MainViewModel extends AndroidViewModel {
             databaseOpr.writeConfig("grid", grid, null);
         }
         // The database can return the frequency before the saved FT4/FT8 mode.
-        OperationBand.clearInstance();
-        operationBand = OperationBand.getInstance(application, GeneralVariables.isFT4);
-        GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(
-                GeneralVariables.band, GeneralVariables.isFT4);
-        GeneralVariables.mutableBandChange.setValue(GeneralVariables.bandListIndex);
+        bands.reload(GeneralVariables.isFT4, GeneralVariables.band);
         needsStationSetup = GeneralVariables.getMyMaidenheadGrid().isEmpty()
                 || GeneralVariables.myCallsign.isEmpty();
         pskSpotter.setEnabled(AppContext.settings().getCurrent().pskReporter);
@@ -381,7 +376,8 @@ public class MainViewModel extends AndroidViewModel {
     public boolean markMessage = true;//mark messages toggle
 
     //rig control method
-    public OperationBand operationBand = null;
+    /** The band rows and the selected one; views render it, only requestReceiveDial tunes. */
+    public final BandSelection bands = new BandSelection(ft4 -> OperationBand.load(getApplication(), ft4));
 	private boolean BT2isConnecting = false;  // tracks the current BT connection state
 	private boolean BTisDisConnecting = false;  // tracks the current BT connection state
 
@@ -895,10 +891,7 @@ public class MainViewModel extends AndroidViewModel {
             if (ft4 != GeneralVariables.isFT4) {
                 databaseOpr.writeConfig("ft4ft8Mode", ft4 ? "0" : "1", null);
                 // FT4 has its own dial frequencies.
-                OperationBand.clearInstance();
-                operationBand = OperationBand.getInstance(application, ft4);
-                GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(GeneralVariables.band, ft4, true);
-                GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
+                bands.reload(ft4, GeneralVariables.band);
             }
             GeneralVariables.setIsFT4(ft4);
             if (ft8SignalListener.isListening()) ft8SignalListener.restartTimer();
@@ -1075,7 +1068,6 @@ public class MainViewModel extends AndroidViewModel {
         @Override public void prestage() { if (ft8TransmitSignal != null) ft8TransmitSignal.prestageDigibrig(); }
         @Override public void publish(RadioPanelController.RadioPanelState state) { panelUpdates.setValue(state); }
         @Override public void publishControls(RadioPanelController.ReceiveControls controls) { controlUpdates.setValue(controls); }
-        @Override public void restoreBandSelection() { GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex); }
         @Override public android.content.SharedPreferences preferences(String name) { return application.getSharedPreferences(name, 0); }
     }
 
@@ -1139,6 +1131,7 @@ public class MainViewModel extends AndroidViewModel {
         @Override public void showPreview(DialRequest request) { previewUpdates.setValue(request); }
         @Override public void failed(String message) {
             ToastMessage.show(message);
+            bands.finished(bands.getCurrent().generation); // a band request that failed shows the confirmed row
             handler.post(() -> { if (dial.preview() == null) previewUpdates.setValue(null); });
             refreshRadioPanel();
         }
@@ -1191,22 +1184,26 @@ public class MainViewModel extends AndroidViewModel {
 
     public void requestReceiveDial(long hz) {
         if (hz <= 0 || isTransmitAudioActive()) {
-            GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
+            bands.refused();
             return;
         }
         long request = bandRequestGeneration.incrementAndGet();
+        long pending = bands.request(hz);
         BaseRig rig = baseRig;
         if ((rig instanceof radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig
                 || rig instanceof radio.yl3ask.ft8yl.rigs.HamlibLocalRig) && isRigConnected()) {
+            // The radio reports the dial it took before this ends, so the row shown is the radio's.
             panel.queue(cat -> {
                 if (bandRequestGeneration.get() != request) return;
                 cat.tuneReceive(hz);
                 panel.applyMgmMode(cat);
-            }, false);
+            }, () -> bands.finished(pending));
         } else if (rig != null && rig.isConnected() && GeneralVariables.connectMode == ConnectMode.NETWORK) {
+            // Confirmed through onFreqChanged; a failure ends the request in the dial port.
             requestSpectrumDial(panel.panel(null, new long[0], false, true, link(), null), false, hz);
-        } else if (GeneralVariables.band != hz) {
+        } else {
             onOperatingFrequency(hz, false);
+            bands.finished(pending);
             setOperationBand();
         }
     }
@@ -1218,8 +1215,7 @@ public class MainViewModel extends AndroidViewModel {
         if (changed && ft8SignalListener != null) ft8SignalListener.invalidateDsp();
         synchronized (dial) {
             GeneralVariables.band = hz;
-            GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(hz, GeneralVariables.isFT4);
-            GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
+            bands.confirmed(hz);
             // During a drag the controller saves the dial once tuning settles.
             if (!dial.confirmed(hz, fromRadio)) {
                 if (fromRadio) showFrequencyChange(hz);

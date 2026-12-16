@@ -47,8 +47,6 @@ public final class RadioPanelController {
         void prestage();
         void publish(RadioPanelState panel);
         void publishControls(ReceiveControls controls);
-        /** Put the band selector back after a rejected change. */
-        void restoreBandSelection();
         SharedPreferences preferences(String name);
     }
 
@@ -265,20 +263,33 @@ public final class RadioPanelController {
     }
 
     public void queue(RadioCommand command, boolean readOnly) {
-        queue(command, readOnly, false);
+        queue(command, readOnly, false, null);
+    }
+
+    /** Queue a write; {@code finished} runs once it ran, failed or was dropped. */
+    public void queue(RadioCommand command, Runnable finished) {
+        queue(command, false, false, finished);
     }
 
     /** A command that confirms the VFO route; transmitting waits for one to succeed. */
     public void queueRoute(RadioCommand command) {
-        queue(command, false, true);
+        queue(command, false, true, null);
     }
 
-    private void queue(RadioCommand command, boolean readOnly, boolean validateRoute) {
+    private void queue(RadioCommand command, boolean readOnly, boolean validateRoute, Runnable finished) {
         Link owner = host.link();
-        if (host.closed()) return;
+        if (host.closed()) {
+            if (finished != null) finished.run();
+            return;
+        }
         boolean panelRead = readOnly && command == null && owner != null;
         if (panelRead && pendingPanelRead.getAndSet(owner) == owner) return;
-        commands.execute(() -> {
+        java.util.concurrent.Executor worker = commands;
+        if (finished != null) worker = task -> {
+            try { commands.execute(() -> { try { task.run(); } finally { finished.run(); } }); }
+            catch (java.util.concurrent.RejectedExecutionException closed) { finished.run(); }
+        };
+        worker.execute(() -> {
             try {
                 if (owner != host.link() || host.transmitting()) return;
                 if (readOnly && command == null && host.dialBusy()) return;
@@ -318,7 +329,6 @@ public final class RadioPanelController {
                     // Debug builds log the CAT bytes behind a rejected command.
                     if (owner != null) owner.logCatTrace();
                     host.reportError(error.getMessage());
-                    host.restoreBandSelection();
                 }
                 // Only a lost session blanks the panel; one rejected command keeps the last known state.
                 if (owner == host.link()) {

@@ -17,6 +17,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntUnaryOperator;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.BandSelection;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.OperationBand;
@@ -32,7 +33,7 @@ public final class OperatingSettings {
     private final MainViewModel model;
     private final OperatingSettingsBinding ui;
     private BandsSpinnerAdapter bands;
-    private int shownBand = -1;
+    private AdapterView.OnItemSelectedListener onBand;
 
     private OperatingSettings(Activity activity, MainViewModel model, OperatingSettingsBinding ui) {
         this.activity = activity;
@@ -41,13 +42,14 @@ public final class OperatingSettings {
     }
 
     /** Show the panel; the observers it adds end when it closes. */
-    public static void open(Activity activity, MainViewModel model) {
+    public static SettingsPanelDialog open(Activity activity, MainViewModel model) {
         SettingsPanelDialog dialog = new SettingsPanelDialog(activity, R.string.settings_operating);
         OperatingSettingsBinding ui = OperatingSettingsBinding.inflate(activity.getLayoutInflater());
         dialog.setBody(ui.getRoot());
         OperatingSettings settings = new OperatingSettings(activity, model, ui);
         settings.bind(dialog);
         dialog.show();
+        return dialog;
     }
 
     private void bind(SettingsPanelDialog dialog) {
@@ -58,57 +60,39 @@ public final class OperatingSettings {
         bindCalling();
         bindHelp();
 
-        // The band list and selection follow mode changes and CAT tuning elsewhere.
-        Observer<Integer> bandChange = this::showBand;
-        Observer<Boolean> modeChange = ft4 -> {
-            ui.ft4ft8ModeSpinner.setSelection(ft4 ? 0 : 1);
-            showBands();
-        };
+        Observer<Boolean> modeChange = ft4 -> ui.ft4ft8ModeSpinner.setSelection(ft4 ? 0 : 1);
         Observer<Integer> hidden = count -> {
             int shown = count == null ? 0 : count;
             ui.clearHiddenButton.setText(activity.getString(R.string.clear_hidden_stations, shown));
             ui.clearHiddenButton.setEnabled(shown > 0);
         };
-        GeneralVariables.mutableBandChange.observe(dialog, bandChange);
+        // The band rows and selection follow the session: mode changes, CAT tuning and requests.
+        StateFlows.observe(dialog, model.bands.getStates(), this::showBands);
         GeneralVariables.mutableIsFT4.observe(dialog, modeChange);
         GeneralVariables.mutableHiddenCount.observe(dialog, hidden);
     }
 
     private void bindBand() {
-        showBands();
+        onBand = selected(index -> {
+            // Only a different row the user picked asks for a dial.
+            if (bands == null || index < 0 || index >= bands.rows.size()
+                    || index == model.bands.getCurrent().shownRow()) return;
+            model.requestReceiveDial(bands.rows.get(index).band);
+        });
+        ui.operationBandSpinner.setOnItemSelectedListener(onBand);
     }
 
-    /**
-     * Rebuild the band list, which differs between FT8 and FT4, around the radio's dial (added if
-     * unlisted). Only a band the user picks tunes the radio: a rebuilt list reports its first
-     * entry and a restored selection reports the dial already in use.
-     */
-    private void showBands() {
+    /** Render the session's band rows and selection; this never tunes or saves anything. */
+    private void showBands(BandSelection.State state) {
+        // A new adapter reports its first row: keep that from reading as a pick.
         ui.operationBandSpinner.setOnItemSelectedListener(null);
-        int current = OperationBand.getIndexByFreq(GeneralVariables.band, GeneralVariables.isFT4, true);
-        GeneralVariables.bandListIndex = current;
-        shownBand = current;
-        BandsSpinnerAdapter adapter = new BandsSpinnerAdapter();
-        bands = adapter;
-        ui.operationBandSpinner.setAdapter(adapter);
-        ui.operationBandSpinner.setSelection(current);
-        ui.operationBandSpinner.setOnItemSelectedListener(selected(index -> {
-            if (bands != adapter || index < 0 || index >= adapter.getCount()
-                    || index == shownBand || index == GeneralVariables.bandListIndex) return;
-            long frequency = OperationBand.getBandFreq(index);
-            shownBand = index;
-            if (frequency != GeneralVariables.band) model.requestReceiveDial(frequency);
-        }));
-        GeneralVariables.mutableBandChange.postValue(current);
-    }
-
-    /** Follow a dial change made elsewhere, such as CAT tuning, without sending it back. */
-    private void showBand(Integer index) {
-        if (index == null || index != GeneralVariables.bandListIndex || bands == null
-                || index < 0 || index >= bands.getCount()) return;
-        shownBand = index;
-        bands.notifyDataSetChanged();
-        ui.operationBandSpinner.setSelection(index);
+        if (bands == null || bands.rows != state.rows) {
+            bands = new BandsSpinnerAdapter(state.rows);
+            ui.operationBandSpinner.setAdapter(bands);
+        }
+        int row = state.shownRow();
+        if (row >= 0) ui.operationBandSpinner.setSelection(row);
+        ui.operationBandSpinner.setOnItemSelectedListener(onBand);
     }
 
     private void bindMode() {

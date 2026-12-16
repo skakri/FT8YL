@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the FT8/FT4 settings band spinner binding against a small JVM view fake."""
+"""Exercise the FT8/FT4 settings band spinner rendering against a small JVM view fake."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -21,13 +21,13 @@ def method_from(source, signature):
     return text[start:end]
 
 method = "\n".join(method_from(SOURCE, signature) for signature in (
-    "    private void showBands() {",
-    "    private void showBand(Integer index) {",
+    "    private void bindBand() {",
+    "    private void showBands(BandSelection.State state) {",
     "    private static AdapterView.OnItemSelectedListener selected(IntConsumer onSelected) {"))
-lookup = method_from(SOURCE.parent.parent / "database/OperationBand.java",
-                     "public static int getIndexByFreq(long freq	,boolean isFT4 , boolean autoadd)")
 
-harness = r'''
+harness = r"""
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.IntConsumer;
 
 class BandSpinnerTest {
@@ -38,105 +38,88 @@ class BandSpinnerTest {
             void onNothingSelected(AdapterView<?> adapter);
         }
     }
+    // Like Android's Spinner: a new adapter or selection reports itself to the listener.
     static class Spinner extends AdapterView<Object> {
         OnItemSelectedListener listener;
         int selected = -1;
-        void setOnItemSelectedListener(OnItemSelectedListener next) {
-            listener = next;
-            if (next != null && selected >= 0) next.onItemSelected(this, new View(), selected, selected);
-        }
-        void setAdapter(BandsSpinnerAdapter adapter) {
-            selected = adapter == null ? -1 : 0;
-            if (listener != null && selected >= 0) listener.onItemSelected(this, new View(), selected, selected);
-        }
-        void setSelection(int next) {
-            if (selected == next) return;
+        void setOnItemSelectedListener(OnItemSelectedListener next) { listener = next; }
+        void setAdapter(BandsSpinnerAdapter adapter) { report(adapter == null ? -1 : 0); }
+        void setSelection(int next) { if (selected != next) report(next); }
+        void user(int next) { report(next); }
+        private void report(int next) {
             selected = next;
             if (listener != null && selected >= 0) listener.onItemSelected(this, new View(), selected, selected);
         }
-        int getSelectedItemPosition() { return selected; }
     }
     static class Binding { Spinner operationBandSpinner = new Spinner(); }
+    static class OperationBand { static class Band { final long band; Band(long band) { this.band = band; } } }
     static class BandsSpinnerAdapter {
-        int getCount() { return OperationBand.bandList.size(); }
-        void notifyDataSetChanged() { }
+        final List<OperationBand.Band> rows;
+        BandsSpinnerAdapter(List<OperationBand.Band> rows) { this.rows = rows; }
     }
-    static class ControlMode { static final int CAT=1, RTS=2, DTR=3; }
-    static class MutableBand { void postValue(int i) { } }
-    static class GeneralVariables {
-        static long band = 7074000;
-        static boolean isFT4;
-        static int bandListIndex = 0, controlMode = ControlMode.CAT;
-        static MutableBand mutableBandChange = new MutableBand();
-    }
-    static class BaseRigOperation { static String getMeterFromFreq(long hz) { return ""; } }
-    static class OperationBand {
-        static class Band {
-            long band;
-            Band(long band, String name) { this.band = band; }
+    static class BandSelection {
+        static class State {
+            final List<OperationBand.Band> rows;
+            final long confirmedHz, pendingHz;
+            State(List<OperationBand.Band> rows, long confirmedHz, long pendingHz) {
+                this.rows = rows; this.confirmedHz = confirmedHz; this.pendingHz = pendingHz;
+            }
+            int shownRow() {
+                for (int i = 0; i < rows.size(); i++) if (pendingHz > 0 && rows.get(i).band == pendingHz) return i;
+                for (int i = 0; i < rows.size(); i++) if (rows.get(i).band == confirmedHz) return i;
+                return -1;
+            }
         }
-        static java.util.ArrayList<Band> bandList = new java.util.ArrayList<>();
-        static void load(long... values) {
-            bandList.clear();
-            for (long value : values) bandList.add(new Band(value, ""));
-        }
-        __LOOKUP__
-        static long getBandFreq(int index) { return bandList.get(index).band; }
+        State state;
+        State getCurrent() { return state; }
     }
-    static class Database { void getAllQSLCallsigns() { } }
     static class ViewModel {
-        Database databaseOpr = new Database();
-        int catWrites;
-        void requestReceiveDial(long hz) { GeneralVariables.band = hz; catWrites++; }
+        final BandSelection bands = new BandSelection();
+        int requests;
+        long requested;
+        void requestReceiveDial(long hz) { requests++; requested = hz; }
     }
     Binding ui = new Binding();
     BandsSpinnerAdapter bands;
-    int shownBand = -1;
+    AdapterView.OnItemSelectedListener onBand;
     ViewModel model = new ViewModel();
-    Object activity = this;
     void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
+
+    static List<OperationBand.Band> rows(long... hz) {
+        OperationBand.Band[] bands = new OperationBand.Band[hz.length];
+        for (int i = 0; i < hz.length; i++) bands[i] = new OperationBand.Band(hz[i]);
+        return Arrays.asList(bands);
+    }
+
+    void show(BandSelection.State state) {
+        model.bands.state = state;
+        showBands(state);
+    }
 __METHOD__
     void run() {
-        OperationBand.load(14074000, 7074000, 21074000);
-        showBands();
-        check(GeneralVariables.band == 7074000 && GeneralVariables.bandListIndex == 1, "initial dial changed");
-        check(model.catWrites == 0, "opening settings sent CAT");
-        ui.operationBandSpinner.setSelection(2);
-        check(GeneralVariables.band == 21074000 && model.catWrites == 1, "user selection was ignored");
-        showBands();
-        check(GeneralVariables.band == 21074000 && model.catWrites == 1, "adapter rebuild sent CAT");
-        GeneralVariables.band = 7074000;
-        GeneralVariables.bandListIndex = 1;
-        ui.operationBandSpinner.setSelection(1);
-        check(model.catWrites == 1, "CAT frequency update echoed to radio");
-        GeneralVariables.band = 14074000;
-        GeneralVariables.bandListIndex = 0;
-        showBand(0);
-        check(ui.operationBandSpinner.getSelectedItemPosition() == 0 && model.catWrites == 1,
-            "CAT band change not shown, or sent back to the radio");
-        showBand(2);
-        check(ui.operationBandSpinner.getSelectedItemPosition() == 0, "a stale band index moved the list");
-        GeneralVariables.band = 7074000;
-        GeneralVariables.bandListIndex = 1;
-        showBand(1);
-        GeneralVariables.band = 7047500;
-        GeneralVariables.isFT4 = true;
-        OperationBand.load(14080000, 7047500, 21080000);
-        showBands();
-        check(GeneralVariables.band == 7047500 && model.catWrites == 1, "mode adapter rebuild changed dial");
-        GeneralVariables.band = 7035000;
-        showBands();
-        check(GeneralVariables.band == 7035000 && GeneralVariables.bandListIndex == 3
-            && model.catWrites == 1, "unlisted dial changed");
-        showBands();
-        check(OperationBand.bandList.size() == 4 && model.catWrites == 1,
-            "reopening settings duplicated the live dial frequency or sent CAT");
-        ui.operationBandSpinner.setSelection(0);
-        check(GeneralVariables.band == 14080000 && model.catWrites == 2, "user could not select from unlisted dial");
+        List<OperationBand.Band> ft8 = rows(14074000, 7074000, 21074000);
+        bindBand();
+        show(new BandSelection.State(ft8, 7074000, 0));
+        check(ui.operationBandSpinner.selected == 1 && model.requests == 0, "opening the panel tuned the radio");
+        show(model.bands.state);
+        check(model.requests == 0, "replaying the state tuned the radio");
+        ui.operationBandSpinner.user(2);
+        check(model.requests == 1 && model.requested == 21074000, "a picked band was not requested");
+        show(new BandSelection.State(ft8, 7074000, 21074000)); // pending
+        check(ui.operationBandSpinner.selected == 2 && model.requests == 1, "the pending row was sent again");
+        show(new BandSelection.State(ft8, 7074000, 0)); // refused or failed: same dial as before
+        check(ui.operationBandSpinner.selected == 1 && model.requests == 1, "restoring the confirmed row tuned");
+        show(new BandSelection.State(ft8, 14074000, 0)); // CAT tuned elsewhere
+        check(ui.operationBandSpinner.selected == 0 && model.requests == 1, "a CAT change was sent back");
+        List<OperationBand.Band> ft4 = rows(14080000, 7047500, 21080000, 7035000);
+        show(new BandSelection.State(ft4, 7035000, 0)); // mode change around an unlisted dial
+        check(ui.operationBandSpinner.selected == 3 && model.requests == 1, "a new row set tuned the radio");
+        ui.operationBandSpinner.user(0);
+        check(model.requests == 2 && model.requested == 14080000, "could not pick a band from an unlisted dial");
     }
     public static void main(String[] args) { new BandSpinnerTest().run(); }
 }
-'''.replace("__METHOD__", method).replace("__LOOKUP__", lookup)
+""".replace("__METHOD__", method)
 
 with tempfile.TemporaryDirectory(prefix="ft8yl-band-spinner-") as temporary:
     directory = Path(temporary)

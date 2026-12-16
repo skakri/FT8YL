@@ -1938,7 +1938,6 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 }
                 if (name.equalsIgnoreCase("bandFreq")) {
                     GeneralVariables.band = result.equals("") ? 14074000 : Long.parseLong(result);
-                    GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(GeneralVariables.band,GeneralVariables.isFT4);
                 }
 
                 if (name.equalsIgnoreCase("vibrate73")) {
