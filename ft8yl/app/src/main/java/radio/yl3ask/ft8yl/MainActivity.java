@@ -49,7 +49,6 @@ import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
 import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
-import androidx.navigation.ui.NavigationUI;
 
 import android.util.Log;
 
@@ -326,16 +325,30 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
         navController = navHostFragment.getNavController();
 
-        navController.addOnDestinationChangedListener((controller, destination, args) -> updatePhoneStopAction());
+        // Before the listener below: it reports the current screen as soon as it is added.
+        // Landscape rests the tab bar as a drop over the screens; portrait keeps it open below them.
+        binding.navView.setMenu(R.menu.bottom_nav_menu);
+        binding.navView.setCollapsible(getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+        binding.navView.setOnPick(id -> {
+            openTab(id);
+            return kotlin.Unit.INSTANCE;
+        });
+        navController.addOnDestinationChangedListener((controller, destination, args) -> {
+            updatePhoneStopAction();
+            binding.navView.setSelected(destination.getId());
+        });
         binding.phoneStopListening.setOnClickListener(v -> {
             if (mainViewModel != null) mainViewModel.stopListening();
         });
 
-        NavigationUI.setupWithNavController(binding.navView, navController);
-        binding.navView.setOnItemSelectedListener(item -> {
-            openTab(item.getItemId());
-            return true;
-        });
+    }
+
+    /** A touch anywhere outside the expanded tab bar shrinks it back; the touch still goes through. */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (binding != null) binding.navView.dismissIfOutside(event);
+        return super.dispatchTouchEvent(event);
     }
 
     /** Keep Decode as the back destination for every top-level page. */
@@ -690,6 +703,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
                     public void onClick(View view) {
                         FloatViewButton button = floatView.getButtonByName("float_nav");
                         if (binding.navView.getVisibility() == View.VISIBLE) {
+                            binding.navView.collapse();
                             binding.navView.setVisibility(View.GONE);
                             if (button != null) {
                                 button.setImageResource(R.drawable.lucide_minimize);
@@ -1083,7 +1097,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	@Override
 	protected void onResume() {
 		super.onResume();
-		if (binding != null) ToastMessage.attach(binding.getRoot(), binding.navView);
+		// In landscape the drop is small and movable: notices sit on the bottom edge as if there were no bar.
+		if (binding != null) ToastMessage.attach(binding.getRoot(),
+				getResources().getConfiguration().orientation
+						== android.content.res.Configuration.ORIENTATION_LANDSCAPE ? null : binding.navView);
 		
 		if (audioPermissionGranted && !mainProgramStarted) {
 			LogExt.d("BOOT", "onResume() → startMainProgram()");

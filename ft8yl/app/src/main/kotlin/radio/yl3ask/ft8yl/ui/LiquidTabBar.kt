@@ -26,6 +26,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.elevation.ElevationOverlayProvider
 import kotlin.math.abs
 import radio.yl3ask.ft8yl.AppContext
 
@@ -41,14 +42,18 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     private val density = resources.displayMetrics.density
     private val barHeight = 56 * density
-    private val slot = 64 * density
+    private val maxSlot = 52 * density
     private val sidePadding = 12 * density
     private val fillet = 14 * density
     private val iconSize = (24 * density).toInt()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
+    private val shadowSpace = 8 * density
+
+    // The pill reads against the screen in both themes: the elevated surface tone plus a soft shadow.
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = MaterialColors.getColor(this@LiquidTabBar, com.google.android.material.R.attr.colorSurface)
+        color = ElevationOverlayProvider(context).compositeOverlayWithThemeSurfaceColorIfNeeded(8 * density)
+        setShadowLayer(6 * density, 0f, -1 * density, 0x40000000)
     }
     private val activeTint = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
     private val idleTint = MaterialColors.compositeARGBWithAlpha(
@@ -160,6 +165,14 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     // Geometry. The drop is anchored at its saved place; the expanded bar grows around it, kept on screen.
 
     private val collapsedWidth get() = barHeight
+
+    /** Each tab's width: 52dp, narrower when needed so the bar never takes more than 90% of the screen. */
+    private val slot get() =
+        if (tabs.isEmpty() || width == 0) {
+            maxSlot
+        } else {
+            minOf(maxSlot, (width * 0.9f - 2 * sidePadding - 2 * fillet) / tabs.size)
+        }
     private val expandedWidth get() = tabs.size * slot + 2 * sidePadding
     internal val collapsedHalfExtent get() = collapsedWidth / 2 + fillet
 
@@ -183,7 +196,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         tabs.indices.minByOrNull { abs(slotCenter(it) - x) }?.takeIf { abs(slotCenter(it) - x) <= slot / 2 } ?: -1
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = (barHeight + paddingBottom).toInt()
+        val height = (shadowSpace + barHeight + paddingBottom).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
