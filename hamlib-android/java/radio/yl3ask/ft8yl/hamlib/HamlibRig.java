@@ -6,6 +6,8 @@ import radio.yl3ask.ft8yl.radio.RadioController;
 
 /** Serializes all access to a native rig handle, including shutdown. */
 public final class HamlibRig implements Closeable, RadioController.Backend {
+    /** Opaque identity for UI snapshots. It does not retain the CAT session. */
+    public final Object sessionId = new Object();
     public interface Key { void run() throws IOException; }
     public interface PttLease {
         void armAndKey(byte[] off, Key key) throws IOException;

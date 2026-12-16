@@ -23,15 +23,18 @@ public final class RadioPanelController {
     public interface Link {
         /** The Hamlib rig behind this link, or null for a native network radio. */
         HamlibRig hamlib() throws IOException;
-        boolean connected();
+        boolean isConnected();
         /** False while the radio returns to receive after a transmission. */
-        boolean catSettled();
+        default boolean catSettled() { return true; }
         /** A command may have changed the route or dial: drop plans prepared before it. */
-        void invalidatePreparedTransmit();
-        void setTxPolicy(RadioController.Policy policy);
-        void logCatTrace();
-        long frequency();
-        void setFrequency(long hz);
+        default void invalidatePreparedTransmit() {}
+        default RadioController.Policy txPolicy() { return RadioController.Policy.FIXED_DIAL; }
+        default void setTxPolicy(RadioController.Policy policy) {
+            throw new UnsupportedOperationException("No CAT route");
+        }
+        default void logCatTrace() {}
+        long getFreq();
+        void setFreq(long hz);
         boolean tuneNetworkReceive(long hz);
     }
 
@@ -67,6 +70,7 @@ public final class RadioPanelController {
         final long connection;
         /** Whether the radio is reached through Hamlib CAT rather than a native network link. */
         final boolean cat;
+        private final Object backendId;
         private final boolean connected, cachedTxDial;
 
         public boolean automaticDial() {
@@ -87,7 +91,7 @@ public final class RadioPanelController {
         public boolean hasRadio() { return connected; }
 
         public boolean sameSession(RadioPanelState other) {
-            return other != null && connection == other.connection;
+            return other != null && connection == other.connection && backendId == other.backendId;
         }
 
         public boolean sameRoute(RadioPanelState other) {
@@ -97,7 +101,7 @@ public final class RadioPanelController {
 
         RadioPanelState(RadioController.State radio, long[] vfos, boolean canSetSplit,
                         boolean nativeNetwork, RadioController.Policy policy, long connection,
-                        boolean connected, boolean cat, boolean cachedTxDial) {
+                        boolean connected, HamlibRig backend) {
             this.radio = radio;
             java.util.List<Long> routes = new ArrayList<>(vfos.length);
             for (long vfo : vfos) routes.add(vfo);
@@ -107,8 +111,9 @@ public final class RadioPanelController {
             this.policy = policy;
             this.connection = connection;
             this.connected = connected;
-            this.cat = cat;
-            this.cachedTxDial = cachedTxDial;
+            this.cat = backend != null;
+            this.backendId = cat ? backend.sessionId : null;
+            this.cachedTxDial = cat && backend.usesCachedTxDial();
         }
     }
 
@@ -129,14 +134,14 @@ public final class RadioPanelController {
     private final Host host;
     private final java.util.concurrent.ScheduledExecutorService commands =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-    private final java.util.concurrent.atomic.AtomicReference<Link> pendingPanelRead =
+    private final java.util.concurrent.atomic.AtomicReference<Object> pendingPanelRead =
             new java.util.concurrent.atomic.AtomicReference<>();
     // Bind compatibility to the connected model, never a pending spinner choice.
     private volatile HamlibModels.Model connectedModel;
     private volatile SplitProfile splitProfile;
     private volatile HamlibRig validatedRadio;
     private volatile String mappedPhoneMode;
-    private volatile RadioController.Policy txPolicy = RadioController.Policy.FIXED_DIAL;
+    private Object observedBackend;
     private Link observedRadioOwner; // the command thread only
     private RadioController.State observedRadio;
 
@@ -147,12 +152,9 @@ public final class RadioPanelController {
 
     public void close() { commands.shutdownNow(); }
 
-    public RadioController.Policy txPolicy() { return txPolicy; }
-
     /** A new connection to this model, saved under this profile. */
     public void connected(String profile, HamlibModels.Model model) {
         validatedRadio = null;
-        txPolicy = RadioController.Policy.FIXED_DIAL;
         splitProfile = new SplitProfile(host.preferences("split_routes"), profile,
                 model.id, model.usesCivAddress() ? preferences().civAddress : -1);
         connectedModel = model;
@@ -176,7 +178,7 @@ public final class RadioPanelController {
 
     public void requireValidated(Link owner) throws IOException {
         HamlibRig current = owner == null ? null : owner.hamlib();
-        if (current == null || current != validatedRadio)
+        if (current == null || owner != host.link() || current != validatedRadio)
             throw new IOException("Confirm radio split settings before transmitting");
     }
 
@@ -225,7 +227,7 @@ public final class RadioPanelController {
         HamlibModels.Model model = connectedModel;
         Link link = host.link();
         RadioState state = RadioState.current();
-        if (model == null || !model.isG90() || !state.phoneMode || link == null || !link.connected()) return;
+        if (model == null || !model.isG90() || !state.phoneMode || link == null || !link.isConnected()) return;
         queue(rig -> {
             if (!state.isCurrent() || connectedModel != model) return;
             String actual = rig.read(false).rxMode;
@@ -237,8 +239,9 @@ public final class RadioPanelController {
     /** A snapshot of this connection. */
     public RadioPanelState panel(RadioController.State state, long[] vfos, boolean canSetSplit,
                                  boolean nativeNetwork, Link owner, HamlibRig backend) {
-        return new RadioPanelState(state, vfos, canSetSplit, nativeNetwork, txPolicy, host.connection(),
-                owner != null && owner.connected(), backend != null, backend != null && backend.usesCachedTxDial());
+        return new RadioPanelState(state, vfos, canSetSplit, nativeNetwork,
+                backend == null ? RadioController.Policy.FIXED_DIAL : owner.txPolicy(),
+                host.connection(), owner != null && owner.isConnected(), backend);
     }
 
     private void publish(Link owner, HamlibRig rig) throws IOException {
@@ -257,12 +260,16 @@ public final class RadioPanelController {
         String requested = mappedPhoneMode;
         if (requested != null && (model == null || !RadioState.current().phoneMode
                 || !requested.equals(model.originalPhoneMode(state.rxMode, requested)))) mappedPhoneMode = null;
-        boolean routeChanged = owner != observedRadioOwner || observedRadio == null
+        boolean routeChanged = owner != observedRadioOwner || observedBackend != rig.sessionId || observedRadio == null
                 || observedRadio.rxVfo != state.rxVfo || !observedRadio.rxMode.equals(state.rxMode);
         host.confirmReceive(owner, state.rxHz, ReceiveSpectrum.fromMode(state.rxMode), routeChanged);
+        observedBackend = rig.sessionId;
         observedRadioOwner = owner;
         observedRadio = state;
-        host.publish(panel(state, rig.listVfos(), rig.canSetSplit(), false, owner, rig));
+        long[] vfos = rig.listVfos();
+        boolean split = rig.canSetSplit();
+        if (owner == host.link() && owner.hamlib() == rig)
+            host.publish(panel(state, vfos, split, false, owner, rig));
     }
 
     public void queue(RadioCommand command, boolean readOnly) {
@@ -285,8 +292,18 @@ public final class RadioPanelController {
             if (finished != null) finished.run();
             return;
         }
+        // Resolve only the session reference here. A queued command must not follow a reconnect.
+        final HamlibRig rig;
+        try {
+            rig = owner == null ? null : owner.hamlib();
+        } catch (IOException gone) {
+            if (owner == host.link()) clearPanel();
+            if (finished != null) finished.run();
+            return;
+        }
         boolean panelRead = readOnly && command == null && owner != null;
-        if (panelRead && pendingPanelRead.getAndSet(owner) == owner) return;
+        Object readOwner = rig == null ? owner : rig.sessionId;
+        if (panelRead && pendingPanelRead.getAndSet(readOwner) == readOwner) return;
         java.util.concurrent.Executor worker = commands;
         if (finished != null) worker = task -> {
             try { commands.execute(() -> { try { task.run(); } finally { finished.run(); } }); }
@@ -297,10 +314,10 @@ public final class RadioPanelController {
                 if (owner != host.link() || host.transmitting()) return;
                 if (readOnly && command == null && host.dialBusy()) return;
                 if (!catReady(owner, readOnly)) return;
-                HamlibRig rig = owner == null ? null : owner.hamlib();
+                if (owner != null && rig != owner.hamlib()) return;
                 if (rig == null) {
                     if (readOnly) publish(owner, null);
-                    else if (owner != null && owner.connected())
+                    else if (owner != null && owner.isConnected())
                         host.notice("This connection does not expose that radio control");
                     return;
                 }
@@ -316,7 +333,7 @@ public final class RadioPanelController {
                         rig.controller().invalidatePlans();
                         owner.invalidatePreparedTransmit();
                         if (command != null) command.run(rig);
-                        owner.setTxPolicy(txPolicy);
+                        if (owner != host.link() || owner.hamlib() != rig) return;
                     }
                     if (readOnly)
                         publish(owner, rig, rig.readActivePanel());
@@ -336,13 +353,13 @@ public final class RadioPanelController {
                 // Only a lost session blanks the panel; one rejected command keeps the last known state.
                 if (owner == host.link()) {
                     boolean sessionLost;
-                    try { sessionLost = owner == null || !owner.connected() || owner.hamlib() == null; }
+                    try { sessionLost = owner == null || !owner.isConnected() || owner.hamlib() == null; }
                     catch (IOException gone) { sessionLost = true; }
                     if (sessionLost) clearPanel();
                     else if (!readOnly) refresh();
                 }
             } finally {
-                if (panelRead) pendingPanelRead.compareAndSet(owner, null);
+                if (panelRead) pendingPanelRead.compareAndSet(readOwner, null);
             }
         });
     }
@@ -357,7 +374,6 @@ public final class RadioPanelController {
         rig.takeAdjusted();
         rig.forgetSelectedVfo();
         RadioController.Policy policy = profile.restore(rig);
-        txPolicy = policy;
         RadioState state = RadioState.current();
         if (useG90Compatibility(state)) {
             applyReceiveMode(rig, preferences().phoneModulation);
@@ -379,7 +395,11 @@ public final class RadioPanelController {
         SplitProfile profile = splitProfile;
         return radio -> {
             if (!current.getAsBoolean() || profile != splitProfile) throw new IOException("Radio connection changed");
-            return reapply((HamlibRig) radio, profile);
+            Link owner = host.link();
+            HamlibRig backend = owner == null ? null : owner.hamlib();
+            if (backend == null || backend != radio || backend != validatedRadio)
+                throw new IOException("Radio connection changed");
+            return reapply(backend, profile);
         };
     }
 
@@ -389,7 +409,9 @@ public final class RadioPanelController {
         if (profile == null) return;
         queueRoute(rig -> {
             if (!current.getAsBoolean() || profile != splitProfile) throw new IOException("Radio connection changed");
-            reapply(rig, profile);
+            Link owner = host.link();
+            RadioController.Policy policy = reapply(rig, profile);
+            if (owner != null && owner == host.link() && owner.hamlib() == rig) owner.setTxPolicy(policy);
         });
     }
 
@@ -410,9 +432,12 @@ public final class RadioPanelController {
     }
 
     private void readReceiveControls() {
-        queue(rig -> host.publishControls(new ReceiveControls(
-                rig.receiveModes(), rig.agcOptions(), rig.receiveLevel(true),
-                rig.receiveLevel(false), rig.canSetReceiveLevel(true))), true);
+        queue(rig -> {
+            ReceiveControls controls = new ReceiveControls(rig.receiveModes(), rig.agcOptions(),
+                    rig.receiveLevel(true), rig.receiveLevel(false), rig.canSetReceiveLevel(true));
+            Link owner = host.link();
+            if (owner != null && owner.hamlib() == rig) host.publishControls(controls);
+        }, true);
     }
 
     public void requestReceiveLevel(boolean gain, double value) {
@@ -432,7 +457,7 @@ public final class RadioPanelController {
         Link owner = host.link();
         // The same frequency on a new connection is still another radio session.
         if (panel.connection != host.connection()) throw new IOException("Radio session changed");
-        if (owner == null || !owner.connected() || host.transmitting())
+        if (owner == null || !owner.isConnected() || host.transmitting())
             throw new IOException("Radio tuning is unavailable");
         if (!panel.cat) {
             if (tx || !owner.tuneNetworkReceive(hz))
@@ -440,7 +465,7 @@ public final class RadioPanelController {
             return;
         }
         HamlibRig backend = owner.hamlib();
-        if (backend == null) throw new IOException("Radio session changed");
+        if (backend == null || panel.backendId != backend.sessionId) throw new IOException("Radio session changed");
         synchronized (backend) {
             if (owner != host.link() || panel.connection != host.connection()
                     || backend != owner.hamlib() || host.transmitting())
@@ -455,7 +480,7 @@ public final class RadioPanelController {
             owner.invalidatePreparedTransmit();
             RadioController.State confirmed;
             if (tx) {
-                if (txPolicy != RadioController.Policy.FIXED_DIAL || current.split != RadioController.Split.ON || current.txVfo == 0)
+                if (owner.txPolicy() != RadioController.Policy.FIXED_DIAL || current.split != RadioController.Split.ON || current.txVfo == 0)
                     throw new IOException("TX VFO is unavailable");
                 if (target != current.txHz) backend.writeTx(current, target);
                 confirmed = target == current.txHz ? current : backend.read(false);
@@ -472,13 +497,16 @@ public final class RadioPanelController {
     private void saveRoute(RadioPanelState panel, long rx, long tx, RadioController.Policy policy) {
         SplitProfile profile = splitProfile;
         queueRoute(rig -> {
-            if (panel.connection != host.connection() || profile != splitProfile)
+            if (panel.connection != host.connection() || panel.backendId != rig.sessionId || profile != splitProfile)
                 throw new IOException("Radio connection changed");
             RadioController.State current = rig.readActivePanel();
             if (!panel.radio.sameRoute(current)) throw new IOException("Radio VFO route changed");
             validatedRadio = null;
+            Link owner = host.link();
             profile.save(rig, rx, tx, policy);
-            txPolicy = policy;
+            if (owner == null || owner != host.link() || owner.hamlib() != rig)
+                throw new IOException("Radio connection changed");
+            owner.setTxPolicy(policy);
             if (rx != current.rxVfo) host.invalidateDsp();
         });
     }
@@ -504,7 +532,8 @@ public final class RadioPanelController {
         if (hz <= 0) return;
         queue(rig -> {
             RadioController.State state = rig.read(false);
-            if (txPolicy != RadioController.Policy.FIXED_DIAL
+            Link owner = host.link();
+            if (owner == null || owner.hamlib() != rig || owner.txPolicy() != RadioController.Policy.FIXED_DIAL
                     || state.split != RadioController.Split.ON || state.txVfo == 0)
                 throw new IOException("No writable fixed split dial");
             rig.writeTx(state, hz);

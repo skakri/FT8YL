@@ -22,8 +22,7 @@ import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 import radio.yl3ask.ft8yl.ft8transmit.OnDoTransmitted;
 import radio.yl3ask.ft8yl.radio.RadioController;
 import radio.yl3ask.ft8yl.rigs.BaseRig;
-import radio.yl3ask.ft8yl.rigs.HamlibDigibrigRig;
-import radio.yl3ask.ft8yl.rigs.HamlibLocalRig;
+import radio.yl3ask.ft8yl.rigs.DigibrigLink;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 /**
@@ -59,6 +58,8 @@ final class TransmitRadioBridge implements OnDoTransmitted {
             new ArrayBlockingQueue<>(1), task -> new Thread(task, "network-tx-audio"));
     private volatile Object audioConnection = new Object();
     private volatile BaseRig confirmedNetworkSimplex;
+    // The audio callback may arrive after the link or control mode has changed.
+    private BaseRig pendingRelease; // guarded by this
 
     TransmitRadioBridge(Host host) { this.host = host; }
 
@@ -74,6 +75,7 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     synchronized void shutdown() {
         forgetNetworkSimplex();
         audio.shutdownNow();
+        releasePending();
         ptt.shutdown();
     }
 
@@ -102,27 +104,42 @@ final class TransmitRadioBridge implements OnDoTransmitted {
         if (preferences().connectMode == ConnectMode.DIGIBRIG || !keyedByApp(host.controlMode())) return;
         BaseRig rig = host.rig();
         if (rig == null) return;
-        awaitPtt(ptt.submit(() -> {
-            if (host.rig() != rig)
-                throw new FT8TransmitSignal.KeySkipped("connection changed before audio setup");
-            // btListen keeps the SCO channel so transmit audio reaches the radio over Bluetooth.
-            if (needControlSco() && !GeneralVariables.btListen) host.stopSco();
-            if (GeneralVariables.btListen) host.communicationMode(true);
-            if (preferences().connectMode == ConnectMode.NETWORK
-                    && (confirmedNetworkSimplex != rig || rig.getFreq() != message.band))
-                throw new IllegalStateException("Radio connection or RX dial changed before transmit");
-            // This task can wait behind other CAT work: check again right before keying.
-            if (host.rig() != rig || !host.mayKey(message))
-                throw new FT8TransmitSignal.KeySkipped("transmission cancelled or slot passed before keying");
-            rig.setPTT(true);
-        }));
+        Future<?> key;
+        synchronized (this) {
+            if (pendingRelease != null) releasePending();
+            key = ptt.submit(() -> key(rig, message));
+            pendingRelease = rig;
+        }
+        awaitPtt(key);
+    }
+
+    private void key(BaseRig rig, Ft8Message message) {
+        if (host.rig() != rig)
+            throw new FT8TransmitSignal.KeySkipped("connection changed before audio setup");
+        // btListen keeps the SCO channel so transmit audio reaches the radio over Bluetooth.
+        if (needControlSco() && !GeneralVariables.btListen) host.stopSco();
+        if (GeneralVariables.btListen) host.communicationMode(true);
+        if (preferences().connectMode == ConnectMode.NETWORK
+                && (confirmedNetworkSimplex != rig || rig.getFreq() != message.band))
+            throw new IllegalStateException("Radio connection or RX dial changed before transmit");
+        // This task can wait behind other CAT work: check again right before keying.
+        if (host.rig() != rig || !host.mayKey(message))
+            throw new FT8TransmitSignal.KeySkipped("transmission cancelled or slot passed before keying");
+        rig.setPTT(true);
     }
 
     @Override
-    public void onAfterTransmit(Ft8Message message, int functionOder) {
-        if (preferences().connectMode == ConnectMode.DIGIBRIG || !keyedByApp(host.controlMode())) return;
-        BaseRig rig = host.rig();
+    public synchronized void onAfterTransmit(Ft8Message message, int functionOder) {
+        // A stop or late shutdown callback can also request release without a preceding key.
+        if (pendingRelease == null && preferences().connectMode != ConnectMode.DIGIBRIG
+                && keyedByApp(host.controlMode())) pendingRelease = host.rig();
+        releasePending();
+    }
+
+    private void releasePending() {
+        BaseRig rig = pendingRelease;
         if (rig == null) return;
+        pendingRelease = null;
         Runnable release = () -> {
             // A radio left keyed is the worst outcome: retry at once, then stop transmitting.
             RuntimeException failure = null;
@@ -180,7 +197,17 @@ final class TransmitRadioBridge implements OnDoTransmitted {
     }
 
     @Override public boolean validatesTransmitRf() {
-        return host.rig() instanceof HamlibLocalRig || preferences().connectMode == ConnectMode.DIGIBRIG;
+        BaseRig rig = host.rig();
+        return rig != null && rig.usesHamlib();
+    }
+
+    private RadioController.Plan prepareCat(BaseRig rig, long receiveHz, float audioHz) throws IOException {
+        if (host.rig() != rig) throw new IOException("Radio connection changed");
+        host.requireValidated(rig);
+        RadioController.Plan plan = rig.prepareForTransmit(receiveHz, audioHz);
+        if (plan == null || host.rig() != rig) throw new IOException("Radio connection changed");
+        host.requireValidated(rig);
+        return plan;
     }
 
     @Override
@@ -189,48 +216,40 @@ final class TransmitRadioBridge implements OnDoTransmitted {
         if (preferences().connectMode == ConnectMode.NETWORK
                 && (rig == null || confirmedNetworkSimplex != rig || !rig.isConnected()))
             throw new IOException("Confirm simplex in the radio panel before transmitting");
-        if (!(rig instanceof HamlibLocalRig)) return null;
-        host.requireValidated(rig);
+        if (rig == null || !rig.usesHamlib()) return null;
+        if (rig.digibrig() != null) throw new IOException("Radio connection changed");
         awaitPtt(ptt.submit(() -> { })); // a pending unkey clears the prepared plan
-        return ((HamlibLocalRig) rig).prepareForTransmit(receiveHz, audioHz);
-    }
-
-    private static DigibrigConnector digibrig(BaseRig rig) {
-        return rig != null && rig.getConnector() instanceof DigibrigConnector
-                ? (DigibrigConnector) rig.getConnector() : null;
+        return prepareCat(rig, receiveHz, audioHz);
     }
 
     @Override
     public void onPrestageDigibrig(long receiveHz, int audioHz) {
         BaseRig rig = host.rig();
-        try { host.requireValidated(rig); } catch (IOException pending) { return; }
-        DigibrigConnector connector = digibrig(rig);
-        if (rig instanceof HamlibDigibrigRig && ((HamlibDigibrigRig) rig).isModeReady() && connector != null)
-            connector.prestageHamlibTransmit(receiveHz, audioHz);
+        DigibrigLink router = rig == null ? null : rig.digibrig();
+        if (router == null || !router.isModeReady()) return;
+        try {
+            host.requireValidated(rig);
+            router.connector().prestageHamlibTransmit(receiveHz, audioHz);
+        } catch (IOException pending) { /* Wait for the next confirmed route. */ }
     }
 
     @Override
     public RadioController.Plan onPrepareDigibrigTransmit(long receiveHz, int audioHz) throws IOException {
         BaseRig rig = host.rig();
-        DigibrigConnector connector = digibrig(rig);
-        if (connector == null) throw new IOException("Digibrig connection unavailable");
-        host.requireValidated(rig);
-        if (!(rig instanceof HamlibDigibrigRig)) throw new IOException("Hamlib CAT session unavailable");
-        if (!((HamlibDigibrigRig) rig).isModeReady()) throw new IOException("Radio mode is not ready");
-        return connector.prepareHamlibTransmit(receiveHz, audioHz);
+        if (rig == null || rig.digibrig() == null) throw new IOException("Digibrig connection unavailable");
+        return prepareCat(rig, receiveHz, audioHz);
     }
 
     @Override
     public void onTransmitDigibrig(float[] samples, Settings slotSettings, RadioController.Plan plan,
                                    IntConsumer progress) throws IOException {
         BaseRig rig = host.rig();
-        DigibrigConnector connector = digibrig(rig);
-        if (connector == null) throw new IOException("Digibrig connection unavailable");
-        if (!(rig instanceof HamlibDigibrigRig)) throw new IOException("Hamlib CAT session unavailable");
-        HamlibDigibrigRig selected = (HamlibDigibrigRig) rig;
+        DigibrigLink selected = rig == null ? null : rig.digibrig();
+        if (selected == null) throw new IOException("Digibrig connection unavailable");
+        DigibrigConnector connector = selected.connector();
         connector.transmitHamlib(samples, slotSettings.volume, slotSettings.pttDelay, slotSettings.transmitDelay,
                 plan, progress, action -> selected.runIfModeReady(() -> {
-                    if (host.rig() != selected || selected.getConnector() != connector)
+                    if (host.rig() != rig || selected.connector() != connector)
                         throw new IOException("Radio connection changed");
                     action.check();
                 }));

@@ -2,64 +2,19 @@ package radio.yl3ask.ft8yl.rigs;
 
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 
-import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import static radio.yl3ask.ft8yl.GeneralVariables.QUERY_FREQ_TIMEOUT;
 import static radio.yl3ask.ft8yl.GeneralVariables.START_QUERY_FREQ_DELAY;
 
-import android.util.Log;
-
-import radio.yl3ask.ft8yl.Ft8Message;
-import radio.yl3ask.ft8yl.GeneralVariables;
+import java.util.concurrent.ScheduledExecutorService;
 import radio.yl3ask.ft8yl.R;
 
-import radio.yl3ask.ft8yl.Ft8DecodedMessage;
-
-
-import java.util.Timer;
-import java.util.TimerTask;
-
-public class XieGu6100Rig extends CivRig {
-    @Override public boolean tuneNetworkReceive(long hz) {
-        if (!isConnected()) return false;
-        getConnector().sendData(IcomRigConstant.setOperationFrequency(ctrAddress, getCivAddress(), hz));
-        readFreqFromRig();
-        return true;
-    }
-
-    private static final String TAG = "x6100Rig";
-
+public class XieGu6100Rig extends NetworkCivRig {
     private int swr = 0;
 	private int alc = 0;
 	private boolean alcMaxAlert = false;
     private boolean alcMinAlert = false;
 	
     private boolean swrAlert = false;
-    private Timer readFreqTimer = new Timer();
-
-    private TimerTask readTask() {
-        return new TimerTask() {
-            @Override
-            public void run() {
-                try {
-                    if (!isConnected()) {
-                        readFreqTimer.cancel();
-                        readFreqTimer.purge();
-                        readFreqTimer = null;
-                        return;
-                    }
-                    if (isPttOn()){
-                        readSWRMeter();
-                    }else {
-                        readFreqFromRig();
-                    }
-
-                } catch (Exception e) {
-                    Log.e(TAG, "readFreq or meter error:" + e.getMessage());
-                }
-            }
-        };
-    }
-
 
     @Override
     public void setPTT(boolean on) {
@@ -68,25 +23,6 @@ public class XieGu6100Rig extends CivRig {
         // Only the WFSERVER route builds this rig: key through the network connector.
         if (getConnector() != null) getConnector().setPttOn(on);
     }
-
-    @Override
-    public boolean isConnected() {
-        if (getConnector() == null) {
-            return false;
-        }
-        return getConnector().isConnected();
-    }
-
-    @Override
-    public void setUsbModeToRig() {
-        if (getConnector() != null) {
-//            getConnector().sendData(IcomRigConstant.setOperationMode(ctrAddress
-//                    , getCivAddress(), 1));//usb=1
-            getConnector().sendData(IcomRigConstant.setOperationDataMode(ctrAddress
-                    , getCivAddress(), IcomRigConstant.USB));//usb-d
-        }
-    }
-
 
     // Firmware 1.1.7 replies from 0xA4 even with the radio configured for 0x70.
     @Override protected boolean acceptsSource(int address) { return true; }
@@ -143,53 +79,16 @@ public class XieGu6100Rig extends CivRig {
 		
     }
 
-
-
-    @Override
-    public void sendWaveData(Ft8Message message, AudioDelivery delivery) {//Send audio data to the radio, for network mode
-        if (getConnector() == null) return;
-        float[] data = Ft8DecodedMessage.generateFt8(message, message.freq_hz
-                , 12000, message.signalFormat == radio.yl3ask.ft8yl.FT8Common.FT4_MODE);//Radio TX audio sample rate here is 12000
-        if (data == null) {
-            setPTT(false);
-            return;
-        }
-        if (delivery.active()) getConnector().sendWaveData(data, delivery);
-    }
-
-    @Override
-    public void readFreqFromRig() {
-        if (getConnector() != null) {
-            getConnector().sendData(IcomRigConstant.setReadFreq(ctrAddress, getCivAddress()));
-            //getConnector().sendData(IcomRigConstant.setReadFreq(getCivAddress(), getCivAddress()));
-        }
-    }
-
-
-    /**
-     * Read SWR and ALC data
-    */
-    private void readSWRMeter() {
-        if (getConnector() != null) {
-            getConnector().sendData(IcomRigConstant.getSWRState(ctrAddress, getCivAddress()));
-			getConnector().sendData(IcomRigConstant.getALCState(ctrAddress, getCivAddress()));
-        }
-    }
-
     @Override
     public String getName() {
         return "XIEGU X6100 series";
     }
 
-
     public String getFrequencyStr() {
         return BaseRigOperation.getFrequencyStr(getFreq());
     }
 
-    public XieGu6100Rig(int civAddress) {
-        Log.d(TAG, "XieGuRig: Create.");
-        setCivAddress(civAddress);
-
-        readFreqTimer.schedule(readTask(), START_QUERY_FREQ_DELAY, QUERY_FREQ_TIMEOUT);
+    public XieGu6100Rig(int civAddress, ScheduledExecutorService commands) {
+        super(civAddress, commands, true, START_QUERY_FREQ_DELAY, QUERY_FREQ_TIMEOUT);
     }
 }

@@ -30,7 +30,8 @@ public final class RadioPanelControllerTest {
     }
 
     static final class Link implements RadioPanelController.Link {
-        final HamlibRig rig;
+        volatile HamlibRig rig;
+        RadioController.Policy policy = RadioController.Policy.FIXED_DIAL;
         boolean connected = true;
         int invalidations;
         long frequency;
@@ -40,13 +41,14 @@ public final class RadioPanelControllerTest {
             if (!connected) throw new IOException("Hamlib CAT session unavailable");
             return rig;
         }
-        @Override public boolean connected() { return connected; }
+        @Override public boolean isConnected() { return connected; }
         @Override public boolean catSettled() { return true; }
         @Override public void invalidatePreparedTransmit() { invalidations++; }
-        @Override public void setTxPolicy(RadioController.Policy policy) { }
+        @Override public RadioController.Policy txPolicy() { return policy; }
+        @Override public void setTxPolicy(RadioController.Policy policy) { this.policy = policy; }
         @Override public void logCatTrace() { }
-        @Override public long frequency() { return frequency; }
-        @Override public void setFrequency(long hz) { frequency = hz; }
+        @Override public long getFreq() { return frequency; }
+        @Override public void setFreq(long hz) { frequency = hz; }
         @Override public boolean tuneNetworkReceive(long hz) { return false; }
     }
 
@@ -64,7 +66,7 @@ public final class RadioPanelControllerTest {
         @Override public boolean dialBusy() { return false; }
         @Override public void confirmReceive(RadioPanelController.Link owner, long hz,
                 radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum spectrum, boolean changed) {
-            owner.setFrequency(hz);
+            owner.setFreq(hz);
         }
         @Override public void invalidateDsp() { }
         @Override public synchronized void reportError(String message) { errors.add(message); }
@@ -153,6 +155,43 @@ public final class RadioPanelControllerTest {
             } catch (IOException expected) {
                 check(expected.getMessage().contains("session"), expected.getMessage());
             }
+            link.policy = RadioController.Policy.FAKE_IT;
+            panel.refresh();
+            settle(panel);
+            check(host.last().policy == link.policy, "panel ignored the active link policy");
+
+            // The serial transport can reconnect without replacing the outer link.
+            host.connection = old.connection;
+            java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+            panel.commands().submit(() -> { gate.await(); return null; });
+            java.util.concurrent.atomic.AtomicBoolean ran = new java.util.concurrent.atomic.AtomicBoolean();
+            panel.queue(backend -> ran.set(true), false);
+            link.rig = new HamlibRig(1, "/dev/replaced", -1);
+            gate.countDown();
+            settle(panel);
+            check(!ran.get(), "queued CAT write followed the replacement");
+            try { panel.requireValidated(link); throw new AssertionError("replacement inherited validation"); }
+            catch (IOException expected) { }
+            try {
+                panel.applyDial(old, false, old.radio.rxHz, current -> null);
+                throw new AssertionError("old panel tuned a replacement backend");
+            } catch (IOException expected) { }
+            panel.reapplySettings(() -> true);
+            settle(panel);
+            panel.requireValidated(link);
+            check(link.policy == RadioController.Policy.FIXED_DIAL, "replacement kept the previous policy");
+            check(!host.last().sameSession(old), "replacement kept the old panel identity");
+
+            // Native network controls have no CAT backend and never inherit split policy.
+            host.link = new Link(null);
+            host.connection++;
+            panel.disconnected();
+            panel.refresh();
+            settle(panel);
+            check(host.last().hasRadio() && !host.last().cat && host.last().radio == null,
+                    "an absent backend exposed CAT controls");
+            try { panel.requireValidated(host.link); throw new AssertionError("missing backend validated"); }
+            catch (IOException expected) { }
             System.out.println("Radio panel controller tests passed");
         } finally {
             panel.close();

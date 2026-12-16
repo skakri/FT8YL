@@ -1,5 +1,9 @@
 package radio.yl3ask.ft8yl.rigs;
 
+import java.io.IOException;
+import radio.yl3ask.ft8yl.RadioPanelController;
+import radio.yl3ask.ft8yl.hamlib.HamlibRig;
+import radio.yl3ask.ft8yl.radio.RadioController;
 import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import androidx.lifecycle.MutableLiveData;
 
@@ -19,18 +23,26 @@ import radio.yl3ask.ft8yl.R;
  * @author BGY70Z
  * @date 2023-03-20
  */
-public abstract class BaseRig {
+public abstract class BaseRig implements RadioPanelController.Link {
+    /** Native network rigs have no CAT backend. A disconnected CAT route throws instead. */
+    @Override public HamlibRig hamlib() throws IOException { return null; }
+    public boolean usesHamlib() { return false; }
+    public DigibrigLink digibrig() { return null; }
+    public RadioController.Plan prepareForTransmit(long receiveHz, float audioHz) throws IOException {
+        return null;
+    }
+
     public boolean tuneNetworkReceive(long hz) { return false; }
 
 	static final String  TAG = "BaseRig";
-    private long freq;//Current frequency
+    private volatile long freq;//Current frequency
     public MutableLiveData<Long> mutableFrequency = new MutableLiveData<>();
     private int controlMode;//Control mode
     private volatile OnRigStateChanged onRigStateChanged;//Callback when radio state changes
     private int civAddress;//CI-V address
     private int baudRate;//Baud rate
     private volatile boolean isPttOn; // Also read by the meter worker.
-    private BaseRigConnector connector = null;//Radio connection object
+    private volatile BaseRigConnector connector = null;//Radio connection object
 	
 
     public abstract boolean isConnected();//Whether the radio is connected

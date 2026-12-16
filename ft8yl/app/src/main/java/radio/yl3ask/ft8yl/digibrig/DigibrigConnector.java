@@ -36,6 +36,8 @@ public final class DigibrigConnector extends BaseRigConnector {
     private volatile RadioController.Settings settings;
     public void setSettings(RadioController.Settings value) { settings = value; }
 
+    public RadioController.Policy txPolicy() { return policy; }
+
     public void setTxPolicy(RadioController.Policy value) {
         policy = value;
         invalidatePreparedTransmit();

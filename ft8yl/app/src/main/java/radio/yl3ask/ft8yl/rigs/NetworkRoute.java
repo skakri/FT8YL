@@ -34,7 +34,7 @@ public enum NetworkRoute {
     public BaseRig createRig(int address, ScheduledExecutorService commands) {
         switch (this) {
             case ICOM: return new IcomRig(address, commands);
-            case XIEGU: return new XieGu6100Rig(address);
+            case XIEGU: return new XieGu6100Rig(address, commands);
             case FLEX: return new FlexNetworkRig();
             default: throw new IllegalStateException("No network rig for " + this);
         }

@@ -16,31 +16,18 @@ import radio.yl3ask.ft8yl.connector.BaseRigConnector;
 import radio.yl3ask.ft8yl.icom.IComPacketTypes;
 
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 import radio.yl3ask.ft8yl.LogExt;
 
 import radio.yl3ask.ft8yl.rigs.common.SWRConverter;
 
-public class IcomRig extends CivRig {
-    @Override public boolean tuneNetworkReceive(long hz) {
-        if (!isConnected()) return false;
-        sendCivData(IcomRigConstant.setOperationFrequency(ctrAddress, getCivAddress(), hz));
-        readFreqFromRig();
-        return true;
-    }
-
+public class IcomRig extends NetworkCivRig {
     private static final String TAG = "IcomRig";
 
     private int alc = 0;
     private int swr = 0;
     private boolean alcMaxAlert = false;
     private boolean swrAlert = false;
-    private final ScheduledExecutorService radioCommands;
-    private final Object meterLock = new Object();
-    private ScheduledFuture<?> meterPoll;
-    private long meterGeneration;
 
 	// BV6LC 2025/11/16 added SWR reading
 	private int swrInt=0;
@@ -66,38 +53,9 @@ public class IcomRig extends CivRig {
         swrAlert = false;
         // Only network routes build this rig: take TX audio from the LAN (0x03), whatever the
         // connection setting says now, and key through the network connector.
-        if (on) sendCivData(IcomRigConstant.setConnectorDataMode(ctrAddress, getCivAddress(), (byte) 0x03));
+        if (on && getConnector() != null) getConnector().sendData(IcomRigConstant.setConnectorDataMode(ctrAddress, getCivAddress(), (byte) 0x03));
         if (getConnector() != null) getConnector().setPttOn(on);
     }
-
-    @Override
-    public boolean isConnected() {
-        if (getConnector() == null) {
-            return false;
-        }
-        return getConnector().isConnected();
-    }
-
-    @Override
-    public void setUsbModeToRig() {
-        if (getConnector() != null) {
-            //Older Icom radios may not support USB-D, so set USB mode first and then USB-D;
-            // if USB-D is unsupported, its command is ignored and the radio stays in USB mode
-            //getConnector().sendData(IcomRigConstant.setOperationMode(ctrAddress
-            // , getCivAddress(), IcomRigConstant.USB));//usb
-            getConnector().sendData(IcomRigConstant.setOperationDataMode(ctrAddress
-                    , getCivAddress(), IcomRigConstant.USB));//usb-d
-        }
-    }
-
-    private void sendCivData(byte[] data) {
-        if (getConnector() != null) {
-            getConnector().sendData(data);
-        }
-    }
-
-
-    @Override protected int networkAudioSampleRate() { return 12000; }
 
     @Override protected void traceFrame(byte[] frame) {
         SSE_receiveData(TAG, byteToStr(frame));
@@ -136,12 +94,9 @@ public class IcomRig extends CivRig {
 
     }
 
-    @Override
-    public void readFreqFromRig() {
-        if (getConnector() != null) {
-			SSE_readFreqFromRig( TAG , IcomRigConstant.setReadFreq(ctrAddress, getCivAddress()) ); //➡️Read frequency
-            getConnector().sendData(IcomRigConstant.setReadFreq(ctrAddress, getCivAddress()));
-        }
+    @Override public void readFreqFromRig() {
+        if (getConnector() != null) SSE_readFreqFromRig(TAG, IcomRigConstant.setReadFreq(ctrAddress, getCivAddress()));
+        super.readFreqFromRig();
     }
 
     @Override
@@ -149,48 +104,9 @@ public class IcomRig extends CivRig {
         return "ICOM series";
     }
 
-    @Override public void setConnector(BaseRigConnector connector) {
-        synchronized (meterLock) {
-            stopMeters();
-            super.setConnector(connector);
-            if (!connector.isConnected()) return;
-            long generation = meterGeneration;
-            meterPoll = radioCommands.scheduleWithFixedDelay(
-                    () -> pollMeters(connector, generation), 0,
-                    IComPacketTypes.METER_TIMER_PERIOD_MS, TimeUnit.MILLISECONDS);
-        }
-    }
-
-    private void pollMeters(BaseRigConnector connector, long generation) {
-        synchronized (meterLock) {
-            if (!meterConnected(connector, generation) || !isPttOn()) return;
-            GeneralVariables.sendToSSE(TAG, "D", "➡️sendCivData getSWRState");
-            connector.sendData(IcomRigConstant.getSWRState(ctrAddress, getCivAddress()));
-            if (!meterConnected(connector, generation) || !isPttOn()) return;
-            GeneralVariables.sendToSSE(TAG, "D", "➡️sendCivData getALCState");
-            connector.sendData(IcomRigConstant.getALCState(ctrAddress, getCivAddress()));
-        }
-    }
-
-    private boolean meterConnected(BaseRigConnector connector, long generation) {
-        if (generation != meterGeneration) return false;
-        if (connector.isConnected()) return true;
-        // Login failure and UDP errors can close Wi-Fi without onDisconnecting().
-        stopMeters();
-        return false;
-    }
-
-    private void stopMeters() {
-        meterGeneration++;
-        if (meterPoll != null) meterPoll.cancel(false);
-        meterPoll = null;
-    }
-
-    @Override public void onDisconnecting() {
-        synchronized (meterLock) {
-            stopMeters();
-        }
-        super.onDisconnecting();
+    @Override void requestMeter(BaseRigConnector link, boolean swr) {
+        GeneralVariables.sendToSSE(TAG, "D", swr ? "➡️sendCivData getSWRState" : "➡️sendCivData getALCState");
+        super.requestMeter(link, swr);
     }
 
     public String getFrequencyStr() {
@@ -199,9 +115,8 @@ public class IcomRig extends CivRig {
 
 
     public IcomRig(int civAddress, ScheduledExecutorService radioCommands) {
+        super(civAddress, radioCommands, false, 0, IComPacketTypes.METER_TIMER_PERIOD_MS);
         LogExt.d(TAG, "IcomRig: Create.");
-        this.radioCommands = radioCommands;
 		super.SendtoSSE("➡️ setCivAddress:"+civAddress );
-        setCivAddress(civAddress);
     }
 }

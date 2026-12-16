@@ -78,6 +78,19 @@ public class TransmitRadioBridgeTest {
         settings().load("connectMode", String.valueOf(savedMode));
     }
 
+    @Test public void nativeLinkRequiresSimplexAndHasNoCatBackend() throws Exception {
+        settings().load("connectMode", String.valueOf(ConnectMode.NETWORK));
+        assertNull(rig.hamlib());
+        assertNull(rig.digibrig());
+        assertFalse(bridge.validatesTransmitRf());
+        assertThrows(java.io.IOException.class, () -> bridge.onPrepareLocalTransmit(7074000, 1500));
+        bridge.confirmNetworkSimplex(rig);
+        assertNull(bridge.onPrepareLocalTransmit(7074000, 1500));
+        host.rig = new Rig();
+        assertThrows(java.io.IOException.class, () -> bridge.onPrepareLocalTransmit(7074000, 1500));
+        assertThrows(java.io.IOException.class, () -> bridge.onPrepareDigibrigTransmit(7074000, 1500));
+    }
+
     @Test public void keysOnlyWhileTheSlotAllows() {
         host.mayKey = false;
         assertThrows(FT8TransmitSignal.KeySkipped.class, () -> bridge.onBeforeTransmit(message, 1));
@@ -101,6 +114,19 @@ public class TransmitRadioBridgeTest {
         swap.join();
         assertFalse("the retired rig was keyed", rig.keyed);
         assertEquals(0, host.scoOff.get());
+    }
+
+    @Test public void releaseFollowsTheKeyedRigAcrossReplacement() {
+        bridge.onBeforeTransmit(message, 1);
+        assertTrue(rig.keyed);
+        Rig replacement = new Rig();
+        replacement.keyed = true;
+        host.rig = replacement;
+        bridge.onAfterTransmit(message, 1);
+        bridge.shutdown();
+        bridge.awaitRelease(2000);
+        assertFalse("old rig remained keyed", rig.keyed);
+        assertTrue("release reached the replacement", replacement.keyed);
     }
 
     @Test public void queuedReleaseUnkeysOldRigWithoutRoutingReplacementAudio() throws Exception {
@@ -144,6 +170,14 @@ public class TransmitRadioBridgeTest {
         bridge.ptt.submit(() -> { }).get(5, TimeUnit.SECONDS);
         assertEquals("a failed release left transmit on", 1, host.stopped.get());
         assertEquals("SCO stayed off after a failed release", 2, host.scoOn.get());
+    }
+
+    @Test public void shutdownReleasesEvenWhenPlaybackNeverFinishes() {
+        bridge.onBeforeTransmit(message, 1);
+        assertTrue(rig.keyed);
+        bridge.shutdown();
+        bridge.awaitRelease(2000);
+        assertFalse(rig.keyed);
     }
 
     @Test public void slowReleaseFinishesDuringShutdown() {

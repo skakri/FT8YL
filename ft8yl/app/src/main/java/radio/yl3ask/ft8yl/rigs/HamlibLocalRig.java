@@ -2,9 +2,6 @@ package radio.yl3ask.ft8yl.rigs;
 
 import android.util.Log;
 import java.io.IOException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -18,9 +15,8 @@ import radio.yl3ask.ft8yl.hamlib.HamlibRig;
 import radio.yl3ask.ft8yl.radio.RadioController;
 
 /** Owns the Hamlib session and CAT stream for a local serial transport. */
-public final class HamlibLocalRig extends BaseRig {
+public final class HamlibLocalRig extends HamlibRadio {
     private static final String TAG = "HamlibLocalRig";
-    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicLong generation = new AtomicLong();
     private final int model;
@@ -38,7 +34,10 @@ public final class HamlibLocalRig extends BaseRig {
     /** A temporary TX dial whose restore failed; retried before the next preparation. */
     private volatile RadioController.Plan unrestored;
 
-    public void setTxPolicy(RadioController.Policy value) {
+    @Override public RadioController.Policy txPolicy() { return policy; }
+    @Override public void invalidatePreparedTransmit() { prepared = null; }
+
+    @Override public void setTxPolicy(RadioController.Policy value) {
         policy = value;
         prepared = null;
     }
@@ -65,7 +64,7 @@ public final class HamlibLocalRig extends BaseRig {
         setCivAddress(address);
         setControlMode(controlMode);
         setOnRigStateChanged(observer);
-        worker.scheduleWithFixedDelay(this::poll, 2, 2, TimeUnit.SECONDS);
+        startPolling();
     }
 
     public void attachTransport(BaseRigConnector transport) {
@@ -128,23 +127,16 @@ public final class HamlibLocalRig extends BaseRig {
         observer.onRunError(error);
     }
 
-    public HamlibRig rig() throws IOException {
+    @Override public HamlibRig hamlib() throws IOException {
         ConnectorHamlibSession current = session;
         if (closed.get() || current == null) throw new IOException("Hamlib CAT session unavailable");
         return current.rig();
-    }
-    private void poll() {
-        try {
-            if (!isConnected() || isPttOn()) return;
-            long hz = rig().getFrequency();
-            if (hz > 0 && hz != getFreq()) setFreq(hz);
-        } catch (IOException error) { Log.w(TAG, "CAT polling failed", error); }
     }
 
     @Override public boolean isConnected() { return !closed.get() && session != null && getConnector() != null && getConnector().isConnected(); }
 
     /** Prepare and verify the split dial before a local sound-card transmission. */
-    public RadioController.Plan prepareForTransmit(long receiveHz, float audioHz) throws IOException {
+    @Override public RadioController.Plan prepareForTransmit(long receiveHz, float audioHz) throws IOException {
         prepared = null;
         ConnectorHamlibSession current = session;
         if (closed.get() || current == null) throw new IOException("Hamlib CAT session unavailable");
@@ -180,7 +172,7 @@ public final class HamlibLocalRig extends BaseRig {
                 ptt.setKeyed(false);
                 keyedWith = null;
                 super.setPTT(false);
-                try { HamlibRig rig = rig(); synchronized (rig) { restoreTransmitDial(); } }
+                try { HamlibRig rig = hamlib(); synchronized (rig) { restoreTransmitDial(); } }
                 catch (IOException restoreError) {
                     RadioController.Attempt orphan = transmitAttempt;
                     transmitAttempt = null;
@@ -189,7 +181,7 @@ public final class HamlibLocalRig extends BaseRig {
                 }
                 return;
             }
-            HamlibRig rig = rig();
+            HamlibRig rig = hamlib();
             synchronized (rig) {
                 if (on) {
                     // Until a release is confirmed the radio may still be keyed: do not key again.
@@ -240,8 +232,6 @@ public final class HamlibLocalRig extends BaseRig {
         catch (IOException error) { unrestored = attempt.plan(); throw error; }
     }
 
-    @Override public void onReceiveData(byte[] data) { }
-    @Override public void readFreqFromRig() { worker.execute(this::poll); }
     @Override public String getName() { return name; }
     @Override public void onDisconnecting() {
         if (!closed.compareAndSet(false, true)) return;
