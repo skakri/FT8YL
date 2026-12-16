@@ -45,7 +45,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private val maxSlot = 52 * density
     private val sidePadding = 12 * density
     private val fillet = 14 * density
-    private val iconSize = (24 * density).toInt()
+    private val iconSize = (20 * density).toInt()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
     private val shadowSpace = 8 * density
