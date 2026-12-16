@@ -14,26 +14,24 @@ Gradle and dependencies are downloaded on the first build.
 The debug app ID is `radio.yl3ask.ft8yl`, allowing installation alongside the
 official app; its debug signature and app data are separate.
 
-## Reconstruction and limitations
+## Native build and provenance
 
-The Java source snapshot in this checkout was last updated on 2026-03-14.
-The original matching project files were not included in the current branch.
-This build uses layouts, manifest, and the prebuilt `libft8tw.so` and
-`libjs8tw.so` recovered from the official FT8TW beta 26.0406 APK, SHA-256
-`072bbbf20408f9812503c641ddc474a1a56c81acb6327d998578e18697029991`:
+Install CMake 3.22.1 through the Android SDK. The Hamlib build also needs Git,
+Make, Autoconf, Automake, Libtool and pkg-config. On Linux or macOS,
+`scripts/build-hamlib-android.sh` fetches the pinned Hamlib revision, applies
+the patches in `hamlib-android/` and builds the library and JNI bridge. The
+default cache is `~/.cache/ft8yl-hamlib`. Set `HAMLIB_BUILD_ROOT` to relocate
+it and `HAMLIB_JOBS` to control parallelism.
 
-https://github.com/danleetw/FT8TW/releases/download/Beta/ft8tw_uat_26.0406.apk
+The manifest and layouts were reconstructed for the March 2026 FT8TW Java
+snapshot using the [FT8TW 26.0406 beta APK](https://github.com/danleetw/FT8TW/releases/download/Beta/ft8tw_uat_26.0406.apk)
+(SHA-256 `072bbbf20408f9812503c641ddc474a1a56c81acb6327d998578e18697029991`).
+Gradle supplies Android library resources. The build targets `arm64-v8a`,
+so x86_64 emulators need ARM translation.
 
-Compiled APK resources also contained Android library resources; conflicting
-library copies were removed so Gradle supplies those from dependencies. Some
-resource attributes required repair, and layouts are used with View Binding.
-This is a reconstruction rather than the author's original source project.
-Only the `arm64-v8a` native libraries were present in that release. The native
-DSP sources are unavailable here and are not rebuilt. Android x86_64 emulators
-need ARM translation to load the libraries.
-
-FT8YL compiles its FT8/FT4 callsign cache with CMake 3.22.1 and the pinned
-NDK. It registers lookup and save callbacks through the bundled decoder's
+CMake builds `libft8tw.so` from the reconstructed JNI code and vendored
+`ft8_lib` in [the native source tree](ft8yl/app/src/main/cpp/). It also builds
+the FT8/FT4 callsign cache. It registers lookup and save callbacks through the bundled decoder's
 exported `hash_if` when the Java codec loads. Both operations are bounded
 to 550 entries. Hearing a callsign again refreshes it, and ambiguous short
 hashes resolve to the most recently heard matching callsign. After building
@@ -45,7 +43,8 @@ compile against NanoHTTPD. `PSKReporter` encodes the FT8TW report format.
 `PskSpotterTest` checks packet compatibility and delivery with a fake sender.
 Live delivery to PSK Reporter remains unverified. The vendored NanoHTTPD source
 is from commit `efb2ebf85a2b06f7c508aba9eaad5377e3a01e81`, with its license
-alongside the source. Other bundled libraries originate in the FT8CN project.
+alongside the source. See [third-party notices](THIRD-PARTY-NOTICES.md) for
+the bundled components and data sources.
 
 The Android build compiles and packages the Digibrig Rust library using
 `scripts/build-digibrig-android.sh`. Cargo fetches the exact bridge revision
@@ -58,6 +57,11 @@ with a G90. The app uses the router's audio, and the router's watchdog released
 CAT PTT after the app was killed mid-slot. Guarded CAT transmit requires a
 Hamlib backend that can issue a single replayable PTT release command. Other
 rig configurations need separate validation.
+
+The G90 once returned a cached split frequency while an uncached read timed
+out. Verify the TX dial independently when testing new firmware or backends.
+The [G90 simulator](hamlib-android/tests/g90_simulator/README.md) covers the
+CAT command sequence and readback checks without a physical radio.
 
 ### Debug log history
 

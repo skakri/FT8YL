@@ -35,7 +35,9 @@ mkdir -p /tmp/ft8yl-bench-classes /tmp/ft8yl-bench-dex
 javac --release 11 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d /tmp/ft8yl-bench-classes experiments/decoder-benchmark/android/com/bg7yoz/ft8cn/*.java
 "$ANDROID_HOME/build-tools/36.0.0/d8" --output /tmp/ft8yl-bench-dex /tmp/ft8yl-bench-classes/com/bg7yoz/ft8cn/*.class
 adb push /tmp/ft8yl-bench-dex/classes.dex /data/local/tmp/ft8yl-native-bench.dex
-adb push ft8yl/app/src/main/jniLibs/arm64-v8a/libft8tw.so /data/local/tmp/ft8yl-libft8tw.so
+./build-debug.sh
+unzip -p ft8yl/app/build/outputs/apk/debug/app-debug.apk lib/arm64-v8a/libft8tw.so > /tmp/ft8yl-bench-classes/libft8tw.so
+adb push /tmp/ft8yl-bench-classes/libft8tw.so /data/local/tmp/ft8yl-libft8tw.so
 adb shell 'CLASSPATH=/data/local/tmp/ft8yl-native-bench.dex app_process /system/bin com.bg7yoz.ft8cn.Bench /data/local/tmp/ft8yl-bench.pcm'
 ```
 
@@ -49,6 +51,6 @@ the two decoders can produce different messages and use different processing.
 
 To profile decoding in the running app with Perfetto, capture the
 `radio.yl3ask.ft8yl` app trace and filter for `FT8YL FT8 decode`,
-`FT8YL FT4 decode`, or `FT8YL JS8 native decode` on `ft8yl-dsp`. The
+`FT8YL FT4 decode`, or `FT8YL FT8 early decode` on `ft8yl-dsp`. The
 FT8 and FT4 slices include Java input preparation and result conversion.
 Their nested `FT8YL native decode` slice measures the bundled decoder call.

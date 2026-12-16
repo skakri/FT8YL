@@ -56,6 +56,9 @@ You need the Android SDK (platform 37.2), NDK r30 (`ft8yl/ndk-version.txt`), a J
 `ANDROID_HOME` to change that. The app targets arm64 Android 9 or later. Its ID is
 `radio.yl3ask.ft8yl`, so it installs alongside FT8CN and FT8TW.
 
+See [Android build instructions](ANDROID-BUILD.md) for native build prerequisites,
+source provenance and verification steps.
+
 ## Licence
 
 FT8YL is MIT licensed; see [LICENSE](LICENSE). It includes FT8CN and FT8TW code,
