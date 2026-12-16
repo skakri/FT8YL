@@ -463,7 +463,7 @@ public class MainViewModel extends AndroidViewModel {
             BaseRig rig = current();
             if (rig == null) return;
             rig.SSE_onFreqChanged(TAG, freq);
-            synchronized (dialUpdates) {
+            synchronized (dial) {
                 if (current() == null) return;
                 onOperatingFrequency(freq, true);
                 GeneralVariables.btListen = true;
@@ -1342,7 +1342,7 @@ public class MainViewModel extends AndroidViewModel {
         radioCommands.execute(() -> {
             try {
                 if (owner != baseRig || isTransmitAudioActive()) return;
-                if (readOnly && command == null && dialUpdates.hasWork()) return;
+                if (readOnly && command == null && dial.hasWork()) return;
                 if (!receiveCatReady(owner, readOnly)) return;
                 radio.yl3ask.ft8yl.hamlib.HamlibRig rig = hamlib(owner);
                 if (rig == null) {
@@ -1502,121 +1502,68 @@ public class MainViewModel extends AndroidViewModel {
 
     private final MutableStateFlow<DialRequest> previewUpdates = StateFlowKt.MutableStateFlow(null);
     public final StateFlow<DialRequest> spectrumDialPreview = FlowKt.asStateFlow(previewUpdates);
-    private static final long NETWORK_CONFIRMATION_MS = 1500;
 
     public long spectrumTarget(RadioPanelState panel, boolean tx, long confirmed) {
-        synchronized (dialUpdates) {
-            DialRequest preview = dialUpdates.preview();
-            if (preview == null || panel == null || preview.tx != tx || !panel.sameRoute(preview.panel))
-                return confirmed;
-            return preview.hz;
-        }
+        DialRequest preview = dial.preview();
+        if (preview == null || panel == null || preview.tx != tx || !panel.sameRoute(preview.panel))
+            return confirmed;
+        return preview.hz;
     }
 
-    private boolean spectrumGesture;
-    private boolean spectrumTuning;
-    private long settledSpectrumDial;
-    private final Runnable finishSpectrumDialTask = this::finishSpectrumDial;
-    private final radio.yl3ask.ft8yl.radio.DialUpdates<DialRequest> dialUpdates =
-            new radio.yl3ask.ft8yl.radio.DialUpdates<>();
+    /** Gesture, preview and settle rules live in radio-core; this port does the I/O. */
+    private final radio.yl3ask.ft8yl.radio.SpectrumDialController<DialRequest> dial =
+            new radio.yl3ask.ft8yl.radio.SpectrumDialController<>(new SpectrumDialPort());
+
+    private final class SpectrumDialPort implements radio.yl3ask.ft8yl.radio.SpectrumDialController.Port<DialRequest> {
+        @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
+        @Override public boolean scheduleWork(Runnable task, long delayMs) {
+            if (cleared) return true;
+            try {
+                radioCommands.schedule(task, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+                return true;
+            } catch (java.util.concurrent.RejectedExecutionException closed) {
+                return false;
+            }
+        }
+        @Override public void scheduleSettle(Runnable task, long delayMs) {
+            handler.removeCallbacks(task);
+            handler.postDelayed(task, delayMs);
+        }
+        @Override public void cancelSettle(Runnable task) { handler.removeCallbacks(task); }
+        @Override public void apply(DialRequest request) throws java.io.IOException { applySpectrumDial(request); }
+        // Network commands return before their asynchronous frequency report.
+        @Override public boolean awaitingReport(DialRequest preview) {
+            return preview.panel.nativeNetwork && preview.panel.owner == baseRig && preview.hz != GeneralVariables.band;
+        }
+        @Override public void showPreview(DialRequest request) { previewUpdates.setValue(request); }
+        @Override public void failed(String message) {
+            ToastMessage.show(message);
+            handler.post(() -> { if (dial.preview() == null) previewUpdates.setValue(null); });
+            refreshRadioPanel();
+        }
+        @Override public void settled(long hz, boolean announce) {
+            saveOperatingFrequency(hz);
+            if (!announce) return;
+            String text = radio.yl3ask.ft8yl.radio.DialFrequency.format(hz) + " MHz";
+            ToastMessage.showFrequency(application.getString(R.string.spectrum_rx_tuned, text));
+        }
+    }
 
     public void beginSpectrumDialGesture() {
-        synchronized (dialUpdates) {
-            spectrumGesture = true;
-            ToastMessage.clearFrequency();
-            handler.removeCallbacks(finishSpectrumDialTask);
-        }
+        ToastMessage.clearFrequency();
+        dial.beginGesture();
     }
 
-    public void endSpectrumDialGesture() {
-        synchronized (dialUpdates) {
-            spectrumGesture = false;
-            scheduleSpectrumDialSettled();
-        }
-    }
+    public void endSpectrumDialGesture() { dial.endGesture(); }
 
     private void showFrequencyChange(long hz) {
         ToastMessage.show(String.format(getStringFromResource(R.string.current_frequency),
                 BaseRigOperation.getFrequencyAllInfo(hz)));
     }
 
-    private void scheduleSpectrumDialSettled() {
-        handler.removeCallbacks(finishSpectrumDialTask);
-        handler.postDelayed(finishSpectrumDialTask, 250);
-    }
-
-    private void finishSpectrumDial() {
-        synchronized (dialUpdates) {
-            if (spectrumGesture || dialUpdates.hasWork() || !spectrumTuning) return;
-            // Network commands return before their asynchronous frequency report.
-            DialRequest preview = dialUpdates.preview();
-            if (preview != null && preview.panel.nativeNetwork && preview.panel.owner == baseRig
-                    && preview.hz != GeneralVariables.band
-                    && android.os.SystemClock.elapsedRealtime() - dialUpdates.previewTime() < NETWORK_CONFIRMATION_MS) {
-                scheduleSpectrumDialSettled();
-                return;
-            }
-            spectrumTuning = false;
-            dialUpdates.clearPreview();
-            previewUpdates.setValue(null);
-            if (settledSpectrumDial > 0) {
-                saveOperatingFrequency(settledSpectrumDial);
-                String dial = radio.yl3ask.ft8yl.radio.DialFrequency.format(settledSpectrumDial) + " MHz";
-                ToastMessage.showFrequency(application.getString(R.string.spectrum_rx_tuned, dial));
-            }
-            settledSpectrumDial = 0;
-        }
-    }
-
     public void requestSpectrumDial(RadioPanelState panel, boolean tx, long hz) {
         if (cleared || hz <= 0 || panel == null || panel.owner == null || (tx && panel.automaticDial())) return;
-        synchronized (dialUpdates) {
-            DialRequest request = new DialRequest(panel, tx, hz);
-            boolean interactive = spectrumGesture && Looper.myLooper() == Looper.getMainLooper();
-            long delay = dialUpdates.offer(request, android.os.SystemClock.elapsedRealtime(), interactive);
-            if (interactive) {
-                spectrumTuning = true;
-                previewUpdates.setValue(request);
-            }
-            scheduleDial(delay);
-        }
-    }
-
-    private void scheduleDial(long delay) {
-        if (cleared || delay < 0) return;
-        try { radioCommands.schedule(this::drainSpectrumDial, delay, java.util.concurrent.TimeUnit.MILLISECONDS); }
-        catch (java.util.concurrent.RejectedExecutionException closed) { dialUpdates.discard(); }
-    }
-
-    private void drainSpectrumDial() {
-        DialRequest request = dialUpdates.take(android.os.SystemClock.elapsedRealtime());
-        boolean refresh = false;
-        try {
-            if (request != null) applySpectrumDial(request);
-        } catch (java.io.IOException | RuntimeException error) {
-            synchronized (dialUpdates) {
-                if (!dialUpdates.hasPending()) {
-                    ToastMessage.show(error.getMessage());
-                    dialUpdates.clearPreview();
-                    handler.post(() -> {
-                        synchronized (dialUpdates) {
-                            if (dialUpdates.preview() == null) previewUpdates.setValue(null);
-                        }
-                    });
-                    refresh = true;
-                }
-            }
-        } finally {
-            synchronized (dialUpdates) {
-                long delay = dialUpdates.complete(android.os.SystemClock.elapsedRealtime());
-                if (delay < 0) {
-                    if (!spectrumGesture) scheduleSpectrumDialSettled();
-                } else {
-                    scheduleDial(delay);
-                }
-            }
-            if (refresh) refreshRadioPanel();
-        }
+        dial.request(new DialRequest(panel, tx, hz), Looper.myLooper() == Looper.getMainLooper());
     }
 
     private void applySpectrumDial(DialRequest request) throws java.io.IOException {
@@ -1639,7 +1586,7 @@ public class MainViewModel extends AndroidViewModel {
                     : panel.backend.readReceiveTuneRoute();
             if (!panel.radio.sameRoute(current)) throw new java.io.IOException("Radio VFO route changed");
             // A CAT read can outlast several drag positions. Write the latest target on this route.
-            DialRequest latest = dialUpdates.takeMatching(candidate -> candidate.tx == request.tx
+            DialRequest latest = dial.takeMatching(candidate -> candidate.tx == request.tx
                     && panel.sameSession(candidate.panel) && candidate.panel.radio.sameRoute(current));
             long target = latest == null ? request.hz : latest.hz;
             panel.backend.controller().invalidatePlans();
@@ -1747,16 +1694,12 @@ public class MainViewModel extends AndroidViewModel {
         boolean changed = GeneralVariables.band != hz;
         if (changed) mapDecodes.postValue(new ArrayList<>());
         if (changed && ft8SignalListener != null) ft8SignalListener.invalidateDsp();
-        synchronized (dialUpdates) {
+        synchronized (dial) {
             GeneralVariables.band = hz;
             GeneralVariables.bandListIndex = OperationBand.getIndexByFreq(hz, GeneralVariables.isFT4);
             GeneralVariables.mutableBandChange.postValue(GeneralVariables.bandListIndex);
-            if (fromRadio && (spectrumGesture || spectrumTuning)) {
-                spectrumTuning = true;
-                settledSpectrumDial = hz;
-                if (!spectrumGesture) scheduleSpectrumDialSettled();
-            } else {
-                settledSpectrumDial = 0;
+            // During a drag the controller saves the dial once tuning settles.
+            if (!dial.confirmed(hz, fromRadio)) {
                 if (fromRadio) showFrequencyChange(hz);
                 if (changed) saveOperatingFrequency(hz);
             }
@@ -1896,14 +1839,9 @@ public class MainViewModel extends AndroidViewModel {
     }
 
 	public synchronized void disconnectRig() {
-        synchronized (dialUpdates) {
+        synchronized (dial) {
             connectionGeneration.incrementAndGet();
-            handler.removeCallbacks(finishSpectrumDialTask);
-            dialUpdates.discard();
-            if (settledSpectrumDial > 0) saveOperatingFrequency(settledSpectrumDial);
-            settledSpectrumDial = 0;
-            spectrumGesture = spectrumTuning = false;
-            previewUpdates.setValue(null);
+            dial.reset();
         }
         validatedRadio = null;
         connectedModel = null;

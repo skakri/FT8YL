@@ -251,6 +251,7 @@ public final class RadioControllerTest {
         updates.offer(7074300L, 500, true);
         updates.discard();
         check(updates.preview() == null && !updates.hasPending(), "disconnect drops stale targets");
+        SpectrumDialControllerTest.run();
         System.out.println("Radio controller tests passed");
     }
 }
