@@ -15,17 +15,8 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
  * @author BV6LC
   */
 
-import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import android.annotation.SuppressLint;
-import android.content.Context;
-import android.media.AudioAttributes;
-import android.media.AudioDeviceInfo;
-import android.media.AudioFormat;
-import android.media.AudioManager;
-import android.media.AudioTrack;
-import android.os.Build;
 
-import android.util.Log;
 import radio.yl3ask.ft8yl.LogExt;
 
 import androidx.lifecycle.LiveData;
@@ -36,16 +27,12 @@ import radio.yl3ask.ft8yl.FT8Common;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
-import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 import radio.yl3ask.ft8yl.log.QSLRecord;
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
 import radio.yl3ask.ft8yl.timer.OnUtcTimer;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
-
-import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -54,10 +41,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import java.util.List;
-
-import android.os.Handler;
-import android.os.Looper;
-
 
 public class FT8TransmitSignal {
     private static final String TAG = "FT8TransmitSignal";
@@ -124,12 +107,6 @@ public class FT8TransmitSignal {
 				&& !java.util.Objects.equals(target.callsign, toneSetFor);
 	}
 
-	/** Sent through the radio's split or Fake It's moved dial, rather than plain simplex. */
-	private static boolean usesSplit(radio.yl3ask.ft8yl.radio.RadioController.Plan plan) {
-		return plan != null && (plan.policy == radio.yl3ask.ft8yl.radio.RadioController.Policy.FAKE_IT
-				|| plan.state.split == radio.yl3ask.ft8yl.radio.RadioController.Split.ON);
-	}
-
 	private void useTxFrequency(float hz) {
 		currentTxFrequency = hz;
 		mutableTxFrequencyWriter.postValue(hz);
@@ -140,9 +117,8 @@ public class FT8TransmitSignal {
 
     /** Audio sent or played for this transmission, when the output reports it. */
     public int getTransmitPercent() { return transmitPercent; }
-    private final Object digibrigTxLock = new Object();
-    private final PreparedWaveforms preparedWaveforms = new PreparedWaveforms();
-    private Thread digibrigTxThread;
+    private final Object txLock = new Object();
+    private Thread txThread;
     /** The worker setTransmitting(false) interrupted; a replacement waits for it to release PTT. */
     private Thread cancelledTxThread;
     private final MutableLiveData<Boolean> mutableIsTransmittingWriter = new MutableLiveData<>();//whether transmitting
@@ -161,45 +137,29 @@ public class FT8TransmitSignal {
 
     private final OnTransmitSuccess onTransmitSuccess;//usually used to save QSL data
 
-
-    //keep these as fields, not locals, so playback is not cut off
-    private AudioAttributes attributes = null;
-    private AudioFormat myFormat = null;
-    private volatile AudioTrack audioTrack = null;
-    /** Bumped by every playback and by Stop, so a stale end-of-playback timer cannot unkey a later one. */
+    /** Stop and replacement invalidate callbacks and completions from earlier attempts. */
     private final java.util.concurrent.atomic.AtomicInteger playbackId = new java.util.concurrent.atomic.AtomicInteger();
 
     public UtcTimer transmitSlotTimer;
 	private int timerSlotLen;
 
-
     public ArrayList<FunctionOfTransmit> functionList = new ArrayList<>();
     private final MutableLiveData<ArrayList<FunctionOfTransmit>> mutableFunctionsWriter = new MutableLiveData<>();
     public final LiveData<ArrayList<FunctionOfTransmit>> mutableFunctions = mutableFunctionsWriter;
 	
-	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	
 	private final QsoSequencer sequencer = new QsoSequencer();
 
     private volatile FinalMessageCompletion.Reply lastFinal;
     private volatile FinalMessageCompletion.Reply selectedRetry;
 
-    private final OnDoTransmitted onDoTransmitted;//usually used to turn PTT on/off
-    
-	
-	//private final ExecutorService doTransmitThreadPool = Executors.newCachedThreadPool(); limit to 2 threads to avoid excessive memory use
-	private final ExecutorService doTransmitThreadPool = Executors.newFixedThreadPool(2);
+    private final TransmitLink link;
+    private final ExecutorService doTransmitThreadPool = Executors.newFixedThreadPool(2);
 
     private final RadioState session = RadioState.current();
 
-
-    // Transmit audio level, 0 to 1; the session pushes each saved change here.
-    private volatile float volume = 0.8f;
-
     public void setVolume(float level) {
-        volume = level;
-        AudioTrack track = audioTrack;
-        if (track != null) track.setVolume(level);
+        link.setVolume(level);
     }
 
     private final Observer<Float> powerObserver = power -> {
@@ -218,13 +178,12 @@ public class FT8TransmitSignal {
      */
     public FT8TransmitSignal(DatabaseOpr databaseOpr
             , OnDoTransmitted doTransmitted, OnTransmitSuccess onTransmitSuccess) {
-        this.onDoTransmitted = doTransmitted;//event for turning PTT on/off
+        link = new TransmitLink(doTransmitted);
         this.onTransmitSuccess = onTransmitSuccess;//event for saving the QSL
         this.databaseOpr = databaseOpr;
 
         setTransmitting(false);
         setActivated(false);
-
 
         GeneralVariables.mutablePower.observeForever(powerObserver);
 
@@ -235,7 +194,6 @@ public class FT8TransmitSignal {
     /**
      * Transmit immediately
      */
-    //@RequiresApi(api = Build.VERSION_CODES.N)
     public void transmitNow() {
         if (preferences().myCallsign.length() < 3) {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
@@ -270,7 +228,6 @@ public class FT8TransmitSignal {
     }
 
     //transmit the signal
-    //@RequiresApi(api = Build.VERSION_CODES.N)
     public void doTransmit() {
         doTransmit(RadioState.current());
     }
@@ -300,7 +257,7 @@ public class FT8TransmitSignal {
             }
         }
         //check for blacklisted frequencies (WSPR-2); frequency = rig frequency + audio frequency
-        if ((onDoTransmitted == null || !onDoTransmitted.validatesTransmitRf())
+        if (!link.validatesTransmitRf()
                 && BaseRigOperation.checkIsWSPR2(
                 state.band + Math.round(GeneralVariables.getBaseFrequency()))) {
             ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.use_wspr2_error)
@@ -310,7 +267,7 @@ public class FT8TransmitSignal {
         }
         
 		
-        doTransmitThreadPool.execute(new DoTransmitRunnable(this, state));
+        doTransmitThreadPool.execute(() -> runSlot(state));
 		
         mutableFunctionsWriter.postValue(functionList);
     }
@@ -320,7 +277,7 @@ public class FT8TransmitSignal {
             selectLocked(msg.getFromCallTransmitCallsign(), -1, msg.extraInfo);
             if (matchesExchange(msg) && GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())) exchange.heard(msg.extraInfo);
         }
-        prestageDigibrig();
+        prestage();
     }
 
     public void setTransmit(TransmitCallsign target, int order, String grid) {
@@ -328,7 +285,7 @@ public class FT8TransmitSignal {
         synchronized (qsoLock) {
             selectLocked(target, order, grid);
         }
-        prestageDigibrig();
+        prestage();
     }
 
     private void selectLocked(TransmitCallsign target, int order, String extraInfo) {
@@ -357,7 +314,7 @@ public class FT8TransmitSignal {
         TransmitCallsign target = toCallsign;
         toneSetFor = target == null ? null : target.callsign;
         useTxFrequency(freq);
-        prestageDigibrig();
+        prestage();
         GeneralVariables.setBaseFrequency(freq);
         //write to the data
         databaseOpr.writeConfig("freq", String.format("%.0f", freq), null);
@@ -442,299 +399,6 @@ public class FT8TransmitSignal {
         //setCurrentFunctionOrder(functionOrder);//set the current message
     }
 
-    /**
-     * For maximum compatibility, convert 32-bit float to 16-bit int; some sound cards don't support 32-bit float.
-     *
-     * @param buffer 32-bit float audio
-     * @return 16-bit int
-     */
-    private short[] float2Short(float[] buffer) {
-        short[] temp = new short[buffer.length + 8];//8 extra zero samples, for compatibility with the QP-7C RP2040 audio detection
-        for (int i = 0; i < buffer.length; i++) {
-            float x = buffer[i];
-            if (x > 1.0)
-                x = 1.0f;
-            else if (x < -1.0)
-                x = -1.0f;
-            temp[i] = (short) (x * 32767.0);
-        }
-        return temp;
-    }
-
-    private void playFT8Signal(Ft8Message msg, int sentOrder, boolean sentFreeText, long revision,
-                               float localTxTone, Settings slotSettings,
-                               radio.yl3ask.ft8yl.radio.RadioController.Plan localPlan) {
-
-		
-		final int thisPlayback = playbackId.incrementAndGet();
-		if (audioTrack != null) {
-			LogExt.e(TAG, "⚠ Previous AudioTrack not cleared, forcing release");
-			audioTrack.release();
-			audioTrack = null;
-		}
-		
-		
-		boolean isFT4 = msg.transmitState.isFT4;
-		
-		if(isFT4)
-			LogExt.d(TAG, "--------------playFT4Signal-----------");
-		else
-			LogExt.d(TAG, "--------------playFT8Signal-----------");
-		
-        if (slotSettings.connectMode == ConnectMode.DIGIBRIG) {
-            try {
-                if (onDoTransmitted == null) throw new java.io.IOException("Digibrig connection unavailable");
-                long receiveDial = msg.band;
-                float audioOffset = msg.freq_hz;
-                radio.yl3ask.ft8yl.radio.RadioController.Plan plan =
-                        onDoTransmitted.onPrepareDigibrigTransmit(receiveDial, Math.round(audioOffset));
-                long txDial = plan.txDialHz;
-                float txTone = plan.audioHz + (audioOffset - Math.round(audioOffset));
-                if (txTone < 200 || txTone > 3000)
-                    throw new java.io.IOException("Split offset puts the FT8 tone outside 200–3000 Hz");
-                float[] samples = preparedWaveforms.get(waveformKey(msg, audioOffset, isFT4), txTone);
-                if (samples == null) {
-                    Log.i(TAG, "Skipped Digibrig TX slot while preparing the current waveform");
-                    return;
-                }
-                if (!msg.transmitState.isCurrent() || !activated || !isTransmitting || Thread.currentThread().isInterrupted())
-                    throw new java.io.IOException("Transmission cancelled");
-                // The audio goes on air at the transmit delay into the slot this TX is for; it can
-                // start up to 50 ms before that slot's boundary, or a little after it.
-                long slotMs = isFT4 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
-                long utc = UtcTimer.getSystemTime();
-                long onAir = android.os.SystemClock.elapsedRealtime()
-                        + Math.round((double) utc / slotMs) * slotMs + slotSettings.transmitDelay - utc;
-                // Progress starts after acknowledged PTT and the first successful audio send.
-                onDoTransmitted.onTransmitDigibrig(samples, slotSettings, plan,
-                        new java.util.function.IntConsumer() {
-                            private boolean published;
-                            @Override public void accept(int percent) {
-                                if (!msg.transmitState.isCurrent()) return;
-                                transmitPercent = percent;
-                                if (published) return;
-                                published = true;
-                                radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(samples, 48000, txTone, isFT4,
-                                        txDial - plan.state.rxHz, usesSplit(plan), onAir);
-                            }
-                        });
-                if (!msg.transmitState.isCurrent()) return;
-                onDoTransmitted.onBeforeTransmit(msg, sentOrder);
-                sentSuccessfully(msg, sentOrder, sentFreeText, revision, slotSettings, thisPlayback,
-                        Math.round(txDial + (double) txTone));
-            } catch (java.io.IOException | RuntimeException error) {
-                if (error instanceof DigibrigConnector.OffsetChangedException && error.getSuppressed().length == 0) {
-                    Log.i(TAG, "Skipped Digibrig TX slot after the audio offset changed");
-                } else if (error instanceof DigibrigConnector.SlotMissedException && error.getSuppressed().length == 0) {
-                    Log.i(TAG, "Skipped Digibrig TX slot: too late to key");
-                } else if (Thread.currentThread().isInterrupted()) {
-                    Log.i(TAG, "Digibrig transmission cancelled");
-                } else {
-                    Log.e(TAG, "Digibrig transmission failed", error);
-                    ToastMessage.show("Digibrig TX failed: " + error.getMessage());
-                    setActivated(false);
-                }
-            } finally {
-                finishDigibrigTransmission();
-            }
-            return;
-        }
-
-        if (slotSettings.connectMode == ConnectMode.NETWORK) {//network mode does not play audio
-            Log.d(TAG, "playFT8Signal: network TX, waiting for audio to send.");
-
-
-            AudioDelivery delivery = new AudioDelivery();
-            if (onDoTransmitted != null) onDoTransmitted.onTransmitByWifi(msg, delivery);
-            long start = android.os.SystemClock.elapsedRealtime();
-            int duration = isFT4 ? 5500 : 13100;
-            try {
-                while (msg.transmitState.isCurrent() && isTransmitting && android.os.SystemClock.elapsedRealtime() - start < duration)
-                    Thread.sleep(1);
-            } catch (InterruptedException cancelled) {
-                Thread.currentThread().interrupt();
-            }
-            boolean sent = isTransmitting && !Thread.currentThread().isInterrupted() && delivery.complete();
-            delivery.cancel(); // No pending packet may escape this playback window.
-            afterPlayAudio();
-            if (sent) sentSuccessfully(msg, sentOrder, sentFreeText, revision, slotSettings, thisPlayback, null);
-            else GeneralVariables.log(TAG, "Review unconfirmed network transmission: " + msg.getMessageText());
-            return;
-        }
-
-        float[] buffer;
-        //buffer = GenerateFT8.generateFt8(msg, GeneralVariables.getBaseFrequency()
-
-		int sampleRate = slotSettings.audioSampleRate;
-		
-		LogExt.d(TAG, " TX frequency="+ currentTxFrequency ); 
-		
-		buffer = Ft8DecodedMessage.generateFt8(
-            msg,
-            //GeneralVariables.getBaseFrequency(),
-			localTxTone,
-            sampleRate,
-            isFT4
-            //GeneralVariables.volumePercent // if your JNI supports a volume parameter
-		);
-		
-				
-        if (buffer == null) {
-			ToastMessage.show("TX failed: could not generate the FT8 audio signal");
-			LogExt.e(TAG, "playFT8Signal: generateFt8 returned null");
-			GeneralVariables.log(TAG, "TX failed: could not generate the FT8 audio signal (buffer=null)");
-            afterPlayAudio();
-            return;
-        }
-
-		int durationMs = isFT4 ? 4500 : 12500; // rough length, used to size the buffer
-		int bufferSize = sampleRate * durationMs / 1000 * 2;
-		
-		LogExt.d(TAG, String.format("Playing FT%s signal: %.0fHz, about %.1fs long",
-            isFT4 ? 4 : 8,
-            //GeneralVariables.getBaseFrequency(),
-			currentTxFrequency,
-            durationMs / 1000.0));
-
-        Log.d(TAG, String.format("playFT8Signal: preparing sound card playback....format: %s, sample rate: %d"
-                , slotSettings.audioOutput32Bit ? "Float32" : "Int16"
-                , slotSettings.audioSampleRate));
-
-        // BT audio mode: use VOICE_COMMUNICATION to route to the BT SCO device
-        // non-BT mode: use MEDIA to route to the speaker (original behavior)
-        if (GeneralVariables.btListen) {
-            attributes = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build();
-        } else {
-            attributes = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build();
-        }
-
-        //myFormat = new AudioFormat.Builder().setSampleRate(FT8Common.SAMPLE_RATE)
-        myFormat = new AudioFormat.Builder().setSampleRate(slotSettings.audioSampleRate)
-                .setEncoding(slotSettings.audioOutput32Bit ? //float vs int
-                        AudioFormat.ENCODING_PCM_FLOAT : AudioFormat.ENCODING_PCM_16BIT)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build();
-        int mySession = 0;
-
-        audioTrack = new AudioTrack(attributes, myFormat
-                , slotSettings.audioOutput32Bit ? slotSettings.audioSampleRate * 15 * 4
-                : slotSettings.audioSampleRate * 15 * 2//float vs int
-                , AudioTrack.MODE_STATIC
-                , mySession);
-
-		if (audioTrack == null) {
-			ToastMessage.show("TX failed: could not initialize audio playback");
-			Log.e(TAG, "AudioTrack initialization failed, cannot play audio");
-			GeneralVariables.log(TAG, "TX failed: AudioTrack initialization failed, cannot play audio");
-			afterPlayAudio();
-			return;
-		}
-
-		// try to route audio output to a USB device (including the USB_ACCESSORY type common on tablets)
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-			try {
-				AudioManager audioManager =
-					(AudioManager) radio.yl3ask.ft8yl.AppContext.getContext()
-						.getSystemService(Context.AUDIO_SERVICE);
-				if (audioManager != null) {
-					StringBuilder deviceLog = new StringBuilder("Audio out:");
-					boolean routed = false;
-					for (AudioDeviceInfo device :
-							audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-						deviceLog.append(" [t=").append(device.getType())
-								.append(" ").append(device.getProductName()).append("]");
-						if (!routed && (device.getType() == AudioDeviceInfo.TYPE_USB_DEVICE
-								|| device.getType() == AudioDeviceInfo.TYPE_USB_HEADSET
-								|| device.getType() == AudioDeviceInfo.TYPE_USB_ACCESSORY)) {
-							boolean ok = audioTrack.setPreferredDevice(device);
-							deviceLog.append("→USB route=").append(ok);
-							routed = true;
-						}
-					}
-					GeneralVariables.log(TAG, deviceLog.toString());
-				}
-			} catch (Exception e) {
-				Log.e(TAG, "⚠️ Failed to set USB audio output device: " + e.getMessage());
-			}
-		}
-
-        //distinguish 32-bit float and int
-        int writeResult;
-        if (slotSettings.audioOutput32Bit) {
-            writeResult = audioTrack.write(buffer, 0, buffer.length
-                    , AudioTrack.WRITE_NON_BLOCKING);
-        } else {
-            short[] audio_data = float2Short(buffer);
-            writeResult = audioTrack.write(audio_data, 0, audio_data.length
-                    , AudioTrack.WRITE_NON_BLOCKING);
-        }
-
-        if (buffer.length == 0 || writeResult != buffer.length) {
-            ToastMessage.show("TX failed: incomplete audio write");
-            Log.e(TAG, "AudioTrack wrote " + writeResult + " of " + buffer.length + " samples");
-            afterPlayAudio();
-            return;
-        }
-        final int playbackSamples = writeResult;
-        audioTrack.setPositionNotificationPeriod(Math.max(1, sampleRate / 4));
-        // A short write never reaches buffer.length; mark the end of what was actually queued.
-        audioTrack.setNotificationMarkerPosition(Math.max(1, playbackSamples));
-        audioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
-            @Override
-            public void onMarkerReached(AudioTrack audioTrack) {
-                if (FT8TransmitSignal.this.audioTrack != audioTrack || playbackId.get() != thisPlayback
-                        || !isTransmitting) return;
-                afterPlayAudio();
-                sentSuccessfully(msg, sentOrder, sentFreeText, revision, slotSettings, thisPlayback,
-                        localPlan == null ? null : Math.round(localPlan.rfHz));
-            }
-
-            @Override
-            public void onPeriodicNotification(AudioTrack track) {
-                if (msg.transmitState.isCurrent() && FT8TransmitSignal.this.audioTrack == track
-                        && isTransmitting && playbackSamples > 0)
-                    transmitPercent = (int) Math.min(100L, 100L * track.getPlaybackHeadPosition() / playbackSamples);
-            }
-        });
-        if (!msg.transmitState.isCurrent() || !isTransmitting) {
-            // Stop was pressed while the audio was being prepared; in VOX mode play() alone would transmit.
-            afterPlayAudio();
-            return;
-        }
-        if (audioTrack != null && audioTrack.getState() == AudioTrack.STATE_INITIALIZED) {
-            try {
-				audioTrack.play();
-				radio.yl3ask.ft8yl.spectrum.TxSpectrogram.publish(buffer, sampleRate, localTxTone, isFT4,
-						localPlan == null ? 0 : localPlan.txDialHz - localPlan.state.rxHz, usesSplit(localPlan),
-						android.os.SystemClock.elapsedRealtime());
-				audioTrack.setVolume(volume);
-				// The marker is the only unkey; if the device vanishes mid-playback it never fires.
-				final AudioTrack playing = audioTrack;
-				mainHandler.postDelayed(() -> {
-					if (playbackId.get() == thisPlayback && audioTrack == playing) {
-						Log.w(TAG, "Playback end was not reported; releasing PTT");
-						afterPlayAudio();
-					}
-				}, 1000L * playbackSamples / sampleRate + 2000);
-			} catch (IllegalStateException e) {
-				LogExt.e(TAG, "❌ play() threw IllegalStateException: " + e.getMessage());
-				afterPlayAudio(); // force cleanup
-				return;
-			}
-        }
-		else {
-			LogExt.d(TAG, "❌ AudioTrack not initialized, cannot play!");
-			afterPlayAudio();
-			return;
-		}
-		
-    }
-
     private static QsoExchange newExchange() {
         RadioState state = RadioState.current();
         return new QsoExchange(state.band, state.isFT4);
@@ -785,7 +449,7 @@ public class FT8TransmitSignal {
                     sent.getSlotStartUtc(), slotDuration(sent.signalFormat == FT8Common.FT4_MODE), attempts);
             mutableFunctionOrderWriter.postValue(functionOrder);
         }
-        prestageDigibrig();
+        prestage();
     }
 
     // A repeat is a courtesy reply for an already logged QSO. It never enters the caller queue.
@@ -808,25 +472,6 @@ public class FT8TransmitSignal {
             return true;
         }
         return false;
-    }
-
-    private void finishDigibrigTransmission() {
-        radio.yl3ask.ft8yl.spectrum.TxSpectrogram.clear();
-        isTransmitting = false;
-        mutableIsTransmittingWriter.postValue(false);
-    }
-
-    private void afterPlayAudio() {
-        radio.yl3ask.ft8yl.spectrum.TxSpectrogram.clear();
-        if (onDoTransmitted != null) {
-            onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
-        }
-        isTransmitting = false;
-        mutableIsTransmittingWriter.postValue(false);
-        if (audioTrack != null) {
-            audioTrack.release();
-            audioTrack = null;
-        }
     }
 
     /** Claim once while the original contact still owns the reports. Persist outside the lock. */
@@ -865,7 +510,7 @@ public class FT8TransmitSignal {
             noReplyCount = 0;
             setOrderLocked(order);
         }
-        prestageDigibrig();
+        prestage();
     }
 
     private void setOrderLocked(int order) {
@@ -960,7 +605,7 @@ public class FT8TransmitSignal {
             ignored = new ArrayList<>(failed);
         }
         if (completed != null) completed.run();
-        prestageDigibrig();
+        prestage();
         GeneralVariables.SendtoSSE_field("callmelist", "");
         for (String text : waiting) GeneralVariables.SendtoSSE_field("callmelist", text);
         GeneralVariables.SendtoSSE_field("ignorelist", "");
@@ -1076,7 +721,6 @@ public class FT8TransmitSignal {
         return preferences().synFrequency;
     }
 
-
     public boolean isActivated() {
         return activated;
     }
@@ -1091,7 +735,7 @@ public class FT8TransmitSignal {
             }
             this.activated = activated;
         }
-        if (activated) prestageDigibrig();
+        if (activated) prestage();
         if (!this.activated) {//force transmit off
             setTransmitting(false);
             cancelFinalRetry();
@@ -1109,8 +753,8 @@ public class FT8TransmitSignal {
 
     /** Include the Digibrig worker until guarded PTT release has completed. */
     public boolean isTransmitAudioActive() {
-        synchronized (digibrigTxLock) {
-            return isTransmitting || digibrigTxThread != null;
+        synchronized (txLock) {
+            return isTransmitting || txThread != null;
         }
     }
 
@@ -1124,25 +768,13 @@ public class FT8TransmitSignal {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
             return;
         }
-        boolean wasTransmitting;
-        synchronized (digibrigTxLock) {
-            wasTransmitting = isTransmitting;
+        synchronized (txLock) {
+            if (!transmitting) playbackId.incrementAndGet();
             isTransmitting = transmitting;
-            if (!transmitting && digibrigTxThread != null && digibrigTxThread != Thread.currentThread()) {
-                digibrigTxThread.interrupt();
-                cancelledTxThread = digibrigTxThread;
+            if (!transmitting && txThread != null && txThread != Thread.currentThread()) {
+                txThread.interrupt();
+                cancelledTxThread = txThread;
             }
-        }
-        if (!transmitting) {
-            playbackId.incrementAndGet();
-            AudioTrack track = audioTrack; // the TX thread may release and clear it concurrently
-            boolean hadAudio = track != null;
-            if (hadAudio) {
-                try { if (track.getState() != AudioTrack.STATE_UNINITIALIZED) track.pause(); }
-                catch (IllegalStateException released) { /* already released by the TX thread */ }
-            }
-            if (onDoTransmitted != null && (hadAudio || (wasTransmitting && preferences().connectMode != ConnectMode.DIGIBRIG)))
-                onDoTransmitted.onAfterTransmit(getFunctionCommand(functionOrder), functionOrder);
         }
         mutableIsTransmittingWriter.postValue(transmitting);
     }
@@ -1168,12 +800,12 @@ public class FT8TransmitSignal {
             sequential = slot & 1;
             resetCqLocked();
         }
-        prestageDigibrig();
+        prestage();
     }
 
     public void resetToCQ() {
         synchronized (qsoLock) { resetCqLocked(); }
-        prestageDigibrig();
+        prestage();
     }
 
     public void selectCQ() {
@@ -1181,7 +813,7 @@ public class FT8TransmitSignal {
             resetCqLocked();
             forceOnce = true;
         }
-        prestageDigibrig();
+        prestage();
     }
 
     private void resetCqLocked() {
@@ -1199,7 +831,7 @@ public class FT8TransmitSignal {
             if (next) sequential = (otherSlot + 1) % 2;
             callLocked(station, snr, frequency);
         }
-        prestageDigibrig();
+        prestage();
     }
 
     public void selectStation(String station) {
@@ -1211,7 +843,7 @@ public class FT8TransmitSignal {
             callLocked(station, -31, GeneralVariables.getBaseFrequency());
             forceOnce = true;
         }
-        prestageDigibrig();
+        prestage();
     }
 
     public void resumeCalling() {
@@ -1222,7 +854,7 @@ public class FT8TransmitSignal {
             callLocked(toCallsign.callsign, toCallsign.snr, GeneralVariables.getBaseFrequency());
             forceOnce = forced;
         }
-        prestageDigibrig();
+        prestage();
     }
 
     private void callLocked(String station, int snr, float frequency) {
@@ -1241,7 +873,7 @@ public class FT8TransmitSignal {
 
     public void setFreeText(String freeText) {
         this.freeText = freeText;
-        prestageDigibrig();
+        prestage();
     }
 
     private void cancelFinalRetry() {
@@ -1255,7 +887,7 @@ public class FT8TransmitSignal {
         if (transmitFreeText) cancelFinalRetry();
         
 		this.transmitFreeText = transmitFreeText;
-        prestageDigibrig();
+        prestage();
         if (transmitFreeText) {
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.trans_free_text_mode));
         } else {
@@ -1263,178 +895,109 @@ public class FT8TransmitSignal {
         }
     }
 
-
-	private class DoTransmitRunnable implements Runnable {	
-        FT8TransmitSignal transmitSignal;
-
-        private final RadioState state;
-
-        DoTransmitRunnable(FT8TransmitSignal transmitSignal, RadioState state) {
-            this.state = state;
-            this.transmitSignal = transmitSignal;
+    private Ft8Message prepareMessage(RadioState state, Settings settings) {
+        Ft8Message msg;
+        if (transmitFreeText) {
+            msg = new Ft8Message("CQ", settings.myCallsign, freeText);
+            msg.i3 = msg.n3 = 0;
+        } else {
+            msg = getFunctionCommand(functionOrder, settings);
         }
+        msg.modifier = settings.toModifier;
+        msg.freq_hz = currentTxFrequency;
+        msg.band = state.band;
+        msg.signalFormat = state.isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
+        msg.transmitState = state;
+        return msg;
+    }
 
-        @SuppressLint("DefaultLocale")
-        @Override
-        public void run() {
-            Settings slotSettings = preferences();
-            Ft8Message msg;
-            int order, attempt;
-            boolean free;
-            long revision;
-            synchronized (qsoLock) {
-                if (!state.isCurrent()) return;
-                revision = selection;
-                order = functionOrder;
-                free = transmitFreeText;
-                attempt = selectedRetry == null ? noReplyCount + 1 : selectedRetry.sent + 1;
-                if (order == 1 || order == 2 || messageStartTime == 0) messageStartTime = UtcTimer.getSystemTime();
-                if (free) {
-                    msg = new Ft8Message("CQ", slotSettings.myCallsign, freeText);
-                    msg.i3 = msg.n3 = 0;
-                } else {
-                    msg = getFunctionCommand(order, slotSettings);
-                }
-                msg.modifier = slotSettings.toModifier;
-                msg.freq_hz = currentTxFrequency;
-                msg.band = state.band;
-                msg.signalFormat = state.isFT4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE;
-                msg.transmitState = state;
-                currentMessage = msg;
+    /** Serialize playback through release, allowing a mid-slot replacement to wait for Stop. */
+    TransmitLink.Outcome runSlot(RadioState state) {
+        int playback;
+        synchronized (txLock) {
+            long deadline = android.os.SystemClock.elapsedRealtime() + 1000;
+            boolean waited = false;
+            while (txThread != null && txThread == cancelledTxThread) {
+                long remaining = deadline - android.os.SystemClock.elapsedRealtime();
+                if (remaining <= 0) return TransmitLink.Outcome.MISSED;
+                waited = true;
+                try { txLock.wait(remaining); }
+                catch (InterruptedException stopped) { return TransmitLink.Outcome.CANCELLED; }
             }
-
-            synchronized (digibrigTxLock) {
-                // Picking a new station mid-slot cancels the current worker; give it a moment to
-                // unkey instead of dropping this transmission. A worker still running normally wins.
-                long giveUp = android.os.SystemClock.elapsedRealtime() + 1000;
-                boolean waited = false;
-                while (digibrigTxThread != null && digibrigTxThread == cancelledTxThread
-                        && android.os.SystemClock.elapsedRealtime() < giveUp) {
-                    waited = true;
-                    try { digibrigTxLock.wait(giveUp - android.os.SystemClock.elapsedRealtime()); }
-                    catch (InterruptedException e) { return; }
-                }
-                if (!state.isCurrent() || !activated || digibrigTxThread != null) return;
-                // The wait can carry a mid-slot start past the point where the audio still fits.
-                if (waited) {
-                    boolean ft4 = state.isFT4;
-                    long now = UtcTimer.getSystemTime();
-                    if (UtcTimer.sequential(now, ft4) != sequential || now % slotMs(ft4) >= latestStartMs(ft4)) return;
-                }
-                digibrigTxThread = Thread.currentThread();
+            if (!state.isCurrent() || !activated || txThread != null) return TransmitLink.Outcome.CANCELLED;
+            if (waited) {
+                long now = UtcTimer.getSystemTime();
+                if (UtcTimer.sequential(now, state.isFT4) != sequential
+                        || now % slotMs(state.isFT4) >= latestStartMs(state.isFT4))
+                    return TransmitLink.Outcome.MISSED;
             }
-            try {
-            float localTxTone = msg.freq_hz;
-            radio.yl3ask.ft8yl.radio.RadioController.Plan localPlan = null;
-            if (slotSettings.connectMode != ConnectMode.DIGIBRIG && transmitSignal.onDoTransmitted != null) {
-                try {
-                    localPlan = transmitSignal.onDoTransmitted.onPrepareLocalTransmit(msg.band, localTxTone);
-                    if (localPlan != null) localTxTone = localPlan.audioHz;
-                    if (!state.isCurrent() || !activated || Thread.currentThread().isInterrupted()) return;
-                    transmitSignal.onDoTransmitted.onBeforeTransmit(msg, order);
-                } catch (KeySkipped skipped) {
-                    Log.i(TAG, "Skipped local TX: " + skipped.getMessage());
-                    try { transmitSignal.onDoTransmitted.onAfterTransmit(msg, order); }
-                    catch (RuntimeException releaseError) { Log.w(TAG, "Release after a skipped key failed", releaseError); }
-                    return;
-                } catch (java.io.IOException | RuntimeException error) {
-                    Log.e(TAG, "Could not key the radio", error);
-                    try { transmitSignal.onDoTransmitted.onAfterTransmit(msg, order); }
-                    catch (RuntimeException releaseError) { error.addSuppressed(releaseError); }
-                    transmitSignal.setActivated(false);
-                    ToastMessage.show("Could not key the radio: " + error.getMessage());
-                    return;
-                }
+            txThread = Thread.currentThread();
+            playback = playbackId.incrementAndGet();
+        }
+        try {
+            return sendSlot(state, playback);
+        } finally {
+            synchronized (txLock) {
+                isTransmitting = false;
+                mutableIsTransmittingWriter.postValue(false);
+                txThread = null;
+                cancelledTxThread = null;
+                txLock.notifyAll();
             }
-			//ToastMessage.show(String.format("Send %s",order)); BV6LC
-
-            boolean cancelled;
-            synchronized (digibrigTxLock) {
-                cancelled = !state.isCurrent() || !activated;
-                if (!cancelled) {
-                    transmitPercent = -1;
-                    transmitSignal.isTransmitting = true;
-                }
-            }
-            if (cancelled) {
-                if (slotSettings.connectMode != ConnectMode.DIGIBRIG && onDoTransmitted != null)
-                    onDoTransmitted.onAfterTransmit(msg, order);
-                return;
-            }
-            transmitSignal.mutableIsTransmittingWriter.postValue(true);
-
-
-			// show the transmit message
-			//if(GeneralVariables.Power>0)
-			//	transmitSignal.mutableTransmittingMessageWriter.postValue(String.format(" (%.0fHz) %s (%.1fw)"
-			//			, GeneralVariables.getBaseFrequency()
-			//else				
-				transmitSignal.mutableTransmittingMessageWriter.postValue(String.format(" (%.0fHz) %s"
-						//, GeneralVariables.getBaseFrequency()
-						, currentTxFrequency
-						, msg.getMessageText()));
-					
-					
-			LogExt.d(TAG ,  " TX start Ord:"+order+String.format(" TX:(%.0fHz) %s Cnt=%d/%d"
-                    //, GeneralVariables.getBaseFrequency()
-					, currentTxFrequency
-                    , msg.getMessageText() ,attempt, slotSettings.noReplyLimit) );
-			
-			//mutableSequentialWriter.postValue(toCallsign.sequential^1);//notify the transmit sequence changed
-			
-			GeneralVariables.SendtoSSE_field("cq",msg.getMessageText());	
-			GeneralVariables.SendtoSSE_field("maxretry",String.valueOf(slotSettings.noReplyLimit));
-
-            long delay = 0;
-            if (slotSettings.connectMode != ConnectMode.DIGIBRIG)
-                delay = Math.max(500, slotSettings.transmitDelay + slotSettings.pttDelay);
-				
-
-            //the rig may need some delay, so the timing is not exact
-            try {//give the rig 100 ms to respond
-                Thread.sleep(delay); //after the PTT command, give the rig time to respond, default 100 ms (set in Config)
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                if (slotSettings.connectMode == ConnectMode.DIGIBRIG) {
-                    transmitSignal.finishDigibrigTransmission();
-                    return;
-                }
-            }
-
-            if (!msg.transmitState.isCurrent() || !activated || !isTransmitting || Thread.currentThread().isInterrupted()) {
-                if (slotSettings.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
-                else transmitSignal.finishDigibrigTransmission();
-                return;
-            }
-            try {
-                transmitSignal.playFT8Signal(msg, order, free, revision, localTxTone, slotSettings, localPlan);
-            } catch (RuntimeException error) {
-                if (slotSettings.connectMode != ConnectMode.DIGIBRIG) afterPlayAudio();
-                throw error;
-            }
-            // Playback now owns local PTT release.
-
-            } finally {
-                synchronized (digibrigTxLock) {
-                    if (digibrigTxThread == Thread.currentThread()) digibrigTxThread = null;
-                    if (cancelledTxThread == Thread.currentThread()) cancelledTxThread = null;
-                    digibrigTxLock.notifyAll();
-                }
-                Thread.interrupted();
-                prestageDigibrig();
-            }
+            Thread.interrupted();
+            prestage();
         }
     }
-	
-	/**
-	 * Builds the slot timer for the current mode. The timer fires at each slot boundary from the
-	 * live clock, so rotation and clock sync need no rebuild; only an FT8/FT4 switch does, and only
-	 * then is the TX slot picked again (sequence numbers mean different slots per mode).
-	 */
-	/**
-	 * Latest slot offset at which a manual start still fits: FT4 audio is 5.04 s of a 7.5 s slot,
-	 * and Digibrig refuses to key after 1.9 s and takes a few hundred ms to get there.
-	 */
+
+    private TransmitLink.Outcome sendSlot(RadioState state, int playback) {
+        Settings settings = preferences();
+        Ft8Message msg;
+        int order, attempt;
+        boolean free;
+        long revision;
+        synchronized (qsoLock) {
+            if (!state.isCurrent() || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
+            revision = selection;
+            order = functionOrder;
+            free = transmitFreeText;
+            attempt = selectedRetry == null ? noReplyCount + 1 : selectedRetry.sent + 1;
+            if (order == 1 || order == 2 || messageStartTime == 0) messageStartTime = UtcTimer.getSystemTime();
+            currentMessage = msg = prepareMessage(state, settings);
+        }
+        TransmitLink.Result result = link.send(new TransmitLink.Job(msg, settings, order), new TransmitLink.Events() {
+            @Override public boolean current() {
+                return activated && state.isCurrent() && playbackId.get() == playback
+                        && !Thread.currentThread().isInterrupted();
+            }
+
+            @Override public boolean started() {
+                synchronized (txLock) {
+                    if (!current()) return false;
+                    transmitPercent = -1;
+                    isTransmitting = true;
+                    mutableIsTransmittingWriter.postValue(true);
+                }
+                mutableTransmittingMessageWriter.postValue(String.format(" (%.0fHz) %s", msg.freq_hz, msg.getMessageText()));
+                LogExt.d(TAG, "TX start order " + order + " " + msg.getMessageText()
+                        + " attempt " + attempt + "/" + settings.noReplyLimit);
+                GeneralVariables.SendtoSSE_field("cq", msg.getMessageText());
+                GeneralVariables.SendtoSSE_field("maxretry", String.valueOf(settings.noReplyLimit));
+                return true;
+            }
+
+            @Override public void progress(int percent) {
+                if (current()) transmitPercent = percent;
+            }
+        });
+        if (result.outcome == TransmitLink.Outcome.SENT) {
+            sentSuccessfully(msg, order, free, revision, settings, playback, result.rfHz);
+        } else if (result.stopReason != null && playback == playbackId.get() && state.isCurrent()) {
+            setActivated(false);
+            ToastMessage.show(result.stopReason);
+        }
+        return result.outcome;
+    }
+
 	/** A queued local key found its transmission cancelled or its slot gone: skip it, quietly. */
 	public static final class KeySkipped extends RuntimeException {
 		public KeySkipped(String why) { super(why); }
@@ -1465,7 +1028,7 @@ public class FT8TransmitSignal {
 	}
 
 	private static long latestStartMs(boolean ft4) {
-		return preferences().connectMode == ConnectMode.DIGIBRIG ? 1500 : ft4 ? 1900 : 2500;
+		return TransmitLink.latestStartMs(preferences(), ft4);
 	}
 
 	/** Stops the slot timer and transmit workers for good; call after setActivated(false). */
@@ -1514,37 +1077,16 @@ public class FT8TransmitSignal {
 			transmitSlotTimer.start();
 	}
 
-    private static Object waveformKey(Ft8Message m, float tone, boolean ft4) {
-        return java.util.Arrays.asList(m.i3, m.n3, m.callsignFrom, m.callsignTo,
-                m.modifier, m.extraInfo, m.maidenGrid, m.rtty_state, m.r_flag, m.rtty_tu,
-                m.eu_serial, m.arrl_rac, m.arrl_class, m.dx_call_to2, m.report,
-                m.callFromHash10, m.callFromHash12, m.callFromHash22,
-                m.callToHash10, m.callToHash12, m.callToHash22, tone, ft4, m.transmitState);
-    }
-
-    /** Prepare CAT asynchronously before the transmit slot when settings change. */
-    public void prestageDigibrig() {
-        Settings slotSettings = preferences();
+    public void prestage() {
+        Settings settings = preferences();
         RadioState state = RadioState.current();
-        if (!session.sameSession(state) || state.phoneMode) return;
-        long receiveDial = state.band;
-        if (!activated || isTransmitAudioActive() || slotSettings.connectMode != ConnectMode.DIGIBRIG
-                || onDoTransmitted == null || receiveDial <= 0) return;
-        float tone = currentTxFrequency;
-        int audioHz = Math.round(tone);
-        if (audioHz >= 200 && audioHz <= 3000) {
-            Ft8Message message = transmitFreeText
-                    ? new Ft8Message("CQ", slotSettings.myCallsign, freeText)
-                    : getFunctionCommand(functionOrder, slotSettings);
-            if (transmitFreeText) { message.i3 = 0; message.n3 = 0; }
-            message.modifier = slotSettings.toModifier;
-            boolean ft4 = state.isFT4;
-            message.transmitState = state;
-            Object key = waveformKey(message, tone, ft4);
-            preparedWaveforms.prepare(key, tone, ft4,
-                    (frequency, mode) -> Ft8DecodedMessage.generateFt8(message, frequency, 48000, mode));
-            if (state.isCurrent()) onDoTransmitted.onPrestageDigibrig(receiveDial, audioHz);
+        if (!session.sameSession(state) || state.phoneMode || state.band <= 0 || !activated
+                || isTransmitAudioActive() || !link.needsPrestage(settings)) return;
+        Ft8Message message;
+        synchronized (qsoLock) {
+            message = prepareMessage(state, settings);
         }
+        link.prestage(message);
     }
 
 	// depending on the current call state, check whether the audio frequency needs adjusting

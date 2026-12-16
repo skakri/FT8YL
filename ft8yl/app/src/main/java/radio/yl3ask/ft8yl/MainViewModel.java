@@ -1084,7 +1084,7 @@ public class MainViewModel extends AndroidViewModel {
         @Override public void reportError(String message) { reportRigError(message); }
         @Override public void notice(String message) { ToastMessage.show(message); }
         @Override public void post(Runnable task) { handler.post(task); }
-        @Override public void prestage() { if (ft8TransmitSignal != null) ft8TransmitSignal.prestageDigibrig(); }
+        @Override public void prestage() { if (ft8TransmitSignal != null) ft8TransmitSignal.prestage(); }
         @Override public void publish(RadioPanelController.RadioPanelState state) { panelUpdates.setValue(state); }
         @Override public void publishControls(RadioPanelController.ReceiveControls controls) { controlUpdates.setValue(controls); }
         @Override public android.content.SharedPreferences preferences(String name) { return application.getSharedPreferences(name, 0); }

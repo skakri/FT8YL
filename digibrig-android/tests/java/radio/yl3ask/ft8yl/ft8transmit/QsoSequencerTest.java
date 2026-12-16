@@ -567,7 +567,8 @@ public final class QsoSequencerTest {
                 ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get(), null);
     }
 
-    private static boolean failSend;
+    private static TransmitLink.Outcome scenario;
+    private static int releases;
     private static final RadioController controller = new RadioController(new RadioController.Backend() {
         public RadioController.State read(boolean preparing) {
             long hz = RadioState.current().band;
@@ -576,17 +577,21 @@ public final class QsoSequencerTest {
         public void writeTx(RadioController.State route, long hz) { throw new AssertionError(); }
     });
 
-    private static void play(int order, boolean fail) throws Exception {
-        failSend = fail;
+    private static void play(int order, TransmitLink.Outcome outcome) throws Exception {
+        scenario = outcome;
+        releases = 0;
+        check((int) field("functionOrder") == order, "unexpected order before slot " + order);
         Ft8Message msg = signal.getFunctionCommand(order);
         msg.transmitState = RadioState.current();
         msg.band = msg.transmitState.band;
         msg.modifier = preferences().toModifier;
         msg.freq_hz = txTone();
         if (preferences().connectMode == ConnectMode.DIGIBRIG) {
-            signal.prestageDigibrig();
-            PreparedWaveforms waveforms = (PreparedWaveforms) field("preparedWaveforms");
-            var key = FT8TransmitSignal.class.getDeclaredMethod("waveformKey", Ft8Message.class, float.class, boolean.class);
+            signal.prestage();
+            var cache = TransmitLink.class.getDeclaredField("preparedWaveforms");
+            cache.setAccessible(true);
+            PreparedWaveforms waveforms = (PreparedWaveforms) cache.get(field("link"));
+            var key = TransmitLink.class.getDeclaredMethod("waveformKey", Ft8Message.class, float.class, boolean.class);
             key.setAccessible(true);
             Object expected = key.invoke(null, msg, msg.freq_hz, RadioState.current().isFT4);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
@@ -595,50 +600,63 @@ public final class QsoSequencerTest {
                 Thread.sleep(1);
             }
         }
-        signal.setTransmitting(true);
-        var play = FT8TransmitSignal.class.getDeclaredMethod("playFT8Signal", Ft8Message.class,
-                int.class, boolean.class, long.class, float.class, radio.yl3ask.ft8yl.settings.Settings.class, RadioController.Plan.class);
-        play.setAccessible(true);
-        AudioTrack.shortWrite = fail;
+        AudioTrack.shortWrite = outcome == TransmitLink.Outcome.FAILED;
+        if (scenario == TransmitLink.Outcome.CANCELLED) {
+            // Withhold the marker. Stop must interrupt the slot worker and release the track.
+            AudioTrack.onPlay = () -> new Thread(() -> signal.setTransmitting(false)).start();
+        }
         AudioTrack.latest = null;
         SystemClock.tick = 15000;
         try {
-            play.invoke(signal, msg, order, false, field("selection"), msg.freq_hz, preferences(), null);
-            if (!fail && AudioTrack.latest != null) {
-                AudioTrack.latest.finish();
-                AudioTrack.latest.finish();
+            int mode = preferences().connectMode;
+            TransmitLink.Outcome actual = signal.runSlot(RadioState.current());
+            check(actual == outcome, "link " + mode + " expected " + outcome + " got " + actual);
+            if (AudioTrack.latest != null) {
+                check(AudioTrack.latest.releases == 1, "audio track release count");
+                if (!AudioTrack.shortWrite) AudioTrack.latest.finish();
             }
+            check(!signal.isTransmitAudioActive(), "slot still active");
+            check(releases == (mode == ConnectMode.DIGIBRIG ? 0 : 1), "unexpected releases " + releases);
+            if (outcome == TransmitLink.Outcome.SENT && mode != ConnectMode.NETWORK)
+                check(signal.getTransmitPercent() == 50, "missing progress");
         } finally {
             SystemClock.tick = 0;
-            AudioTrack.shortWrite = failSend = false;
+            AudioTrack.shortWrite = false;
+            AudioTrack.onPlay = null;
+            scenario = null;
         }
     }
 
     private static void completionAcrossLinks() throws Exception {
         int initial = preferences().connectMode;
+        boolean floats = preferences().audioOutput32Bit;
         for (int link : new int[]{ConnectMode.USB_CABLE, ConnectMode.BLUE_TOOTH,
                 ConnectMode.NETWORK, ConnectMode.DIGIBRIG}) {
             preferences().connectMode = link;
+            preferences().audioOutput32Bit = link != ConnectMode.BLUE_TOOTH;
             fresh();
             signal.setActivated(true);
             signal.resetToCQ();
             int before = GeneralVariables.qsoCnt;
             parse(rx(ME, DX, "JO62", -12));
-            play(2, false);
+            play(2, TransmitLink.Outcome.SENT);
             parse(rx(ME, DX, "R-09", -11), rx(ME, "OH2XYZ", "KP20", -15));
             signal.setActivated(false);
             signal.doTransmit();
             check(logged.isEmpty() && GeneralVariables.qsoCnt == before, "skipped final logged " + link);
             signal.setActivated(true);
-            play(4, true);
+            play(4, TransmitLink.Outcome.MISSED);
+            play(4, TransmitLink.Outcome.CANCELLED);
+            check(logged.isEmpty() && signal.isActivated(), "miss or cancellation advanced QSO");
+            play(4, TransmitLink.Outcome.FAILED);
             check(logged.isEmpty() && GeneralVariables.qsoCnt == before, "failed RR73 logged " + link);
             signal.setActivated(true);
-            play(4, false);
+            play(4, TransmitLink.Outcome.SENT);
             check(logged.size() == 1 && GeneralVariables.qsoCnt == before + 1, "sent RR73 missing " + link);
             check(logged.get(0).getSendReport() == -12 && logged.get(0).getReceivedReport() == -9,
                     "reports must come from the exchange");
             parse(rx(ME, DX, "R-09", -10));
-            play(4, false);
+            play(4, TransmitLink.Outcome.SENT);
             parse(rx(ME, DX, "73", -10));
             expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
             check(logged.size() == 1 && GeneralVariables.qsoCnt == before + 1, "duplicate RR73 " + link);
@@ -647,19 +665,20 @@ public final class QsoSequencerTest {
             signal.setActivated(true);
             signal.callToCallSign(DX, 0, true, -5, 1200);
             parse(rx(ME, DX, "-10", -7));
-            play(3, false);
+            play(3, TransmitLink.Outcome.SENT);
             parse(rx(ME, DX, "RR73", -8));
             parse(rx(ME, DX, "RR73", -8));
-            play(5, true);
+            play(5, TransmitLink.Outcome.FAILED);
             check(logged.size() == 1 && GeneralVariables.qsoCnt == before + 2, "courtesy failure " + link);
 
             fresh();
             signal.setActivated(true);
             signal.callToCallSign(DX, 0, true, -5, 1200);
             signal.selectMessage(5);
-            play(5, false);
+            play(5, TransmitLink.Outcome.SENT);
             check(logged.isEmpty() && GeneralVariables.qsoCnt == before + 2, "manual 73 logged " + link);
         }
+        preferences().audioOutput32Bit = floats;
         preferences().connectMode = initial;
     }
 
@@ -759,16 +778,28 @@ public final class QsoSequencerTest {
                 OnDoTransmitted.class.getClassLoader(), new Class<?>[]{OnDoTransmitted.class},
                 (proxy, method, args) -> {
                     switch (method.getName()) {
+                        case "onBeforeTransmit":
+                            if (scenario == TransmitLink.Outcome.MISSED)
+                                throw new FT8TransmitSignal.KeySkipped("late key");
+                            break;
+                        case "onAfterTransmit":
+                            releases++;
+                            break;
                         case "onPrepareDigibrigTransmit":
+                            if (scenario == TransmitLink.Outcome.MISSED)
+                                throw new radio.yl3ask.ft8yl.digibrig.DigibrigConnector.SlotMissedException();
                             return controller.prepare((long) args[0], (int) args[1], RadioController.Policy.FIXED_DIAL);
                         case "onTransmitDigibrig":
-                            if (failSend) throw new java.io.IOException("simulated failure");
+                            ((java.util.function.IntConsumer) args[3]).accept(50);
+                            if (scenario == TransmitLink.Outcome.CANCELLED) signal.setTransmitting(false);
+                            if (scenario == TransmitLink.Outcome.FAILED) throw new java.io.IOException("simulated failure");
                             break;
                         case "onTransmitByWifi":
                             AudioDelivery delivery = (AudioDelivery) args[1];
                             delivery.expect(2);
                             delivery.packetSent();
-                            if (!failSend) delivery.packetSent();
+                            if (scenario == TransmitLink.Outcome.CANCELLED) signal.setTransmitting(false);
+                            if (scenario != TransmitLink.Outcome.FAILED) delivery.packetSent();
                             break;
                     }
                     return method.getReturnType() == boolean.class ? false : null;
