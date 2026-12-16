@@ -479,6 +479,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tracker_cq_text">CQ</string>
     <string name="tracker_decoded_new">%d messages</string>
     <string name="tracker_open_messages">Open messages</string>
+    <string name="show_waterfall">Show waterfall</string>
+    <string name="hide_waterfall">Hide waterfall</string>
     <string name="tracker_qso_text">QSO</string>
     <string name="tracker_query_qso_info">Querying QSO data…</string>
     <string name="tracker_sample_qso_text">QSO</string>

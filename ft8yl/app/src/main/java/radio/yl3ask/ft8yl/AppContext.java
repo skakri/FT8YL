@@ -51,6 +51,15 @@ public class AppContext extends Application {
         return settings;
     }
 
+    private static radio.yl3ask.ft8yl.settings.LayoutState layout;
+
+    /** Screen layout the user arranged (split panes), kept between sessions. */
+    public static synchronized radio.yl3ask.ft8yl.settings.LayoutState layout() {
+        if (layout == null) layout = new radio.yl3ask.ft8yl.settings.LayoutState(
+                context.getSharedPreferences("split_panes", 0));
+        return layout;
+    }
+
     public static Settings preferences() {
         return settings().getCurrent();
     }

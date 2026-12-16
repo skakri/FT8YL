@@ -85,7 +85,6 @@
     <id name="clearQsoCntButton" />
     <id name="clearSWlQsoButton" />
     <id name="clearShareDataButton" />
-    <id name="closeMessageImageButton" />
     <id name="closeSelectSerialPortImageView" />
     <id name="columnarView" />
     <id name="configFrameLayout" />
@@ -334,7 +333,6 @@
     <id name="noResponseCountLayout" />
     <id name="noResponseCountSpinner" />
     <id name="noResponseCountText" />
-    <id name="openMessagesImageButton" />
     <id name="operationBandSpinner" />
     <id name="operationFreqText" />
     <id name="operationHelpImageButton" />

@@ -19,7 +19,7 @@ import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import radio.yl3ask.ft8yl.ui.SettingsPanelDialog;
-import radio.yl3ask.ft8yl.ui.SlidingListPanel;
+import radio.yl3ask.ft8yl.ui.SplitPane;
 import radio.yl3ask.ft8yl.databinding.TrackerSettingsBinding;
 import radio.yl3ask.ft8yl.map.OutlineSource;
 import radio.yl3ask.ft8yl.map.PlainSource;
@@ -101,7 +101,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private CallingListAdapter callingListAdapter;
     private static final String INFER_REPLIES = "inferReplies";
     private SettingsPanelDialog settings;
-    private SlidingListPanel messages;
+    private SplitPane messages;
     private QSLRecordStr qlsRecorder = null;//for showing log records
     private MutableLiveData<ArrayList<QSLRecordStr>> qslRecordList = new MutableLiveData<>();
     public static final int DRAW_LINE = 1;
@@ -298,11 +298,12 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
 
-        messages = new SlidingListPanel(binding.azimuthalMap, binding.callingListConstraintLayout,
-                binding.openMessagesImageButton, binding.closeMessageImageButton,
-                binding.azimuthalMap::setInsets,
+        messages = new SplitPane("tracker.messages", binding.callingListConstraintLayout,
+                R.string.tracker_open_messages, R.string.tracker_close_messages, false,
+                (start, end, bottom) -> binding.azimuthalMap.setInsets(end, bottom),
                 java.util.Arrays.asList(binding.trackerSampleLayout, binding.trackerTargetTextView,
-                        binding.gridMessageLayout, binding.transmittingLayout));
+                        binding.gridMessageLayout, binding.transmittingLayout),
+                0f, false);
         setContentView(binding.getRoot());
         doAfterCreate();
     }

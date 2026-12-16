@@ -156,6 +156,12 @@ public class MyCallingFragment extends Fragment {
         if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
             binding.messageSpectrumView.run(mainViewModel, this);
         }
+        // Landscape shows the waterfall as a collapsible pane left of the list.
+        if (binding.listArea != null) {
+            new SplitPane("calling.waterfall", binding.messageSpectrumView,
+                    R.string.show_waterfall, R.string.hide_waterfall, true,
+                    SplitPane.margins(binding.listArea), java.util.Collections.emptyList(), 0.5f, true);
+        }
 
 
         //Transmit message list

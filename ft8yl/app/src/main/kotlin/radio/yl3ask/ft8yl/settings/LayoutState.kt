@@ -1,0 +1,43 @@
+package radio.yl3ask.ft8yl.settings
+
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** A split pane as the user left it: open or collapsed, and its share of the screen (0: the default). */
+data class PaneLayout(@JvmField val open: Boolean, @JvmField val fraction: Float = 0f)
+
+/**
+ * One writer for the screen layout the user arranges, such as split-pane proportions, kept between
+ * sessions. Separate from [SettingsRepository]: layout belongs to this device and orientation, not to
+ * the radio or the station. Keys are a pane name and orientation, e.g. `decode.waterfall.portrait`.
+ */
+class LayoutState(private val prefs: SharedPreferences) {
+    private val state = MutableStateFlow(load())
+    val panes: StateFlow<Map<String, PaneLayout>> = state.asStateFlow()
+
+    fun pane(key: String): PaneLayout? = state.value[key]
+
+    @Synchronized
+    fun setOpen(key: String, open: Boolean) = save(key, (pane(key) ?: PaneLayout(open)).copy(open = open))
+
+    @Synchronized
+    fun setFraction(key: String, fraction: Float) = save(key, (pane(key) ?: PaneLayout(true)).copy(fraction = fraction))
+
+    private fun save(key: String, layout: PaneLayout) {
+        prefs.edit().putBoolean("$key$OPEN", layout.open).putFloat("$key$SIZE", layout.fraction).apply()
+        state.update { it + (key to layout) }
+    }
+
+    private fun load(): Map<String, PaneLayout> = prefs.all.keys
+        .filter { it.endsWith(OPEN) }
+        .map { it.removeSuffix(OPEN) }
+        .associateWith { PaneLayout(prefs.getBoolean("$it$OPEN", true), prefs.getFloat("$it$SIZE", 0f)) }
+
+    private companion object {
+        const val OPEN = ".open"
+        const val SIZE = ".size"
+    }
+}
