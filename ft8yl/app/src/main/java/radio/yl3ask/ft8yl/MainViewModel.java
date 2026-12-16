@@ -208,7 +208,7 @@ public class MainViewModel extends AndroidViewModel {
 		radio.yl3ask.ft8yl.log.UploadQueue.start(getContext(), databaseOpr.getDb());
 		mutableIsDecodingWriter.postValue(false);
 		mutableIsFlexRadioWriter.setValue(false);
-		mutableFt8MessageListWriter.setValue(decodes.snapshot());
+		publishDecodes();
 	}
 	
 	
@@ -243,7 +243,11 @@ public class MainViewModel extends AndroidViewModel {
 
     //public int decoded_counter = 0;//total decoded count
     /** Committed decode batches and sent rows; the early rows and the on-air row stay separate. */
-    public final MessageHistory decodes = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
+    private final MessageHistory decodes = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
+    private final MutableStateFlow<DecodeRows> decodeUpdates = StateFlowKt.MutableStateFlow(
+            new DecodeRows(Collections.emptyList(), Collections.emptyList()));
+    /** The Decode list: a new unmodifiable copy after every change, including early decodes and locations. */
+    public final StateFlow<DecodeRows> decodeRows = FlowKt.asStateFlow(decodeUpdates);
     /** The Calling list: messages that involve us or a followed station. */
     private final MessageHistory calling = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
     private final MutableStateFlow<List<Ft8Message>> callingUpdates = StateFlowKt.MutableStateFlow(Collections.emptyList());
@@ -253,7 +257,6 @@ public class MainViewModel extends AndroidViewModel {
     public final CallingCommands calls = new CallingCommands(
             () -> this.cleared ? null : this.ft8TransmitSignal, calling, this::addToCalling);
     private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
-    private final MutableLiveData<Boolean> earlyFt8RowsChanged = new MutableLiveData<>();
 
     /**
      * Our transmission while on air, shown as the last row of the Decode and Calling lists.
@@ -288,19 +291,20 @@ public class MainViewModel extends AndroidViewModel {
         decodes.add(row);
         calling.add(row);
         transmitRowWriter.setValue(null);
-        mutableFt8MessageListWriter.setValue(decodes.snapshot());
+        publishDecodes();
         publishCalling();
     }
 
-    public LiveData<Boolean> getEarlyFt8RowsChanged() {
-        return earlyFt8RowsChanged;
+    /** Take this row, not an equal one, off the Decode list (swipe). */
+    public void removeDecode(Ft8Message message) {
+        if (decodes.remove(message)) publishDecodes();
     }
 
-    public ArrayList<Ft8Message> getDecodeDisplayMessages() {
+    /** Snapshot and publish under the history lock, so a slower writer cannot publish older rows last. */
+    private void publishDecodes() {
         synchronized (decodes) {
-            ArrayList<Ft8Message> rows = decodes.snapshot();
-            rows.addAll(earlyFt8Messages);
-            return rows;
+            decodeUpdates.setValue(new DecodeRows(Collections.unmodifiableList(decodes.snapshot()),
+                    Collections.unmodifiableList(new ArrayList<>(earlyFt8Messages))));
         }
     }
 
@@ -316,8 +320,6 @@ public class MainViewModel extends AndroidViewModel {
 
     public final LiveData<Integer> mutable_Decoded_Counter = mutable_Decoded_CounterWriter;
     public int currentDecodeCount = 0;//count decoded this time
-    private final MutableLiveData<ArrayList<Ft8Message>> mutableFt8MessageListWriter = new MutableLiveData<>();//message list
-    public final LiveData<ArrayList<Ft8Message>> mutableFt8MessageList = mutableFt8MessageListWriter;
     private final MutableLiveData<Long> timerSecWriter = new MutableLiveData<>();//current UTC time; update rate set by UtcTimer, about 100 ms when idle
     public final LiveData<Long> timerSec = timerSecWriter;
     private final MutableLiveData<Boolean> mutableIsRecordingWriter = new MutableLiveData<>();//recording
@@ -352,7 +354,7 @@ public class MainViewModel extends AndroidViewModel {
 
     private final QthLookup qth = new QthLookup(GeneralVariables.MESSAGE_COUNT,
             rows -> CallsignDatabase.getMessagesLocation(GeneralVariables.callsignDatabase.getDb(), rows),
-            handler::post, () -> mutableFt8MessageListWriter.setValue(decodes.snapshot()));
+            handler::post, this::publishDecodes);
     /** Radio PTT I/O runs here in order: off the main thread, and a key can't overtake a pending unkey. */
 	
 	// decode duration (ms)
@@ -601,7 +603,7 @@ public class MainViewModel extends AndroidViewModel {
 		
         UiUtcClockTimer.start();
 
-        mutableFt8MessageListWriter.setValue(decodes.snapshot());
+        publishDecodes();
 
         //create the listener; its callbacks handle decoding, transmitting, adding followed callsigns, etc.
 		if (ft8SignalListener != null) {
@@ -625,7 +627,7 @@ public class MainViewModel extends AndroidViewModel {
                     earlyFt8Messages = messages;
                     if (spectrumListener != null) spectrumListener.setEarlyMessages(messages);
                 }
-                earlyFt8RowsChanged.postValue(true);
+                publishDecodes();
             }
 
 			// after decoding
@@ -649,7 +651,7 @@ public class MainViewModel extends AndroidViewModel {
                     earlyFt8Messages.clear();
                     decodes.addAll(messages);
                 }
-                mutableFt8MessageListWriter.postValue(decodes.snapshot());
+                publishDecodes();
                 mutableTimerOffsetWriter.postValue(offsetSeconds);//time offset of this decode
 
 				if (ft8TransmitSignal != null) { // skip if null
@@ -892,7 +894,7 @@ public class MainViewModel extends AndroidViewModel {
             if (spectrumListener != null) spectrumListener.setEarlyMessages(earlyFt8Messages);
         }
         mutable_Decoded_CounterWriter.postValue(0);
-        mutableFt8MessageListWriter.postValue(new ArrayList<>());
+        publishDecodes();
     }
 
 

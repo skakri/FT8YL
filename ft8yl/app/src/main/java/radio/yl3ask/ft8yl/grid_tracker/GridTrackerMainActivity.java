@@ -109,7 +109,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     @SuppressLint("NotifyDataSetChanged")
     protected void doAfterCreate() {
         //Set up the message list
-        callingListAdapter.refresh(mainViewModel.decodes.snapshot());
+        callingListAdapter.refresh(mainViewModel.decodeRows.getValue().committed);
         callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
 
         readConfig();
@@ -172,7 +172,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
         callingListAdapter = new CallingListAdapter(this, mainViewModel
-                , mainViewModel.decodes::remove, CallingListAdapter.ShowMode.TRACKER);
+                , mainViewModel::removeDecode, CallingListAdapter.ShowMode.TRACKER);
         callMessagesRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         callMessagesRecyclerView.setAdapter(callingListAdapter);
 
@@ -199,17 +199,13 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         initRecyclerViewAction();
 
         mainViewModel.getMapDecodes().observe(this, this::showPeriod);
-        mainViewModel.mutableFt8MessageList.observe(this, new Observer<ArrayList<Ft8Message>>() {
-            @SuppressLint("NotifyDataSetChanged")
-            @Override
-            public void onChanged(ArrayList<Ft8Message> messages) {
-                callingListAdapter.refresh(mainViewModel.decodes.snapshot());
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.decodeRows, rows -> {
+                callingListAdapter.refresh(rows.committed);
                 if (callMessagesRecyclerView.computeVerticalScrollRange()
                         - callMessagesRecyclerView.computeVerticalScrollExtent()
                         - callMessagesRecyclerView.computeVerticalScrollOffset() < 500) {
                     callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
                 }
-            }
         });
 
 
@@ -752,7 +748,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                             doCallNow(message);
                         }
                     }
-                    callingListAdapter.refresh(mainViewModel.decodes.snapshot());
+                    callingListAdapter.refresh(mainViewModel.decodeRows.getValue().committed);
                     //callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
                 }
                 if (direction == ItemTouchHelper.END) {//delete

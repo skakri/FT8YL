@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import radio.yl3ask.ft8yl.DecodeRows;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.CallingCommands;
@@ -45,6 +46,7 @@ import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.ControlMode;
 
 import java.util.ArrayList;
+import java.util.List;
 
 
 public class CallingListFragment extends Fragment {
@@ -56,7 +58,6 @@ public class CallingListFragment extends Fragment {
     private MainViewModel mainViewModel;
 	
 
-	private ArrayList<Ft8Message> previousMessageList = new ArrayList<>();
 	private ItemTouchHelper itemTouchHelper;
 
 	private boolean spectrumStarted = false;
@@ -83,14 +84,11 @@ public class CallingListFragment extends Fragment {
         //callingListAdapter = new CallingListAdapter(this.getContext(), mainViewModel
 		//callingListAdapter = new CallingListAdapter(requireContext().getApplicationContext(), mainViewModel
 		callingListAdapter = new CallingListAdapter(requireContext(), mainViewModel
-        , mainViewModel.decodes::remove, CallingListAdapter.ShowMode.CALLING_LIST);
+        , mainViewModel::removeDecode, CallingListAdapter.ShowMode.CALLING_LIST);
 
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);
         callListRecyclerView.addItemDecoration(new SlotHeaderDecoration(callingListAdapter));
-        callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
-        callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
-		
 		callListRecyclerView.setSaveEnabled(false); // BV6LC do not persist RecyclerView state:
 
 
@@ -123,25 +121,11 @@ public class CallingListFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 mainViewModel.clearFt8MessageList();
-                callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
             }
         });
         //Observe the decode count
-        mainViewModel.mutable_Decoded_Counter.observe(getViewLifecycleOwner(), new Observer<Integer>() {
-            @SuppressLint("DefaultLocale")
-            @Override
-            public void onChanged(Integer integer) {
-                binding.decoderCounterTextView.setText(
-                        String.format(GeneralVariables.getStringFromResource(R.string.message_count_count)
-                                , mainViewModel.currentDecodeCount, mainViewModel.decodes.size()));
-
-
-            }
-        });
-
-		// BV6LC 
-        mainViewModel.mutableFt8MessageList.observe(getViewLifecycleOwner(), messages -> refreshDecodeRows());
-        mainViewModel.getEarlyFt8RowsChanged().observe(getViewLifecycleOwner(), changed -> refreshDecodeRows());
+        mainViewModel.mutable_Decoded_Counter.observe(getViewLifecycleOwner(), count -> renderDecodeCount());
+        StateFlows.observe(getViewLifecycleOwner(), mainViewModel.decodeRows, this::renderDecodeRows);
         mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> {
             callingListAdapter.setTransmitRow(row);
             if (row != null && row.transmitDoneAt == 0)
@@ -256,7 +240,7 @@ public class CallingListFragment extends Fragment {
             public void onClick(View view) {
                 settings().setSimpleCallItemMode(!preferences().simpleCallItemMode);
                 callListRecyclerView.setAdapter(callingListAdapter);
-                callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
+                callingListAdapter.refresh(mainViewModel.decodeRows.getValue().shown());
                 callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
                 if (preferences().simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));
@@ -318,15 +302,17 @@ public class CallingListFragment extends Fragment {
 		
 	}
 
-    /**
-     * Set list swipe actions
-     */
-    private void refreshDecodeRows() {
-        ArrayList<Ft8Message> rows = mainViewModel.getDecodeDisplayMessages();
-        if (rows.equals(previousMessageList)) return;
-        previousMessageList.clear();
-        previousMessageList.addAll(rows);
-        callingListAdapter.refresh(mainViewModel.getDecodeDisplayMessages());
+    @SuppressLint("DefaultLocale")
+    private void renderDecodeCount() {
+        binding.decoderCounterTextView.setText(
+                String.format(GeneralVariables.getStringFromResource(R.string.message_count_count)
+                        , mainViewModel.currentDecodeCount, mainViewModel.decodeRows.getValue().committed.size()));
+    }
+
+    private void renderDecodeRows(DecodeRows decodes) {
+        renderDecodeCount();
+        List<Ft8Message> rows = decodes.shown();
+        callingListAdapter.refresh(rows);
 
         if (!rows.isEmpty() && callListRecyclerView.computeVerticalScrollRange()
                 - callListRecyclerView.computeVerticalScrollExtent()
@@ -335,6 +321,7 @@ public class CallingListFragment extends Fragment {
         }
     }
 
+    /** Set list swipe actions */
     private void initRecyclerViewAction() {
         itemTouchHelper = new ItemTouchHelper(new CallingListActions.SwipeCallback(this, callingListAdapter) {
 
@@ -462,7 +449,6 @@ public class CallingListFragment extends Fragment {
 		
 		// Remove all LiveData observers
 		mainViewModel.mutable_Decoded_Counter.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableFt8MessageList.removeObservers(getViewLifecycleOwner());
 		mainViewModel.timerSec.removeObservers(getViewLifecycleOwner());
 		mainViewModel.mutableTimerOffset.removeObservers(getViewLifecycleOwner());
 		mainViewModel.mutableIsRecording.removeObservers(getViewLifecycleOwner());
@@ -481,7 +467,6 @@ public class CallingListFragment extends Fragment {
 		// 3. Other: null out ContextMenu, listener, binding
 		requireActivity().unregisterForContextMenu(callListRecyclerView);
 		callListRecyclerView = null;
-		previousMessageList.clear();
 		binding.callingListToolsBar.timerImageButton.clearAnimation();
 
 		// Release CallingListAdapter
