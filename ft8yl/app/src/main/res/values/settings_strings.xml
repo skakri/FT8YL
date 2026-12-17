@@ -26,8 +26,6 @@
   <string name="settings_clearsharedatabutton">Delete temporary files</string>
   <string name="settings_clearqsocntbutton">Reset QSO count</string>
   <string name="settings_rignametext">Radio model</string>
-  <string name="radio_receive">Receive</string>
-  <string name="radio_presets">Presets</string>
   <string name="radio_confirm">Confirm simplex</string>
   <string name="radio_split">Split operation</string>
   <string name="radio_off">Off</string>

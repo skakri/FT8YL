@@ -54,6 +54,8 @@ public final class VfoEditor {
     };
     private boolean shown, touching, editing;
     private android.app.Dialog dialog;
+    private RadioPopover popover;
+    private final LifecycleOwner owner;
     private TextView rxDial, txDial, tuningHint;
     private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState selectedPanel;
     private boolean selectedTx;
@@ -69,6 +71,7 @@ public final class VfoEditor {
                      java.util.function.Consumer<Boolean> visibilityChanged) {
         this.model = model;
         this.panel = panel;
+        this.owner = owner;
         this.colors = new ShelfColors(panel);
         this.visibilityChanged = visibilityChanged;
         StateFlows.observe(owner, model.radioPanel, state -> render(false));
@@ -101,6 +104,10 @@ public final class VfoEditor {
         if (dialog != null) {
             dialog.dismiss();
             dialog = null;
+        }
+        if (popover != null) {
+            popover.dismiss();
+            popover = null;
         }
         panel.removeAllViews();
         rxDial = txDial = null;
@@ -161,8 +168,10 @@ public final class VfoEditor {
         rxDial = addDial("RX", rx, snapshot, false, idle);
         if (split) addDivider();
         if (split && (automatic || tx <= 0)) {
-            TextView status = button(panel.getContext().getString(automatic ? R.string.radio_center
-                    : R.string.radio_setup), idle, () -> showDialog(new FreqDialog(panel.getContext(), model)));
+            TextView[] status = new TextView[1];
+            status[0] = button(panel.getContext().getString(automatic ? R.string.radio_center
+                    : R.string.radio_setup), idle, () -> showPopover(automatic ? new TransmitPopover(status[0], model, owner, surface())
+                    : new SplitPopover(status[0], model, owner, surface())));
             LinearLayout row = new LinearLayout(panel.getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPaddingRelative(dp(12), 0, dp(12), 0);
@@ -172,7 +181,7 @@ public final class VfoEditor {
             title.setTextSize(12);
             title.setMinimumWidth(dp(54));
             row.addView(title);
-            row.addView(status);
+            row.addView(status[0]);
             panel.addView(row);
             txDial = null;
         } else txDial = split ? addDial("TX", tx, snapshot, true, idle) : null;
@@ -233,7 +242,13 @@ public final class VfoEditor {
             detail.setTextColor(colors.secondary);
             identity.addView(detail);
         }
-        identity.setPaddingRelative(0, 0, dp(8), 0);
+        identity.setPaddingRelative(dp(4), dp(4), dp(8), dp(4));
+        if (tx && enabled) {
+            // The fixed TX dial's label opens how the transmit dial is set.
+            identity.setBackground(ripple(android.graphics.Color.TRANSPARENT));
+            identity.setContentDescription(panel.getContext().getString(R.string.radio_tx_dial));
+            identity.setOnClickListener(v -> showPopover(new TransmitPopover(identity, model, owner, surface())));
+        }
         row.addView(identity);
         row.addView(dial, new LinearLayout.LayoutParams(0, -2, 1));
         ImageButton keyboard = icon(R.drawable.lucide_keyboard,
@@ -440,8 +455,10 @@ public final class VfoEditor {
                 () -> showDialog(OperatingChips.modeDialog(panel.getContext(), model))));
         row.addView(button(OperatingChips.bandLabel(model.bands.getCurrent()), quiet,
                 () -> showDialog(OperatingChips.bandDialog(panel.getContext(), model))));
-        row.addView(button(OperatingChips.setupLabel(split), true,
-                () -> showDialog(new FreqDialog(panel.getContext(), model))));
+        TextView[] setup = new TextView[1];
+        setup[0] = button(OperatingChips.setupLabel(split), true,
+                () -> showPopover(new SplitPopover(setup[0], model, owner, surface())));
+        row.addView(setup[0]);
         if (state != null && controls != null) addReceiverControls(row, controls, idle);
         android.widget.HorizontalScrollView scrolling = new android.widget.HorizontalScrollView(panel.getContext());
         scrolling.addView(row);
@@ -479,6 +496,25 @@ public final class VfoEditor {
                             .setPositiveButton("Apply", (d, i) -> model.requestReceiveLevel(true, gain.getProgress() / 100.0))
                             .create());
                 }));
+    }
+
+    private int surface() {
+        android.graphics.drawable.Drawable background = panel.getBackground();
+        return background instanceof android.graphics.drawable.ColorDrawable
+                ? ((android.graphics.drawable.ColorDrawable) background).getColor() : colors.action;
+    }
+
+    private void showPopover(RadioPopover next) {
+        editing = true;
+        resetTimeout();
+        popover = next;
+        next.setOnDismissListener(() -> {
+            popover = null;
+            editing = false;
+            render(true);
+            resetTimeout();
+        });
+        next.show();
     }
 
     private void showDialog(android.app.Dialog next) {

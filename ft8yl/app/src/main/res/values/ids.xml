@@ -182,7 +182,6 @@
     <id name="flexRadioSerialNumTextView" />
     <id name="flexRootframeLayout" />
     <id name="flex_radio" />
-    <id name="float_freq" />
     <id name="float_operating" />
     <id name="float_nav" />
     <id name="followCQSwitch" />
