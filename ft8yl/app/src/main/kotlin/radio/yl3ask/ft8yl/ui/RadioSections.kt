@@ -532,6 +532,7 @@ class RadioSections(
         /** Unfolds [view] from nothing to its natural height; the shelf follows the panel's height. */
         @JvmStatic
         fun unfold(view: View) {
+            if (view.parent == null) return
             view.measure(
                 View.MeasureSpec.makeMeasureSpec((view.parent as View).width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)

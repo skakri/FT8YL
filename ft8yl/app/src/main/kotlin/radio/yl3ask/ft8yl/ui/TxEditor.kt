@@ -32,8 +32,12 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
 
     private val colors = ShelfColors(panel)
     private val density = panel.resources.displayMetrics.density
-    private val sections = RadioSections(panel.context, colors, model, {}, { render() })
+    private val sections = RadioSections(panel.context, colors, model, {}, { release() })
     private var watchdogView: TextView? = null
+    private var toggleLabel: TextView? = null
+    private var toggleFill: GradientDrawable? = null
+    private var shownArmed = false
+    private var stoppedAt = 0L
     private var freeTextField: EditText? = null
     private var section = Section.NONE
     private var sectionView: View? = null
@@ -69,11 +73,13 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
 
     fun hide() {
         if (!isShown) return
-        hideKeyboard()
+        releaseFocus()
         isShown = false
         section = Section.NONE
         sectionView = null
         watchdogView = null
+        toggleLabel = null
+        toggleFill = null
         freeTextField = null
         chipScroll = null
         chipScrollX = 0
@@ -88,8 +94,12 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
 
     private fun render() {
         if (!isShown) return
-        // Rebuilding would take the keyboard away from text being typed in the shelf.
-        if (panel.findFocus() is EditText) return
+        // Rebuilding would take the keyboard away from text being typed in the shelf; the big
+        // button still follows TX, in place.
+        if (panel.findFocus() is EditText) {
+            updateToggle()
+            return
+        }
         chipScroll?.let { chipScrollX = it.scrollX }
         panel.removeAllViews()
         freeTextField = null
@@ -101,8 +111,10 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
 
     /** Stop TX in red while armed or transmitting, Enable TX otherwise; the watchdog at its end. */
     private fun addToggle() {
-        val armed = armed()
-        val fill = if (armed) colors.danger else colors.action
+        val fill =
+            GradientDrawable().apply {
+                cornerRadius = 8 * density
+            }
         val row =
             LinearLayout(panel.context).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -111,37 +123,57 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                 background =
                     android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(colors.selected),
-                        GradientDrawable().apply {
-                            setColor(fill)
-                            cornerRadius = 8 * density
-                        },
+                        fill,
                         null
                     )
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { model.toggleTransmitFromUser() }
+                setOnClickListener { press() }
             }
-        val text = if (armed) colors.onDanger else colors.text
-        row.addView(
+        val label =
             TextView(panel.context).apply {
-                setText(TxShelfText.toggleLabel(armed))
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(text)
-            },
-            LinearLayout.LayoutParams(0, -2, 1f)
-        )
-        watchdogView =
-            TextView(panel.context).apply {
-                textSize = 12f
-                setTextColor(text)
             }
+        row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+        watchdogView = TextView(panel.context).apply { textSize = 12f }
         row.addView(watchdogView)
-        updateWatchdog()
+        toggleLabel = label
+        toggleFill = fill
+        updateToggle()
         panel.addView(
             row,
             LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(10), dp(12), dp(6)) }
         )
+    }
+
+    /** Shows Stop or Enable for the TX state now, and remembers which one the operator sees. */
+    private fun updateToggle() {
+        val label = toggleLabel ?: return
+        shownArmed = armed()
+        val text = if (shownArmed) colors.onDanger else colors.text
+        toggleFill?.setColor(if (shownArmed) colors.danger else colors.action)
+        label.setText(TxShelfText.toggleLabel(shownArmed))
+        label.setTextColor(text)
+        watchdogView?.setTextColor(text)
+        updateWatchdog()
+    }
+
+    /** The big button acts on the label shown, never the other way: a shown Stop only stops. */
+    private fun press() {
+        releaseFocus()
+        val now = android.os.SystemClock.uptimeMillis()
+        when (TxShelfText.toggleAction(shownArmed, armed(), now - stoppedAt)) {
+            TxShelfText.Toggle.STOP -> {
+                stoppedAt = now
+                model.calls.stop()
+            }
+
+            TxShelfText.Toggle.ENABLE -> model.toggleTransmitFromUser()
+
+            TxShelfText.Toggle.NONE -> Unit
+        }
+        render()
     }
 
     /** Who is called, at the size of a VFO dial, and the message going out to them. */
@@ -225,7 +257,12 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         val order = tx().mutableFunctionOrder.value ?: 1
         row.addView(sectionChip(TxShelfText.sequenceLabel(order, freeText()) + " ▾", Section.SEQUENCE))
         row.addView(sectionChip("Slot ${tx().sequential} ▾", Section.SLOT))
-        row.addView(ShelfChip.make(panel.context, colors, "CQ", true, false) { model.calls.callCQ() })
+        row.addView(
+            ShelfChip.make(panel.context, colors, "CQ", true, false) {
+                model.calls.callCQ()
+                release()
+            }
+        )
         row.addView(sectionChip(TxShelfText.autoLabel(AppContext.preferences().autoFollowCQ) + " ▾", Section.AUTO))
         row.addView(sectionChip(TxShelfText.audioLabel(GeneralVariables.getBaseFrequency()) + " ▾", Section.AUDIO))
         row.addView(sectionChip("Timing ▾", Section.TIMING))
@@ -245,8 +282,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         ShelfChip.make(panel.context, colors, label, true, section == which) { toggleSection(which) }
 
     private fun toggleSection(which: Section) {
-        hideKeyboard()
-        freeTextField?.clearFocus()
+        releaseFocus()
         val open = sectionView
         if (section == which && open != null) {
             RadioSections.fold(open) {
@@ -515,9 +551,16 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         return field
     }
 
-    private fun hideKeyboard() {
-        val field = freeTextField ?: return
-        panel.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(field.windowToken, 0)
+    /** Typing is over once another control in the shelf is used: drop focus and the keyboard. */
+    private fun releaseFocus() {
+        panel.findFocus()?.clearFocus()
+        panel.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(panel.windowToken, 0)
+    }
+
+    /** A control in a section was used: leave any field being typed in, and show the result. */
+    private fun release() {
+        releaseFocus()
+        render()
     }
 
     private fun updateWatchdog() {

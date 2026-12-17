@@ -49,4 +49,33 @@ class TxShelfTextTest {
         assertEquals("Auto on", TxShelfText.autoLabel(true))
         assertEquals("Auto off", TxShelfText.autoLabel(false))
     }
+
+    @Test
+    fun stopShownOnlyEverStops() {
+        assertEquals(
+            TxShelfText.Toggle.STOP,
+            TxShelfText.toggleAction(shownArmed = true, armed = true, sinceStopMs = 10_000)
+        )
+        // Already stopped (watchdog, or a second tap): a Stop press must not turn TX back on.
+        assertEquals(
+            TxShelfText.Toggle.NONE,
+            TxShelfText.toggleAction(shownArmed = true, armed = false, sinceStopMs = 10_000)
+        )
+    }
+
+    @Test
+    fun enableShownWaitsAfterAStop() {
+        assertEquals(
+            TxShelfText.Toggle.NONE,
+            TxShelfText.toggleAction(shownArmed = false, armed = false, sinceStopMs = 200)
+        )
+        assertEquals(
+            TxShelfText.Toggle.ENABLE,
+            TxShelfText.toggleAction(shownArmed = false, armed = false, sinceStopMs = 600)
+        )
+        assertEquals(
+            TxShelfText.Toggle.NONE,
+            TxShelfText.toggleAction(shownArmed = false, armed = true, sinceStopMs = 10_000)
+        )
+    }
 }

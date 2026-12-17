@@ -35,4 +35,20 @@ object TxShelfText {
     /** The Auto chip: whether CQs are answered automatically. */
     @JvmStatic
     fun autoLabel(on: Boolean) = if (on) "Auto on" else "Auto off"
+
+    enum class Toggle { STOP, ENABLE, NONE }
+
+    /**
+     * What a press of the big button does. It acts on the label the operator saw: a shown Stop
+     * only ever stops, and a shown Enable waits out a moment after a stop, so a double tap on
+     * Stop cannot turn TX back on.
+     */
+    @JvmStatic
+    fun toggleAction(shownArmed: Boolean, armed: Boolean, sinceStopMs: Long) = when {
+        shownArmed -> if (armed) Toggle.STOP else Toggle.NONE
+        armed || sinceStopMs < STOP_GUARD_MS -> Toggle.NONE
+        else -> Toggle.ENABLE
+    }
+
+    const val STOP_GUARD_MS = 500L
 }
