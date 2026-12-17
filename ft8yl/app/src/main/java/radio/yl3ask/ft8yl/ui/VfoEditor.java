@@ -178,7 +178,7 @@ public final class VfoEditor {
         rxDial = addDial("RX", rx, snapshot, false, idle);
         if (split) addDivider();
         if (split && automatic) {
-            addAutoTx(idle);
+            addAutoTx(snapshot, idle);
             txDial = null;
         } else if (split && tx <= 0) {
             TextView status = button(panel.getContext().getString(R.string.radio_setup), idle,
@@ -234,33 +234,7 @@ public final class VfoEditor {
         dial.setPadding(0, dp(8), 0, dp(8));
         dial.setEnabled(enabled);
         dial.setContentDescription(label + " frequency " + dial.getText());
-        RadioController.State state = snapshot == null ? null : snapshot.radio;
-        long vfo = state == null ? 0 : tx && state.rxVfo != 0 ? state.txVfo : tx ? 0 : state.rxVfo;
-        String mode = state == null ? "" : tx ? state.txMode : state.rxMode;
-        if (tx && hz > 0 && snapshot != null && snapshot.usesCachedTxDial()) mode = "Cached";
-        LinearLayout identity = new LinearLayout(panel.getContext());
-        identity.setOrientation(LinearLayout.VERTICAL);
-        identity.setMinimumWidth(dp(46));
-        TextView title = text();
-        title.setText(label + (vfo > 0 ? " " + radio.yl3ask.ft8yl.hamlib.HamlibRig.vfoName(vfo) : ""));
-        title.setTextColor(tx ? colors.secondary : colors.accent);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.setTextSize(12);
-        identity.addView(title);
-        if (!mode.isEmpty()) {
-            TextView detail = text();
-            detail.setText(tx ? modeName(mode) : shownMode);
-            detail.setTextSize(11);
-            detail.setTextColor(colors.secondary);
-            identity.addView(detail);
-        }
-        identity.setPaddingRelative(dp(4), dp(4), dp(8), dp(4));
-        if (tx && enabled) {
-            // The fixed TX dial's label opens how the transmit dial is set.
-            identity.setBackground(ripple(android.graphics.Color.TRANSPARENT));
-            identity.setContentDescription(panel.getContext().getString(R.string.radio_tx_dial));
-            identity.setOnClickListener(v -> toggleSection(TRANSMIT_SECTION));
-        }
+        LinearLayout identity = dialIdentity(label, hz, snapshot, tx, enabled);
         row.addView(identity);
         row.addView(dial, new LinearLayout.LayoutParams(0, -2, 1));
         ImageButton keyboard = icon(R.drawable.lucide_keyboard,
@@ -422,20 +396,46 @@ public final class VfoEditor {
         }
     }
 
+    /** The dial's label column: RX or TX with its VFO, and the mode beneath. The TX one opens the TX dial section. */
+    private LinearLayout dialIdentity(String label, long hz, radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot,
+                                      boolean tx, boolean enabled) {
+        RadioController.State state = snapshot == null ? null : snapshot.radio;
+        long vfo = state == null ? 0 : tx && state.rxVfo != 0 ? state.txVfo : tx ? 0 : state.rxVfo;
+        String mode = state == null ? "" : tx ? state.txMode : state.rxMode;
+        if (tx && hz > 0 && snapshot != null && snapshot.usesCachedTxDial()) mode = "Cached";
+        LinearLayout identity = new LinearLayout(panel.getContext());
+        identity.setOrientation(LinearLayout.VERTICAL);
+        identity.setMinimumWidth(dp(46));
+        TextView title = text();
+        title.setText(label + (vfo > 0 ? " " + radio.yl3ask.ft8yl.hamlib.HamlibRig.vfoName(vfo) : ""));
+        title.setTextColor(tx ? colors.secondary : colors.accent);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTextSize(12);
+        identity.addView(title);
+        if (!mode.isEmpty()) {
+            TextView detail = text();
+            detail.setText(tx ? modeName(mode) : shownMode);
+            detail.setTextSize(11);
+            detail.setTextColor(colors.secondary);
+            identity.addView(detail);
+        }
+        identity.setPaddingRelative(dp(4), dp(4), dp(8), dp(4));
+        if (tx && enabled) {
+            // The fixed TX dial's label opens how the transmit dial is set.
+            identity.setBackground(ripple(android.graphics.Color.TRANSPARENT));
+            identity.setContentDescription(panel.getContext().getString(R.string.radio_tx_dial));
+            identity.setOnClickListener(v -> toggleSection(TRANSMIT_SECTION));
+        }
+        return identity;
+    }
+
     /** The TX row when the app sets the TX dial: reads like a dial, and opens the TX dial section. */
-    private void addAutoTx(boolean idle) {
+    private void addAutoTx(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean idle) {
         LinearLayout row = new LinearLayout(panel.getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPaddingRelative(dp(12), 0, dp(4), 0);
         row.setMinimumHeight(dp(48));
-        TextView title = text();
-        title.setText("TX");
-        title.setTextColor(colors.secondary);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.setTextSize(12);
-        title.setMinimumWidth(dp(46));
-        title.setPaddingRelative(dp(4), dp(4), dp(8), dp(4));
-        row.addView(title);
+        row.addView(dialIdentity("TX", 0, snapshot, true, idle));
         String auto = "Auto";
         SpannableString value = new SpannableString(auto + " center tone");
         value.setSpan(new RelativeSizeSpan(0.66f), auto.length(), value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
