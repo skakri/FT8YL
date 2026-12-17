@@ -120,8 +120,8 @@ final class TimeSync implements AutoCloseable {
             if (active != this || ntp) return;
             close();
             Date date = new Date(time);
-            ToastMessage.show((phone ? "GPS UTC Time: " : "GPRMC UTC Time: ") +
-                    new SimpleDateFormat("HH:mm:ss").format(date));
+            ToastMessage.show((phone ? "GPS time " : "GPRMC time ")
+                    + new SimpleDateFormat("HH:mm:ss").format(date) + " UTC");
             if (phone) rigTime.accept(new SimpleDateFormat("HHmmss").format(date));
             applyOffset(delay);
             if (lat != 0 || lng != 0) {

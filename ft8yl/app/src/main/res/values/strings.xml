@@ -20,9 +20,9 @@
     <string name="add_follow_help">add_follow_help.txt</string>
     <string name="add_followcallsign">Add follow</string>
     <string name="added_followcallsign">Add follow callsign %s</string>
-    <string name="adjust_call_target">Adjust call target : %s</string>
-    <string name="alc_high_alert">Warning ! ALC is too high .%d</string>
-    <string name="alc_low_alert">Warning ! ALC is too low .</string>
+    <string name="adjust_call_target">Adjust call target: %s</string>
+    <string name="alc_high_alert">Warning! ALC is too high: %d</string>
+    <string name="alc_low_alert">Warning! ALC is too low.</string>
     <string name="app_name">FT8YL</string>
     <string name="are_you_sure_delete">Are you sure you want to delete?</string>
     <string name="audio16_bit">16-bit int</string>
@@ -36,7 +36,7 @@
     <string name="audio_rate_48k">48kHz</string>
     <string name="audio_stream">Audio stream</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
-    <string name="average_offset_seconds">Offset Avg : %.2f Sec</string>
+    <string name="average_offset_seconds">Offset Avg: %.2f Sec</string>
     <string name="band_statistics">Band statistics</string>
     <string name="band_total">Band \t Total</string>
     <string name="bau_rate">Baud rate</string>
@@ -53,16 +53,16 @@
     <string name="cache_clear">Clear</string>
     <string name="calling">Call %1$s(%2$s)</string>
     <string name="calling_receiver">Call receiver %1$s(%2$s)</string>
-    <string name="callsign_error">Callsign is incorrect !</string>
+    <string name="callsign_error">Callsign is incorrect!</string>
     <string name="callsign_help">callsign_en.txt</string>
-    <string name="callsign_info">"Callsign:%1$s
-Location:%2$s
-CQ zone:%3$d
-ITU zone:%4$d
-Continent:%5$s
-Longitude and latitude:%6$.2f,%7$.2f
-Time zone:%8$.0f
-Dxcc prefix:%9$s"</string>
+    <string name="callsign_info">"Callsign: %1$s
+Location: %2$s
+CQ zone: %3$d
+ITU zone: %4$d
+Continent: %5$s
+Longitude and latitude: %6$.2f,%7$.2f
+Time zone: %8$.0f
+DXCC prefix: %9$s"</string>
     <string name="cancel">Cancel</string>
     <string name="cancel_clear_cache">Cancel</string>
     <string name="civ_address">CI-V</string>
@@ -95,27 +95,27 @@ Dxcc prefix:%9$s"</string>
     <string name="copy_success">Error message copied successfully</string>
     <string name="count_completed">Completed</string>
     <string name="count_confirmed">Confirmed</string>
-    <string name="count_confirmed_log">Confirmed : %d</string>
-    <string name="count_confirmed_proportion">Confirmed proportion : %.1f%%</string>
+    <string name="count_confirmed_log">Confirmed: %d</string>
+    <string name="count_confirmed_proportion">Confirmed proportion: %.1f%%</string>
     <string name="count_cqzone_completed">CQ Zone Statistics</string>
     <string name="count_cqzone_proportion">CQ Zone Statistics</string>
-    <string name="count_distance_info">"Maximum distance:%1$.0f km (%2$s)
-Nearest distance:%3$.0f km (%4$s)"</string>
+    <string name="count_distance_info">"Maximum distance: %1$.0f km (%2$s)
+Nearest distance: %3$.0f km (%4$s)"</string>
     <string name="count_down">down</string>
     <string name="count_dxcc_proportion">DXCC statistics</string>
     <string name="count_incomplete">Incomplete</string>
     <string name="count_itu_completed_scale">ITU statistics</string>
-    <string name="count_lotw_confirmed">LoTW confirmed : %d</string>
-    <string name="count_manually_confirmed">Manually confirmed : %d</string>
-    <string name="count_tota_callsigns">Total of callsigns : %d</string>
-    <string name="count_total">Total :%d</string>
-    <string name="count_total_cqzone">"Total CQ Zone : %1$d 
- Completed : %2$d(%3$.1f%%)"</string>
-    <string name="count_total_dxcc">"Total DXCC : %1$d 
-Completed : %2$d(%3$.1f%%)"</string>
-    <string name="count_total_itu">"Total ITU : %1$d
-Completed %2$d(%3$.1f%%)"</string>
-    <string name="count_total_logs">Total : %d</string>
+    <string name="count_lotw_confirmed">LoTW confirmed: %d</string>
+    <string name="count_manually_confirmed">Manually confirmed: %d</string>
+    <string name="count_tota_callsigns">Total of callsigns: %d</string>
+    <string name="count_total">Total: %d</string>
+    <string name="count_total_cqzone">"Total CQ Zone: %1$d 
+ Completed: %2$d (%3$.1f%%)"</string>
+    <string name="count_total_dxcc">"Total DXCC: %1$d 
+Completed: %2$d (%3$.1f%%)"</string>
+    <string name="count_total_itu">"Total ITU: %1$d
+Completed %2$d (%3$.1f%%)"</string>
+    <string name="count_total_logs">Total: %d</string>
     <string name="count_unconfirmed">Unconfirmed</string>
     <string name="count_up">Up</string>
     <string name="count_zone">Zone %s</string>
@@ -131,7 +131,7 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="clear_hidden_stations">Clear hidden stations (%d)</string>
     <string name="cqOrderOpt">CQ method</string>
     <string name="cqzone">cq zone</string>
-    <string name="current_frequency">Current frequency :%s</string>
+    <string name="current_frequency">Frequency %s</string>
     <string name="dXpedition">DXpedition</string>
     <string name="dark_mode">Theme</string>
     <string name="dark_mode_0">Device</string>
@@ -143,7 +143,7 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="decode">Decode</string>
     <string name="decode_mode_text">Decode mode</string>
     <string name="decoding">Decoding…</string>
-    <string name="decoding_takes_milliseconds">Decoded : %d ms</string>
+    <string name="decoding_takes_milliseconds">Decoded: %d ms</string>
     <string name="deep_mode_help">decode_help_en.txt</string>
     <string name="delete">Delete</string>
     <string name="delete_confirmation">Delete Confirmation</string>
@@ -157,7 +157,7 @@ Completed %2$d(%3$.1f%%)"</string>
     <string name="error_title">We are sorry, something went wrong.</string>
     <string name="excludeCallsign_help">excludeCallsign_en.txt</string>
     <string name="exit">Exit</string>
-    <string name="exit_confirmation">Are you sure you want to exit ?</string>
+    <string name="exit_confirmation">Are you sure you want to exit?</string>
     <string name="export">Export</string>
     <string name="export_info">"Please use the web browser of other devices to export from the background under the same LAN as this device.
 Enter the URL in the browser:
@@ -177,7 +177,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="filter_none_qsl">Show unconfirmed</string>
     <string name="flex_atu_tune_off">TUNE OFF</string>
     <string name="flex_atu_tune_on">TUNE ON</string>
-    <string name="flex_connect_failed">FlexRadio %s connect failed !</string>
+    <string name="flex_connect_failed">FlexRadio %s connect failed!</string>
     <string name="flex_ip_addr">Ip</string>
     <string name="flex_logo_text">FlexRadio</string>
     <string name="flex_max_tx_power">Maximum Tx power to %d W</string>
@@ -203,7 +203,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_average_delay_time_of_this_cycle">Average delay of this period</string>
     <string name="html_baud_rate">Baud rate</string>
     <string name="html_callsign">Callsign</string>
-    <string name="html_callsign_grid_total">Total : %d</string>
+    <string name="html_callsign_grid_total">Total: %d</string>
     <string name="html_callsign_qth">QTH of callsign</string>
     <string name="html_carrier_frequency_band">Band</string>
     <string name="html_civ_address">CIV address</string>
@@ -239,7 +239,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_mark_message">Mark messages on waterfall chart</string>
     <string name="html_marking_message">Marking messages</string>
     <string name="html_max_message_cache">Maximum number of cached messages</string>
-    <string name="html_message_page_count">Page count : %d</string>
+    <string name="html_message_page_count">Page count: %d</string>
     <string name="html_message_page_size">Page size :</string>
     <string name="html_message_query">Search</string>
     <string name="html_milliseconds">%d milliseconds</string>
@@ -281,8 +281,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_radio_frequency">Rig frequency</string>
     <string name="html_recording">Recording</string>
     <string name="html_return">Return</string>
-    <string name="html_rst_rcvd">Rst received</string>
-    <string name="html_rst_sent">Rst send</string>
+    <string name="html_rst_rcvd">RST received</string>
+    <string name="html_rst_sent">RST sent</string>
     <string name="html_seconds">%.3f seconds</string>
     <string name="html_sequential">Sequential</string>
     <string name="html_show_communication_callsigns">Show QSO callsigns</string>
@@ -320,20 +320,20 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="import_readed_html">Validated QSL: %d</string>
     <string name="import_share_failed">Importing log data failed! %s</string>
     <string name="import_update_count_html">Update QSLs: %d</string>
-    <string name="instruction_failed">The instruction %1$s failed to execute . message : %2$s</string>
-    <string name="instruction_success">The instruction %s was executed successfully .</string>
+    <string name="instruction_failed">The instruction %1$s failed to execute. Message: %2$s</string>
+    <string name="instruction_success">The instruction %s was executed successfully.</string>
     <string name="itu_completion_statistics">ITU completion statistics</string>
     <string name="itu_image">itu zone</string>
     <string name="launch">TX</string>
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
     <string name="launch_supervision_ignore">Ignore</string>
     <string name="locate">Position</string>
-    <string name="log_grid">Grid : %s</string>
-    <string name="log_import_finished_html">Finished !</string>
+    <string name="log_grid">Grid: %s</string>
+    <string name="log_import_finished_html">Finished!</string>
     <string name="log_importing_html">Importing...</string>
-    <string name="log_last_time">Last QSO:%s</string>
+    <string name="log_last_time">Last QSO: %s</string>
     <string name="log_menu_location">Location</string>
-    <string name="log_mode">Mode : %s</string>
+    <string name="log_mode">Mode: %s</string>
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Log in to the Icom radio</string>
@@ -359,14 +359,14 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
 %s"</string>
     <string name="minutes">%d Mins</string>
     <string name="modifier_editor">CQ Modifier</string>
-    <string name="my_grid">Grid : %s</string>
+    <string name="my_grid">Grid: %s</string>
     <string name="mycall">Callsign</string>
     <string name="nav_menu_title_config">Settings</string>
     <string name="nav_menu_title_decode_list">Decode</string>
     <string name="nav_menu_title_history">QSO Logs</string>
     <string name="nav_menu_title_my_calling">Calling</string>
     <string name="network_connect">Network</string>
-    <string name="network_exception">%1$s : Network transmission exception : %2$s</string>
+    <string name="network_exception">%1$s: Network transmission exception: %2$s</string>
     <string name="no_response_help">no_response_help_en.txt</string>
     <string name="none">None</string>
     <string name="none_std_msg">NonStd Call</string>
@@ -395,21 +395,21 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="pttdelay_help">pttdelay_en.txt</string>
     <string name="qrz_help">qrz.txt</string>
     <string name="qrz_upload">Upload</string>
-    <string name="qsl_band">Band : %s</string>
+    <string name="qsl_band">Band: %s</string>
     <string name="qsl_cancel_confirmation">Cancel confirmation (%s)</string>
-    <string name="qsl_end_time">End time : %s</string>
-    <string name="qsl_freq">Freq : %s</string>
-    <string name="qsl_grid">Grid:%s</string>
+    <string name="qsl_end_time">End time: %s</string>
+    <string name="qsl_freq">Freq: %s</string>
+    <string name="qsl_grid">Grid: %s</string>
     <string name="qsl_lotw_confirmation">LoTW confirmed</string>
     <string name="qsl_manual_confirmation">Manually confirmed</string>
     <string name="qsl_manual_confirmation_s">Manual confirmation (%s)</string>
-    <string name="qsl_mode">Mode : %s</string>
+    <string name="qsl_mode">Mode: %s</string>
     <string name="qsl_qrz_confirmation_s">QRZ (%s)</string>
     <string name="qsl_query_log_menu">Log (%s)</string>
-    <string name="qsl_record_import_time">Import time:%s</string>
-    <string name="qsl_rst_rcvd">Rst received : %s</string>
-    <string name="qsl_rst_sent">Rst send : %s</string>
-    <string name="qsl_start_time">Start time : %s</string>
+    <string name="qsl_record_import_time">Import time: %s</string>
+    <string name="qsl_rst_rcvd">RST received: %s</string>
+    <string name="qsl_rst_sent">RST sent: %s</string>
+    <string name="qsl_start_time">Start time: %s</string>
     <string name="qsl_unconfirmed">Unconfirmed</string>
     <string name="radio_communication_error">Communication error with rig: %s</string>
     <string name="recorder_cannot_record">Cannot record. Please check permissions or hardware support. %s</string>
@@ -418,9 +418,9 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="rig_model_help">rig_model_help_en.txt</string>
     <string name="rig_name">Radio</string>
     <string name="rtty_ru_msg">RTTY RU</string>
-    <string name="select_bluetooth_device">Select Bluetooth device : %s</string>
+    <string name="select_bluetooth_device">Select Bluetooth device: %s</string>
     <string name="send">TX</string>
-    <string name="serial_connect_failed">Serial port opening failed !</string>
+    <string name="serial_connect_failed">Serial port opening failed!</string>
     <string name="serial_connect_no_access">Unable to connect to the serial port, please confirm if you have access to the USB device!</string>
     <string name="serial_default">Default</string>
     <string name="serial_parity_even">Even</string>
@@ -438,7 +438,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="show_password">Password is visibility</string>
     <string name="signal_strength">Signal output strength</string>
     <string name="sota_mat_help">sota_mat_help.txt</string>
-    <string name="sound_frequency_is">Freq : %.0f Hz</string>
+    <string name="sound_frequency_is">Freq: %.0f Hz</string>
     <string name="sound_frequency_is_set_to">The sound frequency is %d Hz</string>
     <string name="sound_source_switched">The sound source has been switched.</string>
     <string name="spectrum">Spectrum</string>
@@ -449,9 +449,9 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="statistical">Statistical</string>
     <string name="std_msg">Std Msg</string>
     <string name="swlMode_help">swlMode_en.txt</string>
-    <string name="swr_high_alert">Warning ! SWR is too high %1$.2f/%2$.2f.</string>
+    <string name="swr_high_alert">Warning! SWR is too high %1$.2f/%2$.2f.</string>
     <string name="synFrequency">Lockd TX=RX</string>
-    <string name="target_callsign">Target : %s</string>
+    <string name="target_callsign">Target: %s</string>
     <string name="tcp_connect_closed">The network connection has been disconnected.</string>
     <string name="telemetry">Telemetry</string>
     <string name="test">Test</string>
@@ -490,7 +490,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="transDelay_help">transDelay_en.txt</string>
     <string name="trans_free_text_mode">Free text mode</string>
     <string name="trans_standard_messge_mode">Standard Message Mode</string>
-    <string name="transmission_sequence">Seq:%1$d/%2$d</string>
+    <string name="transmission_sequence">Seq: %1$d/%2$d</string>
     <string name="transmit_freeText">Please enter free text</string>
     <string name="tx_skip_not_activated">TX Skip: Not activated (activated=false)</string>
     <string name="tx_skip_slot_timeout">TX Skip: Slot elapsed %1$dms (>2500ms)</string>
@@ -501,7 +501,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="using_gps_time_sync">Using GPS for time synchronization.</string>
     <string name="using_network_time_sync">Using network time for synchronization.</string>
     <string name="utc_time_sync_delay_faster">Synced. Local clock is %d milliseconds ahead</string>
-    <string name="utc_time_sync_delay_slow">Synced . Local clock is %d milliseconds behind</string>
+    <string name="utc_time_sync_delay_slow">Synced. Local clock is %d milliseconds behind</string>
     <string name="version_info">"FT8YL Ver %1$s
 %2$s"</string>
     <string name="view_style">View mode</string>

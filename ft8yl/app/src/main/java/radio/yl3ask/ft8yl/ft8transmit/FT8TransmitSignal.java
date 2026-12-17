@@ -497,7 +497,7 @@ public class FT8TransmitSignal {
                 onTransmitSuccess.doAfterTransmit(new QSLRecord(start, end, me, grid, station, otherGrid,
                         tx, rx, mode, band, tone).withTransmitRfHz(rf));
                 GeneralVariables.addQSLCallsign(station);
-                ToastMessage.show(String.format("[QSO] : %s , at %s", station,
+                ToastMessage.show(String.format("Logged QSO with %s on %s", station,
                         BaseRigOperation.getFrequencyAllInfo(band)));
             }
         };
