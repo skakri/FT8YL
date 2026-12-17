@@ -15,6 +15,11 @@ class ShelfColors(view: View) {
 
     @JvmField val divider = MaterialColors.compositeARGBWithAlpha(text, 31)
 
+    /** The Stop TX button. */
+    @JvmField val danger = MaterialColors.getColor(view, android.R.attr.colorError)
+
+    @JvmField val onDanger = MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnError)
+
     /** Chip background. */
     @JvmField val action = MaterialColors.compositeARGBWithAlpha(text, 20)
 }

@@ -1451,6 +1451,22 @@ public class MainViewModel extends AndroidViewModel {
 	
 
     @SuppressLint("MissingPermission")
+    /**
+     * The user's Enable / Stop TX. Turning on first tries the selected Bluetooth CAT radio and
+     * clears SWL mode, as the Calling screen's button always did.
+     */
+    public void toggleTransmitFromUser() {
+        if (ft8TransmitSignal != null && !ft8TransmitSignal.isActivated()) {
+            Settings saved = AppContext.preferences();
+            if (saved.controlMode == ControlMode.CAT && saved.connectMode == ConnectMode.BLUE_TOOTH
+                    && !GeneralVariables.btListen) {
+                connectBluetoothRig(AppContext.getContext(), saved.btName);
+            }
+            GeneralVariables.setSwl(0.0f);
+        }
+        calls.toggleTransmit();
+    }
+
     public void connectBluetoothRig(Context context, String name) {
         if (name == null || name.isEmpty()) return;
         try {

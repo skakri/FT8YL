@@ -607,7 +607,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	public radio.yl3ask.ft8yl.ui.VfoEditor vfo() {
 		if (vfo == null) {
 			vfo = new radio.yl3ask.ft8yl.ui.VfoEditor(radioModel(), binding.vfoShelf.getPanel(), this,
-				shown -> { if (!shown) binding.vfoShelf.close(); });
+				shown -> { if (!shown && shelfContent == SHELF_RX) binding.vfoShelf.close(); });
 			vfo.setWaterfallVisible(onSpectrum());
 		}
 		return vfo;
@@ -618,15 +618,47 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		return destination != null && destination.getId() == R.id.menu_nav_spectrum;
 	}
 
+	/** What the shelf under the tab bar shows: nothing, the VFO controls or the transmit controls. */
+	private static final int SHELF_NONE = 0, SHELF_RX = 1, SHELF_TX = 2;
+	private int shelfContent = SHELF_NONE;
+	private radio.yl3ask.ft8yl.ui.TxEditor tx;
+
+	private radio.yl3ask.ft8yl.ui.TxEditor tx() {
+		if (tx == null) tx = new radio.yl3ask.ft8yl.ui.TxEditor(radioModel(), binding.vfoShelf.getPanel(), this);
+		return tx;
+	}
+
 	/** Opens the shelf under the tab bar with the VFO controls in it. */
 	public void openVfo() {
-		// The VFO follows the session's transmitter, which exists once the core is ready.
+		openShelf(SHELF_RX);
+	}
+
+	/**
+	 * Shows [which] in the shelf, swapping out the other content without closing the shelf. Both
+	 * follow the session's transmitter, which exists once the core is ready.
+	 */
+	private void openShelf(int which) {
 		if (!Boolean.TRUE.equals(radioModel().coreInitialized.getValue())) return;
-		vfo().show();
+		int previous = shelfContent;
+		shelfContent = which;
+		if (previous != which) hideShelfContent(previous);
+		if (which == SHELF_RX) vfo().show();
+		else tx().show();
 		binding.vfoShelf.open();
 	}
 
-	/** The tab bar's wings: the confirmed RX dial and mode, and the TX state whose tap stops transmitting. */
+	/** A wing tap: closes the shelf when it already shows that wing's controls, else shows them. */
+	private void toggleShelf(int which) {
+		if (binding.vfoShelf.isOpen() && shelfContent == which) binding.vfoShelf.close();
+		else openShelf(which);
+	}
+
+	private void hideShelfContent(int which) {
+		if (which == SHELF_RX && vfo != null) vfo.hide();
+		if (which == SHELF_TX && tx != null) tx.hide();
+	}
+
+	/** The tab bar's wings: the confirmed RX dial and mode, and the TX state; each opens its shelf. */
 	private void bindTabBarWings() {
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.bands.getStates(),
 				state -> binding.navView.setRxHz(state.confirmedHz));
@@ -640,18 +672,20 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
 		binding.vfoShelf.setBar(binding.navView);
 		binding.navView.setOnRxTap(() -> {
-			if (binding.vfoShelf.isOpen()) binding.vfoShelf.close();
-			else openVfo();
+			toggleShelf(SHELF_RX);
 			return kotlin.Unit.INSTANCE;
 		});
 		// With a digit selected, Spectrum's waterfall drags tune it: they must not close the shelf.
-		binding.vfoShelf.setKeepsOutsideTouches(() -> vfo != null && vfo.ownsWaterfall() && onSpectrum());
+		binding.vfoShelf.setKeepsOutsideTouches(() -> shelfContent == SHELF_RX && vfo != null && vfo.ownsWaterfall()
+				&& onSpectrum());
 		binding.vfoShelf.setOnClosed(() -> {
-			vfo().hide();
+			int closed = shelfContent;
+			shelfContent = SHELF_NONE;
+			hideShelfContent(closed);
 			return kotlin.Unit.INSTANCE;
 		});
-		binding.navView.setOnStop(() -> {
-			mainViewModel.calls.stop();
+		binding.navView.setOnTxTap(() -> {
+			toggleShelf(SHELF_TX);
 			return kotlin.Unit.INSTANCE;
 		});
 	}
@@ -1140,7 +1174,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     @Override protected void onStop() {
         // Hidden directly: a stopped window may never finish the closing slide. This ends the rig
         // polling and any dialog the panel opened.
-        if (vfo != null) vfo.hide();
+        int shown = shelfContent;
+        shelfContent = SHELF_NONE;
+        hideShelfContent(shown);
+        if (binding != null) binding.vfoShelf.close();
         if (mainViewModel != null && !isChangingConfigurations()) mainViewModel.stopListening();
         super.onStop();
     }

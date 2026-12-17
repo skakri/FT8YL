@@ -22,7 +22,7 @@ class LiquidTabBarTest {
     private lateinit var host: FrameLayout
     private lateinit var bar: LiquidTabBar
     private val picks = mutableListOf<Int>()
-    private var stops = 0
+    private var txTaps = 0
     private var rxTaps = 0
 
     @Before
@@ -46,7 +46,7 @@ class LiquidTabBarTest {
             setMenu(R.menu.bottom_nav_menu)
             setSelected(R.id.menu_nav_calling_list)
             onPick = { picks.add(it) }
-            onStop = { stops++ }
+            onTxTap = { txTaps++ }
             onRxTap = { rxTaps++ }
             setRxHz(7_074_000)
             setRxMode("FT8")
@@ -205,32 +205,32 @@ class LiquidTabBarTest {
     private fun status(value: TxStatus) = runner.runOnMainSync { bar.setTxStatus(value) }
 
     @Test
-    fun txTapStopsWhenEnabled() {
+    fun txTapReportsTxTapWhenEnabled() {
         status(TxStatus.ENABLED)
         tap(bar.txWingCenter())
-        assertEquals(1, stops)
+        assertEquals(1, txTaps)
         assertTrue(picks.isEmpty())
     }
 
     @Test
-    fun txTapStopsWhileTransmitting() {
+    fun txTapReportsTxTapWhileTransmitting() {
         status(TxStatus.TRANSMITTING)
         tap(bar.txWingCenter())
-        assertEquals(1, stops)
+        assertEquals(1, txTaps)
     }
 
     @Test
-    fun txTapIgnoredWhenOff() {
+    fun txTapReportsTxTapWhenOff() {
         status(TxStatus.OFF)
         tap(bar.txWingCenter())
-        assertEquals(0, stops)
+        assertEquals(1, txTaps)
     }
 
     @Test
-    fun neckTapStops() {
+    fun neckTapIsTxTap() {
         status(TxStatus.TRANSMITTING)
         tap((bar.dropRightEdge + bar.txWingCenter()) / 2)
-        assertEquals(1, stops)
+        assertEquals(1, txTaps)
     }
 
     @Test
@@ -244,7 +244,7 @@ class LiquidTabBarTest {
         tap(bar.rxWingCenter())
         settle()
         assertEquals(1, rxTaps)
-        assertEquals(0, stops)
+        assertEquals(0, txTaps)
         assertTrue(picks.isEmpty())
         assertFalse(bar.isExpanded)
     }
@@ -265,6 +265,16 @@ class LiquidTabBarTest {
             provider.performAction(LiquidTabBar.RX_ID, AccessibilityNodeInfo.ACTION_CLICK, null)
         }
         assertEquals(1, rxTaps)
+    }
+
+    @Test
+    fun txAccessibilityClickReportsTxTapWhenOff() {
+        status(TxStatus.OFF)
+        runner.runOnMainSync {
+            val provider = bar.accessibilityNodeProvider
+            provider.performAction(LiquidTabBar.TX_ID, AccessibilityNodeInfo.ACTION_CLICK, null)
+        }
+        assertEquals(1, txTaps)
     }
 
     @Test
@@ -314,7 +324,7 @@ class LiquidTabBarTest {
         touch(MotionEvent.ACTION_MOVE, start - 200f)
         touch(MotionEvent.ACTION_UP, start - 200f)
         assertEquals(anchor - 200f, bar.anchorX, 2f)
-        assertEquals(0, stops)
+        assertEquals(0, txTaps)
     }
 
     @Test
@@ -325,7 +335,7 @@ class LiquidTabBarTest {
     }
 
     @Test
-    fun shakyTxTapStillStopsInPortrait() {
+    fun shakyTxTapStillCountsInPortrait() {
         runner.runOnMainSync { bar.collapsible = false }
         status(TxStatus.TRANSMITTING)
         val x = bar.txWingCenter()
@@ -333,15 +343,15 @@ class LiquidTabBarTest {
         touch(MotionEvent.ACTION_DOWN, x)
         touch(MotionEvent.ACTION_MOVE, x - shake)
         touch(MotionEvent.ACTION_UP, x - shake)
-        assertEquals(1, stops)
+        assertEquals(1, txTaps)
     }
 
     @Test
-    fun txWingFlareStops() {
+    fun txWingFlareIsTxTap() {
         status(TxStatus.ENABLED)
         val density = bar.resources.displayMetrics.density
         // Beyond the 40dp body, on the wing's drawn outer foot.
         tap(bar.txWingCenter() + 28 * density)
-        assertEquals(1, stops)
+        assertEquals(1, txTaps)
     }
 }

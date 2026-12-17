@@ -42,7 +42,7 @@ import radio.yl3ask.ft8yl.TxStatus
  * Otherwise (portrait) it stays expanded and centred. Picks go to [onPick].
  *
  * Two wings flank it: the RX VFO frequency and mode on the left (a tap opens the VFO,
- * [onRxTap]), and the transmit state on the right, where a tap is an emergency stop ([onStop])
+ * [onRxTap]), and the transmit state on the right, where a tap opens the transmit controls ([onTxTap])
  * while TX is enabled or transmitting. In landscape the wings hang off the drop by liquid necks
  * and move with it.
  */
@@ -113,8 +113,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     /** Picked tab ids; the active tab is never reported. */
     var onPick: ((Int) -> Unit)? = null
 
-    /** The TX wing was tapped while TX was enabled or transmitting: stop transmitting now. */
-    var onStop: (() -> Unit)? = null
+    /** The TX wing was tapped: open the transmit controls, whose first control is Stop. */
+    var onTxTap: (() -> Unit)? = null
 
     /** The RX wing was tapped: open the VFO controls. */
     var onRxTap: (() -> Unit)? = null
@@ -353,8 +353,6 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private fun slotAt(x: Float): Int =
         tabs.indices.minByOrNull { abs(slotCenter(it) - x) }?.takeIf { abs(slotCenter(it) - x) <= slot / 2 } ?: -1
 
-    private val stoppable get() = txStatus == TxStatus.ENABLED || txStatus == TxStatus.TRANSMITTING
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val height = (shadowSpace + maxOf(barHeight, wingHeight) + paddingBottom).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
@@ -454,7 +452,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     // Input: a drag moves the collapsed drop (from the drop or a wing); a tap expands it, picks a tab or,
-    // on the TX wing, stops transmitting.
+    // on a wing, opens its shelf.
 
     private var downX = 0f
     private var downAnchor = 0f
@@ -491,11 +489,11 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                 if (dragging) {
                     AppContext.layout().setTabDrop(dropFraction)
                 } else if (downZone == Zone.TX && zoneAt(event.x, event.y) == Zone.TX) {
-                    // A shaky emergency press still stops; only a drag of the drop is not a stop.
-                    stop()
+                    // A shaky press still counts; only a drag of the drop is not a TX tap.
+                    txTap()
                 } else if (!slid) {
                     when (downZone) {
-                        Zone.TX -> stop()
+                        Zone.TX -> txTap()
 
                         Zone.RX -> {
                             performClick()
@@ -517,11 +515,10 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     override fun performClick(): Boolean = super.performClick()
 
-    /** The emergency stop: only while there is something to stop, and never turning TX on. */
-    private fun stop() {
-        if (!stoppable) return
+    /** Opens the transmit controls, whatever the TX state: Stop is the first control there. */
+    private fun txTap() {
         performClick()
-        onStop?.invoke()
+        onTxTap?.invoke()
     }
 
     private fun tap(x: Float) {
@@ -616,7 +613,12 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                         }
                     )
                     node.setBoundsInParent(Rect(txLeft.toInt(), wingTop.toInt(), txRight.toInt(), height))
-                    if (stoppable) node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+                    node.addAction(
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            AccessibilityNodeInfoCompat.ACTION_CLICK,
+                            context.getString(R.string.tabbar_tx_open)
+                        )
+                    )
                 }
 
                 else -> {
@@ -634,7 +636,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
             when (id) {
                 RX_ID -> onRxTap?.invoke()
-                TX_ID -> stop()
+                TX_ID -> txTap()
                 else -> if (!isExpanded) expand() else pick(id)
             }
             return true

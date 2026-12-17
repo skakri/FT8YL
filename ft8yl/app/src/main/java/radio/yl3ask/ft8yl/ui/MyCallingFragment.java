@@ -346,25 +346,7 @@ public class MyCallingFragment extends Fragment {
         });
 
         //Start transmit button
-        binding.mycallToolsBar.setTransmitImageButton.setOnClickListener(new View.OnClickListener() {
-            //@RequiresApi(api = Build.VERSION_CODES.N)
-            @Override
-            public void onClick(View view) {
-                //If
-				
-				
-                if (!mainViewModel.ft8TransmitSignal.isActivated()) {
-					// If a Bluetooth device is selected, try connecting first
-					if( (preferences().controlMode == ControlMode.CAT) &&
-					    (preferences().connectMode == ConnectMode.BLUE_TOOTH) &&
-						(!GeneralVariables.btListen) ){
-							mainViewModel.connectBluetoothRig(radio.yl3ask.ft8yl.AppContext.getContext(),preferences().btName);
-						}
-					GeneralVariables.setSwl(0.0f);
-                }
-                mainViewModel.calls.toggleTransmit();
-            }
-        });
+        binding.mycallToolsBar.setTransmitImageButton.setOnClickListener(view -> mainViewModel.toggleTransmitFromUser());
 
         // Refresh when the transmit list changes
         mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> {
