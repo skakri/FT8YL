@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -22,6 +23,7 @@ class LiquidTabBarTest {
     private lateinit var bar: LiquidTabBar
     private val picks = mutableListOf<Int>()
     private var stops = 0
+    private var rxTaps = 0
 
     @Before
     fun setUp() {
@@ -45,6 +47,7 @@ class LiquidTabBarTest {
             setSelected(R.id.menu_nav_calling_list)
             onPick = { picks.add(it) }
             onStop = { stops++ }
+            onRxTap = { rxTaps++ }
             setRxHz(7_074_000)
             setRxMode("FT8")
             collapsible = true
@@ -237,12 +240,31 @@ class LiquidTabBarTest {
     }
 
     @Test
-    fun rxTapDoesNothing() {
+    fun rxTapReportsOnlyRxTap() {
         tap(bar.rxWingCenter())
         settle()
+        assertEquals(1, rxTaps)
         assertEquals(0, stops)
         assertTrue(picks.isEmpty())
         assertFalse(bar.isExpanded)
+    }
+
+    @Test
+    fun dragFromRxWingIsNotRxTap() {
+        val start = bar.rxWingCenter()
+        touch(MotionEvent.ACTION_DOWN, start)
+        touch(MotionEvent.ACTION_MOVE, start + 100f)
+        touch(MotionEvent.ACTION_UP, start + 100f)
+        assertEquals(0, rxTaps)
+    }
+
+    @Test
+    fun rxAccessibilityClickReportsRxTap() {
+        runner.runOnMainSync {
+            val provider = bar.accessibilityNodeProvider
+            provider.performAction(LiquidTabBar.RX_ID, AccessibilityNodeInfo.ACTION_CLICK, null)
+        }
+        assertEquals(1, rxTaps)
     }
 
     @Test

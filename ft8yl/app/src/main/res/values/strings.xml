@@ -481,6 +481,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tracker_open_messages">Open messages</string>
     <string name="show_waterfall">Show waterfall</string>
     <string name="tabbar_rx">RX %1$s MHz, %2$s</string>
+    <string name="tabbar_rx_open">Open VFO controls</string>
     <string name="tabbar_tx_off">TX off</string>
     <string name="tabbar_tx_enabled">TX enabled, tap to stop</string>
     <string name="tabbar_tx_transmitting">Transmitting, tap to stop</string>

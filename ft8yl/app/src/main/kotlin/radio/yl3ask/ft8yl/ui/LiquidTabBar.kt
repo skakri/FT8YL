@@ -41,9 +41,10 @@ import radio.yl3ask.ft8yl.TxStatus
  * a tab is picked, the active tab or anything outside is tapped, or after [idleTimeoutMs] untouched.
  * Otherwise (portrait) it stays expanded and centred. Picks go to [onPick].
  *
- * Two wings flank it: the RX VFO frequency and mode on the left (display only), and the transmit state
- * on the right, where a tap is an emergency stop ([onStop]) while TX is enabled or transmitting. In
- * landscape the wings hang off the drop by liquid necks and move with it.
+ * Two wings flank it: the RX VFO frequency and mode on the left (a tap opens the VFO,
+ * [onRxTap]), and the transmit state on the right, where a tap is an emergency stop ([onStop])
+ * while TX is enabled or transmitting. In landscape the wings hang off the drop by liquid necks
+ * and move with it.
  */
 class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private class Tab(val id: Int, val icon: Drawable, val title: CharSequence)
@@ -110,6 +111,9 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     /** The TX wing was tapped while TX was enabled or transmitting: stop transmitting now. */
     var onStop: (() -> Unit)? = null
+
+    /** The RX wing was tapped: open the VFO controls. */
+    var onRxTap: (() -> Unit)? = null
 
     /** Rests as a draggable drop (landscape); false keeps the bar expanded and centred. */
     var collapsible = true
@@ -465,6 +469,11 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                     when (downZone) {
                         Zone.TX -> stop()
 
+                        Zone.RX -> {
+                            performClick()
+                            onRxTap?.invoke()
+                        }
+
                         Zone.PILL -> {
                             performClick()
                             tap(event.x)
@@ -562,6 +571,12 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                 RX_ID -> {
                     node.contentDescription = context.getString(R.string.tabbar_rx, frequency(), rxMode)
                     node.setBoundsInParent(Rect(rxLeft.toInt(), wingTop.toInt(), rxRight.toInt(), height))
+                    node.addAction(
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            AccessibilityNodeInfoCompat.ACTION_CLICK,
+                            context.getString(R.string.tabbar_rx_open)
+                        )
+                    )
                 }
 
                 TX_ID -> {
@@ -590,7 +605,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
             if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
             when (id) {
-                RX_ID -> return false
+                RX_ID -> onRxTap?.invoke()
                 TX_ID -> stop()
                 else -> if (!isExpanded) expand() else pick(id)
             }
@@ -598,8 +613,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         }
     }
 
-    private companion object {
-        const val TX = "TX"
+    internal companion object {
+        private const val TX = "TX"
         const val RX_ID = 1000
         const val TX_ID = 1001
     }
