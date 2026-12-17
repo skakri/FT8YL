@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shelf segment: the chosen one in primary, the rest on the surface, disabled faded. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:alpha="0.12" android:color="?attr/colorOnSurface" />
+    <item android:state_checked="true" android:color="?attr/colorPrimary" />
+    <item android:color="?attr/colorSurfaceContainerHighest" />
+</selector>

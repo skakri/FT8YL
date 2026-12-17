@@ -68,7 +68,6 @@ import android.util.Log;
 import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 
 
-import android.widget.RadioButton;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import android.content.SharedPreferences;
@@ -85,7 +84,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private static final String TAG = "ConfigFragment";
     private MainViewModel mainViewModel;
     private FragmentConfigBinding binding;
-    private RadioButton digibrigRadioButton;
+    private com.google.android.material.button.MaterialButton digibrigRadioButton;
     private IntChoiceAdapter bauRateSpinnerAdapter;
     private IntChoiceAdapter dataBitsSpinnerAdapter;
     private IntChoiceAdapter parityBitsSpinnerAdapter;
@@ -377,8 +376,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         SettingsSections.bind(binding, savedInstanceState);
         binding.digibrigRateGroup.check(mainViewModel.digitalReceiveRate() == 48000
                 ? R.id.digibrigRate48 : R.id.digibrigRate12);
-        binding.digibrigRateGroup.setOnCheckedChangeListener((group, id) -> {
-            if (id == R.id.digibrigRate12 || id == R.id.digibrigRate48)
+        binding.digibrigRateGroup.addOnButtonCheckedListener((group, id, checked) -> {
+            if (checked && (id == R.id.digibrigRate12 || id == R.id.digibrigRate48))
                 mainViewModel.setDigitalReceiveRate(id == R.id.digibrigRate48 ? 48000 : 12000);
         });
         binding.keepOvernightSwitch.setChecked(mainViewModel.keepListeningOvernight());
@@ -853,7 +852,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * Set audio output bit depth
      */
     private void setAudioOutputBitsMode() {
-        binding.audioBitsRadioGroup.clearCheck();
+        binding.audioBitsRadioGroup.clearChecked();
         binding.audio32BitsRadioButton.setChecked(preferences().audioOutput32Bit);
         binding.audio16BitsRadioButton.setChecked(!preferences().audioOutput32Bit);
 
@@ -867,7 +866,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * Output audio sample rate setting
      */
     private void setAudioOutputRateMode() {
-        binding.audioRateRadioGroup.clearCheck();
+        binding.audioRateRadioGroup.clearChecked();
         binding.audio12kRadioButton.setChecked(preferences().audioSampleRate==12000);
         binding.audio24kRadioButton.setChecked(preferences().audioSampleRate==24000);
         binding.audio48kRadioButton.setChecked(preferences().audioSampleRate==48000);
@@ -892,7 +891,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      */
     /** Distance unit for decode and log lists; kilometres by default. */
     private void setDistanceUnit() {
-        binding.distanceUnitRadioGroup.clearCheck();
+        binding.distanceUnitRadioGroup.clearChecked();
         (preferences().useMiles ? binding.distanceMilesRadioButton : binding.distanceKmRadioButton).setChecked(true);
         View.OnClickListener listener = view -> {
             settings().setUseMiles(view == binding.distanceMilesRadioButton);
@@ -907,7 +906,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setDarkMode() {
         
 		// Initialize the RadioButtons (without triggering the listener)
-		binding.darkModeRadioGroup.setOnCheckedChangeListener(null);
+		binding.darkModeRadioGroup.clearOnButtonCheckedListeners();
 		 
 		switch (GeneralVariables.darkModeSetting) {
 			case 1: // force light
@@ -921,7 +920,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 				break;
 		}
 		
-		binding.darkModeRadioGroup.setOnCheckedChangeListener((group, checkedId) -> {
+		binding.darkModeRadioGroup.addOnButtonCheckedListener((group, checkedId, checked) -> {
+			if (!checked) return;
 			int newMode = 0;
 			if (checkedId == R.id.darkMode0RadioButton) {
 				newMode = 0;
@@ -962,7 +962,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
      * Set control mode: VOX, CAT
      */
     private void setControlMode() {
-        binding.controlModeRadioGroup.clearCheck();
+        binding.controlModeRadioGroup.clearChecked();
 
         switch (preferences().controlMode) {
             case ControlMode.CAT:
@@ -983,7 +983,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         View.OnClickListener listener = new View.OnClickListener() {
             @Override
             public void onClick(View view) { // VOX/CAT/RTS/DTR option pressed
-                int buttonId = binding.controlModeRadioGroup.getCheckedRadioButtonId();
+                int buttonId = binding.controlModeRadioGroup.getCheckedButtonId();
                 if (buttonId == binding.ctrVOXradioButton.getId()) {
                     settings().setControlMode(ControlMode.VOX);
                 } else if (buttonId == binding.ctrCATradioButton.getId()) {//CAT mode
@@ -1040,7 +1040,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
     private void setConnectMode() {
         updateHamlibModelVisibility();
         if (digibrigRadioButton == null) {
-            digibrigRadioButton = new RadioButton(requireContext(), null, 0, R.style.SettingsRadio);
+            digibrigRadioButton = (com.google.android.material.button.MaterialButton) getLayoutInflater()
+                    .inflate(R.layout.settings_segment, binding.connectModeRadioGroup, false);
             digibrigRadioButton.setId(View.generateViewId());
             digibrigRadioButton.setText("Digibrig");
 
@@ -1053,7 +1054,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
             binding.connectModeLayout.setVisibility(View.GONE);
             binding.serialLayout.setVisibility(View.GONE);
         }
-        binding.connectModeRadioGroup.clearCheck();
+        binding.connectModeRadioGroup.clearChecked();
         switch (preferences().connectMode) {
             case ConnectMode.USB_CABLE:
                 binding.cableConnectRadioButton.setChecked(true);
@@ -1071,7 +1072,7 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         View.OnClickListener listener = new View.OnClickListener() {
             @Override
             public void onClick(View view) { // CABLE/BLUETOOTH/NETWORK option pressed
-                int buttonId = binding.connectModeRadioGroup.getCheckedRadioButtonId();
+                int buttonId = binding.connectModeRadioGroup.getCheckedButtonId();
                 int previousMode = preferences().connectMode;
                 if (buttonId == digibrigRadioButton.getId()) {
                     new radio.yl3ask.ft8yl.digibrig.DigibrigPairingDialog()

@@ -69,4 +69,30 @@ class SegmentedChoicesTest {
             }
         }
     }
+
+    @Test
+    fun settingsChoicesAreConnectedGroups() {
+        val runner = InstrumentationRegistry.getInstrumentation()
+        runner.runOnMainSync {
+            val context = ContextThemeWrapper(runner.targetContext, R.style.Theme_FT8YL)
+            val root = LayoutInflater.from(context).inflate(R.layout.fragment_config, null)
+            val groups =
+                listOf(
+                    R.id.controlModeRadioGroup,
+                    R.id.connectModeRadioGroup,
+                    R.id.audioBitsRadioGroup,
+                    R.id.audioRateRadioGroup,
+                    R.id.digibrigRateGroup,
+                    R.id.darkModeRadioGroup,
+                    R.id.distanceUnitRadioGroup
+                )
+            for (id in groups) {
+                val group = root.findViewById<android.view.View>(id)
+                val name = context.resources.getResourceEntryName(id)
+                assertTrue("$name is ${group.javaClass.simpleName}", group is MaterialButtonToggleGroup)
+                group as MaterialButtonToggleGroup
+                assertTrue("$name allows several", group.isSingleSelection)
+            }
+        }
+    }
 }

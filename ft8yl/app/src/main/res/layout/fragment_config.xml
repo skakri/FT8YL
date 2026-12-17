@@ -56,23 +56,23 @@
           <TextView style="@style/SettingsLabel" android:id="@id/controlModeDelayText" android:text="@string/connectMode" android:layout_width="0dp" android:layout_weight="1" />
           <ImageButton style="@style/SettingsIcon" android:id="@id/controlModeHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
-        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@id/controlModeRadioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-          <RadioButton style="@style/SettingsRadio" android:id="@id/ctrVOXradioButton" android:text="@string/VOX" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/ctrCATradioButton" android:text="@string/CAT" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/ctrRTSradioButton" android:text="@string/RTS" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/ctrDTRradioButton" android:text="@string/DTR" />
-        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/controlModeRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/ctrVOXradioButton" android:text="@string/VOX" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/ctrCATradioButton" android:text="@string/CAT" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/ctrRTSradioButton" android:text="@string/RTS" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/ctrDTRradioButton" android:text="@string/DTR" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/connectModeLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/connectModeDelayText" android:text="@string/cable_mode" android:layout_width="0dp" android:layout_weight="1" />
           <ImageButton style="@style/SettingsIcon" android:id="@id/connectModeHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
-        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@id/connectModeRadioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-          <RadioButton style="@style/SettingsRadio" android:id="@id/cableConnectRadioButton" android:text="@string/cable_connect" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/bluetoothConnectRadioButton" android:text="@string/bluetooth_connect" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/networkConnectRadioButton" android:text="@string/network_connect" />
-        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/connectModeRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/cableConnectRadioButton" android:text="@string/cable_connect" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/bluetoothConnectRadioButton" android:text="@string/bluetooth_connect" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/networkConnectRadioButton" android:text="@string/network_connect" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/serialLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
@@ -103,23 +103,23 @@
           <ImageButton style="@style/SettingsIcon" android:id="@id/audioOutputImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/bitDepthTextView" android:text="@string/audio_bit_depth" />
-        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@id/audioBitsRadioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-          <RadioButton style="@style/SettingsRadio" android:id="@id/audio16BitsRadioButton" android:text="@string/audio16_bit" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/audio32BitsRadioButton" android:text="@string/audio32_bit" />
-        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/audioBitsRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/audio16BitsRadioButton" android:text="@string/audio16_bit" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/audio32BitsRadioButton" android:text="@string/audio32_bit" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
         <TextView style="@style/SettingsLabel" android:id="@id/sampleRateLableTextView" android:text="@string/audio_rate" />
-        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@id/audioRateRadioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-          <RadioButton style="@style/SettingsRadio" android:id="@id/audio12kRadioButton" android:text="@string/audio_rate_12k" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/audio24kRadioButton" android:text="@string/audio_rate_24k" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/audio48kRadioButton" android:text="@string/audio_rate_48k" />
-        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/audioRateRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/audio12kRadioButton" android:text="@string/audio_rate_12k" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/audio24kRadioButton" android:text="@string/audio_rate_24k" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/audio48kRadioButton" android:text="@string/audio_rate_48k" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/digibrigRateCard">
         <TextView style="@style/SettingsLabel" android:text="@string/digibrig_rate" android:labelFor="@id/digibrigRateGroup" />
-        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@+id/digibrigRateGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-          <RadioButton style="@style/SettingsRadio" android:id="@+id/digibrigRate12" android:text="@string/digibrig_rate_12" />
-          <RadioButton style="@style/SettingsRadio" android:id="@+id/digibrigRate48" android:text="@string/digibrig_rate_48" />
-        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/digibrigRateGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@+id/digibrigRate12" android:text="@string/digibrig_rate_12" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@+id/digibrigRate48" android:text="@string/digibrig_rate_48" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
         <TextView style="@style/SettingsLabel" android:text="@string/digibrig_rate_hint" />
       </LinearLayout>
       <TextView style="@style/SettingsHeading" android:id="@+id/sectionLogging" android:text="@string/settings_logging" android:accessibilityHeading="true" />
@@ -180,18 +180,18 @@
       <TextView style="@style/SettingsHeading" android:id="@+id/sectionApp" android:text="@string/settings_app" android:accessibilityHeading="true" />
       <LinearLayout style="@style/SettingsCard" android:id="@id/darkmode">
         <TextView style="@style/SettingsLabel" android:id="@id/darkModeText" android:text="@string/dark_mode" />
-        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@id/darkModeRadioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-          <RadioButton style="@style/SettingsRadio" android:id="@id/darkMode0RadioButton" android:text="@string/dark_mode_0" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/darkMode1RadioButton" android:text="@string/dark_mode_1" />
-          <RadioButton style="@style/SettingsRadio" android:id="@id/darkMode2RadioButton" android:text="@string/dark_mode_2" />
-        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/darkModeRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/darkMode0RadioButton" android:text="@string/dark_mode_0" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/darkMode1RadioButton" android:text="@string/dark_mode_1" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/darkMode2RadioButton" android:text="@string/dark_mode_2" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/distanceUnitLayout">
         <TextView style="@style/SettingsLabel" android:id="@+id/distanceUnitText" android:text="@string/config_distance_unit" />
-        <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@+id/distanceUnitRadioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-          <RadioButton style="@style/SettingsRadio" android:id="@+id/distanceKmRadioButton" android:text="@string/config_distance_km" />
-          <RadioButton style="@style/SettingsRadio" android:id="@+id/distanceMilesRadioButton" android:text="@string/config_distance_miles" />
-        </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/distanceUnitRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@+id/distanceKmRadioButton" android:text="@string/config_distance_km" />
+          <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@+id/distanceMilesRadioButton" android:text="@string/config_distance_miles" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/keepScreenOnLayout">
         <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/keepScreenOnSwitch" android:checked="true" android:text="@string/settings_keepscreenonswitch" />

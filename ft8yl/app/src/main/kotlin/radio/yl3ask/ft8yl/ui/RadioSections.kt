@@ -112,15 +112,25 @@ class RadioSections(
         enabled: Boolean,
         pick: java.util.function.IntConsumer,
     ): View {
-        val chips =
-            labels.mapIndexed { index, text ->
-                chip(text, enabled, index == selected) {
-                    pick.accept(index)
+        val strip: HorizontalScrollView
+        if (ShelfSegments.fits(labels)) {
+            strip = strip(
+                segments(labels, selected, labels.map { enabled }) {
+                    pick.accept(it)
                     rerender.run()
                 }
-            }
-        val strip = strip(*chips.toTypedArray())
-        reveal(strip, chips.getOrNull(selected))
+            )
+        } else {
+            val chips =
+                labels.mapIndexed { index, text ->
+                    chip(text, enabled, index == selected) {
+                        pick.accept(index)
+                        rerender.run()
+                    }
+                }
+            strip = strip(*chips.toTypedArray())
+            reveal(strip, chips.getOrNull(selected))
+        }
         return LinearLayout(context).apply {
             gravity = android.view.Gravity.CENTER_VERTICAL
             addView(label(label, help))
@@ -180,6 +190,10 @@ class RadioSections(
     /** One chip per choice, the current one highlighted; picking one runs [pick] with its index. */
     fun choices(labels: List<String>, selected: Int, enabled: Boolean, pick: java.util.function.IntConsumer): View {
         val out = section()
+        if (ShelfSegments.fits(labels)) {
+            out.addView(row(null, segments(labels, selected, labels.map { enabled }, pick::accept)))
+            return out
+        }
         val chips = labels.mapIndexed { index, label -> chip(label, enabled, index == selected) { pick.accept(index) } }
         out.addView(row(null, *chips.toTypedArray()).also { reveal(it, chips.getOrNull(selected)) })
         return out
@@ -307,6 +321,13 @@ class RadioSections(
         chip.contentDescription = chip.text.toString() + ", recommended"
     }
 
+    /** A connected group for a few choices (see [ShelfSegments]), spaced like a chip. */
+    private fun segments(labels: List<String>, selected: Int, enabled: List<Boolean>, pick: (Int) -> Unit): View =
+        ShelfSegments.make(context, labels, selected, enabled) {
+            pick(it)
+            changed.run()
+        }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) } }
+
     /** Scrolls a chip row so [chip] is in view. */
     private fun reveal(row: View, chip: View?) {
         if (chip != null) row.post { row.scrollTo(maxOf(0, chip.left - dp(48)), 0) }
@@ -344,14 +365,28 @@ class RadioSections(
         out.addView(
             row(
                 "Split",
-                chip(context.getString(R.string.radio_off), canDisable, known && !rig && !fake) {
-                    model.requestSimplex(panel, false)
-                },
-                chip(context.getString(R.string.radio_rig), idle && known && canRoute, rig) {
-                    if (!rig || needsPair) chooseRoute(panel, true)
-                },
-                chip(context.getString(R.string.radio_fake), canDisable, fake) {
-                    if (!fake) model.requestSimplex(panel, true)
+                segments(
+                    listOf(
+                        context.getString(R.string.radio_off),
+                        context.getString(R.string.radio_rig),
+                        context.getString(R.string.radio_fake)
+                    ),
+                    if (!known) {
+                        -1
+                    } else if (rig) {
+                        1
+                    } else if (fake) {
+                        2
+                    } else {
+                        0
+                    },
+                    listOf(canDisable, idle && known && canRoute, canDisable)
+                ) {
+                    when (it) {
+                        0 -> model.requestSimplex(panel, false)
+                        1 -> if (!rig || needsPair) chooseRoute(panel, true)
+                        else -> if (!fake) model.requestSimplex(panel, true)
+                    }
                 }
             )
         )
@@ -408,11 +443,13 @@ class RadioSections(
         if (rig) {
             val chips =
                 mutableListOf<View>(
-                    chip(context.getString(R.string.radio_fixed), idle, !auto) {
-                        if (auto) model.setTxPolicy(panel, RadioController.Policy.FIXED_DIAL)
-                    },
-                    chip(context.getString(R.string.radio_center), idle, auto) {
-                        if (!auto) model.setTxPolicy(panel, RadioController.Policy.CENTER_TONE)
+                    segments(
+                        listOf(context.getString(R.string.radio_fixed), context.getString(R.string.radio_center)),
+                        if (auto) 1 else 0,
+                        listOf(idle, idle)
+                    ) {
+                        if (it == 0 && auto) model.setTxPolicy(panel, RadioController.Policy.FIXED_DIAL)
+                        if (it == 1 && !auto) model.setTxPolicy(panel, RadioController.Policy.CENTER_TONE)
                     }
                 )
             if (fixed &&
