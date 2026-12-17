@@ -39,13 +39,8 @@ public final class VfoEditor {
     private static final long TIMEOUT_MS = 30000;
     /** Chips (mode, AGC, gain) sit lower than the 48dp dial rows, which are tuned with a finger. */
     static final int CHIP_HEIGHT_DP = 36;
-    private static final int PANEL_TEXT = 0xffeef4f6;
-    private static final int SECONDARY_TEXT = 0xffa7bbc2;
-    private static final int ACCENT = 0xff77e4ec;
-    private static final int SELECTED = 0xff20464e;
-    private static final int DIVIDER = 0xff27383d;
-    private static final int ACTION = 0xff223036;
     private final MainViewModel model;
+    private final ShelfColors colors;
     private final LinearLayout panel;
     private final java.util.function.Consumer<Boolean> visibilityChanged;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -74,6 +69,7 @@ public final class VfoEditor {
                      java.util.function.Consumer<Boolean> visibilityChanged) {
         this.model = model;
         this.panel = panel;
+        this.colors = new ShelfColors(panel);
         this.visibilityChanged = visibilityChanged;
         StateFlows.observe(owner, model.radioPanel, state -> render(false));
         StateFlows.observe(owner, model.spectrumDialPreview, ignored -> render(false));
@@ -112,6 +108,9 @@ public final class VfoEditor {
     }
 
     public boolean isShown() { return shown; }
+
+    /** A digit is selected: waterfall drags tune it, so touches there must not close the shelf. */
+    public boolean ownsWaterfall() { return shown && selectedPanel != null; }
 
     private void resetTimeout() {
         handler.removeCallbacks(expire);
@@ -160,7 +159,7 @@ public final class VfoEditor {
             row.setPaddingRelative(dp(12), 0, dp(12), 0);
             TextView title = text();
             title.setText("TX");
-            title.setTextColor(SECONDARY_TEXT);
+            title.setTextColor(colors.secondary);
             title.setTextSize(12);
             title.setMinimumWidth(dp(54));
             row.addView(title);
@@ -170,7 +169,7 @@ public final class VfoEditor {
         } else txDial = split ? addDial("TX", tx, snapshot, true, idle) : null;
 
         tuningHint = text();
-        tuningHint.setTextColor(SECONDARY_TEXT);
+        tuningHint.setTextColor(colors.secondary);
         tuningHint.setTextSize(12);
         tuningHint.setPaddingRelative(dp(12), dp(2), dp(12), dp(10));
         panel.addView(tuningHint);
@@ -215,7 +214,7 @@ public final class VfoEditor {
         identity.setMinimumWidth(dp(46));
         TextView title = text();
         title.setText(label + (vfo > 0 ? " " + radio.yl3ask.ft8yl.hamlib.HamlibRig.vfoName(vfo) : ""));
-        title.setTextColor(tx ? SECONDARY_TEXT : ACCENT);
+        title.setTextColor(tx ? colors.secondary : colors.accent);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setTextSize(12);
         identity.addView(title);
@@ -223,7 +222,7 @@ public final class VfoEditor {
             TextView detail = text();
             detail.setText(tx ? modeName(mode) : shownMode);
             detail.setTextSize(11);
-            detail.setTextColor(SECONDARY_TEXT);
+            detail.setTextColor(colors.secondary);
             identity.addView(detail);
         }
         identity.setPaddingRelative(0, 0, dp(8), 0);
@@ -383,7 +382,7 @@ public final class VfoEditor {
         if (tuningHint != null) {
             String step = selectedStep >= 1_000_000 ? (selectedStep / 1_000_000) + " MHz"
                     : selectedStep >= 1000 ? (selectedStep / 1000) + " kHz" : selectedStep + " Hz";
-            tuningHint.setTextColor(ACCENT);
+            tuningHint.setTextColor(colors.accent);
             tuningHint.setText(panel.getContext().getString(R.string.spectrum_vfo_step, selectedTx ? "TX" : "RX", step));
         }
     }
@@ -392,11 +391,11 @@ public final class VfoEditor {
         String digits = DialFrequency.format(hz);
         SpannableString display = new SpannableString(digits + " MHz");
         display.setSpan(new RelativeSizeSpan(0.66f), digits.length(), display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        display.setSpan(new ForegroundColorSpan(SECONDARY_TEXT), digits.length(), display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        display.setSpan(new ForegroundColorSpan(colors.secondary), digits.length(), display.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         for (int digit = 0; digit < digits.length(); digit++) {
             if (selectedStep > 0 && DialFrequency.stepForDigit(digits, digit) == selectedStep) {
-                display.setSpan(new BackgroundColorSpan(SELECTED), digit, digit + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                display.setSpan(new ForegroundColorSpan(ACCENT), digit, digit + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                display.setSpan(new BackgroundColorSpan(colors.selected), digit, digit + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                display.setSpan(new ForegroundColorSpan(colors.accent), digit, digit + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 break;
             }
         }
@@ -509,13 +508,13 @@ public final class VfoEditor {
 
     private TextView text() {
         TextView view = new TextView(panel.getContext());
-        view.setTextColor(PANEL_TEXT);
+        view.setTextColor(colors.text);
         return view;
     }
 
     private void addDivider() {
         View divider = new View(panel.getContext());
-        divider.setBackgroundColor(DIVIDER);
+        divider.setBackgroundColor(colors.divider);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(1));
         params.setMarginStart(dp(12));
         params.setMarginEnd(dp(12));
@@ -526,7 +525,7 @@ public final class VfoEditor {
         ImageButton button = new ImageButton(panel.getContext());
         button.setImageResource(drawable);
         button.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-        button.setImageTintList(ColorStateList.valueOf(SECONDARY_TEXT));
+        button.setImageTintList(ColorStateList.valueOf(colors.secondary));
         button.setContentDescription(panel.getContext().getString(label));
         button.setBackground(ripple(Color.TRANSPARENT));
         button.setOnClickListener(v -> action.run());
@@ -542,11 +541,11 @@ public final class VfoEditor {
         button.setMinimumHeight(dp(CHIP_HEIGHT_DP));
         button.setPaddingRelative(dp(10), 0, dp(10), 0);
         if (enabled) {
-            button.setBackground(ripple(ACTION));
+            button.setBackground(ripple(colors.action));
             button.setFocusable(true);
             button.setOnClickListener(v -> action.run());
         } else {
-            button.setTextColor(SECONDARY_TEXT);
+            button.setTextColor(colors.secondary);
         }
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
         params.setMarginEnd(dp(6));
@@ -561,6 +560,6 @@ public final class VfoEditor {
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(dp(6));
-        return new RippleDrawable(ColorStateList.valueOf(0x3377e4ec), content, mask);
+        return new RippleDrawable(ColorStateList.valueOf(colors.selected), content, mask);
     }
 }

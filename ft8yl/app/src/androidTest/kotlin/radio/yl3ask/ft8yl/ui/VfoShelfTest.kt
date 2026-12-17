@@ -115,6 +115,48 @@ class VfoShelfTest {
     }
 
     @Test
+    fun onClosedWaitsForTheSlide() {
+        open()
+        runner.runOnMainSync {
+            shelf.close()
+            assertEquals(0, closed)
+        }
+        settle()
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun outsideTouchKeptWhenShelfOwnsIt() {
+        open()
+        shelf.keepsOutsideTouches = { true }
+        assertFalse(down(990f, 150f))
+        assertTrue(shelf.isOpen)
+    }
+
+    @Test
+    fun swipeDownOnAControlDoesNotClose() {
+        open()
+        val y = 50f
+        val slop = 40 * bar.resources.displayMetrics.density
+        runner.runOnMainSync {
+            shelf.panel.getChildAt(0).setOnClickListener { }
+            val now = SystemClock.uptimeMillis()
+            for ((action, dy) in listOf(
+                MotionEvent.ACTION_DOWN to 0f,
+                MotionEvent.ACTION_MOVE to slop,
+                MotionEvent.ACTION_MOVE to 2 * slop,
+                MotionEvent.ACTION_UP to 2 * slop
+            )) {
+                val event = MotionEvent.obtain(now, now, action, 500f, 500f + y + dy, 0)
+                shelf.dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+        settle()
+        assertTrue(shelf.isOpen)
+    }
+
+    @Test
     fun toggleOpensThenCloses() {
         runner.runOnMainSync { shelf.toggle() }
         assertTrue(shelf.isOpen)

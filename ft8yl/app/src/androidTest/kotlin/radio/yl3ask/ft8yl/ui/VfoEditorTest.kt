@@ -60,7 +60,8 @@ class VfoEditorTest {
     @Test
     fun openVfoFillsShelfWithoutTitleRow() {
         runner.runOnMainSync { activity.openVfo() }
-        runner.waitForIdleSync()
+        // Not waitForIdleSync: the waterfall and clocks keep the main thread busy forever.
+        SystemClock.sleep(500)
         runner.runOnMainSync {
             assertTrue(shelf.isOpen)
             assertTrue(activity.vfo().isShown)
@@ -74,8 +75,10 @@ class VfoEditorTest {
         runner.runOnMainSync {
             activity.openVfo()
             shelf.close()
-            assertFalse(activity.vfo().isShown)
         }
+        // The editor empties once the closing slide ends.
+        SystemClock.sleep(500)
+        runner.runOnMainSync { assertFalse(activity.vfo().isShown) }
     }
 
     @Test

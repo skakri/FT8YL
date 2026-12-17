@@ -1,11 +1,14 @@
 package radio.yl3ask.ft8yl.ui
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -26,8 +29,11 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
             panel.setBackgroundColor(panelColor)
         }
 
-    /** Called once the shelf has closed, whatever closed it. */
+    /** Called once the shelf has slid shut, whatever closed it. */
     var onClosed: (() -> Unit)? = null
+
+    /** True while a touch outside the shelf belongs to its content (tuning on the waterfall). */
+    var keepsOutsideTouches: (() -> Boolean)? = null
 
     /** Holds the shelf's content. */
     val panel = LinearLayout(context).apply {
@@ -47,6 +53,7 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
     private var downY = 0f
     private var downX = 0f
     private var swiping = false
+    private var onControl = false
 
     init {
         visibility = GONE
@@ -74,13 +81,12 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
         isOpen = false
         animateTo(0f)
         bar?.held = false
-        onClosed?.invoke()
     }
 
     /** Closes the shelf when a touch starts outside it and the bar; true when it did, so the touch can be swallowed. */
     fun dismissIfOutside(event: MotionEvent): Boolean {
         if (event.actionMasked != MotionEvent.ACTION_DOWN || !isOpen) return false
-        if (bar?.hits(event) == true) return false
+        if (bar?.hits(event) == true || keepsOutsideTouches?.invoke() == true) return false
         val origin = IntArray(2)
         panel.getLocationOnScreen(origin)
         val x = event.rawX - origin[0]
@@ -122,11 +128,18 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
                 downX = event.x
                 downY = event.y
                 swiping = false
+                // Dials are dragged up and down to tune: a swipe that starts on a control is the control's.
+                onControl =
+                    clickableAt(
+                        panel,
+                        event.x - panel.left - panel.translationX,
+                        event.y - panel.top - panel.translationY
+                    )
             }
 
             MotionEvent.ACTION_MOVE -> {
                 val dy = event.y - downY
-                if (!swiping && dy > slop && dy > abs(event.x - downX)) swiping = true
+                if (!swiping && !onControl && dy > slop && dy > abs(event.x - downX)) swiping = true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -140,13 +153,40 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
         return swiping
     }
 
+    /** True when a clickable view below the panel itself sits at ([x], [y]) in [group]'s frame. */
+    private fun clickableAt(group: ViewGroup, x: Float, y: Float): Boolean {
+        for (i in group.childCount - 1 downTo 0) {
+            val child = group.getChildAt(i)
+            if (child.visibility != VISIBLE) continue
+            val cx = x - child.left + group.scrollX
+            val cy = y - child.top + group.scrollY
+            if (cx < 0 || cy < 0 || cx >= child.width || cy >= child.height) continue
+            if (child.isClickable || child.isLongClickable || child.hasOnClickListeners()) return true
+            if (child is ViewGroup && clickableAt(child, cx, cy)) return true
+        }
+        return false
+    }
+
     private fun animateTo(target: Float) {
         animator?.cancel()
         animator = ValueAnimator.ofFloat(lift, target).apply {
             duration = 200
             interpolator = DecelerateInterpolator()
             addUpdateListener { place(it.animatedValue as Float) }
-            doOnEnd { if (!isOpen) visibility = GONE }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                // Only a finished closing slide hides the shelf and empties it; a reopen cancels it.
+                override fun onAnimationEnd(animation: Animator) {
+                    if (cancelled || isOpen) return
+                    visibility = GONE
+                    onClosed?.invoke()
+                }
+            })
             start()
         }
     }
@@ -157,11 +197,5 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
         val height = panel.height.toFloat()
         panel.translationY = height * (1 - fraction)
         bar?.translationY = -height * fraction
-    }
-
-    private fun ValueAnimator.doOnEnd(action: () -> Unit) {
-        addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) = action()
-        })
     }
 }

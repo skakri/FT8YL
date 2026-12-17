@@ -637,6 +637,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			else openVfo();
 			return kotlin.Unit.INSTANCE;
 		});
+		// With a digit selected, Spectrum's waterfall drags tune it: they must not close the shelf.
+		binding.vfoShelf.setKeepsOutsideTouches(() -> vfo != null && vfo.ownsWaterfall()
+				&& navController.getCurrentDestination() != null
+				&& navController.getCurrentDestination().getId() == R.id.menu_nav_spectrum);
 		binding.vfoShelf.setOnClosed(() -> {
 			vfo().hide();
 			return kotlin.Unit.INSTANCE;
@@ -1145,6 +1149,9 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     }
 
     @Override protected void onStop() {
+        // Hidden directly: a stopped window may never finish the closing slide. This ends the rig
+        // polling and any dialog the panel opened.
+        if (vfo != null) vfo.hide();
         if (mainViewModel != null && !isChangingConfigurations()) mainViewModel.stopListening();
         super.onStop();
     }
