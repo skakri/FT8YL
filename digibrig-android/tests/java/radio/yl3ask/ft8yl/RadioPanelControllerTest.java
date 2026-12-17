@@ -127,6 +127,41 @@ public final class RadioPanelControllerTest {
             try { panel.settingsCheck(() -> false).apply(rig); throw new AssertionError("a retired connection reapplied"); }
             catch (IOException expected) { }
 
+            // A prestaged preparation reads each radio value once: the settings check and the plan
+            // share their reads (a G90 answered 26 CAT queries for five values before).
+            int separate = readCount();
+            panel.settingsCheck(() -> true).apply(rig);
+            rig.controller().prepare(7074000, 1500, RadioController.Policy.FIXED_DIAL);
+            separate = readCount() - separate;
+            int shared = readCount();
+            rig.coalesceReads(() -> {
+                panel.settingsCheck(() -> true).apply(rig);
+                return rig.controller().prepare(7074000, 1500, RadioController.Policy.FIXED_DIAL);
+            });
+            shared = readCount() - shared;
+            check(shared <= 3, "a preparation read the radio " + shared + " times (separately " + separate + ")");
+            System.out.println("Preparation reads: " + separate + " separately, " + shared + " shared");
+            // In split, a read also covers VFO B's dial and mode: still once each.
+            setSplit(true);
+            int splitSeparate = readCount();
+            rig.read(true);
+            rig.controller().prepare(7074000, 1500, RadioController.Policy.FIXED_DIAL);
+            splitSeparate = readCount() - splitSeparate;
+            int splitShared = readCount();
+            rig.coalesceReads(() -> {
+                rig.read(true);
+                return rig.controller().prepare(7074000, 1500, RadioController.Policy.FIXED_DIAL);
+            });
+            splitShared = readCount() - splitShared;
+            setSplit(false);
+            check(splitShared <= 5, "a split preparation read the radio " + splitShared + " times (separately " + splitSeparate + ")");
+            System.out.println("Split preparation reads: " + splitSeparate + " separately, " + splitShared + " shared");
+            // Outside a preparation every read goes to the radio.
+            int fresh = readCount();
+            rig.getFrequency();
+            rig.getFrequency();
+            check(readCount() - fresh == 2, "a read outside a preparation was answered from memory");
+
             // A failed read keeps the last panel; the session is still there.
             RadioPanelController.RadioPanelState shown = host.last();
             setFail(true);
@@ -202,6 +237,12 @@ public final class RadioPanelControllerTest {
         java.lang.reflect.Field field = Class.forName("radio.yl3ask.ft8yl.hamlib.HamlibNative").getDeclaredField("reads");
         field.setAccessible(true);
         return field.getInt(null);
+    }
+
+    private static void setSplit(boolean on) throws Exception {
+        java.lang.reflect.Field field = Class.forName("radio.yl3ask.ft8yl.hamlib.HamlibNative").getDeclaredField("split");
+        field.setAccessible(true);
+        field.setBoolean(null, on);
     }
 
     private static void setFail(boolean fail) throws Exception {

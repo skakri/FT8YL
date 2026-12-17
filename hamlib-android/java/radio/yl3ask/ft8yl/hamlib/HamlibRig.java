@@ -24,7 +24,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
 
     private long receiveVfo() throws IOException {
         long rig = checkedHandle();
-        long observed = HamlibNative.getVfo(rig);
+        long observed = remembered("getVfo", () -> HamlibNative.getVfo(rig));
         singleAddress = observed == 0 && listVfos().length == 2;
         cachedPanel = !HamlibNative.directOtherVfo(rig)
                 && (observed == 0 || !HamlibNative.directFrequency(rig));
@@ -57,8 +57,8 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     public synchronized void selectVfo(long vfo) throws IOException {
         lastSplitRead = null;
         selectedRx = 0;
-        HamlibNative.selectVfo(checkedHandle(), vfo);
-        long observed = HamlibNative.getVfo(checkedHandle());
+        HamlibNative.selectVfo(writing(checkedHandle()), vfo);
+        long observed = remembered("getVfo", () -> HamlibNative.getVfo(checkedHandle()));
         if (observed != 0 && observed != vfo) throw new IOException("Radio selected a different VFO");
         selectedRx = vfo;
     }
@@ -95,23 +95,23 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         lastSplitRead = null;
         adjusted = true;
         if (HamlibNative.directOtherVfo(rig)) {
-            HamlibNative.setOtherMode(rig, mode);
+            HamlibNative.setOtherMode(writing(rig), mode);
             return;
         }
         IOException failure = null;
         try {
             if (singleAddress) {
-                HamlibNative.selectVfo(rig, route.txVfo);
-                HamlibNative.setReceiveMode(rig, mode);
+                HamlibNative.selectVfo(writing(rig), route.txVfo);
+                HamlibNative.setReceiveMode(writing(rig), mode);
             } else {
-                HamlibNative.setSplitMode(rig, mode);
+                HamlibNative.setSplitMode(writing(rig), mode);
             }
         } catch (IOException error) {
             failure = error;
             throw error;
         } finally {
             try {
-                if (singleAddress) HamlibNative.selectVfo(rig, route.rxVfo);
+                if (singleAddress) HamlibNative.selectVfo(writing(rig), route.rxVfo);
                 ensureSplit(route.rxHz, route.rxVfo, route.txVfo);
             } catch (IOException error) {
                 if (failure == null) throw error;
@@ -129,7 +129,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             if (rx != 0 && rx != wanted) throw new IOException("Select a different TX VFO");
             if (rx == 0) selectVfo(wanted);
         }
-        HamlibNative.setSplit(checkedHandle(), on, txVfo);
+        HamlibNative.setSplit(writing(checkedHandle()), on, txVfo);
     }
 
     /** Establish the saved pair once per handle. A zero TX VFO requests simplex. */
@@ -174,18 +174,18 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
 
     public synchronized void setReceiveMode(String mode) throws IOException {
         long rig = checkedHandle();
-        if (mode.equals(HamlibNative.getMode(rig, false))) return;
+        if (mode.equals(remembered("getMode,false", () -> HamlibNative.getMode(rig, false)))) return;
         if (!java.util.Arrays.asList(receiveModes()).contains(mode))
             throw new IOException("Radio does not support " + mode);
         adjusted = true;
         RadioController.State before = read(false);
         if (unknownSplitVfo(before)) {
-            HamlibNative.setReceiveMode(rig, mode);
+            HamlibNative.setReceiveMode(writing(rig), mode);
             requireSplitKept();
             return;
         }
         try {
-            HamlibNative.setReceiveMode(rig, mode);
+            HamlibNative.setReceiveMode(writing(rig), mode);
         } catch (IOException error) {
             if (before.split == RadioController.Split.ON && before.txVfo != 0) {
                 try { restoreRoute(before); } catch (IOException restoreError) { error.addSuppressed(restoreError); }
@@ -208,7 +208,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
 
     public synchronized void setReceiveLevel(boolean gain, double value) throws IOException {
-        HamlibNative.setReceiveLevel(checkedHandle(), gain, value);
+        HamlibNative.setReceiveLevel(writing(checkedHandle()), gain, value);
     }
 
     public synchronized void tuneReceive(long hz) throws IOException {
@@ -221,7 +221,10 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             setFrequency(hz);
             // A rig may acknowledge the write before its frequency readback updates.
             long read = getFrequency();
-            if (read != hz) read = getFrequency();
+            if (read != hz) {
+                forget(); // the retry must ask the radio again, not repeat the first answer
+                read = getFrequency();
+            }
             if (read != hz)
                 throw new IOException("Receive dial did not match (requested " + hz + " Hz, read " + read + " Hz)");
             requireSplitKept();
@@ -272,7 +275,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         long rig = checkedHandle();
         long rxVfo = receiveVfo();
         long rxHz = getFrequency();
-        String rxMode = includeModes ? HamlibNative.getMode(rig, false) : "";
+        String rxMode = includeModes ? remembered("getMode,false", () -> HamlibNative.getMode(rig, false)) : "";
         int capabilities = HamlibNative.splitCapabilities(rig);
         if ((capabilities & 1) == 0) {
             return new RadioController.State(rxVfo, 0, rxHz, 0, capabilities == 0
@@ -308,7 +311,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         String txMode;
         try {
             txHz = getSplitFrequency();
-            txMode = !includeModes || rxVfo == 0 ? "" : HamlibNative.getMode(rig, true);
+            txMode = !includeModes || rxVfo == 0 ? "" : remembered("getMode,true", () -> HamlibNative.getMode(rig, true));
         } catch (IOException error) {
             try { ensureSplit(rxHz, rxVfo, txVfo); }
             catch (IOException restoreError) { error.addSuppressed(restoreError); }
@@ -355,15 +358,15 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
         IOException failure = null;
         try {
             // Leave split enabled. ensureSplit repairs only radios that drop it on VFO changes.
-            HamlibNative.selectVfo(rig, route.txVfo);
+            HamlibNative.selectVfo(writing(rig), route.txVfo);
             hz = getFrequency();
-            mode = HamlibNative.getMode(rig, false);
+            mode = remembered("getMode,false", () -> HamlibNative.getMode(rig, false));
             if (target > 0) {
                 if (hz != expected || !route.txMode.equals(mode))
                     throw new IOException("Transmit dial or mode changed");
                 setFrequency(target);
                 hz = getFrequency();
-                if (hz != target || !mode.equals(HamlibNative.getMode(rig, false)))
+                if (hz != target || !mode.equals(remembered("getMode,false", () -> HamlibNative.getMode(rig, false))))
                     throw new IOException("Transmit dial or mode did not match");
             }
         } catch (IOException error) {
@@ -371,7 +374,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
             throw error;
         } finally {
             try {
-                HamlibNative.selectVfo(rig, route.rxVfo);
+                HamlibNative.selectVfo(writing(rig), route.rxVfo);
                 ensureSplit(route.rxHz, route.rxVfo, route.txVfo);
             } catch (IOException error) {
                 selectedRx = 0;
@@ -379,7 +382,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
                 failure.addSuppressed(error);
             }
         }
-        if (!route.rxMode.isEmpty() && !route.rxMode.equals(HamlibNative.getMode(rig, false)))
+        if (!route.rxMode.isEmpty() && !route.rxMode.equals(remembered("getMode,false", () -> HamlibNative.getMode(rig, false))))
             throw new IOException("Receive mode changed during split operation");
         lastSplitRead = new RadioController.State(route.rxVfo, route.txVfo, route.rxHz, hz,
                 route.split, route.rxMode, mode);
@@ -388,12 +391,12 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
 
     private RadioController.State directOther(long rig, RadioController.State route, long expected, long target)
             throws IOException {
-        long hz = HamlibNative.otherFrequency(rig);
-        String mode = HamlibNative.otherMode(rig);
+        long hz = remembered("otherFrequency", () -> HamlibNative.otherFrequency(rig));
+        String mode = remembered("otherMode", () -> HamlibNative.otherMode(rig));
         if (target > 0) {
             if (hz != expected || !route.txMode.equals(mode)) throw new IOException("Transmit dial or mode changed");
-            HamlibNative.setOtherFrequency(rig, target);
-            hz = HamlibNative.otherFrequency(rig);
+            HamlibNative.setOtherFrequency(writing(rig), target);
+            hz = remembered("otherFrequency", () -> HamlibNative.otherFrequency(rig));
             if (hz != target) throw new IOException("Transmit dial did not match");
         }
         lastSplitRead = new RadioController.State(route.rxVfo, route.txVfo, route.rxHz, hz,
@@ -430,10 +433,10 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     private void ensureSplit(long rxHz, long rxVfo, long txVfo) throws IOException {
         if (getFrequency() != rxHz || (rxVfo != 0 && receiveVfo() != rxVfo))
             throw new IOException("Receive VFO changed during split operation");
-        if (!readSplit(false)) HamlibNative.enableSplit(checkedHandle(), txVfo);
+        if (!readSplit(false)) HamlibNative.enableSplit(writing(checkedHandle()), txVfo);
         else if (splitTxVfo != txVfo) throw new IOException("Radio transmit VFO changed");
     }
-    private final DirectCatPtt directPtt = new DirectCatPtt(on -> HamlibNative.setDirectPtt(checkedHandle(), on));
+    private final DirectCatPtt directPtt = new DirectCatPtt(on -> HamlibNative.setDirectPtt(writing(checkedHandle()), on));
     public static String[] listModels() { return HamlibNative.listModels(); }
     public static int findModel(String maker, String model) throws IOException {
         for (String line : listModels()) {
@@ -471,31 +474,71 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
      */
     public void discardInputBeforeNextCommand() { staleInput = true; }
     public synchronized void setUsbMode(boolean digital) throws IOException {
-        HamlibNative.setUsbMode(checkedHandle(), digital);
+        HamlibNative.setUsbMode(writing(checkedHandle()), digital);
     }
+    /** A CAT read; may throw like the native call it wraps. */
+    public interface Read<T> { T get() throws IOException; }
+
+    private int coalescing;
+    private final java.util.Map<String, Object> remembered = new java.util.HashMap<>();
+
+    /**
+     * Run [work] holding this rig, answering a repeated read from the first reply until something
+     * is written. A transmit preparation reapplies settings and then plans, each reading the same
+     * dials and modes; over a slow CAT link (a G90 at 19200 baud) that was 26 queries for 5 values.
+     * Reads outside this scope, such as the check right before keying, always ask the radio.
+     */
+    public synchronized <T> T coalesceReads(Read<T> work) throws IOException {
+        coalescing++;
+        try {
+            return work.get();
+        } finally {
+            if (--coalescing == 0) remembered.clear();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T remembered(String key, Read<T> read) throws IOException {
+        if (coalescing == 0) return read.get();
+        if (remembered.containsKey(key)) return (T) remembered.get(key);
+        T value = read.get();
+        remembered.put(key, value);
+        return value;
+    }
+
+    private void forget() {
+        remembered.clear();
+    }
+
+    /** Every write passes its handle through here: the radio may now answer differently. */
+    private long writing(long handle) {
+        remembered.clear();
+        return handle;
+    }
+
     public synchronized long getFrequency() throws IOException {
-        return HamlibNative.getFrequency(checkedHandle());
+        return remembered("getFrequency", () -> HamlibNative.getFrequency(checkedHandle()));
     }
     public synchronized void setFrequency(long hz) throws IOException {
         if (hz <= 0) throw new IllegalArgumentException("Invalid frequency");
-        HamlibNative.setFrequency(checkedHandle(), hz);
+        HamlibNative.setFrequency(writing(checkedHandle()), hz);
     }
     public synchronized boolean getSplit() throws IOException {
         return readSplit(false);
     }
     private boolean readSplit(boolean retryRejected) throws IOException {
         splitTxVfo = 0;
-        long info = HamlibNative.getSplitInfo(checkedHandle(), retryRejected);
+        long info = remembered("getSplitInfo,retryRejected", () -> HamlibNative.getSplitInfo(checkedHandle(), retryRejected));
         splitTxVfo = info >>> 1;
         return (info & 1) != 0;
     }
     public synchronized long getSplitFrequency() throws IOException {
-        return HamlibNative.getSplitFrequency(checkedHandle());
+        return remembered("getSplitFrequency", () -> HamlibNative.getSplitFrequency(checkedHandle()));
     }
     public synchronized void setSplitFrequency(long hz) throws IOException {
         if (hz <= 0) throw new IllegalArgumentException("Invalid frequency");
         lastSplitRead = null;
-        HamlibNative.setSplitFrequency(checkedHandle(), hz);
+        HamlibNative.setSplitFrequency(writing(checkedHandle()), hz);
     }
     synchronized byte[] capturePttOff() throws IOException {
         return HamlibNative.capturePttOff(checkedHandle());
@@ -504,7 +547,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     public synchronized void keyWithLease(PttLease lease) throws IOException {
         long rig = checkedHandle();
         byte[] off = capturePttOff();
-        try { lease.armAndKey(off, () -> HamlibNative.setDirectPtt(rig, true)); }
+        try { lease.armAndKey(off, () -> HamlibNative.setDirectPtt(writing(rig), true)); }
         catch (IOException | RuntimeException error) {
             try { lease.stop(); } catch (IOException release) { error.addSuppressed(release); }
             throw error;
@@ -516,7 +559,7 @@ public final class HamlibRig implements Closeable, RadioController.Backend {
     }
     public synchronized void enableSplit() throws IOException {
         if (splitTxVfo == 0) throw new IOException("Radio transmit VFO is unknown");
-        HamlibNative.enableSplit(checkedHandle(), splitTxVfo);
+        HamlibNative.enableSplit(writing(checkedHandle()), splitTxVfo);
     }
     @Override public synchronized void close() throws IOException {
         if (handle == 0) return;

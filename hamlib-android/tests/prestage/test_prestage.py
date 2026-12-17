@@ -65,6 +65,8 @@ STUBS = {
             public long lastSplitCheckMillis;
             private final RadioController controller = new RadioController(this);
             public RadioController controller() { return controller; }
+            public interface Read<T> { T get() throws IOException; }
+            public synchronized <T> T coalesceReads(Read<T> work) throws IOException { return work.get(); }
             public RadioController.State read(boolean preparing) throws IOException {
                 lastSplitCheckMillis = android.os.SystemClock.elapsedRealtime();
                 reads++;

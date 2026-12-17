@@ -480,8 +480,8 @@ public final class DigibrigConnector extends BaseRigConnector {
         long start = android.os.SystemClock.elapsedRealtime();
         try {
             radio.yl3ask.ft8yl.hamlib.HamlibRig rig = cat.rig();
-            RadioController.Plan plan;
-            synchronized (rig) {
+            // The settings check and the plan read the same dials and modes: read each once.
+            RadioController.Plan plan = rig.coalesceReads(() -> {
                 if (!state.isCurrent() || handle != session || transmitter.get() != tx)
                     throw new IOException("Radio changed while waiting for CAT");
                 RadioController.Plan pending = unrestored;
@@ -492,8 +492,8 @@ public final class DigibrigConnector extends BaseRigConnector {
                 RadioController.Settings check = settings;
                 if (checkSettings && check != null) policy = check.apply(rig);
                 if (!state.isCurrent()) throw new IOException("Radio changed during CAT setup");
-                plan = rig.controller().prepare(receiveHz, audioHz, policy);
-            }
+                return rig.controller().prepare(receiveHz, audioHz, policy);
+            });
             if (radio.yl3ask.ft8yl.rigs.BaseRigOperation.checkIsWSPR2(Math.round(plan.rfHz)))
                 throw new IOException("Transmit RF is in the WSPR segment");
             synchronized (this) {
