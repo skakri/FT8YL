@@ -63,7 +63,6 @@ import radio.yl3ask.ft8yl.floatview.FloatViewButton;
 import radio.yl3ask.ft8yl.grid_tracker.GridTrackerMainActivity;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.OperatingSettings;
-import radio.yl3ask.ft8yl.ui.SetVolumeDialog;
 import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 
 import radio.yl3ask.ft8yl.ui.ToastMessage;
@@ -792,13 +791,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 				
 				
 
-        floatView.addButton(R.id.set_volume, "set_volume", R.drawable.lucide_volume_2
-                , new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        new SetVolumeDialog(binding.container.getContext(), AppContext.settings()).show();
-                    }
-                });
         //open the grid tracker
         floatView.addButton(R.id.grid_tracker, "grid_tracker", R.drawable.lucide_globe
                 , new View.OnClickListener() {

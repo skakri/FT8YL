@@ -55,7 +55,7 @@ public final class VfoEditor {
     private android.app.Dialog dialog;
     /** Which settings section is unfolded above the chips: none, split or the transmit dial. */
     private static final int NO_SECTION = 0, SPLIT_SECTION = 1, TRANSMIT_SECTION = 2, MODE_SECTION = 3,
-            BAND_SECTION = 4, RX_MODE_SECTION = 5, AGC_SECTION = 6, GAIN_SECTION = 7;
+            BAND_SECTION = 4, RX_MODE_SECTION = 5, AGC_SECTION = 6, GAIN_SECTION = 7, TX_LEVEL_SECTION = 8;
     private android.widget.HorizontalScrollView chipScroll;
     private int chipScrollX;
     private int section = NO_SECTION;
@@ -86,6 +86,7 @@ public final class VfoEditor {
         model.ft4Mode.observe(owner, ft4 -> render(true));
         model.phoneMode.observe(owner, phone -> render(true));
         model.ft8TransmitSignal.mutableIsTransmitting.observe(owner, active -> render(true));
+        StateFlows.observe(owner, radio.yl3ask.ft8yl.AppContext.settings().getVolume(), volume -> render(true));
         // The transmit section shows where the signal lands, which moves with the audio offset.
         androidx.lifecycle.Observer<Float> offset = hz -> { if (section == TRANSMIT_SECTION) render(true); };
         radio.yl3ask.ft8yl.GeneralVariables.mutableBaseFrequency.observe(owner, offset);
@@ -499,6 +500,7 @@ public final class VfoEditor {
         row.addView(sectionChip(OperatingChips.modeLabel(operating.phoneMode, operating.isFT4), quiet, MODE_SECTION));
         row.addView(sectionChip(OperatingChips.bandLabel(model.bands.getCurrent()), quiet, BAND_SECTION));
         row.addView(sectionChip(OperatingChips.setupLabel(split), true, SPLIT_SECTION));
+        row.addView(sectionChip("TX level " + txLevel() + "%", true, TX_LEVEL_SECTION));
         if (state != null && controls != null) addReceiverControls(row, controls, idle);
         android.widget.HorizontalScrollView scrolling = new android.widget.HorizontalScrollView(panel.getContext());
         scrolling.setHorizontalScrollBarEnabled(false);
@@ -535,6 +537,17 @@ public final class VfoEditor {
         String current = (int) controls.agcValue + "=";
         for (int i = 0; i < controls.agc.size(); i++) if (controls.agc.get(i).startsWith(current)) return i;
         return -1;
+    }
+
+    private void holdSlider(boolean held) {
+        touching = held;
+        if (held) handler.removeCallbacks(expire);
+        else resetTimeout();
+    }
+
+    /** The saved transmit audio level in percent. */
+    private static int txLevel() {
+        return Math.round(radio.yl3ask.ft8yl.AppContext.settings().getCurrent().volume * 100f);
     }
 
     /** Applies a final choice from a section, then folds the section away. */
@@ -592,13 +605,12 @@ public final class VfoEditor {
                                 Integer.parseInt(controls.agc.get(index).split("=", 2)[0]))));
             case GAIN_SECTION:
                 if (controls == null) break;
-                return sections.gain((int) Math.round(100 * controls.gain), idle && controls.setGain,
-                        held -> {
-                            touching = held;
-                            if (!held) resetTimeout();
-                            else handler.removeCallbacks(expire);
-                        },
-                        percent -> model.requestReceiveLevel(true, percent / 100.0));
+                return sections.slider("RF gain", (int) Math.round(100 * controls.gain), idle && controls.setGain, false,
+                        this::holdSlider, percent -> model.requestReceiveLevel(true, percent / 100.0));
+            case TX_LEVEL_SECTION:
+                // Saved as it moves, so the level can be set by ear during a transmission.
+                return sections.slider("TX level", txLevel(), true, true, this::holdSlider,
+                        radio.yl3ask.ft8yl.AppContext.settings()::setVolumePercent);
         }
         section = NO_SECTION;
         return null;

@@ -135,10 +135,15 @@ class RadioSections(
         return out
     }
 
-    /** A slider for the receiver's RF gain in percent; [hold] marks a drag, [apply] runs on release. */
-    fun gain(
+    /**
+     * A percent slider titled [label]. [hold] marks a drag; [apply] runs on release, and also while
+     * dragging when [live].
+     */
+    fun slider(
+        label: String,
         percent: Int,
         enabled: Boolean,
+        live: Boolean,
         hold: java.util.function.Consumer<Boolean>,
         apply: java.util.function.IntConsumer,
     ): View {
@@ -155,6 +160,7 @@ class RadioSections(
                     object : android.widget.SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
                             value.text = "$progress%"
+                            if (live && fromUser) apply.accept(progress)
                         }
 
                         override fun onStartTrackingTouch(bar: android.widget.SeekBar) = hold.accept(true)
@@ -170,7 +176,7 @@ class RadioSections(
         val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         line.addView(
             TextView(context).apply {
-                text = "RF gain"
+                text = label
                 textSize = 12f
                 setTextColor(colors.secondary)
                 minWidth = dp(54)

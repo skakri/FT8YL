@@ -55,7 +55,6 @@
     <color name="tracker_sample_qsx_color">#7f0000ff</color>
     <color name="tracker_sample_qsx_text_color">#ffffff</color>
     <color name="tracker_select_line_color">#b58200</color>
-    <color name="volume_progress_value">#ffffffff</color>
     <color name="white">#ffffffff</color>
     <color name="tracker_cq_dot">#4FFFB0</color>
     <color name="tracker_qso_dot">#FFAC45</color>

@@ -513,7 +513,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="version_info">"FT8YL Ver %1$s
 %2$s"</string>
     <string name="view_style">View mode</string>
-    <string name="volume_percent">Signal output strength %.0f %%</string>
     <string name="write_file_error">Error occurred while writing file: %s</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
     <string name="calling_enable_tx">Enable TX</string>

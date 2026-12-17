@@ -392,7 +392,6 @@
     <id name="serialLayout" />
     <id name="serialPortConstraintLayout" />
     <id name="setTransmitImageButton" />
-    <id name="set_volume" />
     <id name="shareDataInfoTextView" />
     <id name="shareDialogLogImageView" />
     <id name="shareFileDataProgressBar" />
@@ -465,9 +464,6 @@
     <id name="utcDelayLayout" />
     <id name="utcDelayText" />
     <id name="utcProgressBar" />
-    <id name="volumeProgress" />
-    <id name="volumeSeekBar" />
-    <id name="volumeValueMessage" />
     <id name="waterfallView" />
     <id name="welcomTextView" />
     <id name="callingAutoFollowToggle" />

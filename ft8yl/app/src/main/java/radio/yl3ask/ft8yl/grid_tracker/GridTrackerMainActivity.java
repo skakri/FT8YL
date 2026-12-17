@@ -60,7 +60,6 @@ import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.CallingListAdapter;
-import radio.yl3ask.ft8yl.ui.SetVolumeDialog;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.util.ArrayList;
@@ -471,13 +470,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         //Buttons are added dynamically; prefer static IDs, defined in values/float_button_ids.xml
 
 
-        floatView.addButton(R.id.set_volume, "set_volume", R.drawable.lucide_volume_2
-                , new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        new SetVolumeDialog(binding.trackConstraint.getContext(), radio.yl3ask.ft8yl.AppContext.settings()).show();
-                    }
-                });
         floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config", R.drawable.lucide_settings,
                 v -> openSettings()).setContentDescription(getString(R.string.tracker_map_settings));
 
