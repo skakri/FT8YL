@@ -3,6 +3,7 @@ package radio.yl3ask.ft8yl.ui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import radio.yl3ask.ft8yl.BandSelection
+import radio.yl3ask.ft8yl.R
 import radio.yl3ask.ft8yl.database.OperationBand
 
 class OperatingChipsTest {
@@ -32,5 +33,29 @@ class OperatingChipsTest {
     fun setupLabelFollowsSplit() {
         assertEquals("Split", OperatingChips.setupLabel(split = true))
         assertEquals("Simplex", OperatingChips.setupLabel(split = false))
+    }
+
+    @Test
+    fun hintsOffTheWaterfallDoNotMentionIt() {
+        for (phone in listOf(false, true)) {
+            for (audio in listOf(false, true)) {
+                assertEquals(R.string.spectrum_vfo_plain, OperatingChips.idleHint(waterfall = false, phone, audio))
+            }
+        }
+        assertEquals(R.string.spectrum_vfo_step_plain, OperatingChips.stepHint(waterfall = false))
+    }
+
+    @Test
+    fun hintsOnTheWaterfallExplainIt() {
+        assertEquals(
+            R.string.spectrum_vfo_idle,
+            OperatingChips.idleHint(waterfall = true, phone = false, audio = false)
+        )
+        assertEquals(
+            R.string.spectrum_vfo_phone,
+            OperatingChips.idleHint(waterfall = true, phone = true, audio = false)
+        )
+        assertEquals(R.string.spectrum_vfo_audio, OperatingChips.idleHint(waterfall = true, phone = true, audio = true))
+        assertEquals(R.string.spectrum_vfo_step, OperatingChips.stepHint(waterfall = true))
     }
 }

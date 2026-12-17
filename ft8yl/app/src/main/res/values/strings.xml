@@ -540,6 +540,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="spectrum_vfo_idle">Swipe for audio offset or tap a digit to tune the radio</string>
     <string name="spectrum_vfo_phone">Tap an RX digit to pan the waterfall</string>
     <string name="spectrum_vfo_audio">Audio spectrum. Tap an RX digit to tune the dial</string>
+    <string name="spectrum_vfo_plain">Tap a digit to tune the radio</string>
+    <string name="spectrum_vfo_step_plain">%1$s digit ↕ %2$s</string>
     <string name="spectrum_vfo_step">Swipe for %1$s, digit ↕ %2$s, tap waterfall to exit</string>
     <string name="calling_swr_reading">SWR %1$.1f</string>
     <string name="spectrum_reconnecting">Reconnecting to Digibrig…</string>

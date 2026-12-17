@@ -109,6 +109,15 @@ public final class VfoEditor {
 
     public boolean isShown() { return shown; }
 
+    private boolean waterfallVisible;
+
+    /** Whether Spectrum's waterfall is on screen, so the hints can name its gestures. */
+    public void setWaterfallVisible(boolean visible) {
+        if (waterfallVisible == visible) return;
+        waterfallVisible = visible;
+        render(true);
+    }
+
     /** A digit is selected: waterfall drags tune it, so touches there must not close the shelf. */
     public boolean ownsWaterfall() { return shown && selectedPanel != null; }
 
@@ -181,9 +190,8 @@ public final class VfoEditor {
         else if ((state == null && snapshot.nativeNetwork)
                 || (state != null && state.split == RadioController.Split.UNKNOWN)) {
             tuningHint.setText(R.string.spectrum_vfo_split_unknown);
-        } else if (operating.phoneMode && operating.receiveSpectrum.sideband == 0) {
-            tuningHint.setText(R.string.spectrum_vfo_audio);
-        } else tuningHint.setText(operating.phoneMode ? R.string.spectrum_vfo_phone : R.string.spectrum_vfo_idle);
+        } else tuningHint.setText(OperatingChips.idleHint(waterfallVisible, operating.phoneMode,
+                operating.phoneMode && operating.receiveSpectrum.sideband == 0));
 
         addChips(state, controls, split, idle);
     }
@@ -383,7 +391,7 @@ public final class VfoEditor {
             String step = selectedStep >= 1_000_000 ? (selectedStep / 1_000_000) + " MHz"
                     : selectedStep >= 1000 ? (selectedStep / 1000) + " kHz" : selectedStep + " Hz";
             tuningHint.setTextColor(colors.accent);
-            tuningHint.setText(panel.getContext().getString(R.string.spectrum_vfo_step, selectedTx ? "TX" : "RX", step));
+            tuningHint.setText(panel.getContext().getString(OperatingChips.stepHint(waterfallVisible), selectedTx ? "TX" : "RX", step));
         }
     }
 

@@ -337,6 +337,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         navController.addOnDestinationChangedListener((controller, destination, args) -> {
             updatePhoneStopAction();
             binding.navView.setSelected(destination.getId());
+            if (vfo != null) vfo.setWaterfallVisible(onSpectrum());
         });
         binding.phoneStopListening.setOnClickListener(v -> {
             if (mainViewModel != null) mainViewModel.stopListening();
@@ -606,9 +607,17 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
 	/** The VFO controls in the tab bar's shelf; its own timeout closing it closes the shelf. */
 	public radio.yl3ask.ft8yl.ui.VfoEditor vfo() {
-		if (vfo == null) vfo = new radio.yl3ask.ft8yl.ui.VfoEditor(radioModel(), binding.vfoShelf.getPanel(), this,
+		if (vfo == null) {
+			vfo = new radio.yl3ask.ft8yl.ui.VfoEditor(radioModel(), binding.vfoShelf.getPanel(), this,
 				shown -> { if (!shown) binding.vfoShelf.close(); });
+			vfo.setWaterfallVisible(onSpectrum());
+		}
 		return vfo;
+	}
+
+	private boolean onSpectrum() {
+		NavDestination destination = navController == null ? null : navController.getCurrentDestination();
+		return destination != null && destination.getId() == R.id.menu_nav_spectrum;
 	}
 
 	/** Opens the shelf under the tab bar with the VFO controls in it. */
@@ -638,9 +647,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			return kotlin.Unit.INSTANCE;
 		});
 		// With a digit selected, Spectrum's waterfall drags tune it: they must not close the shelf.
-		binding.vfoShelf.setKeepsOutsideTouches(() -> vfo != null && vfo.ownsWaterfall()
-				&& navController.getCurrentDestination() != null
-				&& navController.getCurrentDestination().getId() == R.id.menu_nav_spectrum);
+		binding.vfoShelf.setKeepsOutsideTouches(() -> vfo != null && vfo.ownsWaterfall() && onSpectrum());
 		binding.vfoShelf.setOnClosed(() -> {
 			vfo().hide();
 			return kotlin.Unit.INSTANCE;
@@ -1142,9 +1149,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
     private void updatePhoneStopAction() {
         if (binding == null) return;
-        NavDestination destination = navController == null ? null : navController.getCurrentDestination();
-        boolean spectrum = destination != null && destination.getId() == R.id.menu_nav_spectrum;
-        binding.phoneStopListening.setVisibility(!spectrum && mainViewModel != null
+        binding.phoneStopListening.setVisibility(!onSpectrum() && mainViewModel != null
                 && Boolean.TRUE.equals(mainViewModel.listening.getValue()) ? View.VISIBLE : View.GONE);
     }
 
