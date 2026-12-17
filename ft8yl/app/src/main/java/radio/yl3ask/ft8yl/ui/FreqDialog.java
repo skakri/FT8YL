@@ -222,14 +222,6 @@ public final class FreqDialog extends SettingsPanelDialog {
     }
 
     private void showPresets() {
-        ArrayList<String> labels = new ArrayList<>();
-        ArrayList<Long> frequencies = new ArrayList<>();
-        for (OperationBand.Band band : model.bands.getCurrent().rows) {
-            labels.add(band.getBandInfo());
-            frequencies.add(band.band);
-        }
-        new AlertDialog.Builder(getContext()).setTitle("RX frequency presets")
-                .setItems(labels.toArray(new String[0]), (dialog, index) -> model.requestReceiveDial(frequencies.get(index)))
-                .show();
+        OperatingChips.bandDialog(getContext(), model).show();
     }
 }

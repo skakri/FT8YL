@@ -78,6 +78,9 @@ public final class VfoEditor {
         StateFlows.observe(owner, model.radioPanel, state -> render(false));
         StateFlows.observe(owner, model.spectrumDialPreview, ignored -> render(false));
         StateFlows.observe(owner, model.receiveControls, state -> render(false));
+        StateFlows.observe(owner, model.bands.getStates(), state -> render(true));
+        model.ft4Mode.observe(owner, ft4 -> render(true));
+        model.phoneMode.observe(owner, phone -> render(true));
         model.ft8TransmitSignal.mutableIsTransmitting.observe(owner, active -> render(true));
     }
 
@@ -183,7 +186,7 @@ public final class VfoEditor {
             tuningHint.setText(R.string.spectrum_vfo_audio);
         } else tuningHint.setText(operating.phoneMode ? R.string.spectrum_vfo_phone : R.string.spectrum_vfo_idle);
 
-        if (state != null && controls != null) addReceiverControls(state, controls, idle);
+        addChips(state, controls, split, idle);
     }
 
     private RadioController.State lastState;
@@ -419,9 +422,26 @@ public final class VfoEditor {
         });
     }
 
-    private void addReceiverControls(RadioController.State state, radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls, boolean idle) {
+    /** Operating mode, band and radio setup first, then the radio's receive controls when it reports them. */
+    private void addChips(RadioController.State state, radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls,
+                          boolean split, boolean idle) {
         LinearLayout row = new LinearLayout(panel.getContext());
         row.setPaddingRelative(dp(12), 0, dp(12), dp(8));
+        RadioState operating = RadioState.current();
+        boolean quiet = !model.isTransmitAudioActive();
+        row.addView(button(OperatingChips.modeLabel(operating.phoneMode, operating.isFT4), quiet,
+                () -> showDialog(OperatingChips.modeDialog(panel.getContext(), model))));
+        row.addView(button(OperatingChips.bandLabel(model.bands.getCurrent()), quiet,
+                () -> showDialog(OperatingChips.bandDialog(panel.getContext(), model))));
+        row.addView(button(OperatingChips.setupLabel(split), true,
+                () -> showDialog(new FreqDialog(panel.getContext(), model))));
+        if (state != null && controls != null) addReceiverControls(row, controls, idle);
+        android.widget.HorizontalScrollView scrolling = new android.widget.HorizontalScrollView(panel.getContext());
+        scrolling.addView(row);
+        panel.addView(scrolling);
+    }
+
+    private void addReceiverControls(LinearLayout row, radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls, boolean idle) {
         if (!controls.modes.isEmpty()) row.addView(button(shownMode, idle, () -> {
             String[] labels = controls.modes.stream().map(mode -> receiveModeLabel(mode, model.hardwareReceiveMode(mode))).toArray(String[]::new);
             showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("Receive mode")
@@ -452,9 +472,6 @@ public final class VfoEditor {
                             .setPositiveButton("Apply", (d, i) -> model.requestReceiveLevel(true, gain.getProgress() / 100.0))
                             .create());
                 }));
-        android.widget.HorizontalScrollView scrolling = new android.widget.HorizontalScrollView(panel.getContext());
-        scrolling.addView(row);
-        if (row.getChildCount() > 0) panel.addView(scrolling);
     }
 
     private void showDialog(android.app.Dialog next) {
