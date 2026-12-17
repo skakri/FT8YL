@@ -177,10 +177,12 @@ public final class VfoEditor {
         boolean idle = !model.isTransmitAudioActive() && connected;
         rxDial = addDial("RX", rx, snapshot, false, idle);
         if (split) addDivider();
-        if (split && (automatic || tx <= 0)) {
-            TextView[] status = new TextView[1];
-            status[0] = button(panel.getContext().getString(automatic ? R.string.radio_center
-                    : R.string.radio_setup), idle, () -> toggleSection(automatic ? TRANSMIT_SECTION : SPLIT_SECTION));
+        if (split && automatic) {
+            addAutoTx(idle);
+            txDial = null;
+        } else if (split && tx <= 0) {
+            TextView status = button(panel.getContext().getString(R.string.radio_setup), idle,
+                    () -> toggleSection(SPLIT_SECTION));
             LinearLayout row = new LinearLayout(panel.getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPaddingRelative(dp(12), 0, dp(12), 0);
@@ -190,7 +192,7 @@ public final class VfoEditor {
             title.setTextSize(12);
             title.setMinimumWidth(dp(54));
             row.addView(title);
-            row.addView(status[0]);
+            row.addView(status);
             panel.addView(row);
             txDial = null;
         } else txDial = split ? addDial("TX", tx, snapshot, true, idle) : null;
@@ -418,6 +420,39 @@ public final class VfoEditor {
             tuningHint.setTextColor(colors.accent);
             tuningHint.setText(panel.getContext().getString(OperatingChips.stepHint(waterfallVisible), selectedTx ? "TX" : "RX", step));
         }
+    }
+
+    /** The TX row when the app sets the TX dial: reads like a dial, and opens the TX dial section. */
+    private void addAutoTx(boolean idle) {
+        LinearLayout row = new LinearLayout(panel.getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(12), 0, dp(4), 0);
+        row.setMinimumHeight(dp(48));
+        TextView title = text();
+        title.setText("TX");
+        title.setTextColor(colors.secondary);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTextSize(12);
+        title.setMinimumWidth(dp(46));
+        title.setPaddingRelative(dp(4), dp(4), dp(8), dp(4));
+        row.addView(title);
+        String auto = "Auto";
+        SpannableString value = new SpannableString(auto + " center tone");
+        value.setSpan(new RelativeSizeSpan(0.66f), auto.length(), value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        value.setSpan(new ForegroundColorSpan(colors.secondary), auto.length(), value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView dial = text();
+        dial.setText(value);
+        dial.setTypeface(Typeface.MONOSPACE);
+        dial.setTextSize(20);
+        dial.setPadding(0, dp(8), 0, dp(8));
+        row.addView(dial, new LinearLayout.LayoutParams(0, -2, 1));
+        if (idle) {
+            row.setBackground(ripple(Color.TRANSPARENT));
+            row.setContentDescription(panel.getContext().getString(R.string.radio_tx_dial) + ", "
+                    + panel.getContext().getString(R.string.radio_center));
+            row.setOnClickListener(v -> toggleSection(TRANSMIT_SECTION));
+        }
+        panel.addView(row);
     }
 
     private SpannableString formatDial(long hz, long selectedStep) {
