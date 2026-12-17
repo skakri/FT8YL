@@ -600,10 +600,27 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		return mainViewModel;
 	}
 
+	/** The tab bar's wings: the confirmed RX dial and mode, and the TX state whose tap stops transmitting. */
+	private void bindTabBarWings() {
+		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.bands.getStates(),
+				state -> binding.navView.setRxHz(state.confirmedHz));
+		androidx.lifecycle.Observer<Boolean> mode = changed -> binding.navView.setRxMode(
+				Boolean.TRUE.equals(mainViewModel.phoneMode.getValue()) ? preferences().phoneModulation
+						: Boolean.TRUE.equals(mainViewModel.ft4Mode.getValue()) ? "FT4" : "FT8");
+		mainViewModel.ft4Mode.observe(this, mode);
+		mainViewModel.phoneMode.observe(this, mode);
+		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
+		binding.navView.setOnStop(() -> {
+			mainViewModel.calls.stop();
+			return kotlin.Unit.INSTANCE;
+		});
+	}
+
 	private void initViewModelAndCore(){
 		
 		radioModel();
         mainViewModel.listening.observe(this, active -> updatePhoneStopAction());
+        bindTabBarWings();
 		
 		
 		mainViewModel.coreInitialized.observe(this, ready -> {
