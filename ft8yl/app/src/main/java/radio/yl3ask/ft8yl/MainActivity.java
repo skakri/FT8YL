@@ -353,7 +353,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
      */
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-        if (binding != null && binding.navView.dismissIfOutside(event)) closingTabBar = true;
+        if (binding != null && (binding.vfoShelf.dismissIfOutside(event) || binding.navView.dismissIfOutside(event)))
+            closingTabBar = true;
         if (closingTabBar) {
             int action = event.getActionMasked();
             if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL)
@@ -441,6 +442,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()
 					| WindowInsetsCompat.Type.displayCutout());
 			v.setPadding(nav.left, 0, nav.right, nav.bottom);
+			binding.vfoShelf.getPanel().setPadding(0, 0, 0, nav.bottom);
 			return insets;
 		});
 
@@ -612,6 +614,11 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		// The phone modulation (USB, LSB...) can change in settings without a mode switch.
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getSettings(), saved -> mode.onChanged(null));
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
+		binding.vfoShelf.setBar(binding.navView);
+		binding.navView.setOnRxTap(() -> {
+			binding.vfoShelf.toggle();
+			return kotlin.Unit.INSTANCE;
+		});
 		binding.navView.setOnStop(() -> {
 			mainViewModel.calls.stop();
 			return kotlin.Unit.INSTANCE;
@@ -736,6 +743,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
                     public void onClick(View view) {
                         FloatViewButton button = floatView.getButtonByName("float_nav");
                         if (binding.navView.getVisibility() == View.VISIBLE) {
+                            binding.vfoShelf.close();
                             binding.navView.collapse();
                             binding.navView.setVisibility(View.GONE);
                             if (button != null) {
@@ -1000,6 +1008,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
     @Override
     public void onBackPressed() {
+		if (binding != null && binding.vfoShelf.isOpen()) {
+			binding.vfoShelf.close();
+			return;
+		}
 		
 		if (isExitDialogShown) {
 			// dialog already shown: ignore extra triggers

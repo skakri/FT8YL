@@ -69,8 +69,12 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private val shadowSpace = 8 * density
 
     // The pill reads against the screen in both themes: the elevated surface tone plus a soft shadow.
+
+    /** The bar's elevated surface tone, shared with the shelf it rises from. */
+    val surfaceColor = ElevationOverlayProvider(context).compositeOverlayWithThemeSurfaceColorIfNeeded(8 * density)
+
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ElevationOverlayProvider(context).compositeOverlayWithThemeSurfaceColorIfNeeded(8 * density)
+        color = surfaceColor
         setShadowLayer(6 * density, 0f, -1 * density, 0x40000000)
     }
     private val transmitting = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD32F2F.toInt() }
@@ -129,6 +133,18 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     var isExpanded = false
         private set
 
+    /** Something under the bar is open (the shelf): stay expanded and ignore the idle timeout. */
+    var held = false
+        set(value) {
+            field = value
+            if (value) {
+                if (collapsible) expand()
+                timer.removeCallbacks(idleCollapse)
+            } else if (isExpanded) {
+                restartIdle()
+            }
+        }
+
     /** How long the expanded bar waits for a touch before shrinking back. */
     internal var idleTimeoutMs = 30_000L
 
@@ -186,7 +202,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     internal val shownId: Int get() = tabs[active].id
 
     fun collapse() {
-        if (!collapsible || !isExpanded) return
+        if (!collapsible || !isExpanded || held) return
         isExpanded = false
         timer.removeCallbacks(idleCollapse)
         animateTo(0f)
@@ -203,17 +219,29 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     /** Collapses the bar when a touch starts outside it; true when it did, so the touch can be swallowed. */
     fun dismissIfOutside(event: MotionEvent): Boolean {
-        if (event.actionMasked != MotionEvent.ACTION_DOWN || !isExpanded || !collapsible) return false
-        val origin = IntArray(2)
-        getLocationOnScreen(origin)
-        if (inside(event.rawX - origin[0], event.rawY - origin[1])) return false
+        if (event.actionMasked != MotionEvent.ACTION_DOWN || !isExpanded || !collapsible || held) return false
+        if (hits(event)) return false
         collapse()
         return true
     }
 
+    /** True when the touch lands on the drawn bar or its wings, not the empty space around them. */
+    fun hits(event: MotionEvent): Boolean {
+        val origin = IntArray(2)
+        getLocationOnScreen(origin)
+        return inside(event.rawX - origin[0], event.rawY - origin[1])
+    }
+
+    /** Left and right edges of the expanded bar with its wings, in this view's coordinates. */
+    fun expandedSpan(): Pair<Float, Float> {
+        val left = expandedCentre - expandedWidth / 2 - if (rxWingShown) wingGap + rxWidth else 0f
+        val right = expandedCentre + expandedWidth / 2 + if (txWingShown) wingGap + txWidth else 0f
+        return left to right
+    }
+
     private fun restartIdle() {
         timer.removeCallbacks(idleCollapse)
-        if (collapsible) timer.postDelayed(idleCollapse, idleTimeoutMs)
+        if (collapsible && !held) timer.postDelayed(idleCollapse, idleTimeoutMs)
     }
 
     private fun animateTo(target: Float) {
