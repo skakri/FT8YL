@@ -94,7 +94,7 @@
         <item name="android:textColor">@color/tracker_choice_text</item>
         <item name="android:textSize">15sp</item>
     </style>
-    <style name="SettingsSwitch" parent="Widget.AppCompat.CompoundButton.Switch">
+    <style name="SettingsSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
@@ -102,8 +102,6 @@
         <item name="android:textSize">15sp</item>
         <item name="android:background">?attr/selectableItemBackground</item>
         <item name="switchPadding">12dp</item>
-        <item name="thumbTint">@color/tracker_switch_thumb</item>
-        <item name="trackTint">@color/tracker_switch_track</item>
     </style>
     <style name="SettingsRow" parent="SettingsAction">
         <item name="android:gravity">start|center_vertical</item>

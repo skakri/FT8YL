@@ -117,14 +117,14 @@
       <TextView style="@style/SettingsHeading" android:id="@+id/sectionLogging" android:text="@string/settings_logging" android:accessibilityHeading="true" />
       <LinearLayout style="@style/SettingsCard" android:id="@id/swlOprLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-          <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@id/saveSWLSwitch" android:checked="false" android:text="@string/settings_saveswlswitch" android:layout_width="0dp" android:layout_weight="1" />
+          <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/saveSWLSwitch" android:checked="false" android:text="@string/settings_saveswlswitch" android:layout_width="0dp" android:layout_weight="1" />
           <ImageButton style="@style/SettingsIcon" android:id="@id/swlHelpButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
-        <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@id/saveSWLQSOSwitch" android:checked="true" android:text="@string/settings_saveswlqsoswitch" />
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/saveSWLQSOSwitch" android:checked="true" android:text="@string/settings_saveswlqsoswitch" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/pskReporterLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-          <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@id/pskReportSwitch" android:checked="false" android:text="@string/settings_pskreportswitch" android:layout_width="0dp" android:layout_weight="1" />
+          <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/pskReportSwitch" android:checked="false" android:text="@string/settings_pskreportswitch" android:layout_width="0dp" android:layout_weight="1" />
           <ImageButton style="@style/SettingsIcon" android:id="@id/pskspotImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/antennaText" android:text="Antenna" />
@@ -132,7 +132,7 @@
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/qrzLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-          <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@id/enableQrzSwitch" android:text="@string/config_enable_qrz" android:layout_width="0dp" android:layout_weight="1" />
+          <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/enableQrzSwitch" android:text="@string/config_enable_qrz" android:layout_width="0dp" android:layout_weight="1" />
           <ImageButton style="@style/SettingsIcon" android:id="@id/qrzSettingsImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/qrzApiKeyTextView" android:text="@string/settings_qrzapikeytextview" />
@@ -144,7 +144,7 @@
         </LinearLayout>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/wavelogLayout">
-        <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@+id/enableWavelogSwitch" android:text="@string/config_enable_wavelog" />
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/enableWavelogSwitch" android:text="@string/config_enable_wavelog" />
         <TextView style="@style/SettingsLabel" android:id="@+id/wavelogUrlLabel" android:text="@string/wavelog_url" />
         <EditText style="@style/SettingsInput" android:id="@+id/wavelogUrlEdit" android:hint="https://" android:inputType="textUri" android:autofillHints="" />
         <TextView style="@style/SettingsLabel" android:id="@+id/wavelogApiKeyLabel" android:text="@string/wavelog_api_key" />
@@ -176,17 +176,17 @@
         </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/keepScreenOnLayout">
-        <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@id/keepScreenOnSwitch" android:checked="true" android:text="@string/settings_keepscreenonswitch" />
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/keepScreenOnSwitch" android:checked="true" android:text="@string/settings_keepscreenonswitch" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/keepOvernightLayout">
-        <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@+id/keepOvernightSwitch" android:saveEnabled="false" android:text="@string/listen_overnight" />
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/keepOvernightSwitch" android:saveEnabled="false" android:text="@string/listen_overnight" />
         <TextView style="@style/SettingsLabel" android:text="@string/listen_overnight_hint" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/vibrate73Layout">
-        <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@+id/vibrate73Switch" android:text="@string/config_vibrate_73" />
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/vibrate73Switch" android:text="@string/config_vibrate_73" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/swrAlcAlertLayout">
-        <androidx.appcompat.widget.SwitchCompat style="@style/SettingsSwitch" android:id="@id/swrAlcAlertSwitch" android:checked="false" android:text="@string/settings_swralcalertswitch" />
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/swrAlcAlertSwitch" android:checked="false" android:text="@string/settings_swralcalertswitch" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/clearCacheLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">

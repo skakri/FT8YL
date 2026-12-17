@@ -34,7 +34,7 @@
         app:layout_constraintTop_toTopOf="@id/waterfallView"
         app:layout_constraintBottom_toBottomOf="@id/waterfallView"
         app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />
-    <Switch android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/showMessageSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:checked="true" android:text="@string/markMessage" android:layout_marginEnd="16.0dp" android:splitTrack="false" android:thumbTint="@color/spectrum_switch_color" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" />
+    <com.google.android.material.materialswitch.MaterialSwitch android:textSize="12.0sp" android:textColor="@color/spectrum_switch_color" android:id="@id/showMessageSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="16.0dp" android:checked="true" android:text="@string/markMessage" android:layout_marginEnd="16.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" />
     <TextView
         android:id="@id/decodeDurationTextView"
         android:layout_width="0dp"

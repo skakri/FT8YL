@@ -11,7 +11,6 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.view.View;
 import android.widget.CompoundButton;
-import android.widget.Switch;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -37,7 +36,7 @@ public class SpectrumView extends ConstraintLayout {
 	private static final String TAG = "[SpectrumView]";
     private MainViewModel mainViewModel;
     private ColumnarView columnarView;
-    private Switch controlShowMessageSwitch;
+    private android.widget.CompoundButton controlShowMessageSwitch;
     private WaterfallView waterfallView;
     private RulerFrequencyView rulerFrequencyView;
     private Fragment fragment;

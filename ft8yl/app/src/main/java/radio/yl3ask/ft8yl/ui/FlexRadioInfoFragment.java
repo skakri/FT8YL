@@ -11,7 +11,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.SeekBar;
 
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
@@ -102,57 +101,39 @@ public class FlexRadioInfoFragment extends Fragment {
 
 
         binding.maxPowerProgress.setPercent(((float) connector.maxRfPower) / 100f);
-        binding.maxPowerSeekBar.setProgress(connector.maxRfPower);
+        binding.maxPowerSeekBar.setValue(Math.max(0, Math.min(100, connector.maxRfPower)));
         binding.maxTxPowerTextView.setText(String.format(
                 GeneralVariables.getStringFromResource(R.string.flex_max_tx_power), connector.maxRfPower));
 
         binding.tunePowerProgress.setPercent(((float) connector.maxTunePower) / 100f);
-        binding.tunePowerSeekBar.setProgress(connector.maxTunePower);
+        binding.tunePowerSeekBar.setValue(Math.max(0, Math.min(100, connector.maxTunePower)));
         binding.tunePowerProgress.setAlarmValue((connector.maxTunePower / 100f) + 0.01f);
         binding.tunePowerTextView.setText(String.format(
                 GeneralVariables.getStringFromResource(R.string.flex_tune_power), connector.maxTunePower));
 
-        binding.maxPowerSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int i, boolean b) {
-                binding.maxPowerProgress.setPercent(i * 1.0f / 100);
-                connector.maxRfPower = i;
-                connector.setMaxRfPower(i);
-                binding.maxTxPowerTextView.setText(String.format(
-                        GeneralVariables.getStringFromResource(R.string.flex_max_tx_power), i));
+        // Like the seek bars they replace: every value change applies, including ones set here.
+        binding.maxPowerSeekBar.addOnChangeListener((slider, value, fromUser) -> {
+            int i = Math.round(value);
+            binding.maxPowerProgress.setPercent(i * 1.0f / 100);
+            connector.maxRfPower = i;
+            connector.setMaxRfPower(i);
+            binding.maxTxPowerTextView.setText(String.format(
+                    GeneralVariables.getStringFromResource(R.string.flex_max_tx_power), i));
 
-                binding.tunePowerProgress.setAlarmValue((i / 100f) + 0.02f);
-                setTuneProgress();
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-
-            }
+            binding.tunePowerProgress.setAlarmValue((i / 100f) + 0.02f);
+            setTuneProgress();
         });
-        binding.tunePowerSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int i, boolean b) {
-                connector.maxTunePower=i;
-                binding.tunePowerProgress.setPercent(seekBar.getProgress() * 1.0f / 100);
-                binding.tunePowerTextView.setText(String.format(
-                        GeneralVariables.getStringFromResource(R.string.flex_tune_power)
-                        , connector.maxTunePower));
+        binding.tunePowerSeekBar.addOnChangeListener((slider, value, fromUser) -> {
+            connector.maxTunePower = Math.round(value);
+            binding.tunePowerProgress.setPercent(connector.maxTunePower * 1.0f / 100);
+            binding.tunePowerTextView.setText(String.format(
+                    GeneralVariables.getStringFromResource(R.string.flex_tune_power)
+                    , connector.maxTunePower));
+        });
+        binding.tunePowerSeekBar.addOnSliderTouchListener(new com.google.android.material.slider.Slider.OnSliderTouchListener() {
+            @Override public void onStartTrackingTouch(@androidx.annotation.NonNull com.google.android.material.slider.Slider slider) { }
 
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
+            @Override public void onStopTrackingTouch(@androidx.annotation.NonNull com.google.android.material.slider.Slider slider) {
                 setTuneProgress();
             }
         });
@@ -190,7 +171,7 @@ public class FlexRadioInfoFragment extends Fragment {
                 , connector.maxTunePower));
         binding.tunePowerProgress.setPercent(connector.maxTunePower * 1.0f / 100);
 
-        binding.tunePowerSeekBar.setProgress(connector.maxTunePower);
+        binding.tunePowerSeekBar.setValue(Math.max(0, Math.min(100, connector.maxTunePower)));
         connector.setMaxTunePower(connector.maxTunePower);
 
         settings().setFlexMaxRfPower(connector.maxRfPower);

@@ -1,4 +1,0 @@
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_checked="true" android:color="@color/ui_accent" android:alpha="0.5" />
-    <item android:color="@color/ui_icon" android:alpha="0.25" />
-</selector>

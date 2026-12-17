@@ -1,0 +1,77 @@
+package radio.yl3ask.ft8yl.ui
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.google.android.material.slider.LabelFormatter
+import com.google.android.material.slider.Slider
+import kotlin.math.roundToInt
+
+/** The shelf's percent slider row: label, slider and the value, 36dp tall like the chips. */
+object ShelfSlider {
+    /**
+     * [hold] marks a drag; [apply] runs on release, and also while dragging when [live].
+     * Showing [percent] never calls [apply]. [released] runs after a release.
+     */
+    @JvmStatic
+    fun make(
+        context: Context,
+        colors: ShelfColors,
+        label: String,
+        percent: Int,
+        enabled: Boolean,
+        live: Boolean,
+        hold: java.util.function.Consumer<Boolean>,
+        apply: java.util.function.IntConsumer,
+        released: Runnable,
+    ): View {
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).roundToInt()
+        val readout =
+            TextView(context).apply {
+                text = "$percent%"
+                textSize = 12f
+                setTextColor(colors.secondary)
+                minWidth = dp(40)
+            }
+        val slider =
+            Slider(context).apply {
+                valueFrom = 0f
+                valueTo = 100f
+                stepSize = 1f
+                value = percent.coerceIn(0, 100).toFloat()
+                isEnabled = enabled
+                labelBehavior = LabelFormatter.LABEL_GONE
+                isTickVisible = false
+                addOnChangeListener { _, now, fromUser ->
+                    readout.text = "${now.roundToInt()}%"
+                    if (live && fromUser) apply.accept(now.roundToInt())
+                }
+                addOnSliderTouchListener(
+                    object : Slider.OnSliderTouchListener {
+                        override fun onStartTrackingTouch(slider: Slider) = hold.accept(true)
+
+                        override fun onStopTrackingTouch(slider: Slider) {
+                            hold.accept(false)
+                            apply.accept(slider.value.roundToInt())
+                            released.run()
+                        }
+                    }
+                )
+            }
+        val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        line.addView(
+            TextView(context).apply {
+                text = label
+                textSize = 12f
+                setTextColor(colors.secondary)
+                minWidth = dp(54)
+            }
+        )
+        line.addView(slider, LinearLayout.LayoutParams(0, dp(ShelfChip.HEIGHT_DP), 1f))
+        line.addView(readout)
+        return line
+    }
+}

@@ -285,10 +285,7 @@ class RadioSections(
         return out
     }
 
-    /**
-     * A percent slider titled [label]. [hold] marks a drag; [apply] runs on release, and also while
-     * dragging when [live].
-     */
+    /** A percent slider row (see [ShelfSlider]); a release keeps the shelf open. */
     fun slider(
         label: String,
         percent: Int,
@@ -296,46 +293,8 @@ class RadioSections(
         live: Boolean,
         hold: java.util.function.Consumer<Boolean>,
         apply: java.util.function.IntConsumer,
-    ): View {
-        val out = section()
-        val value = note("$percent%")
-        val slider =
-            android.widget.SeekBar(context).apply {
-                max = 100
-                progress = percent
-                isEnabled = enabled
-                progressTintList = android.content.res.ColorStateList.valueOf(colors.accent)
-                thumbTintList = android.content.res.ColorStateList.valueOf(colors.accent)
-                setOnSeekBarChangeListener(
-                    object : android.widget.SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
-                            value.text = "$progress%"
-                            if (live && fromUser) apply.accept(progress)
-                        }
-
-                        override fun onStartTrackingTouch(bar: android.widget.SeekBar) = hold.accept(true)
-
-                        override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
-                            hold.accept(false)
-                            apply.accept(bar.progress)
-                            changed.run()
-                        }
-                    }
-                )
-            }
-        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        line.addView(
-            TextView(context).apply {
-                text = label
-                textSize = 12f
-                setTextColor(colors.secondary)
-                minWidth = dp(54)
-            }
-        )
-        line.addView(slider, LinearLayout.LayoutParams(0, dp(ShelfChip.HEIGHT_DP), 1f))
-        line.addView(value.apply { minWidth = dp(40) })
-        out.addView(line)
-        return out
+    ): View = section().apply {
+        addView(ShelfSlider.make(context, colors, label, percent, enabled, live, hold, apply, changed))
     }
 
     /** Marks a dial chip as the band's recommended dial with a small star before it. */
