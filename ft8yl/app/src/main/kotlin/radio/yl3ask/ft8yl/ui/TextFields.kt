@@ -23,6 +23,22 @@ object TextFields {
         return box
     }
 
+    /**
+     * A field for the dense shelf rows: no floating label (the hint shows inside the box) and less
+     * padding, so it is no taller than the plain field it replaced.
+     */
+    @JvmStatic
+    fun compact(context: Context, hint: CharSequence?): TextInputLayout {
+        val box = make(context, null)
+        val pad = (8 * context.resources.displayMetrics.density).roundToInt()
+        box.isHintEnabled = false
+        box.editText!!.apply {
+            this.hint = hint
+            setPaddingRelative(pad + pad / 2, pad, pad + pad / 2, pad)
+        }
+        return box
+    }
+
     /** [box] with the side padding an alert dialog's own view needs. */
     @JvmStatic
     fun inDialog(box: View): View {

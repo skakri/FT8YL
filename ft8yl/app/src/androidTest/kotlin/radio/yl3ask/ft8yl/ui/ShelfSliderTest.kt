@@ -89,4 +89,53 @@ class ShelfSliderTest {
         assertNotEquals(40, applied.single())
         assertEquals(1, releases)
     }
+
+    @Test
+    fun rowStaysChipHeight() {
+        val (row, _) = build(40)
+        var height = 0
+        runner.runOnMainSync {
+            row.measure(
+                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            height = row.measuredHeight
+        }
+        val chip = (ShelfChip.HEIGHT_DP * row.resources.displayMetrics.density).roundToInt()
+        assertEquals(chip, height)
+    }
+
+    @Test
+    fun keyChangeSavesTheValue() {
+        // Keyboard and accessibility changes do not touch the slider, so no release follows them.
+        val (_, slider) = build(40)
+        runner.runOnMainSync {
+            slider!!.isFocusableInTouchMode = true
+            slider.requestFocus()
+            val down =
+                android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+            slider.dispatchKeyEvent(down)
+            slider.dispatchKeyEvent(android.view.KeyEvent.changeAction(down, android.view.KeyEvent.ACTION_UP))
+        }
+        assertNotEquals(40f, slider!!.value)
+        assertEquals(listOf(slider.value.roundToInt()), applied)
+    }
+
+    @Test
+    fun shelfTextFieldIsNoTallerThanAPlainField() {
+        val context = ContextThemeWrapper(runner.targetContext, R.style.Theme_FT8YL)
+        var compact = 0
+        var plain = 0
+        runner.runOnMainSync {
+            val spec = View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY)
+            val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            val field = TextFields.compact(context, "Callsign")
+            field.measure(spec, free)
+            compact = field.measuredHeight
+            val old = android.widget.EditText(context).apply { textSize = 14f }
+            old.measure(spec, free)
+            plain = old.measuredHeight
+        }
+        assertTrue("compact $compact > plain $plain", compact <= plain)
+    }
 }

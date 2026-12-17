@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sliders sit in 36dp shelf rows; Material's default is 48dp. -->
+    <dimen name="mtrl_slider_widget_height">36dp</dimen>
+</resources>

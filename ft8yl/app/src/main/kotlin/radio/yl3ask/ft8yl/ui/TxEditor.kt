@@ -481,17 +481,18 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         )
     }
 
-    private fun field(hint: String, value: String) = TextFields.make(panel.context, hint.ifEmpty { null }).also { box ->
-        box.editText!!.run {
-            setText(value)
-            textSize = 14f
-            setTextColor(colors.text)
-            setHintTextColor(colors.secondary)
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            filters = arrayOf(InputFilter.AllCaps())
+    private fun field(hint: String, value: String) =
+        TextFields.compact(panel.context, hint.ifEmpty { null }).also { box ->
+            box.editText!!.run {
+                setText(value)
+                textSize = 14f
+                setTextColor(colors.text)
+                setHintTextColor(colors.secondary)
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                filters = arrayOf(InputFilter.AllCaps())
+            }
         }
-    }
 
     private fun afterChange(change: (String) -> Unit) = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -526,7 +527,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
 
     /** FT8 free text: up to 13 of the characters it can carry, upper case; saved as it is typed. */
     private fun freeTextEditor(): View {
-        val box = TextFields.make(panel.context, panel.context.getString(R.string.transmit_freeText))
+        val box = TextFields.compact(panel.context, panel.context.getString(R.string.transmit_freeText))
         val field =
             box.editText!!.apply {
                 setText(AppContext.preferences().sotamat.orEmpty())

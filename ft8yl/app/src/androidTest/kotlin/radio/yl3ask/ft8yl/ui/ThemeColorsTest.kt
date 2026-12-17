@@ -120,4 +120,22 @@ class ThemeColorsTest {
             }
         }
     }
+
+    @Test
+    fun customDialogsKeepThePalette() {
+        for (night in listOf(false, true)) {
+            val base = themed(night)
+            val dialog = ContextThemeWrapper(base, R.style.HelpDialog)
+            assertEquals(
+                "night=$night",
+                color(base, R.color.m3_primary),
+                attr(dialog, androidx.appcompat.R.attr.colorPrimary)
+            )
+            assertEquals(
+                "night=$night",
+                color(base, R.color.m3_surface_container_high),
+                attr(dialog, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+            )
+        }
+    }
 }

@@ -36,6 +36,7 @@ object ShelfSlider {
                 setTextColor(colors.secondary)
                 minWidth = dp(40)
             }
+        val touching = booleanArrayOf(false)
         val slider =
             Slider(context).apply {
                 valueFrom = 0f
@@ -45,15 +46,23 @@ object ShelfSlider {
                 isEnabled = enabled
                 labelBehavior = LabelFormatter.LABEL_GONE
                 isTickVisible = false
+                trackHeight = dp(10)
+                thumbHeight = dp(24)
                 addOnChangeListener { _, now, fromUser ->
                     readout.text = "${now.roundToInt()}%"
-                    if (live && fromUser) apply.accept(now.roundToInt())
+                    // A key or accessibility change has no release to wait for: save it now.
+                    if (fromUser && (live || !touching[0])) apply.accept(now.roundToInt())
+                    if (fromUser && !touching[0]) released.run()
                 }
                 addOnSliderTouchListener(
                     object : Slider.OnSliderTouchListener {
-                        override fun onStartTrackingTouch(slider: Slider) = hold.accept(true)
+                        override fun onStartTrackingTouch(slider: Slider) {
+                            touching[0] = true
+                            hold.accept(true)
+                        }
 
                         override fun onStopTrackingTouch(slider: Slider) {
+                            touching[0] = false
                             hold.accept(false)
                             apply.accept(slider.value.roundToInt())
                             released.run()
