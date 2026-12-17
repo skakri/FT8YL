@@ -102,14 +102,6 @@ public final class CallingCommands {
         GeneralVariables.resetLaunchSupervision();
     }
 
-    /** Stop this transmission; TX stays on for the next slot. */
-    public void pause() {
-        FT8TransmitSignal tx = transmitter();
-        if (tx == null) return;
-        tx.setTransmitting(false);
-        GeneralVariables.resetLaunchSupervision();
-    }
-
     /** Turn TX off, e.g. when the receiver stops. */
     public void stop() {
         FT8TransmitSignal tx = transmitter();

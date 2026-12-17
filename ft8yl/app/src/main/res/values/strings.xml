@@ -74,9 +74,6 @@ Dxcc prefix:%9$s"</string>
     <string name="config_clear_qso_cnt_cleared">QSO count has been cleared.</string>
     <string name="config_clock_is_accurate">Local clock is exact!</string>
     <string name="config_enable_qrz">Auto-upload to QRZ.com</string>
-    <string name="calling_slot">Slot %d</string>
-    <string name="calling_slot_description">Transmit slot. Tap to switch slots and call CQ.</string>
-    <string name="calling_watchdog_description">Time left before the TX watchdog stops transmitting</string>
     <string name="config_distance_unit">Distance</string>
     <string name="config_distance_km">Kilometres (km)</string>
     <string name="config_distance_miles">Miles (mi)</string>
@@ -517,16 +514,11 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="write_file_error">Error occurred while writing file: %s</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
     <string name="calling_enable_tx">Enable TX</string>
-    <string name="calling_disable_tx">Disable TX</string>
     <string name="calling_stop_tx">Stop TX</string>
-    <string name="calling_pause_tx">Pause</string>
     <string name="calling_clear_messages">Clear calling messages</string>
     <string name="calling_edit_target">Edit target callsign</string>
     <string name="calling_slot_header">%1$s UTC, Slot %2$d</string>
     <string name="calling_slot_frequency">%1$s, %2$s</string>
-    <string name="calling_auto_follow_on">Auto on</string>
-    <string name="calling_auto_follow_off">Auto off</string>
-    <string name="calling_auto_follow_description">Automatically follow other stations calling CQ</string>
     <string name="spectrum_listen">Listen</string>
     <string name="spectrum_stop">Stop</string>
     <string name="spectrum_stop_listening">Stop listening</string>

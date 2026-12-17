@@ -14,22 +14,15 @@ import static radio.yl3ask.ft8yl.AppContext.settings;
 import android.annotation.SuppressLint;
 import android.content.res.Configuration;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.text.InputType;
 
-import android.text.method.DigitsKeyListener;
 
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.TextView;
 
 
-import android.view.MotionEvent;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -45,18 +38,10 @@ import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.FragmentMyCallingBinding;
-import radio.yl3ask.ft8yl.ft8transmit.FunctionOfTransmit;
-import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 
-import radio.yl3ask.ft8yl.connector.ConnectMode;
-import radio.yl3ask.ft8yl.database.ControlMode;
 
-import java.util.ArrayList;
 
-import android.widget.EditText;
-import androidx.appcompat.app.AlertDialog;   // recommended
-//import android.text.InputType;  // needed if setInputType is used
 
 
 public class MyCallingFragment extends Fragment {
@@ -68,12 +53,9 @@ public class MyCallingFragment extends Fragment {
 
     private CallingListAdapter transmitCallListAdapter;
 
-    private FunctionOrderSpinnerAdapter functionOrderSpinnerAdapter;
 
 	private boolean isSpinnerTouched = false; // flag: tracks whether the Spinner was tapped
-	private int lastSelectedPosition = -1;    // last selected position
 	//private boolean isSystemTriggered = false; // marks system-triggered changes
-	private boolean isUserClick = false; // marks user-initiated actions
 
     //}
 
@@ -164,10 +146,6 @@ public class MyCallingFragment extends Fragment {
         }
 
 
-        //Transmit message list
-        functionOrderSpinnerAdapter = new FunctionOrderSpinnerAdapter(requireContext(), mainViewModel);
-        binding.callingTransmitControls.functionOrderSpinner.setAdapter(functionOrderSpinnerAdapter);
-        functionOrderSpinnerAdapter.notifyDataSetChanged();
 
         //Followed message list
         transmitRecycleView = binding.transmitRecycleView;
@@ -188,7 +166,6 @@ public class MyCallingFragment extends Fragment {
             @Override
             public void onChanged(Long aLong) {
 				binding.mycallToolsBar.timerTextView.setText( UtcTimer.getTimeStr(aLong) );
-                updateWatchdog();
             }
         });
         // Show the transmit audio frequency
@@ -202,128 +179,6 @@ public class MyCallingFragment extends Fragment {
         });
 
 	
-        Observer<Boolean> transmittingObserver = ignored -> {
-            boolean transmitting = mainViewModel.ft8TransmitSignal.isTransmitting();
-            boolean armed = mainViewModel.ft8TransmitSignal.isActivated();
-            int label = R.string.calling_enable_tx;
-            if (armed) {
-                label = transmitting ? R.string.calling_stop_tx : R.string.calling_disable_tx;
-            }
-            binding.mycallToolsBar.setTransmitImageButton.setText(label);
-            binding.callingTransmitControls.pauseTransmittingImageButton.setVisibility(transmitting ? View.VISIBLE : View.GONE);
-            updateWatchdog();
-        };
-        mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), transmittingObserver);
-        mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(getViewLifecycleOwner(), transmittingObserver);
-
-        //Pause button
-        binding.callingTransmitControls.pauseTransmittingImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                mainViewModel.calls.pause();
-            }
-        });
-
-        //Watch the command sequence
-        mainViewModel.ft8TransmitSignal.mutableFunctions.observe(getViewLifecycleOwner()
-                , new Observer<ArrayList<FunctionOfTransmit>>() {
-                    @Override
-                    public void onChanged(ArrayList<FunctionOfTransmit> functionOfTransmits) {
-                        functionOrderSpinnerAdapter.notifyDataSetChanged();
-                    }
-                });
-
-        //Observe command index changes
-        mainViewModel.ft8TransmitSignal.mutableFunctionOrder.observe(getViewLifecycleOwner(), new Observer<Integer>() {
-            @Override
-            public void onChanged(Integer integer) {
-				
-				//isSystemTriggered = true; // system is about to change the Spinner item
-                if (mainViewModel.ft8TransmitSignal == null
-					|| mainViewModel.ft8TransmitSignal.functionList == null
-					||mainViewModel.ft8TransmitSignal.functionList.size() < 6) {
-                    binding.callingTransmitControls.functionOrderSpinner.setSelection(0);
-                } else {
-                    binding.callingTransmitControls.functionOrderSpinner.setSelection(integer - 1);
-                }
-				//isSystemTriggered = false; // reset to false once set
-
-            }
-        });
-
-        //Handle the command index being set
-        binding.callingTransmitControls.functionOrderSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> adapterView, View view, int position, long l) {
-				
-				if (mainViewModel.ft8TransmitSignal == null
-						|| mainViewModel.ft8TransmitSignal.functionList == null) {
-					isUserClick = false;
-					return;
-				}
-				
-				
-                if (mainViewModel.ft8TransmitSignal.functionList.size() > 1 && mainViewModel.ft8TransmitSignal.functionList.size()>=(position +1)) {
-                    if (isUserClick ) { // only after a user touch
-						//isSpinnerTouched = false; // reset touch state
-						mainViewModel.ft8TransmitSignal.selectMessage(position + 1);
-					}
-					else
-					{
-					}
-					// Update lastSelectedPosition and reset isSpinnerTouched
-					lastSelectedPosition = position;
-					
-					//}
-                }
-				isUserClick = false; // reset state
-				//	GeneralVariables.resetLaunchSupervision();//reset launch supervision
-				//}
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> adapterView) {
-
-            }
-        });
-		
-		
-		binding.callingTransmitControls.functionOrderSpinner.setOnTouchListener(new View.OnTouchListener() {
-		@Override
-		public boolean onTouch(View v, MotionEvent event) {
-				if (event.getAction() == MotionEvent.ACTION_DOWN) { // make sure it is a tap
-					//Log.d("Spinner", "Spinner tapped!");
-					//isSpinnerTouched = true; // mark that the user touched the Spinner
-					isUserClick = true;
-				}
-			return false; // return false to keep default handling (e.g. show the dropdown)
-			}
-		});
-
-
-        //Show the current target callsign
-        mainViewModel.ft8TransmitSignal.mutableToCallsign.observe(getViewLifecycleOwner(), new Observer<TransmitCallsign>() {
-            @Override
-            public void onChanged(TransmitCallsign transmitCallsign) {
-                String callsign = transmitCallsign != null && transmitCallsign.callsign != null
-                        ? transmitCallsign.callsign : "";
-                String toModifier = "CQ".equals(callsign) ? preferences().toModifier : "";
-
-			// Set text
-			String callsignText = toModifier.isEmpty() 
-					? String.format(
-						GeneralVariables.getStringFromResource(R.string.target_callsign), 
-						callsign)
-					: String.format(
-						GeneralVariables.getStringFromResource(R.string.target_callsign), 
-						callsign + " " + toModifier);
-
-			// Update the UI
-			binding.mycallToolsBar.toCallsignTextView.setText(callsignText);
-
-            }
-        });
-
         //Show the current transmit time slot
         mainViewModel.ft8TransmitSignal.mutableSequential.observe(getViewLifecycleOwner(), new Observer<Integer>() {
             @SuppressLint("DefaultLocale")
@@ -332,7 +187,6 @@ public class MyCallingFragment extends Fragment {
                 binding.mycallToolsBar.transmittingSequentialTextView.setText(
                         String.format((RadioState.current().isFT4 ? "FT4 " : "FT8 " ) + GeneralVariables.getStringFromResource(R.string.transmission_sequence)
                                 , sequential ,UtcTimer.getNowSequential()  ));
-                binding.callingTransmitControls.callingSlotButton.setText(getString(R.string.calling_slot, sequential));
 								
 								
             }
@@ -346,7 +200,6 @@ public class MyCallingFragment extends Fragment {
         });
 
         //Start transmit button
-        binding.mycallToolsBar.setTransmitImageButton.setOnClickListener(view -> mainViewModel.toggleTransmitFromUser());
 
         // Refresh when the transmit list changes
         mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> {
@@ -378,123 +231,6 @@ public class MyCallingFragment extends Fragment {
         });
 		
 		
-		// Edit the target callsign
-        binding.mycallToolsBar.editToCallsignButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                
-			// Create an EditText
-			final EditText input = new EditText(getContext());
-			input.setInputType(InputType.TYPE_CLASS_TEXT);
-			input.setText(""); // start empty
-			
-			
-			// Show the input dialog
-			new AlertDialog.Builder(getContext())
-            .setTitle(R.string.html_target_callsign) ///"Enter callsign" //html_target_callsign  ok_confirmed
-            .setView(input)
-            .setPositiveButton(R.string.ok_confirmed, (dialog, which) -> {
-                String newCallsign = input.getText().toString().trim();
-                if (!newCallsign.isEmpty()) {
-					
-                    binding.mycallToolsBar.toCallsignTextView.setText(newCallsign.toUpperCase() );
-					mainViewModel.calls.callStation(newCallsign);
-					
-					
-                }
-            })
-            .setNegativeButton(android.R.string.cancel, (dialog, which) -> dialog.dismiss())
-            .show();
-				
-                
-            }
-        });
-		
-
-        binding.callingTransmitControls.callingAutoFollowToggle.setChecked(preferences().autoFollowCQ);
-        binding.callingTransmitControls.callingAutoFollowToggle.setOnCheckedChangeListener((button, checked) -> {
-            settings().setAutoFollowCQ(checked);
-        });
-
-        binding.callingTransmitControls.callingSlotButton.setText(
-                getString(R.string.calling_slot, mainViewModel.ft8TransmitSignal.sequential));
-        binding.callingTransmitControls.callingSlotButton.setOnClickListener(view -> mainViewModel.calls.switchSlot());
-
-        // Reset to CQ
-        binding.callingTransmitControls.resetToCQImageView.setOnClickListener(new View.OnClickListener() {
-            //@RequiresApi(api = Build.VERSION_CODES.N)
-            @Override
-            public void onClick(View view) {
-                mainViewModel.calls.callCQ();
-            }
-        });
-        //Free text input restrictions
-        binding.callingTransmitControls.transFreeTextEdit.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-            }
-
-            @Override
-            public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-            }
-
-            @Override
-            public void afterTextChanged(Editable editable) {
-				String allowedChars = " 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?";
-				StringBuilder filtered = new StringBuilder();
-				
-				for (int i = 0; i < editable.length(); i++) {
-					char c = editable.charAt(i);
-					
-					// Convert lowercase to uppercase
-					if (Character.isLowerCase(c)) {
-						c = Character.toUpperCase(c);
-					}
-					
-					if (allowedChars.indexOf(c) >= 0) {
-						filtered.append(c);
-					}
-				}
-				
-				
-				binding.callingTransmitControls.transFreeTextEdit.removeTextChangedListener(this);
-				// If the input differs from the filtered text, update it
-				if (!editable.toString().equals(filtered.toString())) {
-					// Pause the TextWatcher to avoid re-triggering
-					
-					// Update text, keeping the cursor position
-					binding.callingTransmitControls.transFreeTextEdit.setText(filtered.toString());
-					binding.callingTransmitControls.transFreeTextEdit.setSelection(filtered.length()); // move cursor to the end
-
-					// Restore the TextWatcher
-					mainViewModel.ft8TransmitSignal.setFreeText(binding.callingTransmitControls.transFreeTextEdit.getText().toString());
-				}
-				binding.callingTransmitControls.transFreeTextEdit.addTextChangedListener(this);
-				mainViewModel.ft8TransmitSignal.setFreeText(binding.callingTransmitControls.transFreeTextEdit.getText().toString());
-
-            }
-        });
-		
-		//binding.callingTransmitControls.transFreeTextEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT); // text input
-		binding.callingTransmitControls.transFreeTextEdit.setInputType(InputType.TYPE_CLASS_TEXT);
-														
-														 
-		//binding.callingTransmitControls.transFreeTextEdit.setKeyListener(
-        //DigitsKeyListener.getInstance(" 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?")
-		
-		
-        binding.callingTransmitControls.resetToCQImageView.setLongClickable(true);
-        binding.callingTransmitControls.resetToCQImageView.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View view) {
-                mainViewModel.setTransmitIsFreeText(!mainViewModel.getTransitIsFreeText());
-                showFreeTextEdit();
-                return true;
-            }
-        });
-
         binding.mycallToolsBar.getRoot().setOnClickListener(new View.OnClickListener() { //top toolbar
             @Override
             public void onClick(View view) {
@@ -511,7 +247,6 @@ public class MyCallingFragment extends Fragment {
         });
 
 
-        showFreeTextEdit();
 		
 		// Redraw
 		binding.mycallToolsBar.transmittingSequentialTextView.setText(
@@ -520,43 +255,6 @@ public class MyCallingFragment extends Fragment {
         return binding.getRoot();
     }
 	
-	@Override
-	public void onConfigurationChanged(@NonNull Configuration newConfig) {
-		super.onConfigurationChanged(newConfig);
-
-		// Re-apply input limits once binding and transFreeTextEdit are initialized
-		
-		if (binding != null && binding.callingTransmitControls.transFreeTextEdit != null) {
-			binding.callingTransmitControls.transFreeTextEdit.setKeyListener(
-				DigitsKeyListener.getInstance(" 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?")
-			);
-		}
-	}
-
-    /** Time left before the TX watchdog stops transmitting; shown only while TX is armed and the watchdog is on. */
-    private void updateWatchdog() {
-        android.widget.TextView view = binding.callingTransmitControls.callingWatchdogText;
-        int limitMs = preferences().launchSupervision;
-        if (limitMs <= 0 || !mainViewModel.ft8TransmitSignal.isActivated()) {
-            view.setVisibility(View.GONE);
-            return;
-        }
-        long left = Math.max(0, limitMs - GeneralVariables.launchSupervisionCount()) / 1000;
-        view.setText(String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60));
-        view.setVisibility(View.VISIBLE);
-    }
-
-    private void showFreeTextEdit() {
-        if (mainViewModel.getTransitIsFreeText()) {
-			binding.callingTransmitControls.transFreeTextEdit.setText(preferences().sotamat);
-            binding.callingTransmitControls.transFreeTextEdit.setVisibility(View.VISIBLE);
-            binding.callingTransmitControls.functionOrderSpinner.setVisibility(View.GONE);
-        } else {
-            binding.callingTransmitControls.transFreeTextEdit.setVisibility(View.GONE);
-            binding.callingTransmitControls.functionOrderSpinner.setVisibility(View.VISIBLE);
-        }
-    }
-
     /**
      * Set list swipe actions (swipe left)
      */
@@ -596,7 +294,6 @@ public class MyCallingFragment extends Fragment {
 		}
 
 		transmitCallListAdapter = null;
-		functionOrderSpinnerAdapter = null;
 		transmitRecycleView = null;
 
 		binding = null; // already done; this is correct
