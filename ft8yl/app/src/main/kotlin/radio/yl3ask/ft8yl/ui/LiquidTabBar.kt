@@ -304,7 +304,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private fun zoneAt(x: Float, y: Float): Zone {
         val bottom = height.toFloat()
         if (txWingShown) {
-            if (y >= wingTop && x in txLeft..txRight) return Zone.TX
+            // The whole drawn wing, feet included: an emergency tap on what the user sees must count.
+            if (y >= wingTop && x in (txLeft - fillet)..(txRight + fillet)) return Zone.TX
             if (collapsible && y >= bottom - neckHeight && x in shapeRight..txLeft) return Zone.TX
         }
         if (rxWingShown) {
@@ -457,6 +458,9 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             MotionEvent.ACTION_UP -> {
                 if (dragging) {
                     AppContext.layout().setTabDrop(dropFraction)
+                } else if (downZone == Zone.TX && zoneAt(event.x, event.y) == Zone.TX) {
+                    // A shaky emergency press still stops; only a drag of the drop is not a stop.
+                    stop()
                 } else if (!slid) {
                     when (downZone) {
                         Zone.TX -> stop()

@@ -301,4 +301,25 @@ class LiquidTabBarTest {
         assertTrue(bar.rxWingCenter() < bar.slotCenter(0))
         assertTrue(bar.txWingCenter() > bar.slotCenter(4))
     }
+
+    @Test
+    fun shakyTxTapStillStopsInPortrait() {
+        runner.runOnMainSync { bar.collapsible = false }
+        status(TxStatus.TRANSMITTING)
+        val x = bar.txWingCenter()
+        val shake = 20 * bar.resources.displayMetrics.density / 2
+        touch(MotionEvent.ACTION_DOWN, x)
+        touch(MotionEvent.ACTION_MOVE, x - shake)
+        touch(MotionEvent.ACTION_UP, x - shake)
+        assertEquals(1, stops)
+    }
+
+    @Test
+    fun txWingFlareStops() {
+        status(TxStatus.ENABLED)
+        val density = bar.resources.displayMetrics.density
+        // Beyond the 40dp body, on the wing's drawn outer foot.
+        tap(bar.txWingCenter() + 28 * density)
+        assertEquals(1, stops)
+    }
 }

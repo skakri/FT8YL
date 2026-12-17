@@ -609,6 +609,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 						: Boolean.TRUE.equals(mainViewModel.ft4Mode.getValue()) ? "FT4" : "FT8");
 		mainViewModel.ft4Mode.observe(this, mode);
 		mainViewModel.phoneMode.observe(this, mode);
+		// The phone modulation (USB, LSB...) can change in settings without a mode switch.
+		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getSettings(), saved -> mode.onChanged(null));
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
 		binding.navView.setOnStop(() -> {
 			mainViewModel.calls.stop();
