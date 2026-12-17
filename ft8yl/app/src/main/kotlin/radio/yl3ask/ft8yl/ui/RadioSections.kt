@@ -118,7 +118,7 @@ class RadioSections(
                             row.band == shown?.band
                         ) {
                             pick.accept(row.band)
-                        }
+                        }.also { if (row.marked) recommend(it) }
                     }
                 row(null, back, *chips.toTypedArray())
             }
@@ -186,6 +186,16 @@ class RadioSections(
         line.addView(value.apply { minWidth = dp(40) })
         out.addView(line)
         return out
+    }
+
+    /** Marks a dial chip as the band's recommended dial with a small star before it. */
+    private fun recommend(chip: TextView) {
+        val star = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.lucide_star)!!.mutate()
+        star.setBounds(0, 0, dp(10), dp(10))
+        star.setTint(chip.currentTextColor)
+        chip.setCompoundDrawablesRelative(star, null, null, null)
+        chip.compoundDrawablePadding = dp(4)
+        chip.contentDescription = chip.text.toString() + ", recommended"
     }
 
     /** Scrolls a chip row so [chip] is in view. */
