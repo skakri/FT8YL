@@ -81,6 +81,52 @@ class RadioSections(
         return out
     }
 
+    /** One full-width row per choice, for choices too long to sit side by side as chips. */
+    fun list(
+        labels: List<String>,
+        selected: Int,
+        enabled: Boolean,
+        pick: java.util.function.IntConsumer,
+    ): LinearLayout {
+        val out = section()
+        labels.forEachIndexed { index, label ->
+            out.addView(
+                TextView(context).apply {
+                    text = label
+                    textSize = 13f
+                    typeface = android.graphics.Typeface.MONOSPACE
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    minHeight = dp(ShelfChip.HEIGHT_DP)
+                    setPaddingRelative(dp(10), 0, dp(10), 0)
+                    setTextColor(
+                        if (!enabled) {
+                            colors.secondary
+                        } else if (index == selected) {
+                            colors.accent
+                        } else {
+                            colors.text
+                        }
+                    )
+                    isSelected = index == selected
+                    background =
+                        ShelfChip.ripple(
+                            context,
+                            colors,
+                            if (index == selected) colors.selected else android.graphics.Color.TRANSPARENT
+                        )
+                    if (enabled) {
+                        setOnClickListener {
+                            pick.accept(index)
+                            changed.run()
+                        }
+                    }
+                },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) }
+            )
+        }
+        return out
+    }
+
     /** The bands, then the dials of the band picked; picking a dial runs [pick] with it in Hz. */
     fun band(
         state: radio.yl3ask.ft8yl.BandSelection.State,

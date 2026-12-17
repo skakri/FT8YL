@@ -23,4 +23,8 @@ object TxShelfText {
         if (call.isNotEmpty() && call != "CQ") return call.uppercase()
         return if (modifier.isEmpty()) "CQ" else "CQ $modifier"
     }
+
+    /** The sequence chip: the selected message's number, or free text. */
+    @JvmStatic
+    fun sequenceLabel(order: Int, freeText: Boolean) = if (freeText) "Free text" else "TX$order"
 }

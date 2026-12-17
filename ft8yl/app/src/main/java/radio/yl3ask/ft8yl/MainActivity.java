@@ -441,7 +441,9 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()
 					| WindowInsetsCompat.Type.displayCutout());
 			v.setPadding(nav.left, 0, nav.right, nav.bottom);
-			binding.vfoShelf.getPanel().setPadding(0, 0, 0, nav.bottom);
+			// The shelf rises above the keyboard too, for the free text typed in it.
+			int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+			binding.vfoShelf.getPanel().setPadding(0, 0, 0, Math.max(nav.bottom, ime));
 			return insets;
 		});
 

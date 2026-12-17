@@ -31,4 +31,10 @@ class TxShelfTextTest {
         assertEquals("CQ", TxShelfText.target(null, ""))
         assertEquals("CQ", TxShelfText.target("", ""))
     }
+
+    @Test
+    fun sequenceLabelNamesTheMessageOrFreeText() {
+        assertEquals("TX3", TxShelfText.sequenceLabel(order = 3, freeText = false))
+        assertEquals("Free text", TxShelfText.sequenceLabel(order = 3, freeText = true))
+    }
 }
