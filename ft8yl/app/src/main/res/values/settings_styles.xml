@@ -1,5 +1,5 @@
 <resources>
-    <style name="SettingsTab" parent="TextAppearance.AppCompat.Button">
+    <style name="SettingsTab" parent="TextAppearance.Material3.LabelLarge">
         <item name="textAllCaps">false</item>
         <item name="android:textSize">14sp</item>
     </style>
@@ -33,7 +33,7 @@
         <item name="android:padding">12dp</item>
         <item name="android:scaleType">fitCenter</item>
     </style>
-    <style name="SettingsAction" parent="Widget.AppCompat.Button.Borderless">
+    <style name="SettingsAction" parent="Widget.Material3.Button.TextButton">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
@@ -53,7 +53,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
     </style>
-    <style name="SettingsRadio" parent="Widget.AppCompat.CompoundButton.RadioButton">
+    <style name="SettingsRadio" parent="Widget.Material3.CompoundButton.RadioButton">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
@@ -83,7 +83,7 @@
         <item name="android:background">@drawable/tracker_choice_group</item>
         <item name="android:padding">3dp</item>
     </style>
-    <style name="SettingsChoice" parent="Widget.AppCompat.CompoundButton.RadioButton">
+    <style name="SettingsChoice" parent="Widget.Material3.CompoundButton.RadioButton">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:layout_height">match_parent</item>

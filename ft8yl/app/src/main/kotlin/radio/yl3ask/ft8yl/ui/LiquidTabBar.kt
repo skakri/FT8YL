@@ -27,7 +27,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.elevation.ElevationOverlayProvider
 import java.util.Locale
 import kotlin.math.abs
 import radio.yl3ask.ft8yl.AppContext
@@ -71,7 +70,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     // The pill reads against the screen in both themes: the elevated surface tone plus a soft shadow.
 
     /** The bar's elevated surface tone, shared with the shelf it rises from. */
-    val surfaceColor = ElevationOverlayProvider(context).compositeOverlayWithThemeSurfaceColorIfNeeded(8 * density)
+    val surfaceColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainer)
 
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = surfaceColor
