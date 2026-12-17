@@ -4,19 +4,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical">
-  <LinearLayout style="@style/SettingsCard" android:id="@id/operatonBandLayout">
-    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-      <TextView style="@style/SettingsLabel" android:id="@id/operationFreqText" android:text="@string/operationBand" android:layout_width="0dp" android:layout_weight="1" />
-      <ImageButton style="@style/SettingsIcon" android:id="@id/operationHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
-    </LinearLayout>
-    <Spinner style="@style/SettingsSpinner" android:id="@id/operationBandSpinner" android:dropDownWidth="match_parent" android:spinnerMode="dropdown" />
-  </LinearLayout>
-  <LinearLayout style="@style/SettingsCard" android:id="@id/ft4ft8ModeLayout">
-    <TextView style="@style/SettingsLabel" android:id="@id/ft4ft8ModeText" android:text="@string/ft4ft8_mode_text" />
-    <radio.yl3ask.ft8yl.ui.RadioGroupFt8cn android:id="@id/ft4ft8ModeRadioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-      <Spinner style="@style/SettingsSpinner" android:id="@id/ft4ft8ModeSpinner" android:spinnerMode="dropdown" />
-    </radio.yl3ask.ft8yl.ui.RadioGroupFt8cn>
-  </LinearLayout>
   <LinearLayout style="@style/SettingsCard" android:id="@id/decodeModeLayout">
     <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
       <TextView style="@style/SettingsLabel" android:id="@id/decodeModeText" android:text="@string/decode_mode_text" android:layout_width="0dp" android:layout_weight="1" />

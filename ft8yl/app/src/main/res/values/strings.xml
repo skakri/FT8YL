@@ -192,7 +192,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="free_text">Free Text</string>
     <string name="freq">Freq</string>
     <string name="frequency_help">frequency_en.txt</string>
-    <string name="ft4ft8_mode_text">FT4/FT8 mode</string>
     <string name="get_log_no">%d logs have been downloaded.</string>
     <string name="get_new_version">Get the latest version</string>
     <string name="headGrid">Grid square</string>
@@ -381,7 +380,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="network_model_unavailable">This radio has no network server of its own. Connect it with Digibrig, or by USB.</string>
     <string name="network_selection_changed">Radio selection changed. Select the radio again.</string>
     <string name="login_xiegu_help">Log in to WFSERVER on the radio.</string>
-    <string name="operationBand">Frequency</string>
     <string name="pass">Success!</string>
     <string name="pl_callsing_prefix">Please enter the callsign prefixes</string>
     <string name="pl_civ_address">CI-V address of the rig</string>
@@ -529,13 +527,10 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="calling_auto_follow_on">Auto on</string>
     <string name="calling_auto_follow_off">Auto off</string>
     <string name="calling_auto_follow_description">Automatically follow other stations calling CQ</string>
-    <string name="spectrum_mgm">MGM</string>
     <string name="spectrum_listen">Listen</string>
     <string name="spectrum_stop">Stop</string>
     <string name="spectrum_stop_listening">Stop listening</string>
     <string name="spectrum_rx_tuned">RX tuned to %1$s</string>
-    <string name="spectrum_vfo_title">VFO</string>
-    <string name="spectrum_vfo_close">Close VFO and show spectrum</string>
     <string name="spectrum_vfo_edit_rx">Enter RX frequency</string>
     <string name="spectrum_vfo_edit_tx">Enter TX frequency</string>
     <string name="spectrum_vfo_unavailable">Unavailable</string>
@@ -546,7 +541,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="spectrum_vfo_phone">Tap an RX digit to pan the waterfall</string>
     <string name="spectrum_vfo_audio">Audio spectrum. Tap an RX digit to tune the dial</string>
     <string name="spectrum_vfo_step">Swipe for %1$s, digit ↕ %2$s, tap waterfall to exit</string>
-    <string name="spectrum_radio_controls">Radio controls and presets</string>
     <string name="calling_swr_reading">SWR %1$.1f</string>
     <string name="spectrum_reconnecting">Reconnecting to Digibrig…</string>
     <string name="spectrum_disconnected">Digibrig disconnected</string>

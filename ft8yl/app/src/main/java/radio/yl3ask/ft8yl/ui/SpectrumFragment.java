@@ -137,13 +137,11 @@ public class SpectrumFragment extends Fragment {
         binding.iqToggle.setOnClickListener(v -> {
             showPanadapter(binding.panadapter.getVisibility() != View.VISIBLE);
         });
-        binding.freqBandTextView.setOnClickListener(view -> new FreqDialog(requireContext(), mainViewModel).show());
         //Show UTC time
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
             public void onChanged(Long aLong) {
                 binding.timersTextView.setText(UtcTimer.formatUtcTime(aLong));
-                updateRadioShortcut(false);
                 updateOperatingControls();
             }
         });
@@ -160,16 +158,6 @@ public class SpectrumFragment extends Fragment {
 
         binding.waterfallView.setOnTouchListener((view, event) ->
                 activity.vfo().onWaterfallTouch(view, event) || touchListener.onTouch(view, event));
-        binding.spectrumOperatingMode.setOnClickListener(v -> {
-            String[] modes = {"MGM FT8", "MGM FT4", "Phone"};
-            RadioState state = RadioState.current();
-            int current = state.phoneMode ? 2 : state.isFT4 ? 1 : 0;
-            new androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle("Operating mode")
-                    .setSingleChoiceItems(modes, current, (dialog, selected) -> {
-                        mainViewModel.setOperatingMode(selected == 2, selected == 1);
-                        dialog.dismiss();
-                    }).show();
-        });
         binding.spectrumListen.setOnClickListener(v -> {
             if (Boolean.TRUE.equals(mainViewModel.listening.getValue())) mainViewModel.stopListening();
             else mainViewModel.startListening();
@@ -256,15 +244,6 @@ public class SpectrumFragment extends Fragment {
     }
 
 
-    private void updateRadioShortcut(boolean editorOpen) {
-        if (binding == null) return;
-        binding.freqBandTextView.setText(editorOpen ? "" :
-                radio.yl3ask.ft8yl.rigs.BaseRigOperation.getFrequencyStr(RadioState.current().band));
-        binding.freqBandTextView.setContentDescription(editorOpen ? getString(R.string.spectrum_radio_controls) : null);
-        binding.freqBandTextView.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                0, 0, editorOpen ? R.drawable.lucide_sliders_horizontal : 0, 0);
-    }
-
     private void updateWaterfallDial() {
         binding.waterfallView.previewReceiveDial(
                 mainViewModel.spectrumTarget(mainViewModel.radioPanel.getValue(), false, 0));
@@ -276,8 +255,6 @@ public class SpectrumFragment extends Fragment {
         binding.iqToggle.setVisibility(bridge ? View.VISIBLE : View.GONE);
         if (!bridge && binding.panadapter.getVisibility() == View.VISIBLE) showPanadapter(false);
         RadioState state = RadioState.current();
-        binding.spectrumOperatingMode.setText(state.phoneMode ? "Phone"
-                : state.isFT4 ? "MGM FT4" : "MGM FT8");
         int digitalVisibility = state.phoneMode ? View.INVISIBLE : View.VISIBLE;
         int status = receiveStatus();
         if (status != inputStatus) {
@@ -291,7 +268,6 @@ public class SpectrumFragment extends Fragment {
         binding.decodeDurationTextView.setVisibility(status == 0 && mainViewModel.hasRecentDecode()
                 ? digitalVisibility : View.INVISIBLE);
         binding.showMessageSwitch.setVisibility(digitalVisibility);
-        binding.spectrumOperatingMode.setEnabled(!mainViewModel.isTransmitAudioActive());
         binding.spectrumListen.setVisibility(mainViewModel.canListen() ? View.VISIBLE : View.GONE);
         boolean listening = Boolean.TRUE.equals(mainViewModel.listening.getValue());
         binding.spectrumListen.setText(listening ? R.string.spectrum_stop : R.string.spectrum_listen);

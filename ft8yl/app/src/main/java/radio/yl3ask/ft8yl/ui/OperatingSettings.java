@@ -1,6 +1,5 @@
 package radio.yl3ask.ft8yl.ui;
 
-import radio.yl3ask.ft8yl.RadioState;
 
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 import static radio.yl3ask.ft8yl.AppContext.settings;
@@ -21,13 +20,12 @@ import java.util.function.IntConsumer;
 import java.util.function.IntUnaryOperator;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.BandSelection;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.OperatingSettingsBinding;
 
 /**
- * FT8/FT4 operating settings: band, mode, decoding, transmit tone and timing, and automatic
+ * FT8/FT4 operating settings: decoding, transmit tone and timing, and automatic
  * calling. Opened as a side panel from the main screens' settings button while FT8 or FT4 is
  * selected; each change applies at once and is saved.
  */
@@ -35,8 +33,6 @@ public final class OperatingSettings {
     private final Activity activity;
     private final MainViewModel model;
     private final OperatingSettingsBinding ui;
-    private BandsSpinnerAdapter bands;
-    private AdapterView.OnItemSelectedListener onBand;
 
     private OperatingSettings(Activity activity, MainViewModel model, OperatingSettingsBinding ui) {
         this.activity = activity;
@@ -56,60 +52,21 @@ public final class OperatingSettings {
     }
 
     private void bind(SettingsPanelDialog dialog) {
-        bindBand();
         bindMode();
         bindDecoding();
         bindTransmit();
         bindCalling();
         bindHelp();
 
-        Observer<Boolean> modeChange = ft4 -> ui.ft4ft8ModeSpinner.setSelection(ft4 ? 0 : 1);
         Observer<Integer> hidden = count -> {
             int shown = count == null ? 0 : count;
             ui.clearHiddenButton.setText(activity.getString(R.string.clear_hidden_stations, shown));
             ui.clearHiddenButton.setEnabled(shown > 0);
         };
-        // The band rows and selection follow the session: mode changes, CAT tuning and requests.
-        StateFlows.observe(dialog, model.bands.getStates(), this::showBands);
-        model.ft4Mode.observe(dialog, modeChange);
         GeneralVariables.mutableHiddenCount.observe(dialog, hidden);
     }
 
-    private void bindBand() {
-        onBand = selected(index -> {
-            // Only a different row the user picked asks for a dial.
-            if (bands == null || index < 0 || index >= bands.rows.size()
-                    || index == model.bands.getCurrent().shownRow()) return;
-            model.requestReceiveDial(bands.rows.get(index).band);
-        });
-        ui.operationBandSpinner.setOnItemSelectedListener(onBand);
-    }
-
-    /** Render the session's band rows and selection; this never tunes or saves anything. */
-    private void showBands(BandSelection.State state) {
-        // A new adapter reports its first row: keep that from reading as a pick.
-        ui.operationBandSpinner.setOnItemSelectedListener(null);
-        if (bands == null || bands.rows != state.rows) {
-            bands = new BandsSpinnerAdapter(state.rows);
-            ui.operationBandSpinner.setAdapter(bands);
-        }
-        int row = state.shownRow();
-        if (row >= 0) ui.operationBandSpinner.setSelection(row);
-        ui.operationBandSpinner.setOnItemSelectedListener(onBand);
-    }
-
     private void bindMode() {
-        ui.ft4ft8ModeSpinner.setAdapter(IntChoiceAdapter.resource(activity, R.array.ft4ft8_mode_str_array));
-        ui.ft4ft8ModeSpinner.setSelection(RadioState.current().isFT4 ? 0 : 1);
-        ui.ft4ft8ModeSpinner.setOnItemSelectedListener(selected(position -> {
-            boolean ft4 = position == 0;
-            if (ft4 == RadioState.current().isFT4) return;
-            // Refused while transmitting: show the mode that stayed.
-            model.setOperatingMode(false, ft4);
-            boolean confirmed = RadioState.current().isFT4;
-            if (ft4 != confirmed) ui.ft4ft8ModeSpinner.setSelection(confirmed ? 0 : 1);
-        }));
-
         ui.messageModeRadioGroup.check(preferences().simpleCallItemMode
                 ? ui.msgSimpleRadioButton.getId() : ui.msgStandardRadioButton.getId());
         View.OnClickListener messageMode = view -> {
@@ -200,7 +157,6 @@ public final class OperatingSettings {
     }
 
     private void bindHelp() {
-        help(ui.operationHelpImageButton, R.string.rig_model_help);
         help(ui.messageModeeHelpImageButton, R.string.message_mode_help);
         help(ui.decodeModeHelpButton, R.string.deep_mode_help);
         help(ui.frequencyImageButton, R.string.frequency_help);

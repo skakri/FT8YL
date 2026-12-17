@@ -65,7 +65,7 @@ class VfoEditorTest {
             assertTrue(shelf.isOpen)
             assertTrue(activity.vfo().isShown)
             assertTrue(shelf.panel.childCount > 0)
-            assertFalse(texts(shelf.panel).contains(activity.getString(R.string.spectrum_vfo_title)))
+            assertFalse(texts(shelf.panel).contains("VFO"))
         }
     }
 

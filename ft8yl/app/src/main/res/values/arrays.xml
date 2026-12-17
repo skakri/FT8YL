@@ -23,8 +23,4 @@
         <item>Standard(balanced)</item>
         <item>Deep(for weak signals)</item>
     </string-array>
-    <string-array name="ft4ft8_mode_str_array">
-        <item>FT4</item>
-        <item>FT8</item>
-    </string-array>
 </resources>
