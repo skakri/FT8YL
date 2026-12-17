@@ -226,7 +226,7 @@ public final class VfoEditor {
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setTextSize(12);
         identity.addView(title);
-        if (!mode.isEmpty() && (tx || lastControls == null || lastControls.modes.isEmpty())) {
+        if (!mode.isEmpty()) {
             TextView detail = text();
             detail.setText(tx ? modeName(mode) : shownMode);
             detail.setTextSize(11);
