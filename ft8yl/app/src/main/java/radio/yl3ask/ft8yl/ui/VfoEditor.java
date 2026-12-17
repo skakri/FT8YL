@@ -476,7 +476,7 @@ public final class VfoEditor {
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         input.setText(hz > 0 ? DialFrequency.format(hz) : "");
         input.selectAll();
-        AlertDialog editor = new AlertDialog.Builder(panel.getContext())
+        AlertDialog editor = new com.google.android.material.dialog.MaterialAlertDialogBuilder(panel.getContext())
                 .setTitle(tx ? "TX frequency (MHz)" : "RX frequency (MHz)").setView(input)
                 .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Apply", null).create();
         showDialog(editor);

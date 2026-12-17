@@ -134,7 +134,7 @@ public final class DigibrigPairingDialog extends DialogFragment {
 
         android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
         scroll.addView(layout);
-        AlertDialog dialog = new AlertDialog.Builder(requireContext()).setTitle("Connect to Digibrig")
+        AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Connect to Digibrig")
                 .setView(scroll).setNegativeButton(android.R.string.cancel, (d, which) -> { })
                 .setPositiveButton("Connect", null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)

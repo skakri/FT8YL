@@ -14,9 +14,9 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.roundToInt
 import radio.yl3ask.ft8yl.AppContext
 import radio.yl3ask.ft8yl.GeneralVariables
@@ -241,8 +241,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 filters = arrayOf(InputFilter.AllCaps())
             }
-        AlertDialog
-            .Builder(panel.context)
+        MaterialAlertDialogBuilder(panel.context)
             .setTitle(R.string.html_target_callsign)
             .setView(input)
             .setPositiveButton(R.string.ok_confirmed) { _, _ ->
@@ -505,8 +504,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                 setText(value)
                 selectAll()
             }
-        AlertDialog
-            .Builder(panel.context)
+        MaterialAlertDialogBuilder(panel.context)
             .setTitle(title)
             .setView(input)
             .setPositiveButton(R.string.ok_confirmed) { _, _ -> accept(input.text.toString()) }

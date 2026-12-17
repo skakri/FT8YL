@@ -11,7 +11,6 @@ import static android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE;
 import radio.yl3ask.ft8yl.database.DatabaseWork;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -382,7 +381,7 @@ public class LogFragment extends Fragment {
                         //logCallsignAdapter.notifyItemRemoved(viewHolder.getAdapterPosition());
                     } else {
                         //Delete confirmation dialog
-                        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
+                        com.google.android.material.dialog.MaterialAlertDialogBuilder builder = new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext());
                         builder.setIcon(null);
                         builder.setTitle(GeneralVariables.getStringFromResource(R.string.delete_confirmation));
                         builder.setMessage(GeneralVariables.getStringFromResource(R.string.are_you_sure_delete));

@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.roundToInt
 import radio.yl3ask.ft8yl.GeneralVariables
 import radio.yl3ask.ft8yl.MainViewModel
@@ -363,8 +363,7 @@ class RadioSections(
                     row(
                         "Split",
                         chip(context.getString(R.string.radio_confirm), idle) {
-                            AlertDialog
-                                .Builder(context)
+                            MaterialAlertDialogBuilder(context)
                                 .setMessage("Confirm that split is off on the radio for this connection.")
                                 .setNegativeButton(android.R.string.cancel, null)
                                 .setPositiveButton(R.string.radio_confirm) { _, _ -> model.confirmNetworkSimplex() }
@@ -521,8 +520,7 @@ class RadioSections(
                 }
             }
         }
-        AlertDialog
-            .Builder(context)
+        MaterialAlertDialogBuilder(context)
             .setTitle(R.string.radio_route)
             .setItems(labels.toTypedArray()) { _, index -> actions[index]() }
             .show()

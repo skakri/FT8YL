@@ -20,7 +20,6 @@ import static radio.yl3ask.ft8yl.AppContext.settings;
 import android.animation.Animator;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
-import android.app.AlertDialog;
 
 
 import android.bluetooth.BluetoothAdapter;
@@ -1069,7 +1068,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		if (isAtRootDestination()) {
 			isExitDialogShown = true;
 			
-			new AlertDialog.Builder(this)
+			new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
 				.setMessage(getString(R.string.exit_confirmation))
 				.setPositiveButton(getString(R.string.exit), (d, w) -> {
 

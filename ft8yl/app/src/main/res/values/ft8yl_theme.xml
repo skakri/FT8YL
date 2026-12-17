@@ -2,7 +2,6 @@
 <resources>
     <!-- Material 3 with a fixed palette: the tonal-spot scheme from #365778 in m3_colors.xml. -->
     <style name="Theme.FT8YL" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="viewInflaterClass">androidx.appcompat.app.AppCompatViewInflater</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/ui_light_system_bars</item>

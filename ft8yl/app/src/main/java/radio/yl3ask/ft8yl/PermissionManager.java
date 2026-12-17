@@ -6,7 +6,6 @@ import android.content.DialogInterface;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -101,7 +100,7 @@ public class PermissionManager {
     }
 
     private void showPermissionDeniedDialog() {
-        new AlertDialog.Builder(activity)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
                 .setTitle("Permission is required")
                 .setMessage("Please grant all required permissions to use this application properly.")
                 .setCancelable(false)
