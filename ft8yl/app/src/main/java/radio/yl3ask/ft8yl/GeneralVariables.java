@@ -796,7 +796,7 @@ public class GeneralVariables {
 		return false;
 	}
 
-	/** Exclude QSOs options: 0 all time, 1/4/8 hours, today (UTC), 30 days, 365 days. */
+	/** Exclude QSOs options: 0 all time, 1/4/8 hours, today (UTC), 30 days, 7 days (6 was 365 days). */
 	public static boolean hiddenUntilExpired(long hiddenAt, long now, int option) {
 		final long hour = 3_600_000L, day = 24 * hour;
 		switch (option) {
@@ -805,7 +805,7 @@ public class GeneralVariables {
 			case 3: return now - hiddenAt < 8 * hour;
 			case 4: return Math.floorDiv(now, day) == Math.floorDiv(hiddenAt, day);
 			case 5: return now - hiddenAt < 30 * day;
-			case 6: return now - hiddenAt < 365 * day;
+			case 6: return now - hiddenAt < 7 * day;
 			default: return true;
 		}
 	}

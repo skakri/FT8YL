@@ -372,7 +372,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         val saved = AppContext.preferences()
         val settings = AppContext.settings()
         val order = IntChoiceAdapter.resource(panel.context, R.array.cq_order_opt_str_array)
-        val filter = IntChoiceAdapter.resource(panel.context, R.array.cq_filter_opt_str_array)
+        val filter = IntChoiceAdapter.qsoFilters(panel.context)
         val replies = IntChoiceAdapter.replyLimits(panel.context)
         val hidden = GeneralVariables.mutableHiddenCount.value ?: 0
         return sections.stack(

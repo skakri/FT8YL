@@ -1412,9 +1412,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 					qsoFilterMode=1;
 					qsoFilterValue=30;
 					break;		
-				case 6:
+				case 6: // 7 days (was 365)
 					qsoFilterMode=1;
-					qsoFilterValue=365;
+					qsoFilterValue=7;
 					break;			
 			}	
 			

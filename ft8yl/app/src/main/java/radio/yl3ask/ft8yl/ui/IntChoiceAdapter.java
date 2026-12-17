@@ -77,6 +77,15 @@ final class IntChoiceAdapter extends TextChoiceAdapter {
                         context.getString(R.string.minutes, v / 60000));
     }
 
+    /**
+     * Exclude QSOs windows in time order. The saved numbers keep their old meaning (0 all time,
+     * 1/4/8 hours, 4 today, 5 30 days); 6, once 365 days, is now 7 days.
+     */
+    static IntChoiceAdapter qsoFilters(Context context) {
+        String[] labels = context.getResources().getStringArray(R.array.cq_filter_opt_str_array);
+        return new IntChoiceAdapter(new int[]{1, 2, 3, 4, 6, 5, 0}, labels, 0, false);
+    }
+
     static int supervisionPosition(int ms) {
         return ms <= 0 ? 0 : Math.min(10, Math.max(1, (ms / 60000 + 5) / 10));
     }

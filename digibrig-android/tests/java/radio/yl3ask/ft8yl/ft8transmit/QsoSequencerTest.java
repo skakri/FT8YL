@@ -402,6 +402,9 @@ public final class QsoSequencerTest {
                 "1 hour hide window");
         check(GeneralVariables.hiddenUntilExpired(0, 86_399_999L, 4) && !GeneralVariables.hiddenUntilExpired(0, 86_400_000L, 4),
                 "today hide window");
+        long day = 86_400_000L;
+        check(GeneralVariables.hiddenUntilExpired(0, 7 * day - 1, 6) && !GeneralVariables.hiddenUntilExpired(0, 7 * day, 6),
+                "7 day hide window");
     }
 
     private static void finish73(long slot) throws Exception {
