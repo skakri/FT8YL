@@ -14,12 +14,14 @@ import org.junit.Before
 import org.junit.Test
 import radio.yl3ask.ft8yl.AppContext
 import radio.yl3ask.ft8yl.R
+import radio.yl3ask.ft8yl.TxStatus
 
 class LiquidTabBarTest {
     private val runner = InstrumentationRegistry.getInstrumentation()
     private lateinit var host: FrameLayout
     private lateinit var bar: LiquidTabBar
     private val picks = mutableListOf<Int>()
+    private var stops = 0
 
     @Before
     fun setUp() {
@@ -42,6 +44,9 @@ class LiquidTabBarTest {
             setMenu(R.menu.bottom_nav_menu)
             setSelected(R.id.menu_nav_calling_list)
             onPick = { picks.add(it) }
+            onStop = { stops++ }
+            setRxHz(7_074_000)
+            setRxMode("FT8")
             collapsible = true
         }
     }
@@ -192,5 +197,108 @@ class LiquidTabBarTest {
         var fresh: LiquidTabBar? = null
         runner.runOnMainSync { fresh = newBar() }
         assertFalse(fresh!!.isExpanded)
+    }
+
+    private fun status(value: TxStatus) = runner.runOnMainSync { bar.setTxStatus(value) }
+
+    @Test
+    fun txTapStopsWhenEnabled() {
+        status(TxStatus.ENABLED)
+        tap(bar.txWingCenter())
+        assertEquals(1, stops)
+        assertTrue(picks.isEmpty())
+    }
+
+    @Test
+    fun txTapStopsWhileTransmitting() {
+        status(TxStatus.TRANSMITTING)
+        tap(bar.txWingCenter())
+        assertEquals(1, stops)
+    }
+
+    @Test
+    fun txTapIgnoredWhenOff() {
+        status(TxStatus.OFF)
+        tap(bar.txWingCenter())
+        assertEquals(0, stops)
+    }
+
+    @Test
+    fun neckTapStops() {
+        status(TxStatus.TRANSMITTING)
+        tap((bar.dropRightEdge + bar.txWingCenter()) / 2)
+        assertEquals(1, stops)
+    }
+
+    @Test
+    fun rxShowsFrequencyAndMode() {
+        runner.runOnMainSync { bar.setRxMode("FT4") }
+        assertEquals("7.074\nFT4", bar.rxWingLabel)
+    }
+
+    @Test
+    fun rxTapDoesNothing() {
+        tap(bar.rxWingCenter())
+        settle()
+        assertEquals(0, stops)
+        assertTrue(picks.isEmpty())
+        assertFalse(bar.isExpanded)
+    }
+
+    @Test
+    fun unavailableHidesTxWing() {
+        status(TxStatus.UNAVAILABLE)
+        assertFalse(bar.txWingShown)
+    }
+
+    @Test
+    fun narrowHidesFrequencyFirst() {
+        var narrow: LiquidTabBar? = null
+        runner.runOnMainSync {
+            val bar = newBar()
+            bar.collapsible = false
+            val width = (300 * bar.resources.displayMetrics.density).toInt()
+            val frame = FrameLayout(bar.context)
+            frame.addView(bar, FrameLayout.LayoutParams(width, 200))
+            frame.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY)
+            )
+            frame.layout(0, 0, width, 200)
+            narrow = bar
+        }
+        assertTrue(narrow!!.txWingShown)
+        assertFalse(narrow!!.rxWingShown)
+    }
+
+    @Test
+    fun wingsFollowDrag() {
+        val before = bar.txWingCenter()
+        val start = bar.anchorX
+        touch(MotionEvent.ACTION_DOWN, start)
+        touch(MotionEvent.ACTION_MOVE, start - 100f)
+        touch(MotionEvent.ACTION_MOVE, start - 200f)
+        touch(MotionEvent.ACTION_UP, start - 200f)
+        assertEquals(before - 200f, bar.txWingCenter(), 2f)
+    }
+
+    @Test
+    fun dragFromWingMovesDrop() {
+        status(TxStatus.ENABLED)
+        val start = bar.txWingCenter()
+        val anchor = bar.anchorX
+        touch(MotionEvent.ACTION_DOWN, start)
+        touch(MotionEvent.ACTION_MOVE, start - 100f)
+        touch(MotionEvent.ACTION_MOVE, start - 200f)
+        touch(MotionEvent.ACTION_UP, start - 200f)
+        assertEquals(anchor - 200f, bar.anchorX, 2f)
+        assertEquals(0, stops)
+    }
+
+    @Test
+    fun expandedWingsSitAtBarEnds() {
+        expand()
+        assertTrue(bar.rxWingCenter() < bar.slotCenter(0))
+        assertTrue(bar.txWingCenter() > bar.slotCenter(4))
     }
 }

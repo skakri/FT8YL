@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
@@ -27,8 +28,11 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.elevation.ElevationOverlayProvider
+import java.util.Locale
 import kotlin.math.abs
 import radio.yl3ask.ft8yl.AppContext
+import radio.yl3ask.ft8yl.R
+import radio.yl3ask.ft8yl.TxStatus
 
 /**
  * The screens' tab bar: a centred pill on the bottom edge whose ends curve into the edge like liquid
@@ -36,16 +40,29 @@ import radio.yl3ask.ft8yl.AppContext
  * which can be dragged along the edge; a tap stretches it into the full bar, and it shrinks back when
  * a tab is picked, the active tab or anything outside is tapped, or after [idleTimeoutMs] untouched.
  * Otherwise (portrait) it stays expanded and centred. Picks go to [onPick].
+ *
+ * Two wings flank it: the RX VFO frequency and mode on the left (display only), and the transmit state
+ * on the right, where a tap is an emergency stop ([onStop]) while TX is enabled or transmitting. In
+ * landscape the wings hang off the drop by liquid necks and move with it.
  */
 class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private class Tab(val id: Int, val icon: Drawable, val title: CharSequence)
 
+    private enum class Zone { NONE, PILL, RX, TX }
+
     private val density = resources.displayMetrics.density
     private val barHeight = 56 * density
-    private val maxSlot = 52 * density
+    private val maxSlot = 40 * density
+    private val minSlot = 32 * density
     private val sidePadding = 12 * density
     private val fillet = 14 * density
     private val iconSize = (20 * density).toInt()
+    private val wingHeight = 44 * density
+    private val wingRadius = 16 * density
+    private val rxWidth = 52 * density
+    private val txWidth = 40 * density
+    private val wingGap = 6 * density
+    private val neckHeight = 14 * density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
     private val shadowSpace = 8 * density
@@ -55,12 +72,28 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         color = ElevationOverlayProvider(context).compositeOverlayWithThemeSurfaceColorIfNeeded(8 * density)
         setShadowLayer(6 * density, 0f, -1 * density, 0x40000000)
     }
+    private val transmitting = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD32F2F.toInt() }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val activeTint = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
-    private val idleTint = MaterialColors.compositeARGBWithAlpha(
-        MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface),
-        153
-    )
+    private val textTint = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface)
+    private val idleTint = MaterialColors.compositeARGBWithAlpha(textTint, 153)
+    private val frequencyText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * resources.displayMetrics.scaledDensity
+        textAlign = Paint.Align.CENTER
+        color = textTint
+    }
+    private val modeText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 10 * resources.displayMetrics.scaledDensity
+        textAlign = Paint.Align.CENTER
+        color = idleTint
+    }
+    private val txText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * resources.displayMetrics.scaledDensity
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+    }
     private val outline = Path()
+    private val txOutline = Path()
     private val corner = RectF()
 
     private var tabs = emptyList<Tab>()
@@ -68,9 +101,15 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private var progress = 0f
     private var animator: ValueAnimator? = null
     private var dropFraction = AppContext.layout().tabDrop.value
+    private var rxHz = 0L
+    private var rxMode = ""
+    private var txStatus = TxStatus.OFF
 
     /** Picked tab ids; the active tab is never reported. */
     var onPick: ((Int) -> Unit)? = null
+
+    /** The TX wing was tapped while TX was enabled or transmitting: stop transmitting now. */
+    var onStop: (() -> Unit)? = null
 
     /** Rests as a draggable drop (landscape); false keeps the bar expanded and centred. */
     var collapsible = true
@@ -104,8 +143,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             val item = items.getItem(index)
             Tab(item.itemId, item.icon!!.mutate(), item.title ?: "")
         }
-        access.invalidateRoot()
-        invalidate()
+        changed()
     }
 
     /** Shows [id] as the active tab without reporting it. */
@@ -113,6 +151,30 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         val index = tabs.indexOfFirst { it.id == id }
         if (index < 0 || index == active) return
         active = index
+        changed()
+    }
+
+    /** The confirmed receive dial; 0 hides the RX wing. */
+    fun setRxHz(hz: Long) {
+        if (hz == rxHz) return
+        rxHz = hz
+        changed()
+    }
+
+    /** The active mode shown under the frequency: FT8, FT4, or the phone modulation. */
+    fun setRxMode(mode: String) {
+        if (mode == rxMode) return
+        rxMode = mode
+        changed()
+    }
+
+    fun setTxStatus(status: TxStatus) {
+        if (status == txStatus) return
+        txStatus = status
+        changed()
+    }
+
+    private fun changed() {
         access.invalidateRoot()
         invalidate()
     }
@@ -163,69 +225,149 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         }
     }
 
-    // Geometry. The drop is anchored at its saved place; the expanded bar grows around it, kept on screen.
+    // Geometry. The drop is anchored at its saved place; the expanded bar grows around it, kept on screen
+    // together with its wings.
 
     private val collapsedWidth get() = barHeight
 
-    /** Each tab's width: 52dp, narrower when needed so the bar never takes more than 90% of the screen. */
+    internal val txWingShown get() = txStatus != TxStatus.UNAVAILABLE
+
+    /** The RX wing gives way first: it shows only while the tabs keep at least 32dp each beside it. */
+    internal val rxWingShown get() = rxHz > 0 && (tabs.isEmpty() || width == 0 || slotFor(withRx = true) >= minSlot)
+
+    internal val rxWingLabel get() = "${frequency()}\n$rxMode"
+
+    private fun frequency() = String.format(Locale.US, "%.3f", rxHz / 1e6)
+
+    private val usable get() = width - paddingLeft - paddingRight
+
+    private fun slotFor(withRx: Boolean): Float {
+        var room = usable - 2 * fillet - 2 * sidePadding
+        if (txWingShown) room -= wingGap + txWidth
+        if (withRx) room -= wingGap + rxWidth
+        return room / tabs.size
+    }
+
+    /** Each tab's width: at most 40dp, narrower so the bar and its wings fit the screen. */
     private val slot get() =
         if (tabs.isEmpty() || width == 0) {
             maxSlot
         } else {
-            minOf(maxSlot, (width * 0.9f - 2 * sidePadding - 2 * fillet) / tabs.size)
+            minOf(maxSlot, slotFor(rxWingShown), (width * 0.9f - 2 * sidePadding - 2 * fillet) / tabs.size)
         }
     private val expandedWidth get() = tabs.size * slot + 2 * sidePadding
     internal val collapsedHalfExtent get() = collapsedWidth / 2 + fillet
 
-    internal val anchorX: Float get() =
-        if (!collapsible) middle else clampCentre(dropFraction * width, collapsedHalfExtent)
+    /** How far a body of half-width [half] plus the wing on each side reaches left and right. */
+    private fun leftReach(half: Float) = half + (if (rxWingShown) wingGap + rxWidth else 0f) + fillet
 
-    private val expandedCentre get() = clampCentre(anchorX, expandedWidth / 2 + fillet)
+    private fun rightReach(half: Float) = half + (if (txWingShown) wingGap + txWidth else 0f) + fillet
+
+    internal val anchorX: Float get() =
+        if (!collapsible) {
+            middle
+        } else {
+            clampCentre(dropFraction * width, leftReach(collapsedWidth / 2), rightReach(collapsedWidth / 2))
+        }
+
+    private val expandedCentre get() =
+        clampCentre(anchorX, leftReach(expandedWidth / 2), rightReach(expandedWidth / 2))
 
     /** The middle of the area clear of side insets (a landscape navigation bar or cutout, as padding). */
     private val middle get() = (paddingLeft + width - paddingRight) / 2f
 
-    private fun clampCentre(x: Float, halfExtent: Float): Float {
-        val low = paddingLeft + halfExtent
-        val high = width - paddingRight - halfExtent
+    private fun clampCentre(x: Float, left: Float, right: Float): Float {
+        val low = paddingLeft + left
+        val high = width - paddingRight - right
         return if (low >= high) middle else x.coerceIn(low, high)
     }
 
     internal fun slotCenter(index: Int) = expandedCentre - expandedWidth / 2 + sidePadding + slot * (index + 0.5f)
 
     private val top get() = height - paddingBottom - barHeight
+    private val wingTop get() = height - paddingBottom - wingHeight
     private val shapeWidth get() = collapsedWidth + (expandedWidth - collapsedWidth) * progress
     private val shapeCentre get() = anchorX + (expandedCentre - anchorX) * progress.coerceIn(0f, 1f)
+    private val shapeLeft get() = shapeCentre - shapeWidth / 2
+    private val shapeRight get() = shapeCentre + shapeWidth / 2
+    private val rxRight get() = shapeLeft - wingGap
+    private val rxLeft get() = rxRight - rxWidth
+    private val txLeft get() = shapeRight + wingGap
+    private val txRight get() = txLeft + txWidth
 
-    private fun inside(x: Float, y: Float): Boolean = y >= top && abs(x - shapeCentre) <= shapeWidth / 2 + fillet
+    internal fun rxWingCenter() = (rxLeft + rxRight) / 2
+
+    internal fun txWingCenter() = (txLeft + txRight) / 2
+
+    internal val dropRightEdge get() = shapeRight
+
+    private fun zoneAt(x: Float, y: Float): Zone {
+        val bottom = height.toFloat()
+        if (txWingShown) {
+            if (y >= wingTop && x in txLeft..txRight) return Zone.TX
+            if (collapsible && y >= bottom - neckHeight && x in shapeRight..txLeft) return Zone.TX
+        }
+        if (rxWingShown) {
+            if (y >= wingTop && x in rxLeft..rxRight) return Zone.RX
+            if (collapsible && y >= bottom - neckHeight && x in rxRight..shapeLeft) return Zone.RX
+        }
+        if (y >= top && abs(x - shapeCentre) <= shapeWidth / 2 + fillet) return Zone.PILL
+        return Zone.NONE
+    }
+
+    private fun inside(x: Float, y: Float) = zoneAt(x, y) != Zone.NONE
 
     private fun slotAt(x: Float): Int =
         tabs.indices.minByOrNull { abs(slotCenter(it) - x) }?.takeIf { abs(slotCenter(it) - x) <= slot / 2 } ?: -1
 
+    private val stoppable get() = txStatus == TxStatus.ENABLED || txStatus == TxStatus.TRANSMITTING
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = (shadowSpace + barHeight + paddingBottom).toInt()
+        val height = (shadowSpace + maxOf(barHeight, wingHeight) + paddingBottom).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
+    }
+
+    /** A rounded body standing on the bottom edge, its feet flaring into the edge. All go clockwise. */
+    private fun addBody(path: Path, left: Float, right: Float, top: Float, radius: Float) {
+        val bottom = height.toFloat()
+        val r = minOf(radius, (right - left) / 2)
+        path.moveTo(left - fillet, bottom)
+        path.quadTo(left, bottom, left, bottom - fillet)
+        corner.set(left, top, left + 2 * r, top + 2 * r)
+        path.arcTo(corner, 180f, 90f)
+        corner.set(right - 2 * r, top, right, top + 2 * r)
+        path.arcTo(corner, 270f, 90f)
+        path.lineTo(right, bottom - fillet)
+        path.quadTo(right, bottom, right + fillet, bottom)
+        path.close()
+    }
+
+    /** A pinched band joining a wing to the drop: its top dips like a stretched liquid neck. */
+    private fun addNeck(path: Path, from: Float, to: Float) {
+        val bottom = height.toFloat()
+        val rise = bottom - neckHeight
+        path.moveTo(from, bottom)
+        path.lineTo(from, rise)
+        path.quadTo((from + to) / 2, bottom - neckHeight * 0.4f, to, rise)
+        path.lineTo(to, bottom)
+        path.close()
     }
 
     override fun onDraw(canvas: Canvas) {
         if (tabs.isEmpty()) return
-        val w = shapeWidth
-        val left = shapeCentre - w / 2
-        val right = left + w
-        val bottom = height.toFloat()
-        val radius = minOf(barHeight / 2, w / 2)
         outline.reset()
-        // Concave fillets meet the bottom edge tangentially: the surface-tension flare.
-        outline.moveTo(left - fillet, bottom)
-        outline.quadTo(left, bottom, left, bottom - fillet)
-        corner.set(left, top, left + 2 * radius, top + 2 * radius)
-        outline.arcTo(corner, 180f, 90f)
-        corner.set(right - 2 * radius, top, right, top + 2 * radius)
-        outline.arcTo(corner, 270f, 90f)
-        outline.lineTo(right, bottom - fillet)
-        outline.quadTo(right, bottom, right + fillet, bottom)
-        outline.close()
+        addBody(outline, shapeLeft, shapeRight, top.toFloat(), barHeight / 2)
+        if (rxWingShown) {
+            addBody(outline, rxLeft, rxRight, wingTop.toFloat(), wingRadius)
+            if (collapsible) addNeck(outline, rxRight - fillet, shapeLeft + fillet)
+        }
+        if (txWingShown) {
+            addBody(outline, txLeft, txRight, wingTop.toFloat(), wingRadius)
+            if (collapsible) addNeck(outline, shapeRight - fillet, txLeft + fillet)
+        }
         canvas.drawPath(outline, shape)
+        if (rxWingShown) drawRx(canvas)
+        if (txWingShown) drawTx(canvas)
 
         val opened = progress.coerceIn(0f, 1f)
         val centreY = top + barHeight / 2
@@ -246,10 +388,44 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         }
     }
 
-    // Input: a drag moves the collapsed drop; a tap expands it or picks a tab.
+    private fun drawRx(canvas: Canvas) {
+        val x = rxWingCenter()
+        canvas.drawText(frequency(), x, wingTop + wingHeight * 0.48f, frequencyText)
+        canvas.drawText(rxMode, x, wingTop + wingHeight * 0.80f, modeText)
+    }
+
+    private fun drawTx(canvas: Canvas) {
+        val x = txWingCenter()
+        val baseline = wingTop + wingHeight / 2 - (txText.descent() + txText.ascent()) / 2
+        when (txStatus) {
+            TxStatus.TRANSMITTING -> {
+                txOutline.reset()
+                addBody(txOutline, txLeft, txRight, wingTop.toFloat(), wingRadius)
+                canvas.drawPath(txOutline, transmitting)
+                txText.color = 0xFFFFFFFF.toInt()
+                canvas.drawText(TX, x, baseline, txText)
+            }
+
+            TxStatus.ENABLED -> {
+                txText.color = activeTint
+                canvas.drawText(TX, x + 3 * density, baseline, txText)
+                dot.color = activeTint
+                canvas.drawCircle(x - 10 * density, wingTop + wingHeight / 2, 3 * density, dot)
+            }
+
+            else -> {
+                txText.color = idleTint
+                canvas.drawText(TX, x, baseline, txText)
+            }
+        }
+    }
+
+    // Input: a drag moves the collapsed drop (from the drop or a wing); a tap expands it, picks a tab or,
+    // on the TX wing, stops transmitting.
 
     private var downX = 0f
     private var downAnchor = 0f
+    private var downZone = Zone.NONE
     private var dragging = false
 
     /** Moved past the touch slop without dragging the drop: not a tap, so it picks nothing. */
@@ -258,7 +434,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (!inside(event.x, event.y)) return false
+                downZone = zoneAt(event.x, event.y)
+                if (downZone == Zone.NONE) return false
                 downX = event.x
                 downAnchor = anchorX
                 dragging = false
@@ -271,7 +448,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                     if (collapsible && !isExpanded) dragging = true else slid = true
                 }
                 if (dragging) {
-                    dropFraction = clampCentre(downAnchor + event.x - downX, collapsedHalfExtent) / width
+                    val half = collapsedWidth / 2
+                    dropFraction = clampCentre(downAnchor + event.x - downX, leftReach(half), rightReach(half)) / width
                     invalidate()
                 }
             }
@@ -280,8 +458,16 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                 if (dragging) {
                     AppContext.layout().setTabDrop(dropFraction)
                 } else if (!slid) {
-                    performClick()
-                    tap(event.x)
+                    when (downZone) {
+                        Zone.TX -> stop()
+
+                        Zone.PILL -> {
+                            performClick()
+                            tap(event.x)
+                        }
+
+                        else -> Unit
+                    }
                 }
             }
         }
@@ -289,6 +475,13 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     override fun performClick(): Boolean = super.performClick()
+
+    /** The emergency stop: only while there is something to stop, and never turning TX on. */
+    private fun stop() {
+        if (!stoppable) return
+        performClick()
+        onStop?.invoke()
+    }
 
     private fun tap(x: Float) {
         // Until the bar has opened, a second tap would land on a tab the user has not seen yet.
@@ -326,7 +519,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         super.onDetachedFromWindow()
     }
 
-    // Accessibility: each visible tab is a virtual view named after its menu title.
+    // Accessibility: each visible tab is a virtual view named after its menu title; so are the wings.
 
     override fun dispatchHoverEvent(event: MotionEvent) =
         access.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
@@ -339,11 +532,21 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     private inner class Access : ExploreByTouchHelper(this) {
-        private fun visible() = if (isExpanded) tabs.indices.toList() else listOf(active)
+        private fun visible(): List<Int> {
+            val ids = if (isExpanded) tabs.indices.toMutableList() else mutableListOf(active)
+            if (rxWingShown) ids.add(0, RX_ID)
+            if (txWingShown) ids.add(TX_ID)
+            return ids
+        }
 
         override fun getVirtualViewAt(x: Float, y: Float): Int {
-            if (tabs.isEmpty() || !inside(x, y)) return INVALID_ID
-            return if (isExpanded) slotAt(x).takeIf { it >= 0 } ?: INVALID_ID else active
+            if (tabs.isEmpty()) return INVALID_ID
+            return when (zoneAt(x, y)) {
+                Zone.TX -> TX_ID
+                Zone.RX -> RX_ID
+                Zone.PILL -> if (isExpanded) slotAt(x).takeIf { it >= 0 } ?: INVALID_ID else active
+                Zone.NONE -> INVALID_ID
+            }
         }
 
         override fun getVisibleVirtualViews(ids: MutableList<Int>) {
@@ -351,18 +554,49 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         }
 
         override fun onPopulateNodeForVirtualView(id: Int, node: AccessibilityNodeInfoCompat) {
-            val x = if (isExpanded) slotCenter(id) else anchorX
-            val half = (slot / 2).toInt()
-            node.contentDescription = tabs.getOrNull(id)?.title ?: ""
-            node.setBoundsInParent(Rect((x - half).toInt(), top.toInt(), (x + half).toInt(), height))
-            node.isSelected = id == active
-            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+            when (id) {
+                RX_ID -> {
+                    node.contentDescription = context.getString(R.string.tabbar_rx, frequency(), rxMode)
+                    node.setBoundsInParent(Rect(rxLeft.toInt(), wingTop.toInt(), rxRight.toInt(), height))
+                }
+
+                TX_ID -> {
+                    node.contentDescription = context.getString(
+                        when (txStatus) {
+                            TxStatus.TRANSMITTING -> R.string.tabbar_tx_transmitting
+                            TxStatus.ENABLED -> R.string.tabbar_tx_enabled
+                            else -> R.string.tabbar_tx_off
+                        }
+                    )
+                    node.setBoundsInParent(Rect(txLeft.toInt(), wingTop.toInt(), txRight.toInt(), height))
+                    if (stoppable) node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+                }
+
+                else -> {
+                    val x = if (isExpanded) slotCenter(id) else anchorX
+                    val half = (slot / 2).toInt()
+                    node.contentDescription = tabs.getOrNull(id)?.title ?: ""
+                    node.setBoundsInParent(Rect((x - half).toInt(), top.toInt(), (x + half).toInt(), height))
+                    node.isSelected = id == active
+                    node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+                }
+            }
         }
 
         override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
             if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
-            if (!isExpanded) expand() else pick(id)
+            when (id) {
+                RX_ID -> return false
+                TX_ID -> stop()
+                else -> if (!isExpanded) expand() else pick(id)
+            }
             return true
         }
+    }
+
+    private companion object {
+        const val TX = "TX"
+        const val RX_ID = 1000
+        const val TX_ID = 1001
     }
 }
