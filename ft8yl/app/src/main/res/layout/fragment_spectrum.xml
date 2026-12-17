@@ -30,15 +30,10 @@
             android:gravity="center" android:minHeight="48dp" android:minWidth="48dp"
             android:drawableTint="#A7BBC2" android:textSize="12sp" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/spectrumVfo" android:orientation="vertical"
-        android:background="#141E23" android:visibility="gone"
-        android:layout_width="0dp" android:layout_height="wrap_content"
-        app:layout_constraintTop_toBottomOf="@id/rulerFrequencyView"
-        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />
     <androidx.constraintlayout.widget.Barrier android:id="@+id/spectrumTopBottom"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         app:barrierDirection="bottom" app:barrierAllowsGoneWidgets="false"
-        app:constraint_referenced_ids="columnarView,spectrumVfo" />
+        app:constraint_referenced_ids="columnarView" />
     <radio.yl3ask.ft8yl.ui.RulerFrequencyView android:id="@id/rulerFrequencyView" android:background="@color/black" android:layout_width="wrap_content" android:layout_height="29.0dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/spectrumHeader" />
     <radio.yl3ask.ft8yl.ui.WaterfallView android:id="@id/waterfallView" android:layout_width="0.0dp" android:layout_height="0.0dp" android:contentDescription="@string/spectrum" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/spectrumTopBottom" />
     <TextView android:id="@+id/spectrumInputStatus"

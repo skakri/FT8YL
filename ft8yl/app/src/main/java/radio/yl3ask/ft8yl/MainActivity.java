@@ -602,6 +602,23 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		return mainViewModel;
 	}
 
+	private radio.yl3ask.ft8yl.ui.VfoEditor vfo;
+
+	/** The VFO controls in the tab bar's shelf; its own timeout closing it closes the shelf. */
+	public radio.yl3ask.ft8yl.ui.VfoEditor vfo() {
+		if (vfo == null) vfo = new radio.yl3ask.ft8yl.ui.VfoEditor(radioModel(), binding.vfoShelf.getPanel(), this,
+				shown -> { if (!shown) binding.vfoShelf.close(); });
+		return vfo;
+	}
+
+	/** Opens the shelf under the tab bar with the VFO controls in it. */
+	public void openVfo() {
+		// The VFO follows the session's transmitter, which exists once the core is ready.
+		if (!Boolean.TRUE.equals(radioModel().coreInitialized.getValue())) return;
+		vfo().show();
+		binding.vfoShelf.open();
+	}
+
 	/** The tab bar's wings: the confirmed RX dial and mode, and the TX state whose tap stops transmitting. */
 	private void bindTabBarWings() {
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.bands.getStates(),
@@ -616,7 +633,12 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
 		binding.vfoShelf.setBar(binding.navView);
 		binding.navView.setOnRxTap(() -> {
-			binding.vfoShelf.toggle();
+			if (binding.vfoShelf.isOpen()) binding.vfoShelf.close();
+			else openVfo();
+			return kotlin.Unit.INSTANCE;
+		});
+		binding.vfoShelf.setOnClosed(() -> {
+			vfo().hide();
 			return kotlin.Unit.INSTANCE;
 		});
 		binding.navView.setOnStop(() -> {

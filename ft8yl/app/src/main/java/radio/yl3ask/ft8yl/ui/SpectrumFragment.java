@@ -22,6 +22,7 @@ import androidx.lifecycle.Observer;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
+import radio.yl3ask.ft8yl.MainActivity;
 import radio.yl3ask.ft8yl.RadioSession;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -46,7 +47,6 @@ public class SpectrumFragment extends Fragment {
     private static final String TAG = "SpectrumFragment";
     private FragmentSpectrumBinding binding;
     private MainViewModel mainViewModel;
-    private SpectrumVfoEditor vfo;
 
     /** Only the viewport is saved. Restoring a screen never opens an I/Q stream by itself. */
     public static final class SpectrumState extends ViewModel {
@@ -73,8 +73,6 @@ public class SpectrumFragment extends Fragment {
 	
 	@Override
 	public void onDestroyView() {
-        if (vfo != null) vfo.hide();
-        vfo = null;
         inputStatus = 0;
 		super.onDestroyView();
 		spectrumInited = false;
@@ -137,7 +135,6 @@ public class SpectrumFragment extends Fragment {
             }
         });
         binding.iqToggle.setOnClickListener(v -> {
-            if (vfo != null) vfo.hide();
             showPanadapter(binding.panadapter.getVisibility() != View.VISIBLE);
         });
         binding.freqBandTextView.setOnClickListener(view -> new FreqDialog(requireContext(), mainViewModel).show());
@@ -146,7 +143,7 @@ public class SpectrumFragment extends Fragment {
             @Override
             public void onChanged(Long aLong) {
                 binding.timersTextView.setText(UtcTimer.formatUtcTime(aLong));
-                if (vfo == null || !vfo.isShown()) updateRadioShortcut(false);
+                updateRadioShortcut(false);
                 updateOperatingControls();
             }
         });
@@ -154,14 +151,15 @@ public class SpectrumFragment extends Fragment {
 
         SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
                 binding.waterfallView, binding.columnarView, binding.rulerFrequencyView);
-        vfo = new SpectrumVfoEditor(mainViewModel, binding.columnarView,
-                binding.spectrumVfo, getViewLifecycleOwner(), this::updateRadioShortcut);
+        MainActivity activity = (MainActivity) requireActivity();
+        binding.columnarView.setContentDescription(getString(R.string.tabbar_rx_open));
+        binding.columnarView.setOnClickListener(v -> activity.openVfo());
         binding.waterfallView.setTrackReceiveDial(true);
         StateFlows.observe(getViewLifecycleOwner(), mainViewModel.spectrumDialPreview,
                 ignored -> updateWaterfallDial());
 
         binding.waterfallView.setOnTouchListener((view, event) ->
-                vfo.onWaterfallTouch(view, event) || touchListener.onTouch(view, event));
+                activity.vfo().onWaterfallTouch(view, event) || touchListener.onTouch(view, event));
         binding.spectrumOperatingMode.setOnClickListener(v -> {
             String[] modes = {"MGM FT8", "MGM FT4", "Phone"};
             RadioState state = RadioState.current();
@@ -257,10 +255,6 @@ public class SpectrumFragment extends Fragment {
         super.onPause();
     }
 
-    @Override public void onStop() {
-        if (vfo != null) vfo.hide();
-        super.onStop();
-    }
 
     private void updateRadioShortcut(boolean editorOpen) {
         if (binding == null) return;

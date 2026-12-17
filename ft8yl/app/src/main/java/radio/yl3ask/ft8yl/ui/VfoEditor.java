@@ -31,8 +31,14 @@ import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.radio.DialFrequency;
 import radio.yl3ask.ft8yl.radio.RadioController;
 
-final class SpectrumVfoEditor {
+/**
+ * The VFO controls shown in the tab bar's shelf: RX and TX dials, digit tuning, and the radio's
+ * receive controls. Spectrum routes waterfall drags here while it is shown.
+ */
+public final class VfoEditor {
     private static final long TIMEOUT_MS = 30000;
+    /** Chips (mode, AGC, gain) sit lower than the 48dp dial rows, which are tuned with a finger. */
+    static final int CHIP_HEIGHT_DP = 36;
     private static final int PANEL_TEXT = 0xffeef4f6;
     private static final int SECONDARY_TEXT = 0xffa7bbc2;
     private static final int ACCENT = 0xff77e4ec;
@@ -40,7 +46,6 @@ final class SpectrumVfoEditor {
     private static final int DIVIDER = 0xff27383d;
     private static final int ACTION = 0xff223036;
     private final MainViewModel model;
-    private final View fft;
     private final LinearLayout panel;
     private final java.util.function.Consumer<Boolean> visibilityChanged;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -65,25 +70,20 @@ final class SpectrumVfoEditor {
     private radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls lastControls;
     private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState lastPanel;
 
-    SpectrumVfoEditor(MainViewModel model, View fft, LinearLayout panel, LifecycleOwner owner,
-                      java.util.function.Consumer<Boolean> visibilityChanged) {
+    public VfoEditor(MainViewModel model, LinearLayout panel, LifecycleOwner owner,
+                     java.util.function.Consumer<Boolean> visibilityChanged) {
         this.model = model;
-        this.fft = fft;
         this.panel = panel;
         this.visibilityChanged = visibilityChanged;
-        fft.setContentDescription("Spectrum. Tap to open VFO tuning");
-        fft.setOnClickListener(v -> show());
         StateFlows.observe(owner, model.radioPanel, state -> render(false));
         StateFlows.observe(owner, model.spectrumDialPreview, ignored -> render(false));
         StateFlows.observe(owner, model.receiveControls, state -> render(false));
         model.ft8TransmitSignal.mutableIsTransmitting.observe(owner, active -> render(true));
     }
 
-    private void show() {
+    public void show() {
         if (shown) return;
         shown = true;
-        fft.setVisibility(View.GONE);
-        panel.setVisibility(View.VISIBLE);
         visibilityChanged.accept(true);
         model.refreshRadioPanel();
         model.refreshReceiveControls();
@@ -92,7 +92,8 @@ final class SpectrumVfoEditor {
         handler.postDelayed(refresh, 2000);
     }
 
-    void hide() {
+    public void hide() {
+        if (!shown) return;
         if (touching) model.endSpectrumDialGesture();
         shown = touching = editing = false;
         selectedPanel = null;
@@ -102,12 +103,12 @@ final class SpectrumVfoEditor {
             dialog.dismiss();
             dialog = null;
         }
-        panel.setVisibility(View.GONE);
-        fft.setVisibility(View.VISIBLE);
+        panel.removeAllViews();
+        rxDial = txDial = null;
         visibilityChanged.accept(false);
     }
 
-    boolean isShown() { return shown; }
+    public boolean isShown() { return shown; }
 
     private void resetTimeout() {
         handler.removeCallbacks(expire);
@@ -146,7 +147,6 @@ final class SpectrumVfoEditor {
         panel.removeAllViews();
         boolean connected = snapshot != null && snapshot.hasRadio();
         boolean idle = !model.isTransmitAudioActive() && connected;
-        addPanelHeader();
         rxDial = addDial("RX", rx, snapshot, false, idle);
         if (split) addDivider();
         if (split && (automatic || tx <= 0)) {
@@ -240,7 +240,7 @@ final class SpectrumVfoEditor {
     }
 
     /** Selected RF digits own horizontal waterfall swipes until cleared or timed out. */
-    boolean onWaterfallTouch(View view, MotionEvent event) {
+    public boolean onWaterfallTouch(View view, MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             waterfallDrag = null;
             radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot = model.radioPanel.getValue();
@@ -496,22 +496,6 @@ final class SpectrumVfoEditor {
         return view;
     }
 
-    private void addPanelHeader() {
-        LinearLayout bar = new LinearLayout(panel.getContext());
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPaddingRelative(dp(12), 0, dp(4), 0);
-        TextView title = text();
-        title.setText(R.string.spectrum_vfo_title);
-        title.setTextSize(12);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.setTextColor(SECONDARY_TEXT);
-        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        bar.addView(icon(R.drawable.lucide_x, R.string.spectrum_vfo_close, this::hide),
-                new LinearLayout.LayoutParams(dp(48), dp(48)));
-        panel.addView(bar);
-        addDivider();
-    }
-
     private void addDivider() {
         View divider = new View(panel.getContext());
         divider.setBackgroundColor(DIVIDER);
@@ -537,7 +521,8 @@ final class SpectrumVfoEditor {
         button.setText(value);
         button.setTextSize(12);
         button.setGravity(Gravity.CENTER);
-        button.setMinHeight(dp(48));
+        button.setMinHeight(dp(CHIP_HEIGHT_DP));
+        button.setMinimumHeight(dp(CHIP_HEIGHT_DP));
         button.setPaddingRelative(dp(10), 0, dp(10), 0);
         if (enabled) {
             button.setBackground(ripple(ACTION));
