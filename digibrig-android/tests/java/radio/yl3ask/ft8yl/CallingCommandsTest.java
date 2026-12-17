@@ -57,6 +57,10 @@ public final class CallingCommandsTest {
     private static String target() { return signal.mutableToCallsign.getValue().callsign; }
 
     public static void main(String[] args) {
+        // A new transmitter already shows its CQ message (the TX shelf's message line).
+        fresh();
+        check(signal.functionList.size() == 1 && signal.functionList.get(0).getFunctionMessage().startsWith("CQ " + ME)
+                && signal.functionList.get(0).isCurrentOrder(), "a new transmitter had no CQ message: " + (signal.functionList.isEmpty() ? "none" : signal.functionList.get(0).getFunctionMessage() + " current=" + signal.functionList.get(0).isCurrentOrder()));
         // Call now (call buttons, menus, map popup): TX on, one row, keeps our slot.
         fresh();
         Ft8Message cq = rx("CQ", DX, "KO26", 0);

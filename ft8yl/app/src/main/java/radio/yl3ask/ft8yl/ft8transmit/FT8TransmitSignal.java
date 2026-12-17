@@ -186,6 +186,8 @@ public class FT8TransmitSignal {
         setActivated(false);
 
         GeneralVariables.mutablePower.observeForever(powerObserver);
+        // Start on CQ with its message built, so it can be shown before any call is made.
+        synchronized (qsoLock) { resetCqLocked(); }
 
         restartTimer(); // create a 7.5 s or 15 s timer depending on isFT4
     }
