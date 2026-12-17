@@ -9,9 +9,13 @@
           <TextView style="@style/SettingsLabel" android:id="@id/mycallText" android:text="@string/mycall" android:layout_width="0dp" android:layout_weight="1" />
           <ImageButton style="@style/SettingsIcon" android:id="@id/callsignHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
-        <EditText style="@style/SettingsInput" android:id="@id/inputMycallEdit" android:hint="@string/pl_mycall" android:inputType="textEmailAddress|textCapWords" android:autofillHints="" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputMycallEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/inputMycallEdit" android:hint="@string/pl_mycall" android:inputType="textEmailAddress|textCapWords" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/modifierText" android:text="@string/modifier_editor" />
-        <EditText style="@style/SettingsInput" android:id="@id/modifierEdit" android:hint="@string/pl_input_modifier" android:maxLength="4" android:inputType="textEmailAddress|textCapWords" android:autofillHints="" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/modifierEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/modifierEdit" android:hint="@string/pl_input_modifier" android:maxLength="4" android:inputType="textEmailAddress|textCapWords" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/gridConstraintLayout3">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
@@ -19,7 +23,9 @@
           <ImageButton style="@style/SettingsIcon" android:id="@id/maidenGridImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-          <EditText style="@style/SettingsInput" android:id="@id/inputMyGridEdit" android:hint="@string/pl_grid" android:maxLength="10" android:inputType="textEmailAddress" android:autofillHints="" android:layout_width="0dp" android:layout_weight="1" />
+          <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputMyGridEditField" style="@style/SettingsField" android:layout_width="0dp" android:layout_weight="1">
+              <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/inputMyGridEdit" android:hint="@string/pl_grid" android:maxLength="10" android:inputType="textEmailAddress" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          </com.google.android.material.textfield.TextInputLayout>
           <ImageButton style="@style/SettingsIcon" android:id="@id/configGetGridImageButton" android:src="@drawable/lucide_map_pin_off" android:contentDescription="@string/locate" />
         </LinearLayout>
         <Spinner style="@style/SettingsSpinner" android:id="@id/precisionSpinner" android:spinnerMode="dropdown" />
@@ -85,7 +91,9 @@
           <TextView style="@style/SettingsLabel" android:id="@id/civAddressText" android:text="@string/civ_address" android:layout_width="0dp" android:layout_weight="1" />
           <ImageButton style="@style/SettingsIcon" android:id="@id/baudRateHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
-        <EditText style="@style/SettingsInput" android:id="@id/civAddressEdit" android:hint="@string/pl_civ_address" android:inputType="textPersonName|textCapCharacters" android:autofillHints="" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/civAddressEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/civAddressEdit" android:hint="@string/pl_civ_address" android:inputType="textPersonName|textCapCharacters" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/baudRateText" android:text="@string/bau_rate" />
         <Spinner style="@style/SettingsSpinner" android:id="@id/baudRateSpinner" android:dropDownWidth="match_parent" android:spinnerMode="dropdown" />
       </LinearLayout>
@@ -128,7 +136,9 @@
           <ImageButton style="@style/SettingsIcon" android:id="@id/pskspotImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/antennaText" android:text="Antenna" />
-        <EditText style="@style/SettingsInput" android:id="@id/inputAntennaEdit" android:hint="Antenna Type" android:inputType="textEmailAddress|textCapWords" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputAntennaEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/inputAntennaEdit" android:hint="Antenna Type" android:inputType="textEmailAddress|textCapWords" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/qrzLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
@@ -136,7 +146,9 @@
           <ImageButton style="@style/SettingsIcon" android:id="@id/qrzSettingsImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/qrzApiKeyTextView" android:text="@string/settings_qrzapikeytextview" />
-        <EditText style="@style/SettingsInput" android:id="@id/qrzApiKeyTextEdit" android:inputType="textPassword" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/qrzApiKeyTextEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/qrzApiKeyTextEdit" android:inputType="textPassword" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
         <Spinner style="@style/SettingsSpinner" android:id="@id/UploadQrzOptSpinner" android:spinnerMode="dropdown" />
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <Button style="@style/SettingsAction" android:id="@id/testQrzButton" android:text="@string/test" android:layout_width="0dp" android:layout_weight="1" />
@@ -146,11 +158,17 @@
       <LinearLayout style="@style/SettingsCard" android:id="@+id/wavelogLayout">
         <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/enableWavelogSwitch" android:text="@string/config_enable_wavelog" />
         <TextView style="@style/SettingsLabel" android:id="@+id/wavelogUrlLabel" android:text="@string/wavelog_url" />
-        <EditText style="@style/SettingsInput" android:id="@+id/wavelogUrlEdit" android:hint="https://" android:inputType="textUri" android:autofillHints="" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/wavelogUrlEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@+id/wavelogUrlEdit" android:hint="https://" android:inputType="textUri" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
         <TextView style="@style/SettingsLabel" android:id="@+id/wavelogApiKeyLabel" android:text="@string/wavelog_api_key" />
-        <EditText style="@style/SettingsInput" android:id="@+id/wavelogApiKeyEdit" android:inputType="textPassword" android:autofillHints="" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/wavelogApiKeyEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@+id/wavelogApiKeyEdit" android:inputType="textPassword" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
         <TextView style="@style/SettingsLabel" android:id="@+id/wavelogStationIdLabel" android:text="@string/wavelog_station_id" />
-        <EditText style="@style/SettingsInput" android:id="@+id/wavelogStationIdEdit" android:inputType="number" android:autofillHints="" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/wavelogStationIdEditField" style="@style/SettingsField">
+            <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@+id/wavelogStationIdEdit" android:inputType="number" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
         <Spinner style="@style/SettingsSpinner" android:id="@+id/uploadWavelogOptSpinner" android:spinnerMode="dropdown" />
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <Button style="@style/SettingsAction" android:id="@+id/testWavelogButton" android:text="@string/test" android:layout_width="0dp" android:layout_weight="1" />

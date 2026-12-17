@@ -471,12 +471,13 @@ public final class VfoEditor {
     }
 
     private void edit(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean tx, long hz) {
-        EditText input = new EditText(panel.getContext());
+        com.google.android.material.textfield.TextInputLayout box = TextFields.make(panel.getContext(), null);
+        EditText input = box.getEditText();
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         input.setText(hz > 0 ? DialFrequency.format(hz) : "");
         input.selectAll();
         AlertDialog editor = new com.google.android.material.dialog.MaterialAlertDialogBuilder(panel.getContext())
-                .setTitle(tx ? "TX frequency (MHz)" : "RX frequency (MHz)").setView(input)
+                .setTitle(tx ? "TX frequency (MHz)" : "RX frequency (MHz)").setView(TextFields.inDialog(box))
                 .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Apply", null).create();
         showDialog(editor);
         editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -484,7 +485,7 @@ public final class VfoEditor {
                 model.requestSpectrumDial(snapshot, tx, DialFrequency.parse(input.getText().toString()));
                 editor.dismiss();
             } catch (IllegalArgumentException | ArithmeticException error) {
-                input.setError("Enter a positive frequency with up to six decimal places");
+                box.setError("Enter a positive frequency with up to six decimal places");
             }
         });
     }

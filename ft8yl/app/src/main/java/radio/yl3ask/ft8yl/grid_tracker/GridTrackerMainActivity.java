@@ -399,7 +399,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 : trackerMap.tipsMode == TrackerMap.ShowTipsMode.NEW ? R.id.newTips : R.id.noTips);
         updateTipControls(panel);
 
-        panel.baseMap.setOnCheckedChangeListener((group, id) -> {
+        panel.baseMap.addOnButtonCheckedListener((group, id, checked) -> {
+            if (!checked) return;
             String source = id == R.id.plain ? PlainSource.ID : OutlineSource.ID;
             showMap(source);
             writeConfig(DataConfigMapSource, source);
@@ -420,7 +421,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             binding.pathFlow.setShowInferred(on);
             prefs.edit().putBoolean(INFER_REPLIES, on).apply();
         });
-        panel.tips.setOnCheckedChangeListener((group, id) -> {
+        panel.tips.addOnButtonCheckedListener((group, id, checked) -> {
+            if (!checked) return;
             trackerMap.setShowTipsMode(id == R.id.allTips ? TrackerMap.ShowTipsMode.ALL
                     : id == R.id.newTips ? TrackerMap.ShowTipsMode.NEW : TrackerMap.ShowTipsMode.NONE);
             updateTipControls(panel);

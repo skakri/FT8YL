@@ -1,11 +1,11 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical">
     <TextView style="@style/SettingsSection" android:text="@string/tracker_map_base" />
-    <RadioGroup android:id="@+id/baseMap" style="@style/SettingsChoices">
-        <RadioButton android:id="@+id/outlines" style="@style/SettingsChoice" android:text="@string/tracker_map_outlines" />
-        <RadioButton android:id="@+id/plain" style="@style/SettingsChoice" android:text="@string/tracker_map_plain" />
-    </RadioGroup>
+    <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/baseMap" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+        <com.google.android.material.button.MaterialButton android:id="@+id/outlines" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/tracker_map_outlines" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/plain" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/tracker_map_plain" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
     <TextView style="@style/SettingsSection" android:text="@string/tracker_map_layers" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/dayNight" style="@style/SettingsSwitch" android:text="@string/tracker_map_day_night" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/muf" style="@style/SettingsSwitch" android:text="@string/tracker_map_muf" />
@@ -13,11 +13,11 @@
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/spots" style="@style/SettingsSwitch" android:text="@string/tracker_map_spots" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/infer" style="@style/SettingsSwitch" android:text="@string/tracker_map_infer_replies" />
     <TextView style="@style/SettingsSection" android:text="@string/tracker_show_info_mode" />
-    <RadioGroup android:id="@+id/tips" style="@style/SettingsChoices">
-        <RadioButton android:id="@+id/allTips" style="@style/SettingsChoice" android:text="@string/tracker_tips_all" />
-        <RadioButton android:id="@+id/newTips" style="@style/SettingsChoice" android:text="@string/tracker_tips_new" />
-        <RadioButton android:id="@+id/noTips" style="@style/SettingsChoice" android:text="@string/tracker_tips_none" />
-    </RadioGroup>
+    <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/tips" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+        <com.google.android.material.button.MaterialButton android:id="@+id/allTips" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/tracker_tips_all" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/newTips" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/tracker_tips_new" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/noTips" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/tracker_tips_none" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/cqTips" style="@style/SettingsSwitch" android:text="@string/tracker_map_cq_popups" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/pathTips" style="@style/SettingsSwitch" android:text="@string/tracker_map_path_popups" />
 </LinearLayout>

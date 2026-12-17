@@ -112,11 +112,12 @@ public final class DigibrigPairingDialog extends DialogFragment {
         discovered.setAdapter(addresses);
         discovered.setVisibility(View.GONE);
         layout.addView(discovered);
-        address = new EditText(requireContext());
+        com.google.android.material.textfield.TextInputLayout addressBox =
+                radio.yl3ask.ft8yl.ui.TextFields.make(requireContext(), "IP address:port (optional if discovered)");
+        address = addressBox.getEditText();
         address.setSingleLine(true);
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        address.setHint("IP address:port (optional if discovered)");
-        layout.addView(address);
+        layout.addView(addressBox);
         certificateLabel = new TextView(requireContext());
         certificateLabel.setText(certificateUri == null ? "Certificate: use saved pairing if available" : "Certificate selected");
         layout.addView(certificateLabel);

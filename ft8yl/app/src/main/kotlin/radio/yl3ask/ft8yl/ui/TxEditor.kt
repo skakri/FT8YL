@@ -236,14 +236,15 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
     }
 
     private fun editTarget() {
+        val box = TextFields.make(panel.context, null)
         val input =
-            EditText(panel.context).apply {
+            box.editText!!.apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 filters = arrayOf(InputFilter.AllCaps())
             }
         MaterialAlertDialogBuilder(panel.context)
             .setTitle(R.string.html_target_callsign)
-            .setView(input)
+            .setView(TextFields.inDialog(box))
             .setPositiveButton(R.string.ok_confirmed) { _, _ ->
                 val callsign = input.text.toString().trim()
                 if (callsign.isNotEmpty()) model.calls.callStation(callsign)
@@ -455,7 +456,8 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
 
     /** Callsigns to follow (added one at a time) and to exclude (edited as a list). */
     private fun callsigns(): View {
-        val follow = field(string(R.string.html_target_callsign), "")
+        val followBox = field(string(R.string.html_target_callsign), "")
+        val follow = followBox.editText!!
         val add =
             sections.actionChip(string(R.string.add_followcallsign), true) {
                 val callsign = follow.text.toString().trim().uppercase()
@@ -465,7 +467,8 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                     follow.setText("")
                 }
             }
-        val exclude = field("", GeneralVariables.getExcludeCallsigns())
+        val excludeBox = field("", GeneralVariables.getExcludeCallsigns())
+        val exclude = excludeBox.editText!!
         exclude.addTextChangedListener(
             afterChange {
                 GeneralVariables.addExcludedCallsigns(it)
@@ -473,20 +476,21 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
             }
         )
         return sections.stack(
-            sections.viewRow("Follow", R.string.add_follow_help, follow, add),
-            sections.viewRow("Exclude", R.string.excludeCallsign_help, exclude)
+            sections.viewRow("Follow", R.string.add_follow_help, followBox, add),
+            sections.viewRow("Exclude", R.string.excludeCallsign_help, excludeBox)
         )
     }
 
-    private fun field(hint: String, value: String) = EditText(panel.context).apply {
-        setText(value)
-        this.hint = hint
-        textSize = 14f
-        setTextColor(colors.text)
-        setHintTextColor(colors.secondary)
-        isSingleLine = true
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-        filters = arrayOf(InputFilter.AllCaps())
+    private fun field(hint: String, value: String) = TextFields.make(panel.context, hint.ifEmpty { null }).also { box ->
+        box.editText!!.run {
+            setText(value)
+            textSize = 14f
+            setTextColor(colors.text)
+            setHintTextColor(colors.secondary)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            filters = arrayOf(InputFilter.AllCaps())
+        }
     }
 
     private fun afterChange(change: (String) -> Unit) = object : TextWatcher {
@@ -498,15 +502,16 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
     }
 
     private fun editNumber(title: String, value: String, accept: (String) -> Unit) {
+        val box = TextFields.make(panel.context, null)
         val input =
-            EditText(panel.context).apply {
+            box.editText!!.apply {
                 inputType = InputType.TYPE_CLASS_NUMBER
                 setText(value)
                 selectAll()
             }
         MaterialAlertDialogBuilder(panel.context)
             .setTitle(title)
-            .setView(input)
+            .setView(TextFields.inDialog(box))
             .setPositiveButton(R.string.ok_confirmed) { _, _ -> accept(input.text.toString()) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -520,16 +525,16 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
     }
 
     /** FT8 free text: up to 13 of the characters it can carry, upper case; saved as it is typed. */
-    private fun freeTextEditor(): EditText {
+    private fun freeTextEditor(): View {
+        val box = TextFields.make(panel.context, panel.context.getString(R.string.transmit_freeText))
         val field =
-            EditText(panel.context).apply {
+            box.editText!!.apply {
                 setText(AppContext.preferences().sotamat.orEmpty())
                 textSize = 14f
                 typeface = Typeface.MONOSPACE
                 setTextColor(colors.text)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 filters = arrayOf(InputFilter.AllCaps(), InputFilter.LengthFilter(13), FREE_TEXT_CHARACTERS)
-                hint = panel.context.getString(R.string.transmit_freeText)
                 setSelection(text.length)
                 addTextChangedListener(
                     object : TextWatcher {
@@ -546,7 +551,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                 setOnFocusChangeListener { _, focused -> if (!focused) render() }
             }
         freeTextField = field
-        return field
+        return box
     }
 
     /** Typing is over once another control in the shelf is used: drop focus and the keyboard. */
