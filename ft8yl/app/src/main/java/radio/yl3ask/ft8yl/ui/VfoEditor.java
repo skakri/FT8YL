@@ -38,7 +38,6 @@ import radio.yl3ask.ft8yl.radio.RadioController;
 public final class VfoEditor {
     private static final long TIMEOUT_MS = 30000;
     /** Chips (mode, AGC, gain) sit lower than the 48dp dial rows, which are tuned with a finger. */
-    static final int CHIP_HEIGHT_DP = 36;
     private final MainViewModel model;
     private final ShelfColors colors;
     private final LinearLayout panel;
@@ -54,8 +53,12 @@ public final class VfoEditor {
     };
     private boolean shown, touching, editing;
     private android.app.Dialog dialog;
-    private RadioPopover popover;
-    private final LifecycleOwner owner;
+    /** Which settings section is unfolded above the chips: none, split or the transmit dial. */
+    private static final int NO_SECTION = 0, SPLIT_SECTION = 1, TRANSMIT_SECTION = 2;
+    private int section = NO_SECTION;
+    private View sectionView;
+    private boolean unfold;
+    private RadioSections sections;
     private TextView rxDial, txDial, tuningHint;
     private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState selectedPanel;
     private boolean selectedTx;
@@ -71,7 +74,6 @@ public final class VfoEditor {
                      java.util.function.Consumer<Boolean> visibilityChanged) {
         this.model = model;
         this.panel = panel;
-        this.owner = owner;
         this.colors = new ShelfColors(panel);
         this.visibilityChanged = visibilityChanged;
         StateFlows.observe(owner, model.radioPanel, state -> render(false));
@@ -81,6 +83,10 @@ public final class VfoEditor {
         model.ft4Mode.observe(owner, ft4 -> render(true));
         model.phoneMode.observe(owner, phone -> render(true));
         model.ft8TransmitSignal.mutableIsTransmitting.observe(owner, active -> render(true));
+        // The transmit section shows where the signal lands, which moves with the audio offset.
+        androidx.lifecycle.Observer<Float> offset = hz -> { if (section == TRANSMIT_SECTION) render(true); };
+        radio.yl3ask.ft8yl.GeneralVariables.mutableBaseFrequency.observe(owner, offset);
+        model.ft8TransmitSignal.mutableTxFrequency.observe(owner, offset);
     }
 
     public void show() {
@@ -105,10 +111,8 @@ public final class VfoEditor {
             dialog.dismiss();
             dialog = null;
         }
-        if (popover != null) {
-            popover.dismiss();
-            popover = null;
-        }
+        section = NO_SECTION;
+        sectionView = null;
         panel.removeAllViews();
         rxDial = txDial = null;
         visibilityChanged.accept(false);
@@ -151,7 +155,7 @@ public final class VfoEditor {
         TextView selectedDial = selectedTx ? txDial : rxDial;
         boolean previewMatches = selectedPanel == null || selectedDial == null
                 || selectedDial.getText().toString().equals(DialFrequency.format(selectedTx ? tx : rx) + " MHz");
-        if (!force && (snapshot == null || lastPanel == null || snapshot.policy == lastPanel.policy) && previewMatches && shownMode.equals(rxLabel) && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
+        if (!force && section == NO_SECTION && (snapshot == null || lastPanel == null || snapshot.policy == lastPanel.policy) && previewMatches && shownMode.equals(rxLabel) && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
                 && (snapshot == lastPanel || snapshot != null && snapshot.sameSession(lastPanel))
                 && lastControls == controls && (state == lastState || (state != null && lastState != null
                 && state.sameState(lastState)))) return;
@@ -170,8 +174,7 @@ public final class VfoEditor {
         if (split && (automatic || tx <= 0)) {
             TextView[] status = new TextView[1];
             status[0] = button(panel.getContext().getString(automatic ? R.string.radio_center
-                    : R.string.radio_setup), idle, () -> showPopover(automatic ? new TransmitPopover(status[0], model, owner, surface())
-                    : new SplitPopover(status[0], model, owner, surface())));
+                    : R.string.radio_setup), idle, () -> toggleSection(automatic ? TRANSMIT_SECTION : SPLIT_SECTION));
             LinearLayout row = new LinearLayout(panel.getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPaddingRelative(dp(12), 0, dp(12), 0);
@@ -202,6 +205,7 @@ public final class VfoEditor {
         } else tuningHint.setText(OperatingChips.idleHint(waterfallVisible, operating.phoneMode,
                 operating.phoneMode && operating.receiveSpectrum.sideband == 0));
 
+        addSection(snapshot);
         addChips(state, controls, split, idle);
     }
 
@@ -247,7 +251,7 @@ public final class VfoEditor {
             // The fixed TX dial's label opens how the transmit dial is set.
             identity.setBackground(ripple(android.graphics.Color.TRANSPARENT));
             identity.setContentDescription(panel.getContext().getString(R.string.radio_tx_dial));
-            identity.setOnClickListener(v -> showPopover(new TransmitPopover(identity, model, owner, surface())));
+            identity.setOnClickListener(v -> toggleSection(TRANSMIT_SECTION));
         }
         row.addView(identity);
         row.addView(dial, new LinearLayout.LayoutParams(0, -2, 1));
@@ -455,10 +459,8 @@ public final class VfoEditor {
                 () -> showDialog(OperatingChips.modeDialog(panel.getContext(), model))));
         row.addView(button(OperatingChips.bandLabel(model.bands.getCurrent()), quiet,
                 () -> showDialog(OperatingChips.bandDialog(panel.getContext(), model))));
-        TextView[] setup = new TextView[1];
-        setup[0] = button(OperatingChips.setupLabel(split), true,
-                () -> showPopover(new SplitPopover(setup[0], model, owner, surface())));
-        row.addView(setup[0]);
+        row.addView(ShelfChip.make(panel.getContext(), colors, OperatingChips.setupLabel(split), true,
+                section == SPLIT_SECTION, () -> toggleSection(SPLIT_SECTION)));
         if (state != null && controls != null) addReceiverControls(row, controls, idle);
         android.widget.HorizontalScrollView scrolling = new android.widget.HorizontalScrollView(panel.getContext());
         scrolling.addView(row);
@@ -498,23 +500,32 @@ public final class VfoEditor {
                 }));
     }
 
-    private int surface() {
-        android.graphics.drawable.Drawable background = panel.getBackground();
-        return background instanceof android.graphics.drawable.ColorDrawable
-                ? ((android.graphics.drawable.ColorDrawable) background).getColor() : colors.action;
+    private void toggleSection(int which) {
+        resetTimeout();
+        if (section == which && sectionView != null) {
+            RadioSections.fold(sectionView, () -> {
+                if (section != which) return;
+                section = NO_SECTION;
+                render(true);
+            });
+            return;
+        }
+        section = which;
+        unfold = true;
+        render(true);
     }
 
-    private void showPopover(RadioPopover next) {
-        editing = true;
-        resetTimeout();
-        popover = next;
-        next.setOnDismissListener(() -> {
-            popover = null;
-            editing = false;
-            render(true);
-            resetTimeout();
-        });
-        next.show();
+    private void addSection(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot) {
+        sectionView = null;
+        if (section == NO_SECTION) return;
+        if (sections == null) sections = new RadioSections(panel.getContext(), colors, model, this::resetTimeout);
+        sectionView = section == SPLIT_SECTION ? sections.split(snapshot) : sections.transmit(snapshot);
+        panel.addView(sectionView, new LinearLayout.LayoutParams(-1, unfold ? 0 : -2));
+        if (unfold) {
+            unfold = false;
+            View opening = sectionView;
+            panel.post(() -> RadioSections.unfold(opening));
+        }
     }
 
     private void showDialog(android.app.Dialog next) {
@@ -577,33 +588,10 @@ public final class VfoEditor {
     }
 
     private TextView button(String value, boolean enabled, Runnable action) {
-        TextView button = text();
-        button.setText(value);
-        button.setTextSize(12);
-        button.setGravity(Gravity.CENTER);
-        button.setMinHeight(dp(CHIP_HEIGHT_DP));
-        button.setMinimumHeight(dp(CHIP_HEIGHT_DP));
-        button.setPaddingRelative(dp(10), 0, dp(10), 0);
-        if (enabled) {
-            button.setBackground(ripple(colors.action));
-            button.setFocusable(true);
-            button.setOnClickListener(v -> action.run());
-        } else {
-            button.setTextColor(colors.secondary);
-        }
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-        params.setMarginEnd(dp(6));
-        button.setLayoutParams(params);
-        return button;
+        return ShelfChip.make(panel.getContext(), colors, value, enabled, false, action);
     }
 
     private RippleDrawable ripple(int color) {
-        GradientDrawable content = new GradientDrawable();
-        content.setColor(color);
-        content.setCornerRadius(dp(6));
-        GradientDrawable mask = new GradientDrawable();
-        mask.setColor(Color.WHITE);
-        mask.setCornerRadius(dp(6));
-        return new RippleDrawable(ColorStateList.valueOf(colors.selected), content, mask);
+        return ShelfChip.ripple(panel.getContext(), colors, color);
     }
 }
