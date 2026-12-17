@@ -28,7 +28,7 @@ import radio.yl3ask.ft8yl.R
  * then who is being called and how. It shares the shelf's panel with the VFO controls, one at a time.
  */
 class TxEditor(private val model: MainViewModel, private val panel: LinearLayout, owner: LifecycleOwner) {
-    private enum class Section { NONE, SEQUENCE, SLOT }
+    private enum class Section { NONE, SEQUENCE, SLOT, AUTO, AUDIO, TIMING, CALLSIGNS }
 
     private val colors = ShelfColors(panel)
     private val density = panel.resources.displayMetrics.density
@@ -54,6 +54,10 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         tx.mutableFunctionOrder.observe(owner, rerender)
         tx.mutableSequential.observe(owner, rerender)
         model.timerSec.observe(owner) { updateWatchdog() }
+        // The operating settings shown in the sections, wherever they are changed.
+        observe(owner, AppContext.settings().settings) { render() }
+        GeneralVariables.mutableHiddenCount.observe(owner, rerender)
+        GeneralVariables.mutableBaseFrequency.observe(owner, rerender)
     }
 
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -84,8 +88,8 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
 
     private fun render() {
         if (!isShown) return
-        // Rebuilding would take the keyboard away from the free text being typed.
-        if (freeTextField?.hasFocus() == true) return
+        // Rebuilding would take the keyboard away from text being typed in the shelf.
+        if (panel.findFocus() is EditText) return
         chipScroll?.let { chipScrollX = it.scrollX }
         panel.removeAllViews()
         freeTextField = null
@@ -222,6 +226,10 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         row.addView(sectionChip(TxShelfText.sequenceLabel(order, freeText()) + " ▾", Section.SEQUENCE))
         row.addView(sectionChip("Slot ${tx().sequential} ▾", Section.SLOT))
         row.addView(ShelfChip.make(panel.context, colors, "CQ", true, false) { model.calls.callCQ() })
+        row.addView(sectionChip(TxShelfText.autoLabel(AppContext.preferences().autoFollowCQ) + " ▾", Section.AUTO))
+        row.addView(sectionChip(TxShelfText.audioLabel(GeneralVariables.getBaseFrequency()) + " ▾", Section.AUDIO))
+        row.addView(sectionChip("Timing ▾", Section.TIMING))
+        row.addView(sectionChip("Callsigns ▾", Section.CALLSIGNS))
         val scrolling =
             HorizontalScrollView(panel.context).apply {
                 isHorizontalScrollBarEnabled = false
@@ -272,6 +280,14 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                     sections.choices(listOf("Slot 0", "Slot 1"), tx().sequential, true) { index ->
                         pick { if (index != tx().sequential) model.calls.switchSlot() }
                     }
+
+                Section.AUTO -> auto()
+
+                Section.AUDIO -> audio()
+
+                Section.TIMING -> timing()
+
+                Section.CALLSIGNS -> callsigns()
             }
         sectionView = view
         panel.addView(view, LinearLayout.LayoutParams(-1, if (unfold) 0 else -2))
@@ -309,6 +325,164 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
             }
         if (freeText) list.addView(freeTextEditor())
         return list
+    }
+
+    private fun labels(choices: IntChoiceAdapter) = (0 until choices.count).map { choices.label(it) }
+
+    private fun string(id: Int) = panel.context.getString(id)
+
+    /** Answering CQs automatically, and which ones. */
+    private fun auto(): View {
+        val saved = AppContext.preferences()
+        val settings = AppContext.settings()
+        val order = IntChoiceAdapter.resource(panel.context, R.array.cq_order_opt_str_array)
+        val filter = IntChoiceAdapter.resource(panel.context, R.array.cq_filter_opt_str_array)
+        val replies = IntChoiceAdapter.replyLimits(panel.context)
+        val hidden = GeneralVariables.mutableHiddenCount.value ?: 0
+        return sections.stack(
+            sections.choiceRow(
+                "Auto",
+                R.string.auto_follow_help,
+                listOf("On", "Off"),
+                if (saved.autoFollowCQ) 0 else 1,
+                true
+            ) {
+                settings.setAutoFollowCQ(it == 0)
+            },
+            sections.choiceRow(
+                string(R.string.cqOrderOpt),
+                R.string.auto_follow_help,
+                labels(order),
+                order.getPosition(saved.autoFollowCQOrder),
+                true
+            ) {
+                settings.setAutoFollowCQOrder(order.getValue(it))
+            },
+            sections.choiceRow(
+                string(R.string.cqFilterOpt),
+                R.string.auto_follow_help,
+                labels(filter),
+                filter.getPosition(saved.qsoFilterOpt),
+                true
+            ) {
+                settings.setQsoFilterOpt(filter.getValue(it))
+            },
+            sections.choiceRow("No reply", R.string.no_response_help, labels(replies), saved.noReplyLimit, true) {
+                settings.setNoReplyLimit(it)
+            },
+            sections.chipRow(
+                null,
+                0,
+                sections.actionChip(panel.context.getString(R.string.clear_hidden_stations, hidden), hidden > 0) {
+                    GeneralVariables.clearHiddenCallsigns()
+                }
+            )
+        )
+    }
+
+    /** The transmit tone, or following the called station's tone (RX=TX). */
+    private fun audio(): View {
+        val sync = AppContext.preferences().synFrequency
+        return sections.stack(
+            sections.valueRow("Tone", R.string.frequency_help, GeneralVariables.getBaseFrequencyStr() + " Hz", !sync) {
+                editNumber("Transmit tone (Hz)", GeneralVariables.getBaseFrequencyStr()) { saveTone(it) }
+            },
+            sections.choiceRow("RX=TX", R.string.frequency_help, listOf("On", "Off"), if (sync) 0 else 1, true) {
+                AppContext.settings().setSynFrequency(it == 0)
+                // Leaving it returns to the tone shown above.
+                if (it != 0) saveTone(GeneralVariables.getBaseFrequencyStr())
+            }
+        )
+    }
+
+    /** Transmit delay, PTT delay and the TX watchdog. */
+    private fun timing(): View {
+        val saved = AppContext.preferences()
+        val settings = AppContext.settings()
+        val delays = IntChoiceAdapter.delays(panel.context)
+        val watchdog = IntChoiceAdapter.supervision(panel.context)
+        return sections.stack(
+            sections.valueRow("TX delay", R.string.transDelay_help, "${saved.transmitDelay} ms", true) {
+                editNumber("Transmit delay (ms)", saved.transmitDelay.toString()) { settings.editTransmitDelay(it) }
+            },
+            sections.choiceRow("PTT", R.string.pttdelay_help, labels(delays), saved.pttDelay / 10, true) {
+                settings.setPttDelay(it * 10)
+            },
+            sections.choiceRow(
+                "Watchdog",
+                R.string.launch_supervision_help,
+                labels(watchdog),
+                IntChoiceAdapter.supervisionPosition(saved.launchSupervision),
+                true
+            ) { settings.setLaunchSupervision(watchdog.getValue(it)) }
+        )
+    }
+
+    /** Callsigns to follow (added one at a time) and to exclude (edited as a list). */
+    private fun callsigns(): View {
+        val follow = field(string(R.string.html_target_callsign), "")
+        val add =
+            sections.actionChip(string(R.string.add_followcallsign), true) {
+                val callsign = follow.text.toString().trim().uppercase()
+                if (callsign.isNotEmpty()) {
+                    model.addFollowCallsign(callsign)
+                    ToastMessage.show(panel.context.getString(R.string.added_followcallsign, callsign))
+                    follow.setText("")
+                }
+            }
+        val exclude = field("", GeneralVariables.getExcludeCallsigns())
+        exclude.addTextChangedListener(
+            afterChange {
+                GeneralVariables.addExcludedCallsigns(it)
+                model.databaseOpr.writeConfig("excludedCallsigns", GeneralVariables.getExcludeCallsigns(), null)
+            }
+        )
+        return sections.stack(
+            sections.viewRow("Follow", R.string.add_follow_help, follow, add),
+            sections.viewRow("Exclude", R.string.excludeCallsign_help, exclude)
+        )
+    }
+
+    private fun field(hint: String, value: String) = EditText(panel.context).apply {
+        setText(value)
+        this.hint = hint
+        textSize = 14f
+        setTextColor(colors.text)
+        setHintTextColor(colors.secondary)
+        isSingleLine = true
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        filters = arrayOf(InputFilter.AllCaps())
+    }
+
+    private fun afterChange(change: (String) -> Unit) = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+
+        override fun afterTextChanged(text: Editable) = change(text.toString())
+    }
+
+    private fun editNumber(title: String, value: String, accept: (String) -> Unit) {
+        val input =
+            EditText(panel.context).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(value)
+                selectAll()
+            }
+        AlertDialog
+            .Builder(panel.context)
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton(R.string.ok_confirmed) { _, _ -> accept(input.text.toString()) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** The transmit tone, kept within 100 to 2900 Hz; anything unreadable becomes 1000 Hz. */
+    private fun saveTone(text: String) {
+        val hz = text.toFloatOrNull()?.coerceIn(100f, 2900f) ?: 1000f
+        model.databaseOpr.writeConfig("freq", String.format(java.util.Locale.ROOT, "%.0f", hz), null)
+        GeneralVariables.setBaseFrequency(hz)
     }
 
     /** FT8 free text: up to 13 of the characters it can carry, upper case; saved as it is typed. */

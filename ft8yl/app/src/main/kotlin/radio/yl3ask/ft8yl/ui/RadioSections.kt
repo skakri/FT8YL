@@ -53,18 +53,21 @@ class RadioSections(
         }
 
     /** A labelled row of chips that scrolls sideways when it does not fit. */
-    private fun row(label: String?, vararg chips: View): View {
-        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        if (label != null) {
-            line.addView(
-                TextView(context).apply {
-                    text = label
-                    textSize = 12f
-                    setTextColor(colors.secondary)
-                    minWidth = dp(54)
-                }
-            )
+    private fun row(label: String?, vararg chips: View): View = row(label, 0, *chips)
+
+    /** A labelled row of chips; the chips scroll sideways under a fixed label, whose long press shows [help]. */
+    private fun row(label: String?, help: Int, vararg chips: View): View {
+        val strip = strip(*chips)
+        if (label == null) return strip
+        return LinearLayout(context).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(label(label, help))
+            addView(strip, LinearLayout.LayoutParams(0, -2, 1f))
         }
+    }
+
+    private fun strip(vararg chips: View): HorizontalScrollView {
+        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         chips.forEach(line::addView)
         return HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -72,6 +75,107 @@ class RadioSections(
             addView(line)
         }
     }
+
+    private fun label(text: String, help: Int) = TextView(context).apply {
+        this.text = text
+        textSize = 12f
+        setTextColor(colors.secondary)
+        minWidth = dp(54)
+        setPaddingRelative(0, 0, dp(6), 0)
+        if (help != 0) {
+            setOnLongClickListener {
+                showHelp(help)
+                true
+            }
+        }
+    }
+
+    private fun showHelp(help: Int) {
+        var activity: android.content.Context? = context
+        while (activity is android.content.ContextWrapper &&
+            activity !is android.app.Activity
+        ) {
+            activity = activity.baseContext
+        }
+        if (activity is android.app.Activity) HelpDialog(context, activity, context.getString(help), true).show()
+    }
+
+    /** Rows stacked into one section. */
+    fun stack(vararg rows: View): LinearLayout = section().apply { rows.forEach { addView(it) } }
+
+    /** A labelled row of choices, the current one highlighted; settings rows stay open after a pick. */
+    fun choiceRow(
+        label: String,
+        help: Int,
+        labels: List<String>,
+        selected: Int,
+        enabled: Boolean,
+        pick: java.util.function.IntConsumer,
+    ): View {
+        val chips =
+            labels.mapIndexed { index, text ->
+                chip(text, enabled, index == selected) {
+                    pick.accept(index)
+                    rerender.run()
+                }
+            }
+        val strip = strip(*chips.toTypedArray())
+        reveal(strip, chips.getOrNull(selected))
+        return LinearLayout(context).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(label(label, help))
+            addView(strip, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+    }
+
+    /** A labelled value edited from its keyboard icon. */
+    fun valueRow(label: String, help: Int, value: String, enabled: Boolean, edit: Runnable): View {
+        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        line.addView(label(label, help))
+        line.addView(
+            TextView(context).apply {
+                text = value
+                textSize = 14f
+                setTextColor(if (enabled) colors.text else colors.secondary)
+            },
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        line.addView(
+            android.widget.ImageButton(context).apply {
+                setImageResource(R.drawable.lucide_keyboard)
+                imageTintList =
+                    android.content.res.ColorStateList.valueOf(if (enabled) colors.text else colors.secondary)
+                background = null
+                isEnabled = enabled
+                contentDescription = label
+                setOnClickListener { edit.run() }
+            },
+            LinearLayout.LayoutParams(dp(40), dp(40))
+        )
+        return line
+    }
+
+    /** A labelled row holding [views], such as a text field and its button. */
+    fun viewRow(label: String, help: Int, vararg views: View): View {
+        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        line.addView(label(label, help))
+        views.forEachIndexed { index, view ->
+            line.addView(
+                view,
+                if (index == 0) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-2, -2)
+            )
+        }
+        return line
+    }
+
+    /** A chip for an action in a section row. */
+    fun actionChip(label: String, enabled: Boolean, action: Runnable): View = chip(label, enabled) {
+        action.run()
+        rerender.run()
+    }
+
+    /** A row of action chips under [label]. */
+    fun chipRow(label: String?, help: Int, vararg chips: View): View = row(label, help, *chips)
 
     /** One chip per choice, the current one highlighted; picking one runs [pick] with its index. */
     fun choices(labels: List<String>, selected: Int, enabled: Boolean, pick: java.util.function.IntConsumer): View {

@@ -55,7 +55,7 @@ public final class VfoEditor {
     private android.app.Dialog dialog;
     /** Which settings section is unfolded above the chips: none, split or the transmit dial. */
     private static final int NO_SECTION = 0, SPLIT_SECTION = 1, TRANSMIT_SECTION = 2, MODE_SECTION = 3,
-            BAND_SECTION = 4, RX_MODE_SECTION = 5, AGC_SECTION = 6, GAIN_SECTION = 7, TX_LEVEL_SECTION = 8;
+            BAND_SECTION = 4, RX_MODE_SECTION = 5, AGC_SECTION = 6, GAIN_SECTION = 7, TX_LEVEL_SECTION = 8, DECODE_SECTION = 9;
     private android.widget.HorizontalScrollView chipScroll;
     private int chipScrollX;
     private int section = NO_SECTION;
@@ -499,6 +499,7 @@ public final class VfoEditor {
         boolean quiet = !model.isTransmitAudioActive();
         row.addView(sectionChip(OperatingChips.modeLabel(operating.phoneMode, operating.isFT4), quiet, MODE_SECTION));
         row.addView(sectionChip(OperatingChips.bandLabel(model.bands.getCurrent()), quiet, BAND_SECTION));
+        row.addView(sectionChip("Decode \u25BE", true, DECODE_SECTION));
         row.addView(sectionChip(OperatingChips.setupLabel(split), true, SPLIT_SECTION));
         row.addView(sectionChip("TX level " + txLevel() + "%", true, TX_LEVEL_SECTION));
         if (state != null && controls != null) addReceiverControls(row, controls, idle);
@@ -607,6 +608,22 @@ public final class VfoEditor {
                 if (controls == null) break;
                 return sections.slider("RF gain", (int) Math.round(100 * controls.gain), idle && controls.setGain, false,
                         this::holdSlider, percent -> model.requestReceiveLevel(true, percent / 100.0));
+            case DECODE_SECTION: {
+                // How hard to decode, and how the Calling list shows messages.
+                IntChoiceAdapter depth = IntChoiceAdapter.resource(panel.getContext(), R.array.decode_mode_str_array);
+                java.util.List<String> depths = new java.util.ArrayList<>();
+                for (int i = 0; i < depth.getCount(); i++) depths.add(depth.label(i));
+                radio.yl3ask.ft8yl.settings.Settings saved = radio.yl3ask.ft8yl.AppContext.preferences();
+                return sections.stack(
+                        sections.choiceRow("Decode", R.string.deep_mode_help, depths,
+                                depth.getPosition(saved.deepDecodeMode), true,
+                                index -> radio.yl3ask.ft8yl.AppContext.settings().setDeepDecodeMode(depth.getValue(index))),
+                        sections.choiceRow("List", R.string.message_mode_help, java.util.Arrays.asList(
+                                        panel.getContext().getString(R.string.config_msg_std_mode),
+                                        panel.getContext().getString(R.string.config_msg_simple_mode)),
+                                saved.simpleCallItemMode ? 1 : 0, true,
+                                index -> radio.yl3ask.ft8yl.AppContext.settings().setSimpleCallItemMode(index == 1)));
+            }
             case TX_LEVEL_SECTION:
                 // Saved as it moves, so the level can be set by ear during a transmission.
                 return sections.slider("TX level", txLevel(), true, true, this::holdSlider,

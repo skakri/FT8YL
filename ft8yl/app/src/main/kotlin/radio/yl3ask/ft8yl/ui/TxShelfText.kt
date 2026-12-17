@@ -27,4 +27,12 @@ object TxShelfText {
     /** The sequence chip: the selected message's number, or free text. */
     @JvmStatic
     fun sequenceLabel(order: Int, freeText: Boolean) = if (freeText) "Free text" else "TX$order"
+
+    /** The audio chip: the transmit tone in whole hertz. */
+    @JvmStatic
+    fun audioLabel(hz: Float) = "Audio ${Math.round(hz)} Hz"
+
+    /** The Auto chip: whether CQs are answered automatically. */
+    @JvmStatic
+    fun autoLabel(on: Boolean) = if (on) "Auto on" else "Auto off"
 }

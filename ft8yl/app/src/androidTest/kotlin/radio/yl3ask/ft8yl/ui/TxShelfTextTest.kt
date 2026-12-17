@@ -37,4 +37,16 @@ class TxShelfTextTest {
         assertEquals("TX3", TxShelfText.sequenceLabel(order = 3, freeText = false))
         assertEquals("Free text", TxShelfText.sequenceLabel(order = 3, freeText = true))
     }
+
+    @Test
+    fun audioLabelShowsTheToneInWholeHertz() {
+        assertEquals("Audio 1500 Hz", TxShelfText.audioLabel(1500f))
+        assertEquals("Audio 1235 Hz", TxShelfText.audioLabel(1234.6f))
+    }
+
+    @Test
+    fun autoLabelSaysOnOrOff() {
+        assertEquals("Auto on", TxShelfText.autoLabel(true))
+        assertEquals("Auto off", TxShelfText.autoLabel(false))
+    }
 }

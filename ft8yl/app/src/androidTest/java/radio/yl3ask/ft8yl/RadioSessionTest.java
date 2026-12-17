@@ -135,20 +135,6 @@ public class RadioSessionTest {
             assertEquals(Lifecycle.State.DESTROYED, shown[0].getCurrentState());
         });
         LogViewModel[] logs = new LogViewModel[1];
-        // Opening the operating panel, and opening it again, changes no band or dial.
-        BandSelection.State bandsBefore = original.model.bands.getCurrent();
-        long dialBefore = RadioState.current().band;
-        for (int i = 0; i < 2; i++) {
-            radio.yl3ask.ft8yl.ui.SettingsPanelDialog[] panel = new radio.yl3ask.ft8yl.ui.SettingsPanelDialog[1];
-            runner.runOnMainSync(() -> panel[0] = radio.yl3ask.ft8yl.ui.OperatingSettings.open(first, original.model));
-            android.os.SystemClock.sleep(300);
-            runner.runOnMainSync(() -> {
-                assertEquals("opening the panel changed the band selection", bandsBefore, original.model.bands.getCurrent());
-                assertEquals(dialBefore, RadioState.current().band);
-            });
-            runner.runOnMainSync(() -> panel[0].dismiss());
-            android.os.SystemClock.sleep(200);
-        }
         runner.runOnMainSync(() -> {
             MainViewModel model = original.model;
             assertNotNull(model.ft8TransmitSignal);

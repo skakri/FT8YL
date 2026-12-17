@@ -77,7 +77,6 @@ Dxcc prefix:%9$s"</string>
     <string name="config_distance_unit">Distance</string>
     <string name="config_distance_km">Kilometres (km)</string>
     <string name="config_distance_miles">Miles (mi)</string>
-    <string name="config_msg_mode">Message mode</string>
     <string name="config_msg_simple_mode">Simple</string>
     <string name="config_msg_std_mode">Standard</string>
     <string name="config_save_swl">Save SWL Decoded</string>
@@ -326,7 +325,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="itu_completion_statistics">ITU completion statistics</string>
     <string name="itu_image">itu zone</string>
     <string name="launch">TX</string>
-    <string name="launch_supervision">TX watchdog</string>
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
     <string name="launch_supervision_ignore">Ignore</string>
     <string name="locate">Position</string>
@@ -378,7 +376,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="network_selection_changed">Radio selection changed. Select the radio again.</string>
     <string name="login_xiegu_help">Log in to WFSERVER on the radio.</string>
     <string name="pass">Success!</string>
-    <string name="pl_callsing_prefix">Please enter the callsign prefixes</string>
     <string name="pl_civ_address">CI-V address of the rig</string>
     <string name="pl_filter">Please select filter</string>
     <string name="pl_grid">Please enter Maidenhead grid</string>
@@ -391,8 +388,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="pl_select_bluetooth">Please select an available Bluetooth device</string>
     <string name="pl_select_flex_radio">Please select an available Flex Radio</string>
     <string name="pl_select_serial_port">Please select serial port</string>
-    <string name="pl_sendFreq">Audio freq range 0~2900</string>
-    <string name="pl_trans_delay">Tx delay time (MS)</string>
     <string name="preparing_import_logs">Preparing to import logs…</string>
     <string name="preparing_log_data">Preparing log data…</string>
     <string name="psk_help">psk.txt</string>
@@ -425,7 +420,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="rtty_ru_msg">RTTY RU</string>
     <string name="select_bluetooth_device">Select Bluetooth device : %s</string>
     <string name="send">TX</string>
-    <string name="sendDefaultFreq">Audio freq</string>
     <string name="serial_connect_failed">Serial port opening failed !</string>
     <string name="serial_connect_no_access">Unable to connect to the serial port, please confirm if you have access to the USB device!</string>
     <string name="serial_default">Default</string>
