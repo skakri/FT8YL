@@ -31,9 +31,9 @@
     <string name="audio_bit_depth">Bit depth</string>
     <string name="audio_output_help">audio_output_help_en.txt</string>
     <string name="audio_rate">Sample rate</string>
-    <string name="audio_rate_12k">12kHz</string>
-    <string name="audio_rate_24k">24kHz</string>
-    <string name="audio_rate_48k">48kHz</string>
+    <string name="audio_rate_12k">12 kHz</string>
+    <string name="audio_rate_24k">24 kHz</string>
+    <string name="audio_rate_48k">48 kHz</string>
     <string name="audio_stream">Audio stream</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
     <string name="average_offset_seconds">Offset Avg: %.2f Sec</string>
@@ -75,8 +75,8 @@ DXCC prefix: %9$s"</string>
     <string name="config_clock_is_accurate">Local clock is exact!</string>
     <string name="config_enable_qrz">Auto-upload to QRZ.com</string>
     <string name="config_distance_unit">Distance</string>
-    <string name="config_distance_km">Kilometres (km)</string>
-    <string name="config_distance_miles">Miles (mi)</string>
+    <string name="config_distance_km">Kilometres</string>
+    <string name="config_distance_miles">Miles</string>
     <string name="config_msg_simple_mode">Simple</string>
     <string name="config_msg_std_mode">Standard</string>
     <string name="config_save_swl">Save SWL Decoded</string>
@@ -555,7 +555,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tracker_map_day_night">Day and night</string>
     <string name="tracker_map_muf">MUF at my frequency</string>
     <string name="tracker_map_aurora">Aurora (northern and southern lights)</string>
-    <string name="aurora_forecast">NOAA aurora · %1$s UTC · violet to pink as activity increases</string>
+    <string name="aurora_forecast">NOAA aurora at %1$s UTC: violet to pink as activity increases</string>
     <string name="aurora_loading">Loading NOAA aurora forecast…</string>
     <string name="aurora_unavailable">NOAA aurora forecast unavailable</string>
     <string name="tracker_map_infer_replies">Show inferred replies</string>

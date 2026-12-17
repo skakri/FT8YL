@@ -26,7 +26,7 @@ public class PanadapterStateTest {
             restored.restoreViewport(state);
             ViewGroup controls = (ViewGroup) restored.getChildAt(1);
             TextView label = (TextView) controls.getChildAt(1);
-            assertEquals("10.0 kHz  ·  +2.4 kHz", label.getText().toString());
+            assertEquals("10.0 kHz, +2.4 kHz", label.getText().toString());
         });
     }
 }

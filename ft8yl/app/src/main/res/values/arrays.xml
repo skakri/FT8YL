@@ -19,8 +19,8 @@
         <item>Dx Zone Priority</item>
     </string-array>
     <string-array name="decode_mode_str_array">
-        <item>Fast(quick decode)</item>
-        <item>Standard(balanced)</item>
-        <item>Deep(for weak signals)</item>
+        <item>Fast</item>
+        <item>Balanced</item>
+        <item>Deep</item>
     </string-array>
 </resources>

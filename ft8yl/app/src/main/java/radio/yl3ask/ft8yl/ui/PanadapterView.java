@@ -99,7 +99,7 @@ public final class PanadapterView extends LinearLayout {
             viewport.set("iq.span", span);
             viewport.set("iq.offset", offset);
         }
-        label.setText(String.format(Locale.ROOT, "%.1f kHz  ·  %+.1f kHz", span / 1000f, offset / 1000f));
+        label.setText(String.format(Locale.ROOT, "%.1f kHz, %+.1f kHz", span / 1000f, offset / 1000f));
         plot.changed = true;
         plot.invalidate();
     }
@@ -141,7 +141,7 @@ public final class PanadapterView extends LinearLayout {
             boolean tx = model.isTransmitAudioActive();
             if (link != source || tx) closeSource();
             if (tx || link == null || !link.isConnected()) {
-                plot.status(tx ? "TX  ·  paused" : "Waiting for Digibrig");
+                plot.status(tx ? "TX, paused" : "Waiting for Digibrig");
                 postDelayed(this, 200);
                 return;
             }
@@ -175,7 +175,7 @@ public final class PanadapterView extends LinearLayout {
                 } catch (IOException error) {
                     post(() -> {
                         if (subscription != owner) return;
-                        plot.status("I/Q unavailable · check card and bridge");
+                        plot.status("I/Q unavailable: check card and bridge");
                         postDelayed(this, 2500);
                     });
                 }

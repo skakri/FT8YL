@@ -84,7 +84,7 @@ public class UtcTimer {
      * @return String UTC time as a string
      */
     public static String getTimeStr(long time) {
-        return "UTC : " + formatUtcTime(time);
+        return "UTC: " + formatUtcTime(time);
     }
 
     @SuppressLint("DefaultLocale")

@@ -1,4 +1,4 @@
-Decode mode:
-Fast decode: Default mode, one decoding pass on received audio.
-Deep decode: Recursive decoding that process received audio in multiple passes .
-* Note: Deep decoding requires longer decoding time and more battery consumption. 
+Decode depth:
+Fast: one pass over each slot's audio (three for FT4). The quickest and lightest on the battery.
+Balanced: three passes (five for FT4), finding more of the weaker signals. The default.
+Deep: six passes (seven for FT4), for the weakest signals. Takes longer and uses more battery.
