@@ -54,7 +54,10 @@ public final class VfoEditor {
     private boolean shown, touching, editing;
     private android.app.Dialog dialog;
     /** Which settings section is unfolded above the chips: none, split or the transmit dial. */
-    private static final int NO_SECTION = 0, SPLIT_SECTION = 1, TRANSMIT_SECTION = 2;
+    private static final int NO_SECTION = 0, SPLIT_SECTION = 1, TRANSMIT_SECTION = 2, MODE_SECTION = 3,
+            BAND_SECTION = 4, RX_MODE_SECTION = 5, AGC_SECTION = 6, GAIN_SECTION = 7;
+    private android.widget.HorizontalScrollView chipScroll;
+    private int chipScrollX;
     private int section = NO_SECTION;
     private View sectionView;
     private boolean unfold;
@@ -113,6 +116,8 @@ public final class VfoEditor {
         }
         section = NO_SECTION;
         sectionView = null;
+        chipScroll = null;
+        chipScrollX = 0;
         panel.removeAllViews();
         rxDial = txDial = null;
         visibilityChanged.accept(false);
@@ -155,7 +160,7 @@ public final class VfoEditor {
         TextView selectedDial = selectedTx ? txDial : rxDial;
         boolean previewMatches = selectedPanel == null || selectedDial == null
                 || selectedDial.getText().toString().equals(DialFrequency.format(selectedTx ? tx : rx) + " MHz");
-        if (!force && section == NO_SECTION && (snapshot == null || lastPanel == null || snapshot.policy == lastPanel.policy) && previewMatches && shownMode.equals(rxLabel) && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
+        if (!force && (snapshot == null || lastPanel == null || snapshot.policy == lastPanel.policy) && previewMatches && shownMode.equals(rxLabel) && rxDial != null && shownRx == rx && shownTx == tx && shownSplit == split
                 && (snapshot == lastPanel || snapshot != null && snapshot.sameSession(lastPanel))
                 && lastControls == controls && (state == lastState || (state != null && lastState != null
                 && state.sameState(lastState)))) return;
@@ -166,6 +171,7 @@ public final class VfoEditor {
         lastControls = controls;
         lastPanel = snapshot;
         lastState = state;
+        if (chipScroll != null) chipScrollX = chipScroll.getScrollX();
         panel.removeAllViews();
         boolean connected = snapshot != null && snapshot.hasRadio();
         boolean idle = !model.isTransmitAudioActive() && connected;
@@ -455,49 +461,51 @@ public final class VfoEditor {
         row.setPaddingRelative(dp(12), 0, dp(12), dp(8));
         RadioState operating = RadioState.current();
         boolean quiet = !model.isTransmitAudioActive();
-        row.addView(button(OperatingChips.modeLabel(operating.phoneMode, operating.isFT4), quiet,
-                () -> showDialog(OperatingChips.modeDialog(panel.getContext(), model))));
-        row.addView(button(OperatingChips.bandLabel(model.bands.getCurrent()), quiet,
-                () -> showDialog(OperatingChips.bandDialog(panel.getContext(), model))));
-        row.addView(ShelfChip.make(panel.getContext(), colors, OperatingChips.setupLabel(split), true,
-                section == SPLIT_SECTION, () -> toggleSection(SPLIT_SECTION)));
+        row.addView(sectionChip(OperatingChips.modeLabel(operating.phoneMode, operating.isFT4), quiet, MODE_SECTION));
+        row.addView(sectionChip(OperatingChips.bandLabel(model.bands.getCurrent()), quiet, BAND_SECTION));
+        row.addView(sectionChip(OperatingChips.setupLabel(split), true, SPLIT_SECTION));
         if (state != null && controls != null) addReceiverControls(row, controls, idle);
         android.widget.HorizontalScrollView scrolling = new android.widget.HorizontalScrollView(panel.getContext());
+        scrolling.setHorizontalScrollBarEnabled(false);
         scrolling.addView(row);
         panel.addView(scrolling);
+        chipScroll = scrolling;
+        int restore = chipScrollX;
+        if (restore > 0) scrolling.post(() -> scrolling.scrollTo(restore, 0));
+    }
+
+    private TextView sectionChip(String label, boolean enabled, int which) {
+        return ShelfChip.make(panel.getContext(), colors, label, enabled, section == which, () -> toggleSection(which));
     }
 
     private void addReceiverControls(LinearLayout row, radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls, boolean idle) {
-        if (!controls.modes.isEmpty()) row.addView(button(shownMode, idle, () -> {
-            String[] labels = controls.modes.stream().map(mode -> receiveModeLabel(mode, model.hardwareReceiveMode(mode))).toArray(String[]::new);
-            showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("Receive mode")
-                    .setItems(labels, (d, i) -> model.requestReceiveMode(controls.modes.get(i))).create());
-        }));
+        if (!controls.modes.isEmpty()) row.addView(sectionChip(shownMode, idle, RX_MODE_SECTION));
         if (controls.agcValue >= 0) {
-            String current = Integer.toString((int) controls.agcValue);
-            String[] labels = new String[controls.agc.size()];
-            String currentLabel = agcName((int) controls.agcValue);
-            for (int i = 0; i < labels.length; i++) {
-                String option = controls.agc.get(i);
-                int equals = option.indexOf('=');
-                labels[i] = option.substring(equals + 1);
-                if (option.startsWith(current + "=")) currentLabel = labels[i];
-            }
-            row.addView(button("AGC " + currentLabel, idle && labels.length > 0,
-                    () -> showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("AGC")
-                            .setItems(labels, (d, i) -> model.requestReceiveLevel(false,
-                                    Integer.parseInt(controls.agc.get(i).split("=", 2)[0]))).create())));
+            String current = agcName((int) controls.agcValue);
+            int selected = agcSelected(controls);
+            if (selected >= 0) current = agcLabels(controls).get(selected);
+            row.addView(sectionChip("AGC " + current, idle && !controls.agc.isEmpty(), AGC_SECTION));
         }
-        if (controls.gain >= 0) row.addView(button("RF gain " + Math.round(100 * controls.gain) + "%",
-                idle && controls.setGain, () -> {
-                    SeekBar gain = new SeekBar(panel.getContext());
-                    gain.setMax(100);
-                    gain.setProgress((int) Math.round(100 * controls.gain));
-                    showDialog(new AlertDialog.Builder(panel.getContext()).setTitle("RX RF gain").setView(gain)
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton("Apply", (d, i) -> model.requestReceiveLevel(true, gain.getProgress() / 100.0))
-                            .create());
-                }));
+        if (controls.gain >= 0) row.addView(sectionChip("RF gain " + Math.round(100 * controls.gain) + "%",
+                idle && controls.setGain, GAIN_SECTION));
+    }
+
+    private static java.util.List<String> agcLabels(radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls) {
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (String option : controls.agc) labels.add(option.substring(option.indexOf('=') + 1));
+        return labels;
+    }
+
+    private static int agcSelected(radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls) {
+        String current = (int) controls.agcValue + "=";
+        for (int i = 0; i < controls.agc.size(); i++) if (controls.agc.get(i).startsWith(current)) return i;
+        return -1;
+    }
+
+    /** Applies a final choice from a section, then folds the section away. */
+    private void pick(Runnable action) {
+        action.run();
+        toggleSection(section);
     }
 
     private void toggleSection(int which) {
@@ -512,14 +520,62 @@ public final class VfoEditor {
         }
         section = which;
         unfold = true;
+        if (sections != null) sections.setBandFocus(null);
         render(true);
+    }
+
+    private View sectionContent(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot) {
+        radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls = lastControls;
+        boolean quiet = !model.isTransmitAudioActive();
+        boolean idle = quiet && snapshot != null && snapshot.hasRadio();
+        switch (section) {
+            case SPLIT_SECTION: return sections.split(snapshot);
+            case TRANSMIT_SECTION: return sections.transmit(snapshot);
+            case MODE_SECTION: {
+                RadioState operating = RadioState.current();
+                return sections.choices(OperatingChips.getModes(), operating.phoneMode ? 2 : operating.isFT4 ? 1 : 0, quiet,
+                        index -> pick(() -> model.setOperatingMode(index == 2, index == 1)));
+            }
+            case BAND_SECTION:
+                return sections.band(model.bands.getCurrent(), quiet, hz -> pick(() -> model.requestReceiveDial(hz)));
+            case RX_MODE_SECTION: {
+                if (controls == null) break;
+                java.util.List<String> labels = new java.util.ArrayList<>();
+                int selected = -1;
+                for (String mode : controls.modes) {
+                    String label = receiveModeLabel(mode, model.hardwareReceiveMode(mode));
+                    if (label.equals(shownMode)) selected = labels.size();
+                    labels.add(label);
+                }
+                return sections.choices(labels, selected, idle,
+                        index -> pick(() -> model.requestReceiveMode(controls.modes.get(index))));
+            }
+            case AGC_SECTION:
+                if (controls == null) break;
+                return sections.choices(agcLabels(controls), agcSelected(controls), idle,
+                        index -> pick(() -> model.requestReceiveLevel(false,
+                                Integer.parseInt(controls.agc.get(index).split("=", 2)[0]))));
+            case GAIN_SECTION:
+                if (controls == null) break;
+                return sections.gain((int) Math.round(100 * controls.gain), idle && controls.setGain,
+                        held -> {
+                            touching = held;
+                            if (!held) resetTimeout();
+                            else handler.removeCallbacks(expire);
+                        },
+                        percent -> model.requestReceiveLevel(true, percent / 100.0));
+        }
+        section = NO_SECTION;
+        return null;
     }
 
     private void addSection(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot) {
         sectionView = null;
         if (section == NO_SECTION) return;
-        if (sections == null) sections = new RadioSections(panel.getContext(), colors, model, this::resetTimeout);
-        sectionView = section == SPLIT_SECTION ? sections.split(snapshot) : sections.transmit(snapshot);
+        if (sections == null) sections = new RadioSections(panel.getContext(), colors, model, this::resetTimeout,
+                () -> { resetTimeout(); render(true); });
+        sectionView = sectionContent(snapshot);
+        if (sectionView == null) return;
         panel.addView(sectionView, new LinearLayout.LayoutParams(-1, unfold ? 0 : -2));
         if (unfold) {
             unfold = false;

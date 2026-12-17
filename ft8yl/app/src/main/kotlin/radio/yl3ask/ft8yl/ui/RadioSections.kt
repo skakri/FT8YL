@@ -25,7 +25,11 @@ class RadioSections(
     private val colors: ShelfColors,
     private val model: MainViewModel,
     private val changed: Runnable,
+    private val rerender: Runnable,
 ) {
+    /** The band whose dials are shown, or null for the list of bands. */
+    var bandFocus: String? = null
+    private var slide = 0
     private val density = context.resources.displayMetrics.density
 
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -67,6 +71,120 @@ class RadioSections(
             setPaddingRelative(0, dp(2), 0, dp(2))
             addView(line)
         }
+    }
+
+    /** One chip per choice, the current one highlighted; picking one runs [pick] with its index. */
+    fun choices(labels: List<String>, selected: Int, enabled: Boolean, pick: java.util.function.IntConsumer): View {
+        val out = section()
+        val chips = labels.mapIndexed { index, label -> chip(label, enabled, index == selected) { pick.accept(index) } }
+        out.addView(row(null, *chips.toTypedArray()).also { reveal(it, chips.getOrNull(selected)) })
+        return out
+    }
+
+    /** The bands, then the dials of the band picked; picking a dial runs [pick] with it in Hz. */
+    fun band(
+        state: radio.yl3ask.ft8yl.BandSelection.State,
+        enabled: Boolean,
+        pick: java.util.function.LongConsumer,
+    ): View {
+        val out = section()
+        val shown = state.rows.getOrNull(state.shownRow())
+        val focus = bandFocus
+        val line =
+            if (focus == null) {
+                val names = state.rows.map { it.waveLength }.distinct()
+                val chips =
+                    names.map { name ->
+                        chip(name, enabled, name == shown?.waveLength) {
+                            bandFocus = name
+                            slide = 1
+                            rerender.run()
+                        }
+                    }
+                row(null, *chips.toTypedArray()).also { reveal(it, chips.getOrNull(names.indexOf(shown?.waveLength))) }
+            } else {
+                val dials = state.rows.filter { it.waveLength == focus }
+                val back =
+                    chip("‹ $focus", true) {
+                        bandFocus = null
+                        slide = -1
+                        rerender.run()
+                    }
+                val chips =
+                    dials.map { row ->
+                        chip(
+                            String.format(java.util.Locale.ROOT, "%.3f", row.band / 1e6),
+                            enabled,
+                            row.band == shown?.band
+                        ) {
+                            pick.accept(row.band)
+                        }
+                    }
+                row(null, back, *chips.toTypedArray())
+            }
+        out.addView(line)
+        if (slide != 0) {
+            val from = slide
+            slide = 0
+            line.post {
+                line.translationX = from * line.width / 3f
+                line.alpha = 0f
+                line.animate().translationX(0f).alpha(1f).setDuration(160).start()
+            }
+        }
+        return out
+    }
+
+    /** A slider for the receiver's RF gain in percent; [hold] marks a drag, [apply] runs on release. */
+    fun gain(
+        percent: Int,
+        enabled: Boolean,
+        hold: java.util.function.Consumer<Boolean>,
+        apply: java.util.function.IntConsumer,
+    ): View {
+        val out = section()
+        val value = note("$percent%")
+        val slider =
+            android.widget.SeekBar(context).apply {
+                max = 100
+                progress = percent
+                isEnabled = enabled
+                progressTintList = android.content.res.ColorStateList.valueOf(colors.accent)
+                thumbTintList = android.content.res.ColorStateList.valueOf(colors.accent)
+                setOnSeekBarChangeListener(
+                    object : android.widget.SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                            value.text = "$progress%"
+                        }
+
+                        override fun onStartTrackingTouch(bar: android.widget.SeekBar) = hold.accept(true)
+
+                        override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
+                            hold.accept(false)
+                            apply.accept(bar.progress)
+                            changed.run()
+                        }
+                    }
+                )
+            }
+        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        line.addView(
+            TextView(context).apply {
+                text = "RF gain"
+                textSize = 12f
+                setTextColor(colors.secondary)
+                minWidth = dp(54)
+            }
+        )
+        line.addView(slider, LinearLayout.LayoutParams(0, dp(ShelfChip.HEIGHT_DP), 1f))
+        line.addView(value.apply { minWidth = dp(40) })
+        out.addView(line)
+        return out
+    }
+
+    /** Scrolls a chip row so [chip] is in view. */
+    private fun reveal(row: View, chip: View?) {
+        if (chip != null) row.post { row.scrollTo(maxOf(0, chip.left - dp(48)), 0) }
     }
 
     fun split(panel: RadioPanelState?): View {
