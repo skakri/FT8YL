@@ -124,7 +124,7 @@ public class LogFileImport {
      * Parse one ADIF record string into a HashMap.
      * Same parsing logic as the original getLogRecords().
      */
-    private HashMap<String, String> parseOneRecord(String recordStr) {
+    static HashMap<String, String> parseOneRecord(String recordStr) {
         HashMap<String, String> record = new HashMap<>();
         String[] fields = recordStr.split("<");
 

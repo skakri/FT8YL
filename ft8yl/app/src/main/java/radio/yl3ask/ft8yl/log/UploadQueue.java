@@ -53,6 +53,7 @@ public final class UploadQueue {
                 + " attempts INTEGER NOT NULL DEFAULT 0, next_attempt INTEGER NOT NULL DEFAULT 0,"
                 + " last_error TEXT, created INTEGER NOT NULL DEFAULT 0, UNIQUE(service, qso_key))");
         worker.scheduleWithFixedDelay(this::drain, 2, 300, TimeUnit.SECONDS);
+        worker.scheduleWithFixedDelay(this::syncConfirmations, 60, 3600, TimeUnit.SECONDS);
         ConnectivityManager connectivity = context.getSystemService(ConnectivityManager.class);
         if (connectivity != null) {
             connectivity.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
@@ -183,6 +184,28 @@ public final class UploadQueue {
             }
         }
         return sent;
+    }
+
+    /** Runs on the worker thread only: marks the QSOs Wavelog has from LoTW as confirmed. */
+    private void syncConfirmations() {
+        Settings settings = AppContext.settings().getCurrent();
+        if (!uploaders.get(0).enabled(settings) || settings.wavelogStationId.trim().isEmpty()) return;
+        try {
+            ThirdPartyService.HttpResult reply = ThirdPartyService.exchange("POST",
+                    ThirdPartyService.wavelogApi(settings.wavelogUrl) + "get_contacts_adif", "application/json",
+                    WavelogConfirmations.request(settings.wavelogApiKey, settings.wavelogStationId)
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (!reply.ok()) {
+                LogExt.i(TAG, "Wavelog confirmations: HTTP " + reply.code + " " + reply.body);
+                return;
+            }
+            int changed = WavelogConfirmations.apply(db, reply.body);
+            LogExt.i(TAG, "Wavelog confirmations: " + changed + " new");
+            if (changed > 0)
+                ToastMessage.show("Wavelog: " + changed + (changed == 1 ? " QSO" : " QSOs") + " confirmed by LoTW");
+        } catch (IOException | org.json.JSONException | RuntimeException error) {
+            LogExt.e(TAG, "Wavelog confirmations failed: " + error.getMessage());
+        }
     }
 
     private void update(long id, String state, int attempts, long nextAttempt, String error) {
