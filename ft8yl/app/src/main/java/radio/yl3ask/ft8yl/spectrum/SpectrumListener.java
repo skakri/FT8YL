@@ -95,7 +95,10 @@ public class SpectrumListener {
     private final ArrayDeque<Annotation> annotations = new ArrayDeque<>();
     private float[] audio = new float[WINDOW_SAMPLES];
     private final int[] shortBins = new int[SHORT_SAMPLES + 1];
-    private final ArrayBlockingQueue<float[]> windows = new ArrayBlockingQueue<>(12);
+    // Pending FFT windows. A backlog after a freeze (up to SILENCE_MS, before rows go blank anyway)
+    // arrives in one block and queues a window per hop; a dropped window is a blank row.
+    private static final int PENDING = SpectrumListener.SILENCE_MS / HOP_MS;
+    private final ArrayBlockingQueue<float[]> windows = new ArrayBlockingQueue<>(PENDING);
     private long sampleTime;
     private long skewSince = -1;
     private long resumedTxAt = -1;
@@ -114,7 +117,7 @@ public class SpectrumListener {
         return at != 0 && SystemClock.elapsedRealtime() - at < 1500;
     }
     // Bound pending audio without blocking capture or evicting the clock task.
-    private final Semaphore capacity = new Semaphore(12);
+    private final Semaphore capacity = new Semaphore(PENDING);
     private final ScheduledThreadPoolExecutor worker = new ScheduledThreadPoolExecutor(1,
             task -> new Thread(task, "spectrum-fft"));
     private boolean skipHop;
