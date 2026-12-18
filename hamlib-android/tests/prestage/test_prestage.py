@@ -115,11 +115,11 @@ STUBS = {
             public static long[] pathStats(long h) throws IOException { return new long[5]; }
             public static long[] receiveStats(long h) throws IOException { return new long[4]; }
             public static boolean supportsCatPtt(long h) throws IOException { return true; }
-            public static int txLeadMillis(long h) throws IOException { return 2000; }
+            public static int txLeadMillis(long h) throws IOException { return 5000; }
             static boolean pending;
             static int activated;
             public static void stageAudio(long h,byte[] p) throws IOException {
-                if (pending || p.length != 48 * 960) throw new AssertionError("invalid prefix");
+                if (pending || p.length != 200 * 960) throw new AssertionError("invalid prefix");
                 pending = true;
             }
             static boolean failReceipt;

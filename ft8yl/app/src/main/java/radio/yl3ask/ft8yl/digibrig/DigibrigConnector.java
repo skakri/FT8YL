@@ -611,7 +611,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                 TransmitAudio.send(samples, gain, pttDelayMillis, new TransmitAudio.Sink() {
                     private RadioController.Attempt attempt;
                     private int sentSamples;
-                    private static final int PREFIX_FRAMES = 48;
+                    private static final int PREFIX_FRAMES = 200; // wire::TX_PREFIX_FRAMES: 2 s covers a stall right after GO
                     private boolean staged;
                     private long stagedAt, slotMillis;
                     private final long playbackMillis = ((samples.length + 479L) / 480) * 10

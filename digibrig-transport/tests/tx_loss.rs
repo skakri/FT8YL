@@ -360,7 +360,7 @@ async fn reliable_streams_are_scoped_to_one_transmission() {
 }
 
 #[tokio::test]
-async fn staged_audio_needs_an_armed_window_and_resumes_at_frame_48() {
+async fn staged_audio_needs_an_armed_window_and_resumes_after_the_prefix() {
     use ft8yl_digibrig_transport::wire;
     timeout(Duration::from_secs(5), async {
         let identity = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
@@ -390,18 +390,24 @@ async fn staged_audio_needs_an_armed_window_and_resumes_at_frame_48() {
         receipt(&rx, &input).await;
         audio.confirm_prefix().await.unwrap();
         client.control_send.arm_teardown().await.unwrap();
-        assert!(audio.send(&samples(48)).await.is_err());
+        assert!(
+            audio
+                .send(&samples(wire::TX_PREFIX_FRAMES as u32))
+                .await
+                .is_err()
+        );
         audio.activate().await.unwrap();
         assert_eq!(
             input.read_u16().await.unwrap(),
             u16::from_be_bytes(wire::TX_ACTIVATE)
         );
-        audio.send(&samples(48)).await.unwrap();
+        let next = wire::TX_PREFIX_FRAMES as u32;
+        audio.send(&samples(next)).await.unwrap();
         let mut packet = vec![0; input.read_u16().await.unwrap() as usize];
         input.read_exact(&mut packet).await.unwrap();
         let (seq, pcm) = protocol::decode_audio(&packet).unwrap();
-        assert_eq!(seq, 48);
-        assert_eq!(pcm, samples(48));
+        assert_eq!(seq, next);
+        assert_eq!(pcm, samples(next));
         client.control_send.run_teardown().await.unwrap();
         audio.finish_inactive();
         drop(input);
