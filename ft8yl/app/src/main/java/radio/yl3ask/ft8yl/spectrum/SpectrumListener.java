@@ -144,6 +144,24 @@ public class SpectrumListener {
         worker.scheduleWithFixedDelay(this::advanceDuringSilence, 40, 40, TimeUnit.MILLISECONDS);
     }
 
+    // How long audio may stop before the waterfall scrolls on with blank rows. One UI freezes a
+    // background app for up to 1.5 s; its audio then arrives late, and blank rows would drop it.
+    static final int SILENCE_MS = 2000;
+
+    static boolean silentFor(long millis) {
+        return millis >= SILENCE_MS;
+    }
+
+    /**
+     * Whether audio arriving at [arrival] no longer continues the sample clock, which expects it
+     * at [expected]. Late audio is a backlog after a freeze and keeps its place in the stream,
+     * unless it stays late from [lateSince] for a window (samples were lost). Audio cannot
+     * arrive before it was captured, so early audio means the clock is wrong.
+     */
+    static boolean lostSampleClock(long arrival, long expected, long lateSince, long now) {
+        return expected - arrival >= WINDOW_MS || (lateSince >= 0 && now - lateSince >= WINDOW_MS);
+    }
+
     private static int slotDuration(RadioState radio) {
         return radio.phoneMode ? 0 : radio.isFT4
                 ? FT8Common.FT4_SLOT_TIME_MILLISECOND : FT8Common.FT8_SLOT_TIME_MILLISECOND;
@@ -168,7 +186,7 @@ public class SpectrumListener {
             lastTxAt = now;
             return;
         }
-        if (!recorder.isRunning() || now - Math.max(lastInputAt, lastTxAt) < WINDOW_MS) return;
+        if (!recorder.isRunning() || !silentFor(now - Math.max(lastInputAt, lastTxAt))) return;
         RadioState radio = RadioState.current();
         ReceiveSpectrum mode = radio.receiveSpectrum;
         int slotDuration = slotDuration(radio);
@@ -206,11 +224,11 @@ public class SpectrumListener {
         long txAt = lastTxAt;
         boolean resume = txAt > resumedTxAt;
         resumedTxAt = txAt;
-        long skew = Math.abs(arrival - sampleTime - HOP_MS);
-        if (skew <= 100) skewSince = -1;
+        long expected = sampleTime + HOP_MS;
+        if (Math.abs(arrival - expected) <= 100) skewSince = -1;
         else if (skewSince < 0) skewSince = now;
-        if (resume || samplesBuffered == 0 || receiveContext != context || skew >= WINDOW_MS
-                || (skewSince >= 0 && now - skewSince >= WINDOW_MS)) {
+        if (resume || samplesBuffered == 0 || receiveContext != context
+                || lostSampleClock(arrival, expected, skewSince, now)) {
             sampleTime = arrival;
             skewSince = -1;
             skipHop = false;
