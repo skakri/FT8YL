@@ -11,13 +11,22 @@
 enum { MAX_CANDIDATES = 300, MAX_DECODES = 256 };
 
 int ftx_decode_slot(monitor_t* mon, float* samples, int num_samples, int rate, bool ft4, const ftx_slot_params_t* params,
-                    ftx_slot_decode_t* out, int max) {
+                    const ftx_slot_decode_t* known, int num_known, ftx_slot_decode_t* out, int max) {
     // Static rather than stack: callers serialize decoding (ft8tw's decode_lock).
     static ftx_candidate_t candidates[MAX_CANDIDATES];
     static uint8_t tones[MAX_DECODES][FT4_NN];
     static ftx_alignment_t found[MAX_DECODES];
     if (max > MAX_DECODES) max = MAX_DECODES;
     int count = 0;
+    for (int k = 0; k < num_known && count < max; k++) {
+        if (ft4) ft4_encode(known[k].message.payload, tones[count]);
+        else ft8_encode(known[k].message.payload, tones[count]);
+        found[count] = ftx_align(samples, num_samples, rate, tones[count], ft4, known[k].time, known[k].freq);
+        out[count] = known[k];
+        out[count].snr = ftx_snr_at(samples, num_samples, rate, tones[count], ft4, found[count]);
+        count++;
+    }
+    for (int k = 0; k < count; k++) ftx_subtract(samples, num_samples, rate, tones[k], ft4, found[k]);
     for (int pass = 0; pass < params->passes && count < max; pass++) {
         if (pass > 0) monitor_reset(mon);
         for (int pos = 0; pos + mon->block_size <= num_samples; pos += mon->block_size)

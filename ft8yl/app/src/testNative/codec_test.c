@@ -40,15 +40,17 @@ typedef struct {
     float* wave;
 } signal_t;
 
-// Decode [samples] through the slot decoder; return how many messages, and store [text]'s SNR.
-static int decode(bool ft4, float* samples, const ftx_slot_params_t* params, const char* text, bool* found, float* snr) {
+// Decode [samples] through the slot decoder, given [num_known] earlier decodes; return how many
+// messages (kept in [out]), and store [text]'s SNR.
+static ftx_slot_decode_t out[64];
+static int decode_known(bool ft4, float* samples, const ftx_slot_params_t* params, const ftx_slot_decode_t* known,
+                        int num_known, const char* text, bool* found, float* snr) {
     int osr = ft4 ? 4 : 2;
     monitor_config_t cfg = {.f_min = 100, .f_max = 3000, .sample_rate = RATE, .time_osr = osr, .freq_osr = osr,
                             .protocol = ft4 ? FTX_PROTOCOL_FT4 : FTX_PROTOCOL_FT8};
     monitor_t mon;
     monitor_init(&mon, &cfg);
-    static ftx_slot_decode_t out[64];
-    int n = ftx_decode_slot(&mon, samples, SLOT, RATE, ft4, params, out, 64);
+    int n = ftx_decode_slot(&mon, samples, SLOT, RATE, ft4, params, known, num_known, out, 64);
     monitor_free(&mon);
     *found = false;
     for (int i = 0; i < n; i++) {
@@ -60,6 +62,10 @@ static int decode(bool ft4, float* samples, const ftx_slot_params_t* params, con
         *snr = out[i].snr;
     }
     return n;
+}
+
+static int decode(bool ft4, float* samples, const ftx_slot_params_t* params, const char* text, bool* found, float* snr) {
+    return decode_known(ft4, samples, params, NULL, 0, text, found, snr);
 }
 
 // The app's Balanced depth, one pass: SNR is measured on the audio as received.
@@ -179,6 +185,36 @@ int main(void) {
                    found ? "found" : "missed", ok ? "ok" : "WRONG");
             failures += !ok;
         }
+        free(strong.wave);
+        free(weak.wave);
+    }
+
+    // The app decodes the first 11.3 s early (Fast, the rest zero) and the whole slot at the end.
+    // Given the early decodes, the final measures and subtracts them before its first pass, so
+    // one pass finds the station masked by the strong one, which one pass alone cannot.
+    {
+        signal_t strong, weak;
+        make(&strong, false, "CQ DL1ABC JO62", 1500.0f);
+        make(&weak, false, text, 1520.0f);
+        static float audio[SLOT];
+        seed = 7;
+        for (int i = 0; i < SLOT; i++) audio[i] = sigma * (float)gaussian();
+        add(audio, &strong, sigma, 10, 0.5f);
+        add(audio, &weak, sigma, -10, 0.62f);
+        memcpy(samples, audio, sizeof(audio));
+        memset(samples + 11300 * RATE / 1000, 0, (SLOT - 11300 * RATE / 1000) * sizeof(float));
+        ftx_slot_params_t fast = {.passes = 1, .retry_iterations = 64, .retry_limit = 32, .min_score = 3};
+        bool found;
+        float snr;
+        int early = decode(false, samples, &fast, text, &found, &snr);
+        static ftx_slot_decode_t known[64];
+        memcpy(known, out, early * sizeof(known[0]));
+        memcpy(samples, audio, sizeof(audio));
+        int n = decode_known(false, samples, &kOnePass, known, early, text, &found, &snr);
+        bool ok = early == 1 && n == 2 && found && fabsf(snr + 10) <= 2;
+        printf("early decode %d, final with it: %d decoded, masked station %s at %+.1f dB  %s\n", early, n,
+               found ? "found" : "missed", snr, ok ? "ok" : "WRONG");
+        failures += !ok;
         free(strong.wave);
         free(weak.wave);
     }

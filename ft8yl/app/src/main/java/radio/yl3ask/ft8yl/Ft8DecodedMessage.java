@@ -59,7 +59,11 @@ public class Ft8DecodedMessage {
 	//Decode FT8 tones (native C)
 	//public static native Ft8DecodedMessage[]  decodeFromVoice(float[] voice, String[] output, int max);
 	//public static native Ft8DecodedMessage[]  decodeFromVoice(java.nio.ByteBuffer voiceBuf, int max, int decode_mode ); //fast (fewest) 0 / balanced (default) 1 / deep (most) 2
-	public static Ft8DecodedMessage[] decodeFromVoice(java.nio.ByteBuffer voiceBuf, int max, int decode_mode, boolean is_ft4) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.decodeFromVoice(voiceBuf, max, decode_mode, is_ft4); } //fast (fewest) 0 / balanced (default) 1 / deep (most) 2
+	/** Decode depth: fast 0, balanced 1 (default), deep 2. See com.bg7yoz.ft8cn.Ft8DecodedMessage for [slot] and [early]. */
+	public static Ft8DecodedMessage[] decodeFromVoice(java.nio.ByteBuffer voiceBuf, int max, int decode_mode, boolean is_ft4,
+			long slot, boolean early) {
+		return com.bg7yoz.ft8cn.Ft8DecodedMessage.decodeFromVoice(voiceBuf, max, decode_mode, is_ft4, slot, early);
+	}
 	
 
 	//Generate FT8 tones (native C)

@@ -419,8 +419,16 @@ static int unpack_result(const ftx_message_t* msg, decode_result_t* r) {
 
 static jstring new_string(JNIEnv* env, const char* s) { return (*env)->NewStringUTF(env, s[0] ? s : ""); }
 
+// The early decode of a slot, kept for that slot's final decode.
+static struct {
+    jlong slot;
+    bool ft4, valid;
+    int count;
+    ftx_slot_decode_t decodes[MAX_RESULTS];
+} early;
+
 JNIEXPORT jobjectArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_decodeFromVoice(
-    JNIEnv* env, jclass cls, jobject voice, jint max, jint mode, jboolean is_ft4) {
+    JNIEnv* env, jclass cls, jobject voice, jint max, jint mode, jboolean is_ft4, jlong slot, jboolean is_early) {
     (void)cls;
     pthread_mutex_lock(&decode_lock);
     const float* samples = (*env)->GetDirectBufferAddress(env, voice);
@@ -476,8 +484,18 @@ JNIEXPORT jobjectArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_decodeFro
     // Static rather than heap or stack: decode_lock serializes every caller.
     static ftx_slot_decode_t decoded[MAX_RESULTS];
     static decode_result_t results[MAX_RESULTS];
+    // A final decode does not search again for what the slot's early decode found: those are
+    // measured, subtracted, and the passes spend their effort on the rest.
+    bool carry = !is_early && early.valid && early.slot == slot && early.ft4 == ft4;
     int num_results = ftx_decode_slot(&mon, work, num_samples, sample_rate, ft4, ft4 ? &depth->ft4 : &depth->ft8,
-                                      decoded, max);
+                                      early.decodes, carry ? early.count : 0, decoded, max);
+    early.valid = is_early;
+    if (is_early) {
+        early.slot = slot;
+        early.ft4 = ft4;
+        early.count = num_results;
+        memcpy(early.decodes, decoded, num_results * sizeof(decoded[0]));
+    }
     for (int i = 0; i < num_results; i++) {
         decode_result_t* r = &results[i];
         r->rc = unpack_result(&decoded[i].message, r);

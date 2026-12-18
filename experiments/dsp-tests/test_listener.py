@@ -31,7 +31,7 @@ public class SystemClock {
             public static volatile radio.yl3ask.ft8yl.settings.Settings current = new radio.yl3ask.ft8yl.settings.Settings();
             public static radio.yl3ask.ft8yl.settings.Settings preferences() { return current; }
         }""",
-    "radio/yl3ask/ft8yl/Ft8DecodedMessage.java": """package radio.yl3ask.ft8yl; import java.nio.*; import java.util.concurrent.*; public class Ft8DecodedMessage { public int i3,n3,snr; public float time_sec,freq_hz; public String callsignFrom=\"K1ABC\",callsignTo=\"CQ\",maidenGrid=\"AA00\"; public static volatile CountDownLatch entered,release; public static volatile String thread; public static volatile int first,bufferId; public static Ft8DecodedMessage[] decodeFromVoice(ByteBuffer b,int max,int mode,boolean ft4){thread=Thread.currentThread().getName();first=(int)b.asFloatBuffer().get(0);bufferId=System.identityHashCode(b); CountDownLatch e=entered,r=release;if(e!=null)e.countDown();if(r!=null)try{r.await();}catch(InterruptedException x){Thread.currentThread().interrupt();} return new Ft8DecodedMessage[]{new Ft8DecodedMessage()};} }""",
+    "radio/yl3ask/ft8yl/Ft8DecodedMessage.java": """package radio.yl3ask.ft8yl; import java.nio.*; import java.util.concurrent.*; public class Ft8DecodedMessage { public int i3,n3,snr; public float time_sec,freq_hz; public String callsignFrom=\"K1ABC\",callsignTo=\"CQ\",maidenGrid=\"AA00\"; public static volatile CountDownLatch entered,release; public static volatile String thread; public static volatile int first,bufferId; public static volatile long slot; public static volatile boolean early; public static Ft8DecodedMessage[] decodeFromVoice(ByteBuffer b,int max,int mode,boolean ft4,long s,boolean e0){thread=Thread.currentThread().getName();slot=s;early=e0;first=(int)b.asFloatBuffer().get(0);bufferId=System.identityHashCode(b); CountDownLatch e=entered,r=release;if(e!=null)e.countDown();if(r!=null)try{r.await();}catch(InterruptedException x){Thread.currentThread().interrupt();} return new Ft8DecodedMessage[]{new Ft8DecodedMessage()};} }""",
     "radio/yl3ask/ft8yl/database/DatabaseOpr.java": "package radio.yl3ask.ft8yl.database; public class DatabaseOpr {}",
     "radio/yl3ask/ft8yl/ft8signal/FT8Package.java": "package radio.yl3ask.ft8yl.ft8signal; public class FT8Package {}",
     "radio/yl3ask/ft8yl/ft8listener/A91List.java": "package radio.yl3ask.ft8yl.ft8listener; public class A91List { public void clear(){} }",
@@ -100,9 +100,12 @@ public class ListenerTest {
   preview.get().onGetDone(new float[]{9,0});
   waitFor(o.early);
   if(o.count!=0||Ft8DecodedMessage.first!=9)throw new AssertionError("preview used normal decode path");
+  if(!Ft8DecodedMessage.early)throw new AssertionError("preview not marked early");
+  long previewSlot=Ft8DecodedMessage.slot;
   complete.get().onGetDone(new float[]{8,1});
   waitFor(o.done);
   if(o.count!=1||Ft8DecodedMessage.first!=8)throw new AssertionError("final pass lost after preview");
+  if(Ft8DecodedMessage.early||Ft8DecodedMessage.slot!=previewSlot)throw new AssertionError("final decode not matched to its preview's slot");
   radio.yl3ask.ft8yl.timer.UtcTimer.now = 15580;
   nextSlot.run();
   if (captures.get()!=2) throw new AssertionError("late wakeup skipped a slot");

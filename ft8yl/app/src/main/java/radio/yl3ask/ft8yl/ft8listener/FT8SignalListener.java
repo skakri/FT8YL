@@ -162,7 +162,7 @@ public class FT8SignalListener {
             ArrayList<Ft8Message> messages;
             Trace.beginSection("FT8YL FT8 early decode");
             try {
-                messages = runDecode(snapshot, utc, false, false, band, FT8_FAST_DECODE, slotSettings.myCallsign);
+                messages = runDecode(snapshot, utc, true, false, band, FT8_FAST_DECODE, slotSettings.myCallsign);
             } finally {
                 Trace.endSection();
             }
@@ -225,7 +225,8 @@ public class FT8SignalListener {
         }, true);
     }
 
-	private ArrayList<Ft8Message> runDecode(float[] voiceData, long utc, boolean isDeep, boolean ft4, long band, int decodeMode, String myCallsign) {
+	/** [early]: the start of the slot; its decodes are carried into the slot's final decode. */
+	private ArrayList<Ft8Message> runDecode(float[] voiceData, long utc, boolean early, boolean ft4, long band, int decodeMode, String myCallsign) {
         ArrayList<Ft8Message> ft8Messages = new ArrayList<>();
         Ft8Message ft8Message = new Ft8Message(ft4 ? FT8Common.FT4_MODE : FT8Common.FT8_MODE);
 
@@ -243,7 +244,7 @@ public class FT8SignalListener {
 		Ft8DecodedMessage[] messages;
         Trace.beginSection("FT8YL native decode");
         try {
-            messages = Ft8DecodedMessage.decodeFromVoice(buf, 256, decodeMode, ft4);
+            messages = Ft8DecodedMessage.decodeFromVoice(buf, 256, decodeMode, ft4, utc, early);
         } finally {
             Trace.endSection();
         }

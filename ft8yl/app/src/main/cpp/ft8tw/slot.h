@@ -25,6 +25,8 @@ typedef struct {
 /**
  * Decode [samples] (modified: decoded signals are subtracted from it) into [out], at most [max],
  * each message once, strongest passes first. [mon] must be initialised for the mode and rate.
+ * [known] messages, decoded earlier from the start of the same slot, are not searched for again:
+ * they are measured on these samples, listed first and subtracted before the first pass.
  */
 int ftx_decode_slot(monitor_t* mon, float* samples, int num_samples, int rate, bool ft4, const ftx_slot_params_t* params,
-                    ftx_slot_decode_t* out, int max);
+                    const ftx_slot_decode_t* known, int num_known, ftx_slot_decode_t* out, int max);
