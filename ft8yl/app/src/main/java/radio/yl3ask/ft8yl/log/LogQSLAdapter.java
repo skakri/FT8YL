@@ -1,4 +1,6 @@
 package radio.yl3ask.ft8yl.log;
+
+import static radio.yl3ask.ft8yl.AppContext.preferences;
 /**
  * List of QSO logs.
  * @author BGY70Z
@@ -16,12 +18,13 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
+import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 
 import java.util.ArrayList;
 
@@ -39,7 +42,7 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
     @Override
     public LogQSLItemHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         LayoutInflater layoutInflater = LayoutInflater.from(parent.getContext());
-        View view = layoutInflater.inflate(R.layout.log_qsl_holder_item, parent, false);
+        View view = layoutInflater.inflate(R.layout.log_row, parent, false);
         return new LogQSLItemHolder(view);
     }
 
@@ -83,91 +86,58 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
 
     }
 
-    @SuppressLint({"DefaultLocale", "SetTextI18n"})
     @Override
     public void onBindViewHolder(@NonNull LogQSLItemHolder holder, int position) {
         if (holder.lookup != null) holder.lookup.cancel();
         holder.record = qslRecords.get(position);
+        QSLRecordStr record = holder.record;
 
-        if ((position % 2) == 0) {
-            holder.logQSLHolderConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_0_style);
-        } else {
-            holder.logQSLHolderConstraintLayout.setBackgroundResource(R.drawable.calling_list_cell_1_style);
-        }
-        holder.logQSLCallsignTextView.setText(holder.record.getCall());
-        if (!holder.record.getGridsquare().equals("")) {
-            holder.logQSOGridTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_grid)
-                    , holder.record.getGridsquare()));
-        } else {
-            holder.logQSOGridTextView.setText("");
-        }
-        holder.logQSLMyCallsignTextView.setText(holder.record.getStation_callsign());
-        if (!holder.record.getMy_gridsquare().equals("")) {
-            holder.logQSLMyGridTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_grid)
-                    , holder.record.getMy_gridsquare()));
-        } else {
-            holder.logQSLMyGridTextView.setText("");
-        }
-        holder.logQSOStartTimeTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_start_time)
-                , holder.record.getTime_on()));
-        holder.logQSOEndTimeTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_end_time)
-                , holder.record.getTime_off()));
+        holder.call.setText(record.getCall());
+        holder.bandMode.setText(LogText.join(LogText.band(record.getBand()), record.getMode()));
 
-        holder.logQSOReceiveTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_rst_rcvd)
-                , holder.record.getRst_rcvd().equals("-120")
-                        ||holder.record.getRst_rcvd().equals("-100")
-                        ?"":holder.record.getRst_rcvd()));
-        holder.logQSOSendTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_rst_sent)
-                ,holder.record.getRst_sent().equals("-120")
-                        ||holder.record.getRst_sent().equals("-100")
-                        ?"": holder.record.getRst_sent()));
-        holder.logQSLBandTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_band)
-                , holder.record.getBand()));
-        holder.logQSLFreqTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_freq)
-                , holder.record.getFreq()));
-        holder.logQSOModeTextView.setText(String.format(GeneralVariables.getStringFromResource(R.string.qsl_mode)
-                , holder.record.getMode()));
-        holder.logQSOcCommentTextView.setText(holder.record.getComment());
+        int status;
+        if (record.isLotW_QSL) status = R.string.qsl_lotw_confirmation;
+        else if (record.isQSL) status = R.string.qsl_manual_confirmation;
+        else status = R.string.qsl_unconfirmed;
+        holder.status.setText(status);
+        holder.status.setTextColor(ContextCompat.getColor(context, status == R.string.qsl_unconfirmed
+                ? R.color.is_not_qsl_text_color : R.color.is_qsl_text_color));
 
-        if (holder.record.isLotW_QSL) {
-            holder.logIsQSLTextView.setText(GeneralVariables.getStringFromResource(R.string.qsl_lotw_confirmation));
-            holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
-                    R.color.is_qsl_text_color));
-        } else if (holder.record.isQSL) {
-            holder.logIsQSLTextView.setText(GeneralVariables.getStringFromResource(R.string.qsl_manual_confirmation));
-            holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
-                    R.color.is_qsl_text_color));
+        String sent = LogText.report(record.getRst_sent());
+        String rcvd = LogText.report(record.getRst_rcvd());
+        String reports = sent.isEmpty() && rcvd.isEmpty()
+                ? "" : context.getString(R.string.log_reports, sent, rcvd);
+        String station = record.getStation_callsign();
+        String as = station == null || station.isEmpty() || station.equalsIgnoreCase(preferences().myCallsign)
+                ? "" : context.getString(R.string.log_station, station);
+        holder.detail.setText(LogText.join(
+                LogText.span(record.getTime_on(), record.getTime_off(), LogText.thisYear()), reports, as));
 
-        } else {
-            holder.logIsQSLTextView.setText(GeneralVariables.getStringFromResource(R.string.qsl_unconfirmed));
-            holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
-                    R.color.is_not_qsl_text_color));
+        String comment = LogText.comment(record.getComment());
+        holder.comment.setText(comment);
+        holder.comment.setVisibility(comment == null || comment.isEmpty() ? View.GONE : View.VISIBLE);
+
+        showWhere(holder);
+        if (record.where == null || record.where.isEmpty()) {
+            holder.lookup = GeneralVariables.callsignDatabase.getCallsignInformation(
+                    record.getCall(), info -> {
+                        if (holder.getAdapterPosition() == RecyclerView.NO_POSITION) return;
+                        record.where = info.CountryNameEn;
+                        showWhere(holder);
+                    });
         }
+    }
 
-        //look up the callsign location
-        if (holder.record.where == null) {
-            setQueryHolderCallsign(holder);
-        } else if (holder.record.where.equals("")) {
-            setQueryHolderCallsign(holder);
-        } else {
-            holder.logQSLWhereTextView.setText(holder.record.where);
-        }
+    private static void showWhere(LogQSLItemHolder holder) {
+        QSLRecordStr record = holder.record;
+        holder.where.setText(LogText.join(record.where, record.getGridsquare(),
+                MaidenheadGrid.getDistStr(record.getMy_gridsquare(), record.getGridsquare())));
     }
 
     @Override
     public void onViewRecycled(@NonNull LogQSLItemHolder holder) {
         if (holder.lookup != null) holder.lookup.cancel();
         holder.lookup = null;
-    }
-
-    private void setQueryHolderCallsign(@NonNull LogQSLItemHolder holder) {
-        holder.logQSLWhereTextView.setText("");
-        holder.lookup = GeneralVariables.callsignDatabase.getCallsignInformation(
-                holder.record.getCall(), info -> {
-                    if (holder.getAdapterPosition() == RecyclerView.NO_POSITION) return;
-                    holder.logQSLWhereTextView.setText(info.CountryNameEn);
-                    holder.record.where = info.CountryNameEn;
-                });
     }
 
     @Override
@@ -178,26 +148,16 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
     static class LogQSLItemHolder extends RecyclerView.ViewHolder {
         DatabaseWork.Request lookup;
         QSLRecordStr record;
-        ConstraintLayout logQSLHolderConstraintLayout;
-        TextView logQSLCallsignTextView, logQSOGridTextView, logQSOStartTimeTextView, logQSOEndTimeTextView, logQSOReceiveTextView, logQSOSendTextView, logQSLBandTextView, logQSLFreqTextView, logQSOModeTextView, logQSOcCommentTextView, logQSLMyCallsignTextView, logQSLMyGridTextView, logQSLWhereTextView, logIsQSLTextView;
+        final TextView call, bandMode, where, status, detail, comment;
 
         public LogQSLItemHolder(@NonNull View itemView) {
             super(itemView);
-            logQSLHolderConstraintLayout = itemView.findViewById(R.id.logQSLHolderConstraintLayout);
-            logQSLCallsignTextView = itemView.findViewById(R.id.logQSLCallsignTextView);
-            logQSOGridTextView = itemView.findViewById(R.id.logQSOGridTextView);
-            logQSOStartTimeTextView = itemView.findViewById(R.id.logQSOStartTimeTextView);
-            logQSOEndTimeTextView = itemView.findViewById(R.id.logQSOEndTimeTextView);
-            logQSOReceiveTextView = itemView.findViewById(R.id.logQSOReceiveTextView);
-            logQSOSendTextView = itemView.findViewById(R.id.logQSOSendTextView);
-            logQSLBandTextView = itemView.findViewById(R.id.logQSLBandTextView);
-            logQSLFreqTextView = itemView.findViewById(R.id.logQSLFreqTextView);
-            logQSOModeTextView = itemView.findViewById(R.id.logQSOModeTextView);
-            logQSOcCommentTextView = itemView.findViewById(R.id.logQSOcCommentTextView);
-            logQSLMyCallsignTextView = itemView.findViewById(R.id.logQSLMyCallsignTextView);
-            logQSLMyGridTextView = itemView.findViewById(R.id.logQSLMyGridTextView);
-            logQSLWhereTextView = itemView.findViewById(R.id.logQSLWhereTextView);
-            logIsQSLTextView = itemView.findViewById(R.id.logIsQSLTextView);
+            call = itemView.findViewById(R.id.logCall);
+            bandMode = itemView.findViewById(R.id.logBandMode);
+            where = itemView.findViewById(R.id.logWhere);
+            status = itemView.findViewById(R.id.logStatus);
+            detail = itemView.findViewById(R.id.logDetail);
+            comment = itemView.findViewById(R.id.logComment);
 
             itemView.setOnCreateContextMenuListener(new View.OnCreateContextMenuListener() {
                 @Override

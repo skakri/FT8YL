@@ -328,12 +328,13 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
     <string name="launch_supervision_ignore">Ignore</string>
     <string name="locate">Position</string>
-    <string name="log_grid">Grid: %s</string>
     <string name="log_import_finished_html">Finished!</string>
     <string name="log_importing_html">Importing...</string>
-    <string name="log_last_time">Last QSO: %s</string>
+    <string name="log_last_time">Last QSO %s</string>
+    <string name="log_reports">"sent %1$s  rcvd %2$s"</string>
+    <string name="log_station">as %s</string>
+    <string name="log_zones">"CQ %1$d  ITU %2$d"</string>
     <string name="log_menu_location">Location</string>
-    <string name="log_mode">Mode: %s</string>
     <string name="log_statistics_decode_msg">Total number of messages decoded</string>
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Log in to the Icom radio</string>
@@ -399,7 +400,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="qsl_cancel_confirmation">Cancel confirmation (%s)</string>
     <string name="qsl_end_time">End time: %s</string>
     <string name="qsl_freq">Freq: %s</string>
-    <string name="qsl_grid">Grid: %s</string>
     <string name="qsl_lotw_confirmation">LoTW confirmed</string>
     <string name="qsl_manual_confirmation">Manually confirmed</string>
     <string name="qsl_manual_confirmation_s">Manual confirmation (%s)</string>

@@ -862,8 +862,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 limitStr="limit 100 offset "+offset;
             }
             String querySQL = "select q.[call] as callsign ,q.gridsquare as grid" +
-                    ",q.band||\"(\"||q.freq||\" MHz)\" as band \n" +
-                    ",q.qso_date as last_time ,q.mode ,q.isQSL,q.isLotW_QSL\n" +
+                    ",q.band as band \n" +
+                    ",q.qso_date||'-'||max(q.time_on) as last_time ,q.mode ,q.isQSL,q.isLotW_QSL\n" +
                     "from QSLTable q inner join QSLTable q2 ON q.id =q2.id \n" +
                     "where (q.[call] like ?)\n" +
                     filterStr +
