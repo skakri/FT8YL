@@ -13,6 +13,7 @@
 #include <ft8/encode.h>
 #include <ft8/message.h>
 #include <ft8/text.h>
+#include "signal.h"
 
 #include <android/log.h>
 #include <jni.h>
@@ -154,63 +155,6 @@ uint32_t ftx_hash_callsign_10(const char* s) { return string_hash(s) & 0x3FF; }
 // ---------------------------------------------------------------------------
 // GFSK synthesis (ft8_lib demo/gen_ft8.c with heap buffers).
 
-#define GFSK_CONST_K 5.336446f
-
-void gfsk_pulse(int n_spsym, float symbol_bt, float* pulse) {
-    for (int i = 0; i < 3 * n_spsym; ++i) {
-        float t = i / (float)n_spsym - 1.5f;
-        float arg1 = GFSK_CONST_K * symbol_bt * (t + 0.5f);
-        float arg2 = GFSK_CONST_K * symbol_bt * (t - 0.5f);
-        pulse[i] = (erff(arg1) - erff(arg2)) / 2;
-    }
-}
-
-void synth_gfsk(const uint8_t* symbols, int n_sym, float f0, float symbol_bt, float symbol_period, int signal_rate,
-                float* signal) {
-    int n_spsym = (int)(0.5f + signal_rate * symbol_period);
-    int n_wave = n_sym * n_spsym;
-    float dphi_peak = 2 * M_PI / n_spsym;
-    LOGD("synthesising at %d Hz", signal_rate);
-
-    float* dphi = calloc(n_wave + 2 * n_spsym, sizeof(float));
-    if (dphi == NULL) {
-        fprintf(stderr, "calloc failed for dphi!\n");
-        return;
-    }
-    for (int i = 0; i < n_wave + 2 * n_spsym; ++i) dphi[i] = 2 * M_PI * f0 / signal_rate;
-
-    float* pulse = calloc(3 * n_spsym, sizeof(float));
-    if (pulse == NULL) {
-        fprintf(stderr, "calloc failed for pulse!\n");
-        free(dphi);
-        return;
-    }
-    gfsk_pulse(n_spsym, symbol_bt, pulse);
-
-    for (int i = 0; i < n_sym; ++i) {
-        int ib = i * n_spsym;
-        for (int j = 0; j < 3 * n_spsym; ++j) dphi[j + ib] += dphi_peak * symbols[i] * pulse[j];
-    }
-    for (int j = 0; j < 2 * n_spsym; ++j) {
-        dphi[j] += dphi_peak * pulse[j + n_spsym] * symbols[0];
-        dphi[j + n_sym * n_spsym] += dphi_peak * pulse[j] * symbols[n_sym - 1];
-    }
-
-    float phi = 0;
-    for (int k = 0; k < n_wave; ++k) {
-        signal[k] = sinf(phi);
-        phi = fmodf(phi + dphi[k + n_spsym], 2 * M_PI);
-    }
-
-    int n_ramp = n_spsym / 8;
-    for (int i = 0; i < n_ramp; ++i) {
-        float env = (1 - cosf(2 * M_PI * i / (2 * n_ramp))) / 2;
-        signal[i] *= env;
-        signal[n_wave - 1 - i] *= env;
-    }
-    free(dphi);
-    free(pulse);
-}
 
 // ---------------------------------------------------------------------------
 // Spectrum for the waterfall view. State persists between calls.
@@ -555,7 +499,13 @@ JNIEXPORT jobjectArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_decodeFro
             decoded[slot] = msg;
             slots[slot] = &decoded[slot];
 
-            float snr = cand->score >= 1 ? fmaxf(fminf(logf(cand->score) * 0x1.d6008p+2f + -0x1.ee8e0cp+4f, 15.0f), -30.0f) : -30.0f;
+            // Measured from the audio: the sync score saturates for strong signals.
+            uint8_t tones[FT4_NN];
+            if (ft4) ft4_encode(msg.payload, tones);
+            else ft8_encode(msg.payload, tones);
+            float start = ((float)cand->time_sub / mon.wf.time_osr + (float)cand->time_offset) * mon.symbol_period;
+            float f0 = ((float)cand->freq_sub / mon.wf.freq_osr + (float)(mon.min_bin + cand->freq_offset)) / mon.symbol_period;
+            float snr = ftx_snr(samples, num_samples, sample_rate, tones, ft4, start, f0);
             decode_result_t* r = &results[num_results++];
             r->rc = unpack_result(&msg, r);
             r->snr = snr;

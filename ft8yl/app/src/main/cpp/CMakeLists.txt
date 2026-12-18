@@ -5,6 +5,7 @@ project(ft8yl_native C)
 set(FT8_LIB ${CMAKE_CURRENT_SOURCE_DIR}/ft8_lib)
 add_library(ft8tw SHARED
     ft8tw/ft8tw.c
+    ft8tw/signal.c
     ${FT8_LIB}/common/monitor.c
     ${FT8_LIB}/fft/kiss_fft.c
     ${FT8_LIB}/fft/kiss_fftr.c
