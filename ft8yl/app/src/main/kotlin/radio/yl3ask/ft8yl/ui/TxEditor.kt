@@ -40,6 +40,9 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
     private var stoppedAt = 0L
     private var freeTextField: EditText? = null
     private var section = Section.NONE
+
+    /** A slider is being dragged: redrawing now would end the drag. */
+    private var dragging = false
     private var sectionView: View? = null
     private var unfold = false
     private var chipScroll: HorizontalScrollView? = null
@@ -49,7 +52,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         private set
 
     init {
-        val rerender = Observer<Any?> { render() }
+        val rerender = Observer<Any?> { refresh() }
         val tx = model.ft8TransmitSignal
         tx.mutableIsActivated.observe(owner, rerender)
         tx.mutableIsTransmitting.observe(owner, rerender)
@@ -59,12 +62,42 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         tx.mutableSequential.observe(owner, rerender)
         model.timerSec.observe(owner) { updateWatchdog() }
         // The operating settings shown in the sections, wherever they are changed.
-        observe(owner, AppContext.settings().settings) { render() }
+        observe(owner, AppContext.settings().settings) { refresh() }
         GeneralVariables.mutableHiddenCount.observe(owner, rerender)
         GeneralVariables.mutableBaseFrequency.observe(owner, rerender)
     }
 
     private fun dp(value: Int) = (value * density).roundToInt()
+
+    private var shown: List<Any?>? = null
+
+    /** What the shelf draws from the radio's side; the transmitter re-posts it every slot. */
+    private fun shownState(): List<Any?> {
+        val tx = tx()
+        return listOf(
+            armed(),
+            tx.mutableToCallsign.value?.callsign,
+            tx.functionList.map { it.functionOrder to it.functionMessage },
+            tx.mutableFunctionOrder.value,
+            tx.sequential,
+            freeText(),
+            AppContext.preferences(),
+            GeneralVariables.mutableHiddenCount.value,
+            GeneralVariables.getBaseFrequency()
+        )
+    }
+
+    /**
+     * An update from the transmitter or settings: rebuild only if something shown changed, so
+     * the rows do not jump back to their selected choice every time the decode list updates.
+     */
+    private fun refresh() {
+        if (isShown && shownState() == shown) {
+            updateToggle()
+            return
+        }
+        render()
+    }
 
     fun show() {
         isShown = true
@@ -96,11 +129,12 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         if (!isShown) return
         // Rebuilding would take the keyboard away from text being typed in the shelf; the big
         // button still follows TX, in place.
-        if (panel.findFocus() is EditText) {
+        if (dragging || panel.findFocus() is EditText) {
             updateToggle()
             return
         }
         chipScroll?.let { chipScrollX = it.scrollX }
+        shown = shownState()
         panel.removeAllViews()
         freeTextField = null
         addToggle()
@@ -363,6 +397,10 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         return list
     }
 
+    private fun hold(held: Boolean) {
+        dragging = held
+    }
+
     private fun labels(choices: IntChoiceAdapter) = (0 until choices.count).map { choices.label(it) }
 
     private fun string(id: Int) = panel.context.getString(id)
@@ -394,16 +432,15 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
             ) {
                 settings.setAutoFollowCQOrder(order.getValue(it))
             },
-            sections.choiceRow(
+            sections.stepRow(
                 string(R.string.cqFilterOpt),
                 R.string.auto_follow_help,
                 labels(filter),
                 filter.getPosition(saved.qsoFilterOpt),
-                true
-            ) {
-                settings.setQsoFilterOpt(filter.getValue(it))
-            },
-            sections.choiceRow("No reply", R.string.no_response_help, labels(replies), saved.noReplyLimit, true) {
+                true,
+                ::hold
+            ) { settings.setQsoFilterOpt(filter.getValue(it)) },
+            sections.stepRow("No reply", R.string.no_response_help, labels(replies), saved.noReplyLimit, true, ::hold) {
                 settings.setNoReplyLimit(it)
             },
             sections.chipRow(
@@ -441,15 +478,16 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
             sections.valueRow("TX delay", R.string.transDelay_help, "${saved.transmitDelay} ms", true) {
                 editNumber("Transmit delay (ms)", saved.transmitDelay.toString()) { settings.editTransmitDelay(it) }
             },
-            sections.choiceRow("PTT", R.string.pttdelay_help, labels(delays), saved.pttDelay / 10, true) {
+            sections.stepRow("PTT", R.string.pttdelay_help, labels(delays), saved.pttDelay / 10, true, ::hold) {
                 settings.setPttDelay(it * 10)
             },
-            sections.choiceRow(
+            sections.stepRow(
                 "Watchdog",
                 R.string.launch_supervision_help,
                 labels(watchdog),
                 IntChoiceAdapter.supervisionPosition(saved.launchSupervision),
-                true
+                true,
+                ::hold
             ) { settings.setLaunchSupervision(watchdog.getValue(it)) }
         )
     }

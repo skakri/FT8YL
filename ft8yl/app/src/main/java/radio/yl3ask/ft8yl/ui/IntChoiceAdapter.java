@@ -71,8 +71,9 @@ final class IntChoiceAdapter extends TextChoiceAdapter {
                 v -> v == 0 ? context.getString(R.string.ignore) : context.getString(R.string.times, v));
     }
 
+    /** The TX watchdog: off, or 5 to 30 minutes in 5-minute steps. */
     static IntChoiceAdapter supervision(Context context) {
-        return range(IntStream.rangeClosed(0, 10).map(i -> i == 0 ? 0 : (10 * i - 5) * 60000).toArray(),
+        return range(IntStream.rangeClosed(0, 6).map(i -> i * 5 * 60000).toArray(),
                 v -> v == 0 ? context.getString(R.string.launch_supervision_ignore) :
                         context.getString(R.string.minutes, v / 60000));
     }
@@ -87,6 +88,6 @@ final class IntChoiceAdapter extends TextChoiceAdapter {
     }
 
     static int supervisionPosition(int ms) {
-        return ms <= 0 ? 0 : Math.min(10, Math.max(1, (ms / 60000 + 5) / 10));
+        return ms <= 0 ? 0 : Math.min(6, Math.max(1, Math.round(ms / 300000f)));
     }
 }

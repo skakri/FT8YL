@@ -160,7 +160,7 @@ class SettingsRepository @JvmOverloads constructor(
             "synfreq" -> saved.copy(synFrequency = value.isNotEmpty() && value != "0")
             "transdelay" -> saved.copy(transmitDelay = delay(value, 500))
             "pttdelay" -> saved.copy(pttDelay = value.toIntOrNull() ?: 100)
-            "launchsupervision" -> saved.copy(launchSupervision = value.toIntOrNull() ?: 900000)
+            "launchsupervision" -> saved.copy(launchSupervision = watchdog(value.toIntOrNull() ?: 900000))
             "noreplylimit" -> saved.copy(noReplyLimit = value.toIntOrNull() ?: 0)
             "callingautofollowcq" -> saved.copy(autoFollowCQ = value == "1")
             "cqorderopt" -> saved.copy(autoFollowCQOrder = option(value))
@@ -261,7 +261,7 @@ class SettingsRepository @JvmOverloads constructor(
     fun setTransmitDelay(value: Int) = edit("transDelay", value.toString()) { it.copy(transmitDelay = value) }
     fun setPttDelay(value: Int) = edit("pttDelay", value.toString()) { it.copy(pttDelay = value) }
     fun setLaunchSupervision(value: Int) =
-        edit("launchSupervision", value.toString()) { it.copy(launchSupervision = value) }
+        edit("launchSupervision", watchdog(value).toString()) { it.copy(launchSupervision = watchdog(value)) }
     fun setNoReplyLimit(value: Int) = edit("noReplyLimit", value.toString()) { it.copy(noReplyLimit = value) }
     fun setAutoFollowCQ(value: Boolean) = edit("callingAutoFollowCQ", flag(value)) { it.copy(autoFollowCQ = value) }
     fun setAutoFollowCQOrder(value: Int) = edit("cqOrderOpt", value.toString()) { it.copy(autoFollowCQOrder = value) }
@@ -313,6 +313,9 @@ class SettingsRepository @JvmOverloads constructor(
             text.takeIf { it.length in 1..4 && it.all { c -> c in '0'..'9' } }?.toInt() ?: fallback
 
         fun flag(on: Boolean) = if (on) "1" else "0"
+
+        /** The TX watchdog is off (0) or at most 30 minutes; longer values once offered load as 30. */
+        fun watchdog(ms: Int) = ms.coerceIn(0, 1_800_000)
 
         /** Bulk upload periods 0 to 3; anything else, as before, means 0. */
         fun period(saved: String) = saved.trim().toIntOrNull()?.takeIf { it in 0..3 } ?: 0

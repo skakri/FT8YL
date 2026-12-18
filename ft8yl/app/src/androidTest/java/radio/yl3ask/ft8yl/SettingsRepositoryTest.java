@@ -24,6 +24,13 @@ public class SettingsRepositoryTest {
         }
     }
 
+    @Test
+    public void aWatchdogPastThirtyMinutesLoadsAsThirty() {
+        SettingsRepository repo = new SettingsRepository((key, value, secret) -> { });
+        repo.load("launchSupervision", "5700000"); // 95 minutes, once offered
+        assertEquals(1_800_000, repo.getCurrent().launchSupervision);
+    }
+
     @Test public void defaultsMatchAFreshInstall() {
         Settings fresh = new SettingsRepository((k, v, s) -> fail("loading wrote " + k)).getCurrent();
         assertTrue(fresh.pskReporter);

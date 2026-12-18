@@ -138,4 +138,39 @@ class ShelfSliderTest {
         }
         assertTrue("compact $compact > plain $plain", compact <= plain)
     }
+
+    @Test
+    fun aStepSliderNamesItsStepAndSavesIt() {
+        val labels = listOf("Ignore", "5 min", "10 min", "15 min")
+        var row: View? = null
+        runner.runOnMainSync {
+            val context = ContextThemeWrapper(runner.targetContext, R.style.Theme_FT8YL)
+            row =
+                ShelfSlider.steps(
+                    context,
+                    ShelfColors(FrameLayout(context)),
+                    "Watchdog",
+                    2,
+                    labels.size - 1,
+                    true,
+                    { labels[it] },
+                    { holds.add(it) },
+                    { applied.add(it) },
+                    { releases++ }
+                )
+        }
+        val slider = find(row!!)!!
+        val readout = ((row as ViewGroup).getChildAt(2) as android.widget.TextView)
+        assertEquals("10 min", readout.text.toString())
+        runner.runOnMainSync {
+            slider.isFocusableInTouchMode = true
+            slider.requestFocus()
+            val down =
+                android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+            slider.dispatchKeyEvent(down)
+            slider.dispatchKeyEvent(android.view.KeyEvent.changeAction(down, android.view.KeyEvent.ACTION_UP))
+        }
+        assertEquals(listOf(3), applied)
+        assertEquals("15 min", readout.text.toString())
+    }
 }

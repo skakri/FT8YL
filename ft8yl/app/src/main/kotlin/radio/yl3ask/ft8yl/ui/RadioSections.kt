@@ -184,6 +184,33 @@ class RadioSections(
         rerender.run()
     }
 
+    /**
+     * A slider over an ordered list of [labels] (counts, delays, time windows), showing the
+     * current one; [pick] gets the new index on release. [hold] marks a drag.
+     */
+    fun stepRow(
+        label: String,
+        help: Int,
+        labels: List<String>,
+        selected: Int,
+        enabled: Boolean,
+        hold: java.util.function.Consumer<Boolean>,
+        pick: java.util.function.IntConsumer,
+    ): View {
+        val row =
+            ShelfSlider.steps(
+                context, colors, label, selected.coerceIn(0, labels.size - 1), labels.size - 1, enabled,
+                { labels[it] }, hold, pick, rerender
+            ) as LinearLayout
+        if (help != 0) {
+            row.getChildAt(0).setOnLongClickListener {
+                showHelp(help)
+                true
+            }
+        }
+        return row
+    }
+
     /** A row of action chips under [label]. */
     fun chipRow(label: String?, help: Int, vararg chips: View): View = row(label, help, *chips)
 

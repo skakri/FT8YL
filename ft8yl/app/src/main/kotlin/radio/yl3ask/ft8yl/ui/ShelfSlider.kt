@@ -26,12 +26,44 @@ object ShelfSlider {
         hold: java.util.function.Consumer<Boolean>,
         apply: java.util.function.IntConsumer,
         released: Runnable,
+    ): View = build(context, colors, label, percent, 100, enabled, live, { "$it%" }, hold, apply, released)
+
+    /**
+     * A slider over the steps 0..[max] of an ordered list, showing [format] of the step (such as
+     * "15 min"). The step is saved on release, or at once for a keyboard or accessibility change.
+     */
+    @JvmStatic
+    fun steps(
+        context: Context,
+        colors: ShelfColors,
+        label: String,
+        value: Int,
+        max: Int,
+        enabled: Boolean,
+        format: java.util.function.IntFunction<String>,
+        hold: java.util.function.Consumer<Boolean>,
+        apply: java.util.function.IntConsumer,
+        released: Runnable,
+    ): View = build(context, colors, label, value, max, enabled, false, format, hold, apply, released)
+
+    private fun build(
+        context: Context,
+        colors: ShelfColors,
+        label: String,
+        value: Int,
+        max: Int,
+        enabled: Boolean,
+        live: Boolean,
+        format: java.util.function.IntFunction<String>,
+        hold: java.util.function.Consumer<Boolean>,
+        apply: java.util.function.IntConsumer,
+        released: Runnable,
     ): View {
         val density = context.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).roundToInt()
         val readout =
             TextView(context).apply {
-                text = "$percent%"
+                text = format.apply(value)
                 textSize = 12f
                 setTextColor(colors.secondary)
                 minWidth = dp(40)
@@ -40,16 +72,16 @@ object ShelfSlider {
         val slider =
             Slider(context).apply {
                 valueFrom = 0f
-                valueTo = 100f
+                valueTo = max.toFloat()
                 stepSize = 1f
-                value = percent.coerceIn(0, 100).toFloat()
+                this.value = value.coerceIn(0, max).toFloat()
                 isEnabled = enabled
                 labelBehavior = LabelFormatter.LABEL_GONE
                 isTickVisible = false
                 trackHeight = dp(10)
                 thumbHeight = dp(24)
                 addOnChangeListener { _, now, fromUser ->
-                    readout.text = "${now.roundToInt()}%"
+                    readout.text = format.apply(now.roundToInt())
                     // A key or accessibility change has no release to wait for: save it now.
                     if (fromUser && (live || !touching[0])) apply.accept(now.roundToInt())
                     if (fromUser && !touching[0]) released.run()

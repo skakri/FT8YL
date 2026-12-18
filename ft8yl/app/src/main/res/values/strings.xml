@@ -357,7 +357,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="minimum_distance">"Nearest distance
 
 %s"</string>
-    <string name="minutes">%d Mins</string>
+    <string name="minutes">%d min</string>
     <string name="modifier_editor">CQ Modifier</string>
     <string name="my_grid">Grid: %s</string>
     <string name="mycall">Callsign</string>
