@@ -1,12 +1,12 @@
 use std::{path::Path, process::Command};
 
-/// The decoder's SNR reports, measured on synthesized FT8 at known SNRs.
+/// The slot decoder on synthesized FT8 and FT4: SNR reports, subtraction passes, retries from the audio.
 #[test]
-fn reports_follow_the_true_snr() {
+fn slot_decoder_reports_and_finds_signals() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR"));
     let cpp = project.join("../ft8yl/app/src/main/cpp");
     let lib = cpp.join("ft8_lib");
-    let binary = std::env::temp_dir().join(format!("ft8yl-snr-{}", std::process::id()));
+    let binary = std::env::temp_dir().join(format!("ft8yl-codec-{}", std::process::id()));
     let mut cc = Command::new("cc");
     // The app builds the codec with -O3 -ffast-math; decoder output depends on it.
     cc.args(["-O3", "-ffast-math", "-o"])
@@ -30,17 +30,15 @@ fn reports_follow_the_true_snr() {
         cc.arg(lib.join(source));
     }
     cc.arg(cpp.join("ft8tw/signal.c"))
-        .arg(project.join("../ft8yl/app/src/testNative/snr_test.c"))
+        .arg(cpp.join("ft8tw/slot.c"))
+        .arg(project.join("../ft8yl/app/src/testNative/codec_test.c"))
         .arg("-lm");
     assert!(
         cc.status().unwrap().success(),
-        "SNR test compilation failed"
+        "codec test compilation failed"
     );
     let output = Command::new(&binary).output().unwrap();
     print!("{}", String::from_utf8_lossy(&output.stdout));
     let _ = std::fs::remove_file(&binary);
-    assert!(
-        output.status.success(),
-        "reported SNR strays from the true SNR"
-    );
+    assert!(output.status.success(), "slot decoder check failed");
 }

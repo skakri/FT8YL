@@ -1,5 +1,7 @@
-// Host test: FT8 signals synthesized at known SNRs (2500 Hz reference, white noise) must be
-// reported within 2 dB (SNR referred to 2500 Hz, the FT8 convention). Built and run by digibrig-android/tests/ft8_snr.rs.
+// Host test of the slot decoder on synthesized FT8 and FT4 in white noise: reported SNRs (referred
+// to 2500 Hz, the FT8 convention) within 2 dB, a station under a stronger one found once the
+// stronger is subtracted, and weak signals decoded from the audio when the waterfall fails.
+// Built and run by digibrig-android/tests/ft8_codec.rs.
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -13,6 +15,7 @@
 #include <ft8/message.h>
 
 #include "signal.h"
+#include "slot.h"
 
 enum { RATE = 12000, SLOT = 15 * RATE };
 
@@ -37,33 +40,39 @@ typedef struct {
     float* wave;
 } signal_t;
 
-// Decode [samples] as the app does; if [text] was decoded, store its reported SNR.
-// -ffast-math rules out NaN, so a flag says whether it was found.
-static bool reported(const signal_t* m, const float* samples, const char* text, float* snr) {
-    int osr = m->ft4 ? 4 : 2;
+// Decode [samples] through the slot decoder; return how many messages, and store [text]'s SNR.
+static int decode(bool ft4, float* samples, const ftx_slot_params_t* params, const char* text, bool* found, float* snr) {
+    int osr = ft4 ? 4 : 2;
     monitor_config_t cfg = {.f_min = 100, .f_max = 3000, .sample_rate = RATE, .time_osr = osr, .freq_osr = osr,
-                            .protocol = m->ft4 ? FTX_PROTOCOL_FT4 : FTX_PROTOCOL_FT8};
+                            .protocol = ft4 ? FTX_PROTOCOL_FT4 : FTX_PROTOCOL_FT8};
     monitor_t mon;
     monitor_init(&mon, &cfg);
-    for (int pos = 0; pos + mon.block_size <= SLOT; pos += mon.block_size) monitor_process(&mon, samples + pos);
-    static ftx_candidate_t candidates[140];
-    int n = ftx_find_candidates(&mon.wf, 140, candidates, m->ft4 ? 2 : 3);
-    bool found = false;
-    for (int i = 0; i < n && !found; i++) {
-        ftx_message_t msg;
-        ftx_decode_status_t status;
-        if (!ftx_decode_candidate(&mon.wf, &candidates[i], 160, &msg, &status)) continue;
+    static ftx_slot_decode_t out[64];
+    int n = ftx_decode_slot(&mon, samples, SLOT, RATE, ft4, params, out, 64);
+    monitor_free(&mon);
+    *found = false;
+    for (int i = 0; i < n; i++) {
         char decoded[FTX_MAX_MESSAGE_LENGTH];
         ftx_message_offsets_t offsets;
-        if (ftx_message_decode(&msg, &hashes, decoded, &offsets) != FTX_MESSAGE_RC_OK || strcmp(decoded, text) != 0)
+        if (ftx_message_decode(&out[i].message, &hashes, decoded, &offsets) != FTX_MESSAGE_RC_OK || strcmp(decoded, text))
             continue;
-        const ftx_candidate_t* c = &candidates[i];
-        float start = ((float)c->time_sub / mon.wf.time_osr + c->time_offset) * mon.symbol_period;
-        float f0 = ((float)c->freq_sub / mon.wf.freq_osr + (float)(mon.min_bin + c->freq_offset)) / mon.symbol_period;
-        *snr = ftx_snr(samples, SLOT, RATE, m->tones, m->ft4, start, f0);
-        found = true;
+        *found = true;
+        *snr = out[i].snr;
     }
-    monitor_free(&mon);
+    return n;
+}
+
+// The app's Balanced depth, one pass: SNR is measured on the audio as received.
+static const ftx_slot_params_t kOnePass = {.passes = 1, .retry_iterations = 60, .retry_limit = 0, .min_score = 3,
+                                           .aligned_limit = 20};
+
+static bool reported(const signal_t* m, const float* samples, const char* text, float* snr) {
+    static float copy[SLOT];
+    memcpy(copy, samples, sizeof(copy));
+    ftx_slot_params_t params = kOnePass;
+    params.min_score = m->ft4 ? 2 : 3;
+    bool found;
+    decode(m->ft4, copy, &params, text, &found, snr);
     return found;
 }
 
@@ -147,6 +156,55 @@ int main(void) {
         free(edge.wave);
         free(m.wave);
         free(other.wave);
+    }
+
+    // A station 20 Hz above a 20 dB stronger one, overlapping it: the waterfall cannot separate
+    // them; once the strong one is decoded and subtracted, the second pass can.
+    {
+        signal_t strong, weak;
+        make(&strong, false, "CQ DL1ABC JO62", 1500.0f);
+        make(&weak, false, text, 1520.0f);
+        for (int passes = 1; passes <= 2; passes++) {
+            seed = 7;
+            for (int i = 0; i < SLOT; i++) samples[i] = sigma * (float)gaussian();
+            add(samples, &strong, sigma, 10, 0.5f);
+            add(samples, &weak, sigma, -10, 0.62f);
+            ftx_slot_params_t params = kOnePass;
+            params.passes = passes;
+            bool found;
+            float snr;
+            int n = decode(false, samples, &params, text, &found, &snr);
+            bool ok = passes == 1 ? !found && n == 1 : found && n == 2;
+            printf("masked station, %d pass%s: %d decoded, weak %s  %s\n", passes, passes == 1 ? "" : "es", n,
+                   found ? "found" : "missed", ok ? "ok" : "WRONG");
+            failures += !ok;
+        }
+        free(strong.wave);
+        free(weak.wave);
+    }
+
+    // At -19 dB, off the waterfall's time and frequency grid: decoding from the audio at the
+    // signal's own alignment finds more than the waterfall's smeared symbols do.
+    {
+        signal_t m;
+        make(&m, false, text, 1503.1f);
+        int got[2] = {0};
+        for (int trial = 0; trial < 20; trial++)
+            for (int aligned = 0; aligned <= 1; aligned++) {
+                seed = 1000 + trial;
+                for (int i = 0; i < SLOT; i++) samples[i] = sigma * (float)gaussian();
+                add(samples, &m, sigma, -19, 0.5f + 37.0f * trial / RATE);
+                ftx_slot_params_t params = kOnePass;
+                params.aligned_limit = aligned ? 20 : 0;
+                bool found;
+                float snr;
+                decode(false, samples, &params, text, &found, &snr);
+                got[aligned] += found;
+            }
+        bool ok = got[1] >= got[0] + 5;
+        printf("-19 dB: waterfall %d/20, with retries from the audio %d/20  %s\n", got[0], got[1], ok ? "ok" : "WRONG");
+        failures += !ok;
+        free(m.wave);
     }
     return failures ? 1 : 0;
 }

@@ -14,6 +14,7 @@
 #include <ft8/message.h>
 #include <ft8/text.h>
 #include "signal.h"
+#include "slot.h"
 
 #include <android/log.h>
 #include <jni.h>
@@ -325,7 +326,7 @@ typedef struct {
     int rc; // only rc == 0 is returned to Java
 } decode_result_t;
 
-enum { MAX_CANDIDATES = 300, MAX_RESULTS = 256, DECODED_SLOTS = 256, RC_HIDDEN = 6 };
+enum { MAX_RESULTS = 256, RC_HIDDEN = 6 };
 
 static pthread_mutex_t decode_lock = PTHREAD_MUTEX_INITIALIZER;
 static jclass result_class;
@@ -336,13 +337,25 @@ static monitor_config_t mon_cfg;
 static bool mon_ready, hashtable_ready;
 static int decode_calls;
 
-// Start-time hypotheses in seconds, one decoding pass each.
-static const float kFT8_fast[] = { 0.7f };
-static const float kFT8_normal[] = { 0.5f, 0.7f, 0.9f };
-static const float kFT8_deep[] = { 0.3f, 0.5f, 0.7f, 0.9f, 1.1f, 1.3f };
-static const float kFT4_fast[] = { 0.25f, 0.35f, 0.45f };
-static const float kFT4_normal[] = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f };
-static const float kFT4_deep[] = { 0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f };
+// Decode depths: Fast, Balanced, Deep. Each pass after the first decodes what is left once the
+// previous passes' signals are subtracted. [start] is the slot start (s) the reported time is
+// measured from, as each depth reported it before; FT8TW's passes repeated one decode with
+// those start times.
+typedef struct {
+    ftx_slot_params_t ft8, ft4;
+    float ft8_start, ft4_start;
+} depth_t;
+static const depth_t kDepths[3] = {
+    {.ft8 = {.passes = 1, .retry_iterations = 64, .retry_limit = 32, .min_score = 3, .crowded_min_score = 10},
+     .ft4 = {.passes = 1, .retry_iterations = 80, .retry_limit = 64, .min_score = 1, .crowded_min_score = 4},
+     .ft8_start = 0.7f, .ft4_start = 0.25f},
+    {.ft8 = {.passes = 2, .retry_iterations = 60, .retry_limit = 0, .min_score = 3, .aligned_limit = 20},
+     .ft4 = {.passes = 2, .retry_iterations = 60, .retry_limit = 0, .min_score = 2, .aligned_limit = 20},
+     .ft8_start = 0.5f, .ft4_start = 0.1f},
+    {.ft8 = {.passes = 3, .retry_iterations = 160, .retry_limit = 48, .min_score = 3, .aligned_limit = 50},
+     .ft4 = {.passes = 3, .retry_iterations = 160, .retry_limit = 48, .min_score = 2, .aligned_limit = 50},
+     .ft8_start = 0.3f, .ft4_start = 0.0f},
+};
 
 static void cache_fields(JNIEnv* env) {
     jclass local = (*env)->FindClass(env, "com/bg7yoz/ft8cn/Ft8DecodedMessage");
@@ -443,75 +456,34 @@ JNIEXPORT jobjectArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_decodeFro
         hashtable_init();
         hashtable_ready = true;
     }
-    for (int pos = 0; pos + mon.block_size <= num_samples; pos += mon.block_size) monitor_process(&mon, samples + pos);
-
-    const float* offsets;
-    int passes, retry_iterations, retry_limit;
-    int min_score = ft4 ? 2 : 3;
-    if (mode == 0) {
-        offsets = ft4 ? kFT4_fast : kFT8_fast;
-        passes = ft4 ? 3 : 1;
-        retry_iterations = ft4 ? 80 : 64;
-        retry_limit = ft4 ? 64 : 32;
-        min_score = ft4 ? 1 : 3;
-    } else if (mode == 2) {
-        offsets = ft4 ? kFT4_deep : kFT8_deep;
-        passes = ft4 ? 7 : 6;
-        retry_iterations = 160;
-        retry_limit = 48;
-    } else {
-        offsets = ft4 ? kFT4_normal : kFT8_normal;
-        passes = ft4 ? 5 : 3;
-        retry_iterations = 160;
-        retry_limit = 96;
+    const depth_t* depth = &kDepths[mode == 0 ? 0 : mode == 2 ? 2 : 1];
+    float start_offset = ft4 ? depth->ft4_start : depth->ft8_start;
+    // Subtraction edits the audio: work on a copy, never the caller's buffer.
+    static float* work;
+    static int work_size;
+    if (work_size < num_samples) {
+        float* grown = realloc(work, num_samples * sizeof(float));
+        if (grown == NULL) {
+            LOGE("could not allocate the decode buffer");
+            pthread_mutex_unlock(&decode_lock);
+            return NULL;
+        }
+        work = grown;
+        work_size = num_samples;
     }
-    int crowded_min_score = ft4 ? 4 : 10;
+    memcpy(work, samples, num_samples * sizeof(float));
 
     // Static rather than heap or stack: decode_lock serializes every caller.
-    static ftx_candidate_t candidates[MAX_CANDIDATES];
+    static ftx_slot_decode_t decoded[MAX_RESULTS];
     static decode_result_t results[MAX_RESULTS];
-    int num_results = 0;
-    for (int pass = 0; pass < passes; pass++) {
-        float start_offset = offsets[pass];
-        int n = ftx_find_candidates(&mon.wf, MAX_CANDIDATES, candidates, min_score);
-        if (mode == 0 && n > 80) n = ftx_find_candidates(&mon.wf, MAX_CANDIDATES, candidates, crowded_min_score);
-
-        ftx_message_t decoded[DECODED_SLOTS];
-        ftx_message_t* slots[DECODED_SLOTS] = { NULL };
-        for (int i = 0; i < n && num_results < max; i++) {
-            const ftx_candidate_t* cand = &candidates[i];
-            ftx_message_t msg;
-            ftx_decode_status_t status;
-            if (!ftx_decode_candidate(&mon.wf, cand, 12, &msg, &status)) {
-                if (i >= retry_limit && cand->score < 30) continue;
-                if (!ftx_decode_candidate(&mon.wf, cand, retry_iterations, &msg, &status)) continue;
-            }
-            int slot = msg.hash & 0xFF;
-            bool duplicate = false;
-            while (slots[slot] != NULL) {
-                if (slots[slot]->hash == msg.hash && memcmp(slots[slot]->payload, msg.payload, sizeof(msg.payload)) == 0) {
-                    duplicate = true;
-                    break;
-                }
-                slot = (slot + 1) & 0xFF;
-            }
-            if (duplicate || ftx_message_get_type(&msg) == FTX_MESSAGE_TYPE_UNKNOWN) continue;
-            decoded[slot] = msg;
-            slots[slot] = &decoded[slot];
-
-            // Measured from the audio: the sync score saturates for strong signals.
-            uint8_t tones[FT4_NN];
-            if (ft4) ft4_encode(msg.payload, tones);
-            else ft8_encode(msg.payload, tones);
-            float start = ((float)cand->time_sub / mon.wf.time_osr + (float)cand->time_offset) * mon.symbol_period;
-            float f0 = ((float)cand->freq_sub / mon.wf.freq_osr + (float)(mon.min_bin + cand->freq_offset)) / mon.symbol_period;
-            float snr = ftx_snr(samples, num_samples, sample_rate, tones, ft4, start, f0);
-            decode_result_t* r = &results[num_results++];
-            r->rc = unpack_result(&msg, r);
-            r->snr = snr;
-            r->freq = ((float)cand->freq_sub / mon.wf.freq_osr + (float)(mon.min_bin + cand->freq_offset)) / mon.symbol_period;
-            r->time = ((float)cand->time_sub / mon.wf.time_osr + (float)cand->time_offset) * mon.symbol_period - start_offset;
-        }
+    int num_results = ftx_decode_slot(&mon, work, num_samples, sample_rate, ft4, ft4 ? &depth->ft4 : &depth->ft8,
+                                      decoded, max);
+    for (int i = 0; i < num_results; i++) {
+        decode_result_t* r = &results[i];
+        r->rc = unpack_result(&decoded[i].message, r);
+        r->snr = decoded[i].snr;
+        r->freq = decoded[i].freq;
+        r->time = decoded[i].time - start_offset;
     }
 
     int visible = 0;

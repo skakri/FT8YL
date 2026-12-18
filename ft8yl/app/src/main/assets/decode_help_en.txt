@@ -1,4 +1,4 @@
 Decode depth:
-Fast: one pass over each slot's audio (three for FT4). The quickest and lightest on the battery.
-Balanced: three passes (five for FT4), finding more of the weaker signals. The default.
-Deep: six passes (seven for FT4), for the weakest signals. Takes longer and uses more battery.
+Fast: one pass over each slot's audio. The quickest and lightest on the battery.
+Balanced: after the first pass, the decoded signals are removed and the rest of the audio is searched again, which finds stations hidden under stronger ones. Signals the first look misses are also retried against the audio directly. The default.
+Deep: a third pass and more retries, for the weakest signals. Takes longer and uses more battery.

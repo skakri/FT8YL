@@ -6,6 +6,7 @@ set(FT8_LIB ${CMAKE_CURRENT_SOURCE_DIR}/ft8_lib)
 add_library(ft8tw SHARED
     ft8tw/ft8tw.c
     ft8tw/signal.c
+    ft8tw/slot.c
     ${FT8_LIB}/common/monitor.c
     ${FT8_LIB}/fft/kiss_fft.c
     ${FT8_LIB}/fft/kiss_fftr.c
