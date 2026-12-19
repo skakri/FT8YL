@@ -24,6 +24,14 @@ The Digibrig path does not use the phone microphone, automatic gain, echo
 cancellation, or audio enhancements. The existing clock recovery experiment
 can shift a 1500 Hz tone by up to about 1.5 Hz at its correction limit.
 
+When the router advertises IQ03, the panadapter requests only the columns
+needed for the current display. It keeps the old viewport live until gestures
+settle for 120 ms. Each new view receives live rows with up to eight older
+rows per response while history fills in. Up to 384 rows are available for
+reprojection. A full history refresh at 1440 columns can add about 0.55 MB.
+Older IQ02 routers keep sending full rows and the client projects them locally.
+Closing the panadapter or transmitting stops the spectrum subscription.
+
 Tests use a loopback server and do not access a radio:
 
 ```sh

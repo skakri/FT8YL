@@ -67,10 +67,10 @@ public class JniSmoke {
                     throw new AssertionError("Missing full-rate monitor samples");
             }
             for (int expected : new int[]{23,249}) {
-                byte[] row = DigibrigNative.spectrumRow(session, true);
-                if (row.length != 16384 || (row[16383] & 255) != expected) throw new AssertionError("Wrong I/Q row");
+                byte[] row = DigibrigNative.spectrumRow(session, 7074000, 1440, 80000, 0, false);
+                if (row.length != 1444 || (row[1443] & 255) != expected) throw new AssertionError("Wrong I/Q row");
             }
-            DigibrigNative.spectrumRow(session, false);
+            DigibrigNative.spectrumRow(session, 0, 0, 0, 0, false);
             if (peak < 0.1f) throw new AssertionError("Playout returned only silence");
         } finally {
             DigibrigNative.close(session);

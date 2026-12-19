@@ -39,8 +39,7 @@ public final class PanadapterView extends LinearLayout {
     // A close must run before the next read, even across fragment recreation.
     private static final ExecutorService stream = Executors.newSingleThreadExecutor(
             r -> new Thread(r, "iq-spectrum"));
-    private static final ExecutorService history = Executors.newSingleThreadExecutor(
-            r -> new Thread(r, "iq-history"));
+    private long settleAt;
     private Object subscription;
     private DigibrigConnector source;
     private long dial;
@@ -100,6 +99,7 @@ public final class PanadapterView extends LinearLayout {
             viewport.set("iq.offset", offset);
         }
         label.setText(String.format(Locale.ROOT, "%.1f kHz, %+.1f kHz", span / 1000f, offset / 1000f));
+        settleAt = SystemClock.uptimeMillis() + 120;
         plot.changed = true;
         plot.invalidate();
     }
@@ -129,7 +129,7 @@ public final class PanadapterView extends LinearLayout {
         DigibrigConnector old = source;
         source = null;
         if (old != null) stream.execute(() -> {
-            try { old.spectrumRow(false); } catch (IOException ignored) { }
+            try { old.spectrumRow(0, 0, 0, 0, false); } catch (IOException ignored) { }
         });
     }
 
@@ -145,6 +145,10 @@ public final class PanadapterView extends LinearLayout {
                 postDelayed(this, 200);
                 return;
             }
+            if (plot.pixels == null) {
+                postOnAnimation(this);
+                return;
+            }
             RadioState state = RadioState.current();
             long frequency = state.band;
             if (dial != frequency || source == null && plot.count == 0) {
@@ -154,21 +158,28 @@ public final class PanadapterView extends LinearLayout {
             source = link;
             Object owner = subscription;
             long requested = SystemClock.uptimeMillis();
+            // Keep the previous view live during a gesture. A settled change
+            // requests one new projection and its history, never one per move.
+            boolean settling = plot.count != 0 && requested < settleAt;
+            int requestSpan = settling ? plot.imageSpan : span;
+            float requestOffset = settling ? plot.imageOffset : offset;
+            int width = plot.pixels.length;
+            boolean restore = plot.count < Plot.ROWS;
             stream.execute(() -> {
                 try {
                     long started = SystemClock.uptimeMillis();
-                    byte[] row = link.spectrumRow(true);
+                    byte[] row = link.spectrumRow(frequency, width, requestSpan, requestOffset, restore);
                     long ready = SystemClock.uptimeMillis();
                     post(() -> {
                         if (subscription != owner) return;
                         if (!model.isTransmitAudioActive() && model.receiveDigibrig() == link
-                                && state.isCurrent()) {
+                                && state.isCurrent() && plot.pixels.length == width) {
                             long delivered = SystemClock.uptimeMillis();
                             // Report delays of at least three row periods, before drawing.
                             if (delivered - requested >= 3 * Plot.ROW_MS)
                                 Log.i("Digibrig", "Spectrum delay worker_ms=" + (started - requested)
                                         + " read_ms=" + (ready - started) + " ui_ms=" + (delivered - ready));
-                            plot.append(row);
+                            plot.append(row, requestSpan, requestOffset);
                         }
                         run();
                     });
@@ -183,8 +194,8 @@ public final class PanadapterView extends LinearLayout {
         }
     };
 
-    // Preserve full resolution in the ring so a zoom also applies to past rows.
-    private final class Plot extends View {
+    // The full-resolution history lives on the router (in native code for IQ02).
+    final class Plot extends View {
         static final int ROWS = 384;
         static final float ROW_MS = 32f; // 3072 samples at 96 kHz
         final Paint filter = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -192,7 +203,6 @@ public final class PanadapterView extends LinearLayout {
         long lastDraw;
         float pending;
         float[] trace, target;
-        final byte[][] rows = new byte[ROWS][];
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path line = new Path();
         final int[] colors = new int[256];
@@ -203,11 +213,8 @@ public final class PanadapterView extends LinearLayout {
         int[] pixels;
         int head, count;
         boolean changed = true;
-        boolean projecting, rebuild;
-        int[] scratch;
         int imageSpan;
         float imageOffset;
-        long generation;
         float lastX;
         String message;
 
@@ -230,9 +237,8 @@ public final class PanadapterView extends LinearLayout {
         void status(String text) { message = text; invalidate(); }
 
         void clear() {
-            generation++;
-            rebuild = false;
             count = head = 0;
+            if (image != null) image.eraseColor(Color.BLACK);
             imageSpan = span;
             imageOffset = offset;
             lastDraw = 0;
@@ -241,15 +247,35 @@ public final class PanadapterView extends LinearLayout {
             status("Connecting I/Q…");
         }
 
-        void append(byte[] row) {
-            // Moving the ring head must leave the visible history in place.
-            // Advance it fractionally on display frames, independent of QUIC bursts.
+        void append(byte[] batch, int rowSpan, float rowOffset) {
+            if (rowSpan != imageSpan || rowOffset != imageOffset) {
+                clear();
+                imageSpan = rowSpan;
+                imageOffset = rowOffset;
+            }
             if (count > 0) pending = Math.min(4, pending + 1);
             head = (head + ROWS - 1) % ROWS;
-            rows[head] = row;
             count = Math.min(count + 1, ROWS);
-            if (image != null) render(head);
+            // Native validates the header and expands narrow views to screen width.
+            int age = (batch[0] & 255) * 256 + (batch[1] & 255);
+            int past = batch[3] & 255;
+            render(batch, 4, head, true);
+            for (int i = 0; i < past; i++) {
+                int slot = (head + age + i) % ROWS;
+                render(batch, 4 + (i + 1) * pixels.length, slot, false);
+            }
+            if (past > 0) count = Math.max(count, age + past);
             status(null);
+        }
+
+        private void render(byte[] batch, int base, int slot, boolean live) {
+            for (int x = 0; x < pixels.length; x++) {
+                int peak = batch[base + x] & 255;
+                pixels[x] = colors[peak];
+                if (live) target[x] = top * (1 - Math.min(1, Math.max(0, (peak - 26) / 110f)));
+            }
+            if (live && count == 1) System.arraycopy(target, 0, trace, 0, trace.length);
+            image.setPixels(pixels, 0, pixels.length, 0, slot, pixels.length, 1);
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
@@ -263,82 +289,24 @@ public final class PanadapterView extends LinearLayout {
             return true;
         }
 
-        private void project(byte[] bins, int width, int spanHz, float center,
-                             int[] output, int base, float[] levels, int height) {
-            float first = bins.length * (.5f + (center - spanHz * .5f) / 96000f);
-            float step = spanHz * (float)bins.length / (96000f * width);
-            for (int x = 0; x < width; x++) {
-                int start = (int)(first + x * step);
-                int end = (int)(first + (x+1) * step);
-                int peak = bins[start] & 255;
-                for (int k = start+1; k < end; k++) peak = Math.max(peak, bins[k] & 255);
-                output[base + x] = colors[peak];
-                if (levels != null)
-                    levels[x] = height * (1 - Math.min(1, Math.max(0, (peak - 26) / 110f)));
-            }
-        }
-
-        private void render(int index) {
-            // Keep incoming rows aligned with the currently displayed bitmap.
-            project(rows[index], pixels.length, imageSpan, imageOffset, pixels, 0,
-                    index == head ? target : null, top);
-            if (index == head && (changed || count == 1))
-                System.arraycopy(target, 0, trace, 0, trace.length);
-            image.setPixels(pixels, 0, pixels.length, 0, index, pixels.length, 1);
-        }
-
-        private void reproject() {
-            if (projecting || subscription == null || image == null || count == 0) return;
-            if (!rebuild && imageSpan == span && imageOffset == offset) return;
-            // Each JNI read returns a new immutable row. Snapshot references only,
-            // and coalesce gesture events while one projection is in flight.
-            projecting = true;
-            long version = generation;
-            int width = pixels.length, nextSpan = span, first = head, size = count;
-            float nextOffset = offset;
-            byte[][] snapshot = rows.clone();
-            if (scratch == null || scratch.length != width * ROWS) scratch = new int[width * ROWS];
-            int[] buffer = scratch;
-            history.execute(() -> {
-                for (int i = 0; i < size; i++) {
-                    int slot = (first + i) % ROWS;
-                    project(snapshot[slot], width, nextSpan, nextOffset, buffer, slot * width, null, 0);
-                }
-                post(() -> {
-                    projecting = false;
-                    if (subscription == null) return;
-                    if (version == generation) {
-                        image.setPixels(buffer, 0, width, 0, 0, width, ROWS);
-                        rebuild = false;
-                        imageSpan = nextSpan;
-                        imageOffset = nextOffset;
-                        changed = true;
-                        // Refresh the trace and only the rows received since the snapshot.
-                        for (int i = 0; i < count; i++) {
-                            int slot = (head + i) % ROWS;
-                            if (i > 0 && snapshot[slot] == rows[slot]) break;
-                            render(slot);
-                        }
-                        invalidate();
-                    }
-                    reproject();
-                });
-            });
-        }
-
         int top;
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
             if (w == 0 || h == 0) return;
-            generation++;
-            top = Math.min(dp(105), h / 4);
+            int newTop = Math.min(dp(105), h / 4);
+            if (pixels != null && pixels.length == Math.min(w, 2048) && top > 0) {
+                for (int i = 0; i < pixels.length; i++) {
+                    trace[i] *= newTop / (float) top;
+                    target[i] *= newTop / (float) top;
+                }
+                top = newTop;
+                return;
+            }
+            top = newTop;
             pixels = new int[Math.min(w, 2048)];
             trace = new float[pixels.length];
             target = new float[pixels.length];
             image = Bitmap.createBitmap(pixels.length, ROWS, Bitmap.Config.ARGB_8888);
-            imageSpan = span;
-            rebuild = count > 0;
-            imageOffset = offset;
-            changed = true;
+            clear();
         }
 
         private void strip(Canvas c, int start, int length, float y, float height) {
@@ -357,7 +325,6 @@ public final class PanadapterView extends LinearLayout {
                     imageSpan = span;
                     imageOffset = offset;
                 }
-                reproject();
                 for (int i = 0; i <= ticks; i++) {
                     double hz = dial + (double)imageOffset + (i / (double)ticks - .5) * imageSpan;
                     ticksText[i] = String.format(Locale.ROOT, "%.4f", hz / 1e6);

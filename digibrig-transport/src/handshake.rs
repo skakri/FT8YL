@@ -30,6 +30,8 @@ pub struct Ready {
     pub staged_tx: bool,
     #[serde(default)]
     pub tx_rice: bool,
+    #[serde(default)]
+    pub iq03: bool,
 }
 
 pub async fn authenticate(

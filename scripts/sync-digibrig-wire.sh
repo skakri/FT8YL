@@ -10,7 +10,7 @@ sync_module() {
         *) echo "usage: $0 [--check|--update]" >&2; exit 2 ;;
     esac
 }
-for module in wire rice tx_rice; do
+for module in wire rice tx_rice iq; do
     sync_module "${1:---check}" "$module" digibrig-transport
 done
 sync_module "${1:---check}" decimator digibrig-android

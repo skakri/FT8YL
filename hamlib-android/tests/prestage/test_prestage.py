@@ -107,7 +107,7 @@ STUBS = {
         import java.io.IOException; public class DigibrigNative {
             public static long connect(String a,byte[] c,String t) throws IOException { return 1; }
             public static void close(long h) throws IOException { }
-            public static byte[] spectrumRow(long h,boolean enabled) throws IOException { return null; }
+            public static byte[] spectrumRow(long h,long dial,int width,int span,float center,boolean restore) throws IOException { return null; }
             public static void setBaud(long h,int b) throws IOException { }
             public static void bufferAudio(long h) throws IOException { }
             public static void setReceiveRate(long h,int hz) throws IOException { }

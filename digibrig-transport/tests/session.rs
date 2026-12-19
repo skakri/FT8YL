@@ -166,3 +166,92 @@ async fn teardown_messages_reach_the_router_in_order() {
     client.control_send.run_teardown().await.unwrap();
     server_task.await.unwrap();
 }
+
+#[tokio::test]
+async fn iq03_discards_old_geometry_and_recovers_after_bad_history() {
+    time::timeout(Duration::from_secs(5), check_iq03())
+        .await
+        .unwrap();
+}
+
+async fn check_iq03() {
+    use ciborium::cbor;
+    use ft8yl_digibrig_transport::{iq, wire};
+    use tokio::io::AsyncWriteExt;
+    let identity = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
+    let cert = identity.cert.der().clone();
+    let key = PrivatePkcs8KeyDer::from(identity.signing_key.serialize_der());
+    let server = protocol::transport::server_endpoint(
+        "127.0.0.1:0".parse().unwrap(),
+        cert.clone(),
+        key.into(),
+    )
+    .unwrap();
+    let token = "0123456789abcdef0123456789abcdef";
+    let wide = iq::View::new(7074000, 1440, 80000, 0.).unwrap();
+    let zoom = iq::View::new(7074000, 2048, 2500, 1000.25).unwrap();
+    let router = async {
+        let conn = server.accept().await.unwrap().await.unwrap();
+        // The pinned mock endpoint only grants one stream. IQ uses a second.
+        conn.set_max_concurrent_bi_streams(2u8.into());
+        let (mut send, _recv) = protocol::transport::authenticate_server(&conn, token)
+            .await
+            .unwrap();
+        let ready =
+            cbor!({"type"=>"ready","version"=>protocol::PROTOCOL_VERSION,"iq03"=>true}).unwrap();
+        let mut data = Vec::new();
+        ciborium::into_writer(&ready, &mut data).unwrap();
+        send.write_all(&protocol::CONTROL_MAGIC).await.unwrap();
+        send.write_u8(protocol::CONTROL_VERSION).await.unwrap();
+        send.write_u32(data.len() as u32).await.unwrap();
+        send.write_all(&data).await.unwrap();
+        let mut history = iq::History::default();
+        for views in [&[wide, wide, wide, zoom, zoom][..], &[zoom][..]] {
+            let (mut out, mut input) = conn.accept_bi().await.unwrap();
+            let mut magic = [0; 4];
+            input.read_exact(&mut magic).await.unwrap();
+            assert_eq!(&magic, b"IQ03");
+            for (i, &view) in views.iter().enumerate() {
+                let mut request = [0; iq::REQUEST];
+                input.read_exact(&mut request).await.unwrap();
+                assert_eq!(iq::View::parse(request).unwrap(), (view, i == 0));
+                if i == 4 {
+                    out.write_all(&[0, 1, 255, 255]).await.unwrap();
+                    break;
+                }
+                let data = history.push(view, i == 0, vec![i as u8; wire::IQ02_BINS]);
+                out.write_all(&data).await.unwrap();
+            }
+            out.finish().unwrap();
+        }
+        conn.closed().await;
+    };
+    let phone = async {
+        let mut client = Session::connect(server.local_addr().unwrap(), cert, token)
+            .await
+            .unwrap()
+            .split();
+        let spectrum = &mut client.spectrum;
+        let first = spectrum.read(&client.connection, wide, true).await.unwrap();
+        assert_eq!(first.len(), 1444);
+        let projected = spectrum
+            .read(&client.connection, zoom, false)
+            .await
+            .unwrap();
+        assert_eq!(&projected[..4], &[0, 1, 0, 3]);
+        for (i, row) in projected[4..].chunks_exact(2048).enumerate() {
+            assert_eq!(row, [3 - i as u8; 2048]);
+        }
+        assert!(
+            spectrum
+                .read(&client.connection, zoom, false)
+                .await
+                .is_err()
+        );
+        let restored = spectrum.read(&client.connection, zoom, true).await.unwrap();
+        assert_eq!(&restored[..4], &[0, 1, 0, 4]);
+        spectrum.close();
+        client.connection.close(0u32.into(), b"done");
+    };
+    tokio::join!(router, phone);
+}

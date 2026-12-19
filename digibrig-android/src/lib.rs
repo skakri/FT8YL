@@ -36,7 +36,7 @@ struct Client {
     control_receive: Mutex<ControlReceiver>,
     audio_send: Mutex<AudioSender>,
     audio_receive: AudioReceiver,
-    spectrum: Mutex<Option<transport::Spectrum>>,
+    spectrum: Mutex<transport::Spectrum>,
     playout: Mutex<receive_audio::Receiver>,
     decimator: Mutex<receive_audio::Decimator>,
     ptt_ack: Mutex<Option<bool>>,
@@ -168,7 +168,7 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_connect(
             control_receive: Mutex::new(parts.control_receive),
             audio_send: Mutex::new(parts.audio_send),
             audio_receive: parts.audio_receive,
-            spectrum: Mutex::new(None),
+            spectrum: Mutex::new(parts.spectrum),
             // Cover the five-second audio timeout, including the refill cushion. Audio that
             // queued up is played out late instead of overflowing, resyncing and being lost.
             playout: Mutex::new(receive_audio::Receiver::with_capacity(true, 512)),
@@ -701,35 +701,30 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_spectrumR
     env: EnvUnowned<'_>,
     _: JClass<'_>,
     id: jlong,
-    enabled: jboolean,
+    dial: jlong,
+    width: jint,
+    span: jint,
+    center: f32,
+    restore: jboolean,
 ) -> jbyteArray {
     jni_call(env, |env| -> Result<jbyteArray> {
         let client = client(id)?;
-        let mut slot = lock(&client.spectrum, "spectrum")?;
-        let previous = slot.take();
-        if enabled == JNI_FALSE {
+        let mut spectrum = lock(&client.spectrum, "spectrum")?;
+        if width == 0 {
+            spectrum.close();
             return Ok(std::ptr::null_mut());
         }
-        let (stream, row) = client
-            .runtime
-            .block_on(read_spectrum_row(&client.connection, previous))?;
-        *slot = Some(stream);
+        let view = transport::iq::View::new(
+            dial.try_into()?, width.try_into()?, span.try_into()?, center,
+        )?;
+        let row = client.runtime.block_on(async {
+            tokio::time::timeout(
+                Duration::from_millis(1500),
+                spectrum.read(&client.connection, view, restore != JNI_FALSE),
+            )
+            .await
+            .context("I/Q stream timed out")?
+        })?;
         Ok(env.byte_array_from_slice(&row)?.into_raw())
     })
-}
-
-async fn read_spectrum_row(
-    connection: &quinn::Connection,
-    previous: Option<transport::Spectrum>,
-) -> Result<(transport::Spectrum, Vec<u8>)> {
-    tokio::time::timeout(Duration::from_millis(1500), async {
-        let mut stream = match previous {
-            Some(stream) => stream,
-            None => transport::Spectrum::open(connection).await?,
-        };
-        let row = stream.read_row().await?;
-        Ok((stream, row))
-    })
-    .await
-    .context("I/Q stream timed out")?
 }

@@ -104,10 +104,10 @@ public final class DigibrigConnector extends BaseRigConnector {
     private volatile long handle;
 
     /** Called only by the panadapter worker. Spectrum failures leave CAT and FT8 connected. */
-    public byte[] spectrumRow(boolean enabled) throws IOException {
+    public byte[] spectrumRow(long dial, int width, int span, float center, boolean restore) throws IOException {
         long session = handle;
         if (session == 0) throw new IOException("Digibrig disconnected");
-        byte[] row = DigibrigNative.spectrumRow(session, enabled);
+        byte[] row = DigibrigNative.spectrumRow(session, dial, width, span, center, restore);
         if (handle != session) throw new IOException("Digibrig session changed");
         return row;
     }

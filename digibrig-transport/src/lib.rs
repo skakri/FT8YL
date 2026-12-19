@@ -10,35 +10,13 @@ use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::time;
 
 mod handshake;
+mod spectrum;
+pub use spectrum::Spectrum;
 // Generated snapshots of digirig_bridge modules. Update with scripts/sync-digibrig-wire.sh.
+pub mod iq;
 pub mod rice;
 pub mod tx_rice;
 pub mod wire;
-
-/// One low-priority IQ02 subscription. Dropping this closes both directions.
-pub struct Spectrum {
-    send: quinn::SendStream,
-    recv: quinn::RecvStream,
-}
-
-impl Spectrum {
-    pub async fn open(connection: &quinn::Connection) -> Result<Self> {
-        let (mut send, recv) = connection.open_bi().await?;
-        send.set_priority(wire::SPECTRUM_PRIORITY)?;
-        // Prime two requests to hide Wi-Fi latency. read_row adds the third.
-        let mut start = [wire::ROW_REQUEST; 6];
-        start[..wire::IQ02.len()].copy_from_slice(&wire::IQ02);
-        send.write_all(&start).await?;
-        Ok(Self { send, recv })
-    }
-
-    pub async fn read_row(&mut self) -> Result<Vec<u8>> {
-        let mut row = vec![0; wire::IQ02_BINS];
-        self.send.write_all(&[wire::ROW_REQUEST]).await?;
-        self.recv.read_exact(&mut row).await?;
-        Ok(row)
-    }
-}
 
 // Mirror the router's private limits in digibrig-bridge's cat_ptt.rs.
 pub const MAX_COMMAND_BYTES: usize = 256;
@@ -53,6 +31,7 @@ pub struct Session {
     pub control_receive: ControlReceiver,
     pub audio_send: AudioSender,
     pub audio_receive: AudioReceiver,
+    pub spectrum: Spectrum,
 }
 
 impl Session {
@@ -98,6 +77,7 @@ impl Session {
                 stream: None,
             },
             audio_receive: AudioReceiver(connection.clone()),
+            spectrum: Spectrum::new(ready.iq03),
         })
     }
 
@@ -110,6 +90,7 @@ impl Session {
             control_receive: self.control_receive,
             audio_send: self.audio_send,
             audio_receive: self.audio_receive,
+            spectrum: self.spectrum,
         }
     }
 
@@ -518,4 +499,5 @@ pub struct SessionParts {
     pub control_receive: ControlReceiver,
     pub audio_send: AudioSender,
     pub audio_receive: AudioReceiver,
+    pub spectrum: Spectrum,
 }
