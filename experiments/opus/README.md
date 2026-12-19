@@ -1,5 +1,7 @@
 # Does Opus preserve FT8YL decodes?
 
+See also [the PCM and lossless comparison](PCM.md) on the same recordings.
+
 **Keep PCM for digital RX.** At 48 kbit/s both Opus profiles lost 15 of
 155 FT8 messages on the field recording. At 96 kbit/s Restricted Low Delay
 lost four, three of them from the 16 messages with PCM reports at or below

@@ -31,16 +31,21 @@ def run(slot):
         mode=mode,
         seed=seed,
         name=path.name if path else str(seed),
-        opus=version,
+        **({"lz4": version} if args.pcm else {"opus": version}),
         truth={},
         metrics={},
         messages={},
     )
-    for key in ["pcm"] + [
-        f"{profile}-{rate}"
-        for profile in ("music", "lowdelay")
-        for rate in (24, 32, 48, 64, 96)
-    ]:
+    profiles = (
+        ["pcm12", "mulaw", "scaled12", "scaled8", "lz4", "packed", "rice"]
+        if args.pcm
+        else [
+            f"{profile}-{rate}"
+            for profile in ("music", "lowdelay")
+            for rate in (24, 32, 48, 64, 96)
+        ]
+    )
+    for key in ["pcm", *profiles]:
         profile, _, rate = key.partition("-")
         command = [
             args.binary,
@@ -56,7 +61,9 @@ def run(slot):
         truth = {}
         for line in proc.stdout.decode().splitlines():
             label, *values = line.split()
-            if label == "codec":
+            if label == "packet":
+                result["metrics"][key] = list(map(int, values))
+            elif label == "codec":
                 result["metrics"][key] = list(map(float, values))
                 actual, delay, *_ = result["metrics"][key]
                 if actual != int(rate) or not 0 <= delay <= 10:
@@ -76,6 +83,9 @@ def run(slot):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
+    parser.add_argument(
+        "--pcm", action="store_true", help="compare PCM variants with the pcm build"
+    )
     parser.add_argument("--seeds", type=int, default=0, help="synthetic slots per mode")
     parser.add_argument("--ft8", type=Path, nargs="+", default=[])
     parser.add_argument("--ft4", type=Path, nargs="+", default=[])

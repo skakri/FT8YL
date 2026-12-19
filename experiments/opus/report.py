@@ -70,6 +70,16 @@ if __name__ == "__main__":
                 continue
             for key in slots[0]["messages"]:
                 row = stats(Path(name).stem, mode, slots, key)
+                if "lz4" in slots[0]:
+                    frames, size, changed = map(
+                        sum, zip(*(r["metrics"][key] for r in slots))
+                    )
+                    row.update(
+                        frames=frames,
+                        payload_bytes=size,
+                        payload_kbps=round(0.8 * size / frames, 3),
+                        changed_samples=changed,
+                    )
                 if writer is None:
                     writer = csv.DictWriter(
                         sys.stdout, fieldnames=row, lineterminator="\n"

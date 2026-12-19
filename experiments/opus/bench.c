@@ -2,7 +2,11 @@
 #include <math.h>
 #include <ft8/constants.h>
 #include <ft8/encode.h>
+#ifdef PCM_BENCH
+#include "pcm.h"
+#else
 #include "roundtrip.h"
+#endif
 #include "signal.h"
 #include "slot.h"
 
@@ -83,15 +87,24 @@ static void decode_slot(int n, bool ft4) {
 }
 
 int main(int argc, char **argv) {
+#ifdef PCM_BENCH
+    if (argc == 1) return puts(LZ4_versionString()) < 0;
+#else
     if (argc == 1) return puts(opus_get_version_string()) < 0;
+#endif
     if (argc != 5) return 1;
     bool ft4 = atoi(argv[1]);
     int n = ft4 ? 590 * FRAME : MAX_SAMPLES;
-    int seed = atoi(argv[2]), kbps = atoi(argv[4]);
+    int seed = atoi(argv[2]);
     if (seed) synthesize(n, ft4, seed);
     else if (fread(pcm, sizeof(short), n, stdin) != (size_t)n) return 1;
+#ifdef PCM_BENCH
+    replay(n, argv[3]);
+#else
+    int kbps = atoi(argv[4]);
     if (kbps) roundtrip(n, !strcmp(argv[3], "music") ? OPUS_APPLICATION_AUDIO :
                         OPUS_APPLICATION_RESTRICTED_LOWDELAY, kbps);
+#endif
     decode_slot(n, ft4);
     return 0;
 }
