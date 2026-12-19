@@ -12,6 +12,7 @@ use tokio::time;
 mod handshake;
 // Generated snapshots of digirig_bridge modules. Update with scripts/sync-digibrig-wire.sh.
 pub mod rice;
+pub mod tx_rice;
 pub mod wire;
 
 /// One low-priority IQ02 subscription. Dropping this closes both directions.
@@ -88,6 +89,7 @@ impl Session {
             audio_send: AudioSender {
                 connection: connection.clone(),
                 sequence: 0,
+                tx_rice: ready.reliable_tx && ready.tx_rice,
                 staged_tx: ready.staged_tx
                     && ready.reliable_tx
                     && ready.tx_lead_ms >= wire::TX_PREFIX_FRAMES as u32 * 10,
@@ -137,6 +139,7 @@ struct PendingAudio {
 }
 
 pub struct AudioSender {
+    tx_rice: bool,
     staged_tx: bool,
     pending: Option<PendingAudio>,
     epoch: Option<Epoch>,
@@ -298,9 +301,31 @@ impl AudioSender {
         let stream = time::timeout(std::time::Duration::from_millis(300), async {
             let mut out = self.connection.open_uni().await?;
             out.set_priority(-1)?;
-            out.write_all(&wire::TX_STAGED).await?;
+            let magic = if self.tx_rice {
+                tx_rice::STAGED
+            } else {
+                wire::TX_STAGED
+            };
+            out.write_all(&magic).await?;
             out.write_all(&epoch.to_be_bytes()).await?;
-            out.write_all(pcm).await?;
+            if self.tx_rice {
+                // Batch the prefix into one write. It stays private until receipt and GO.
+                let mut prefix = Vec::with_capacity(wire::TX_PREFIX_FRAMES * 192);
+                let mut buf = [0; tx_rice::MAX_PACKET];
+                for (i, frame) in pcm
+                    .as_chunks::<{ protocol::PCM_BYTES }>()
+                    .0
+                    .iter()
+                    .enumerate()
+                {
+                    let packet = tx_rice::encode(i as u32, frame, &mut buf);
+                    prefix.extend_from_slice(&(packet.len() as u16).to_be_bytes());
+                    prefix.extend_from_slice(packet);
+                }
+                out.write_all(&prefix).await?;
+            } else {
+                out.write_all(pcm).await?;
+            }
             Ok::<_, anyhow::Error>(out)
         })
         .await??;
@@ -417,16 +442,28 @@ impl AudioSender {
             let mut out = self.connection.open_uni().await?;
             out.set_priority(-1)?; // Control stays ahead of audio.
             let mut header = [0; 12];
-            header[..4].copy_from_slice(&wire::TX_STREAM);
+            let magic = if self.tx_rice {
+                tx_rice::STREAM
+            } else {
+                wire::TX_STREAM
+            };
+            header[..4].copy_from_slice(&magic);
             header[4..].copy_from_slice(&current.to_be_bytes());
             out.write_all(&header).await?;
             self.stream = Some((current, out));
             self.sequence = 0;
         }
-        let packet = protocol::encode_audio(self.sequence, pcm).context("invalid PCM")?;
+        let mut buf = [0; tx_rice::MAX_PACKET];
+        let legacy;
+        let packet = if self.tx_rice {
+            tx_rice::encode(self.sequence, pcm.try_into()?, &mut buf)
+        } else {
+            legacy = protocol::encode_audio(self.sequence, pcm).context("invalid PCM")?;
+            &legacy[..]
+        };
         let (_, out) = self.stream.as_mut().context("missing TX stream")?;
         out.write_all(&(packet.len() as u16).to_be_bytes()).await?;
-        out.write_all(&packet).await?;
+        out.write_all(packet).await?;
         self.sequence += 1;
         Ok(())
     }

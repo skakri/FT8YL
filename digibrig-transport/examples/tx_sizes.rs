@@ -1,6 +1,6 @@
 //! Offline TX benchmark. Read whole 10 ms frames of signed LE PCM on stdin.
 use digirig_bridge as protocol;
-use ft8yl_digibrig_transport::{rice, wire};
+use ft8yl_digibrig_transport::{rice, tx_rice, wire};
 use std::io::{self, Read};
 
 // Round-trip an experimental independent second-order Rice block.
@@ -133,7 +133,16 @@ fn main() {
             totals[0] += packet.len() - 8;
         }
         totals[2] += predicted(frame, false);
-        totals[3] += predicted(frame, true);
+        totals[3] += if size == protocol::PCM_BYTES {
+            let mut buf = [0; tx_rice::MAX_PACKET];
+            let packet = tx_rice::encode(i as u32, frame.try_into().unwrap(), &mut buf);
+            let (seq, decoded) = tx_rice::decode(packet).unwrap();
+            assert_eq!(seq, i as u32);
+            assert_eq!(decoded, frame);
+            packet.len() - 4 // Strip the sequence, keep the codec tag.
+        } else {
+            predicted(frame, true)
+        };
     }
     for n in totals {
         print!("{n} ");

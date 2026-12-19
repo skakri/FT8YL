@@ -22,15 +22,16 @@ playback, so instantaneous throughput can be higher.
 | 12 kHz second differences + Rice | 171.1 | 171.6 |
 | 12 kHz fitted tone + Rice | 36.7 | 54.4 |
 
-The experimental paths compress the prefix too. Each independent 10 ms
+The Rice paths compress the prefix too. Each independent 10 ms
 block stores two initial PCM16 samples and a control byte. Predict the next
 sample as `round(c * last) - previous`. Second differences use c = 2.
 The fitted version estimates c by least squares over that block and sends
 it as a signed Q14 integer in two bytes. Rice code the signed residuals
 using the smallest bit budget for k = 0 through 14. Use raw PCM when the
-block would expand. The host example verifies reconstructed samples against
-the input. Its reader only consumes its own output. A deployable protocol
-still needs negotiation, packet validation and router timing tests.
+block would expand. The 48 kHz fitted predictor uses the production TX04/TX05 codec.
+The host example verifies reconstructed samples against the input.
+The other predictors remain offline experiments. The benchmark excludes
+network overhead and router timing.
 
 ## Signal checks
 

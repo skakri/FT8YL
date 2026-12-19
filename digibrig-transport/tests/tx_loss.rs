@@ -2,6 +2,7 @@
 //! No serial control, hardware, pairing files or external addresses.
 use ciborium::cbor;
 use digirig_bridge::{self as protocol, PCM_BYTES, transport};
+use ft8yl_digibrig_transport::tx_rice;
 use quinn::rustls::pki_types::PrivatePkcs8KeyDer;
 use std::{collections::VecDeque, net::SocketAddr, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -131,7 +132,7 @@ async fn trial(reliable: bool, drop_at: usize, loss: Loss) {
         drop_at,
         loss,
     ));
-    let (client, rx) = connect(&server, proxy, cert, reliable).await;
+    let (client, rx) = connect(&server, proxy, cert, reliable, false).await;
     let mut client = client.split();
     client.control_send.arm_teardown().await.unwrap();
     arm.send(()).unwrap();
@@ -146,7 +147,7 @@ async fn trial(reliable: bool, drop_at: usize, loss: Loss) {
     };
     let receive = async {
         let mut input = if reliable {
-            Some(open_audio(&rx, 1).await)
+            Some(open_audio(&rx, 1, false).await)
         } else {
             None
         };
@@ -269,6 +270,7 @@ async fn connect(
     addr: SocketAddr,
     cert: quinn::rustls::pki_types::CertificateDer<'static>,
     reliable: bool,
+    rice: bool,
 ) -> (ft8yl_digibrig_transport::Session, quinn::Connection) {
     const TOKEN: &str = "0123456789abcdef0123456789abcdef";
     let router = async {
@@ -281,15 +283,17 @@ async fn connect(
             conn.set_max_concurrent_uni_streams(1_u8.into());
         }
         let mut data = Vec::new();
-        ciborium::into_writer(
-            &cbor!({
+        let mut ready = cbor!({
                 "type"=>"ready","version"=>protocol::PROTOCOL_VERSION,
                 "teardown_watchdog"=>true,"tx_lead_ms"=>2000,"reliable_tx"=>reliable,"staged_tx"=>reliable
-            })
-            .unwrap(),
-            &mut data,
-        )
-        .unwrap();
+            }).unwrap();
+        if rice {
+            ready
+                .as_map_mut()
+                .unwrap()
+                .push(("tx_rice".into(), true.into()));
+        }
+        ciborium::into_writer(&ready, &mut data).unwrap();
         hello
             .send
             .write_all(&protocol::CONTROL_MAGIC)
@@ -314,11 +318,11 @@ async fn connect(
     (client.unwrap(), conn)
 }
 
-async fn open_audio(rx: &quinn::Connection, epoch: u64) -> quinn::RecvStream {
+async fn open_audio(rx: &quinn::Connection, epoch: u64, rice: bool) -> quinn::RecvStream {
     let mut stream = rx.accept_uni().await.unwrap();
     let mut magic = [0; 4];
     stream.read_exact(&mut magic).await.unwrap();
-    assert_eq!(&magic, b"TX01");
+    assert_eq!(magic, if rice { tx_rice::STREAM } else { *b"TX01" });
     assert_eq!(stream.read_u64().await.unwrap(), epoch);
     stream
 }
@@ -332,20 +336,31 @@ async fn reliable_streams_are_scoped_to_one_transmission() {
         let server =
             transport::server_endpoint("127.0.0.1:0".parse().unwrap(), cert.clone(), key.into())
                 .unwrap();
-        for _ in 0..2 {
-            let (mut client, rx) =
-                connect(&server, server.local_addr().unwrap(), cert.clone(), true).await;
+        for rice in [false, true] {
+            let (mut client, rx) = connect(
+                &server,
+                server.local_addr().unwrap(),
+                cert.clone(),
+                true,
+                rice,
+            )
+            .await;
             let pcm = [9; PCM_BYTES];
             for epoch in [1, 3] {
                 assert!(client.audio_send.send(&pcm).await.is_err());
                 client.control_send.arm_teardown().await.unwrap();
                 client.audio_send.send(&pcm).await.unwrap();
-                let mut stream = open_audio(&rx, epoch).await;
+                let mut stream = open_audio(&rx, epoch, rice).await;
                 let len = stream.read_u16().await.unwrap() as usize;
                 assert!(len < PCM_BYTES);
                 let mut data = vec![0; len];
                 stream.read_exact(&mut data).await.unwrap();
-                assert_eq!(protocol::decode_audio(&data), Some((0, pcm)));
+                let decoded = if rice {
+                    tx_rice::decode(&data)
+                } else {
+                    protocol::decode_audio(&data)
+                };
+                assert_eq!(decoded, Some((0, pcm)));
                 client.control_send.run_teardown().await.unwrap();
                 drop(stream);
                 if epoch == 1 {
@@ -361,6 +376,12 @@ async fn reliable_streams_are_scoped_to_one_transmission() {
 
 #[tokio::test]
 async fn staged_audio_needs_an_armed_window_and_resumes_after_the_prefix() {
+    for rice in [false, true] {
+        check_staged(rice).await;
+    }
+}
+
+async fn check_staged(rice: bool) {
     use ft8yl_digibrig_transport::wire;
     timeout(Duration::from_secs(5), async {
         let identity = rcgen::generate_simple_self_signed(vec!["digibrig".into()]).unwrap();
@@ -369,7 +390,8 @@ async fn staged_audio_needs_an_armed_window_and_resumes_after_the_prefix() {
         let server =
             transport::server_endpoint("127.0.0.1:0".parse().unwrap(), cert.clone(), key.into())
                 .unwrap();
-        let (mut client, rx) = connect(&server, server.local_addr().unwrap(), cert, true).await;
+        let (mut client, rx) =
+            connect(&server, server.local_addr().unwrap(), cert, true, rice).await;
         let audio = &mut client.audio_send;
         let prefix = vec![3; wire::TX_PREFIX_FRAMES * PCM_BYTES];
         audio.stage(&prefix).await.unwrap();
@@ -380,12 +402,25 @@ async fn staged_audio_needs_an_armed_window_and_resumes_after_the_prefix() {
         let mut input = rx.accept_uni().await.unwrap();
         assert_eq!(
             input.read_u32().await.unwrap(),
-            u32::from_be_bytes(wire::TX_STAGED)
+            u32::from_be_bytes(if rice {
+                tx_rice::STAGED
+            } else {
+                wire::TX_STAGED
+            })
         );
         assert_eq!(input.read_u64().await.unwrap(), 1);
-        let mut data = vec![0; prefix.len()];
-        input.read_exact(&mut data).await.unwrap();
-        assert_eq!(data, prefix);
+        if rice {
+            for i in 0..wire::TX_PREFIX_FRAMES {
+                let mut packet = vec![0; input.read_u16().await.unwrap() as usize];
+                assert!(packet.len() < PCM_BYTES);
+                input.read_exact(&mut packet).await.unwrap();
+                assert_eq!(tx_rice::decode(&packet), Some((i as u32, [3; PCM_BYTES])));
+            }
+        } else {
+            let mut data = vec![0; prefix.len()];
+            input.read_exact(&mut data).await.unwrap();
+            assert_eq!(data, prefix);
+        }
         receipt(&rx, &cancelled).await;
         receipt(&rx, &input).await;
         audio.confirm_prefix().await.unwrap();
@@ -405,7 +440,13 @@ async fn staged_audio_needs_an_armed_window_and_resumes_after_the_prefix() {
         audio.send(&samples(next)).await.unwrap();
         let mut packet = vec![0; input.read_u16().await.unwrap() as usize];
         input.read_exact(&mut packet).await.unwrap();
-        let (seq, pcm) = protocol::decode_audio(&packet).unwrap();
+        let (seq, pcm) = if rice {
+            assert_eq!(packet.len(), tx_rice::MAX_PACKET);
+            tx_rice::decode(&packet)
+        } else {
+            protocol::decode_audio(&packet)
+        }
+        .unwrap();
         assert_eq!(seq, next);
         assert_eq!(pcm, samples(next));
         client.control_send.run_teardown().await.unwrap();
@@ -446,7 +487,7 @@ async fn staged_trial(packets: usize, preparation_ms: u64) {
         0,
         Loss::SlowStart { packets },
     ));
-    let (mut client, rx) = connect(&server, proxy, cert, true).await;
+    let (mut client, rx) = connect(&server, proxy, cert, true, false).await;
     let prefix: Vec<_> = (0..wire::TX_PREFIX_FRAMES as u32)
         .flat_map(samples)
         .collect();

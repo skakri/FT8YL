@@ -77,17 +77,19 @@ It excludes audio device latency, control exchanges, and scheduling overhead.
 The router checks a separate deadline relative to the first received frame.
 Moving the same trace earlier cannot change that relative deadline.
 
-TX01 requires an armed epoch. A future prebuffer protocol would need a separate
-inactive queue, bound to the session and a single expiring slot, with explicit
-activation after verification and discard on cancellation or disconnect.
+## Staged TX audio
 
-## Staged TX02
+For reliable connections with `tx_rice`, FT8YL sends independent lossless
+48 kHz frames using TX04 for staging or TX05 for ordinary streams. Each
+frame carries either tone-predicted Rice residuals or uncompressed PCM.
+Older routers use TX03 with a raw prefix and TX01 framing for later audio.
+See the [TX benchmark](../experiments/tx/README.md) for payload sizes.
 
-Android uploads 48 frames (480 ms of mono S16LE PCM at 48 kHz) while verifying
+Android uploads 200 frames (two seconds of mono S16LE audio at 48 kHz) while verifying
 the CAT route. It waits up to 1.5 s from staging for a TXOK receipt identifying
 the exact QUIC stream. The router holds the prefix inactive for at most 2.5 s.
 After verification, PTT acknowledgment and the configured delay, GO releases
-the prefix. The remaining framed audio begins at sequence 48. Staging and
+the prefix. The remaining framed audio begins at sequence 200. Staging and
 confirmation do not grant a PTT lease. Android requires staged TX support for
 this path. PC audio datagrams remain independent.
 
