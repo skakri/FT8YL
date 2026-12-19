@@ -1,5 +1,7 @@
 package radio.yl3ask.ft8yl.ui;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -130,6 +132,44 @@ public class PanadapterStateTest {
         });
     }
 
+    @Test public void confirmedRetuneKeepsOverlappingRowsAtTheirRfFrequency() {
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            PanadapterView view = new PanadapterView(runner.getTargetContext(), null);
+            PanadapterView.Plot plot = (PanadapterView.Plot) view.getChildAt(0);
+            view.viewport(80000);
+            view.confirmDial(7000000);
+            plot.layout(0, 0, 800, 2000);
+            byte[] old = new byte[804];
+            old[4 + 680] = 121;
+            for (int i = 0; i < 384; i++) plot.append(old, 80000, 0);
+            view.confirmDial(7010000);
+            byte[] fresh = new byte[804];
+            fresh[4 + 580] = 121;
+            for (int i = 0; i < 30; i++) plot.append(fresh, 80000, 0);
+            assertEquals(384, plot.count);
+            Bitmap frame = Bitmap.createBitmap(800, 2000, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(frame);
+            plot.pending = 0;
+            plot.draw(canvas);
+            int top = plot.top + Math.round(28 * view.getResources().getDisplayMetrics().density);
+            assertEquals(plot.colors[121], frame.getPixel(580, top + 25));
+            assertEquals(plot.colors[121], frame.getPixel(580, 1500));
+            assertEquals(plot.colors[0], frame.getPixel(680, 1500));
+            assertEquals("No invented history in the new slice", 0, frame.getPixel(750, 1500));
+
+            view.confirmDial(14000000);
+            frame.eraseColor(0);
+            plot.draw(canvas);
+            assertEquals(0, frame.getPixel(580, 1500));
+            view.confirmDial(7000000);
+            frame.eraseColor(0);
+            plot.draw(canvas);
+            assertEquals(plot.colors[121], frame.getPixel(680, 1500));
+            assertEquals(plot.colors[0], frame.getPixel(750, 1500));
+        });
+    }
+
     @Test public void liveTraceAndBackfillStayAlignedAfterPanAndResize() {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         runner.runOnMainSync(() -> {
@@ -151,7 +191,8 @@ public class PanadapterStateTest {
             for (int i = 0; i < 390; i++) plot.append(new byte[1084], 20000, 1250.25f);
             assertEquals(384, plot.count);
             plot.append(batch, 20000, -1000f);
-            assertEquals(3, plot.count);
+            assertEquals(384, plot.count);
+            assertEquals(plot.colors[96], plot.image.getPixel(0, (plot.head + 1) % 384));
             assertEquals(-1000f, plot.imageOffset, 0f);
             plot.layout(0, 0, 2400, 1080);
             assertEquals(2048, plot.pixels.length);

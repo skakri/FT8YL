@@ -28,7 +28,7 @@ import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 
-/** Wide spectrum. Only confirmed dial changes start a new IQ history. */
+/** Wide spectrum. Keep received rows anchored to the RF frequencies they captured. */
 public final class PanadapterView extends LinearLayout {
     private final Plot plot;
     private final TextView label;
@@ -136,6 +136,12 @@ public final class PanadapterView extends LinearLayout {
         poll.run();
     }
 
+    void confirmDial(long frequency) {
+        if (dial == frequency) return;
+        dial = frequency;
+        preview(0);
+    }
+
     void stop() {
         removeCallbacks(poll);
         closeSource();
@@ -174,11 +180,7 @@ public final class PanadapterView extends LinearLayout {
             }
             RadioState state = RadioState.current();
             long frequency = state.band;
-            if (dial != frequency || source == null && plot.count == 0) {
-                dial = frequency;
-                preview(0);
-                plot.clear();
-            }
+            confirmDial(frequency);
             source = link;
             Object owner = subscription;
             long requested = SystemClock.uptimeMillis();
@@ -236,6 +238,10 @@ public final class PanadapterView extends LinearLayout {
         int[] pixels;
         int head, count;
         boolean changed = true;
+        // The bridge forgets its raw rows on retune. Keep each displayed row's
+        // original projection so repeated moves do not resample or crop it.
+        final double[] centers = new double[ROWS];
+        final int[] widthsHz = new int[ROWS];
         int imageSpan;
         float imageOffset;
         String message;
@@ -254,6 +260,7 @@ public final class PanadapterView extends LinearLayout {
 
         void clear() {
             count = head = 0;
+            java.util.Arrays.fill(widthsHz, 0);
             if (image != null) image.eraseColor(Color.BLACK);
             imageSpan = span;
             imageOffset = offset;
@@ -264,11 +271,10 @@ public final class PanadapterView extends LinearLayout {
         }
 
         void append(byte[] batch, int rowSpan, float rowOffset) {
-            if (rowSpan != imageSpan || rowOffset != imageOffset) {
-                clear();
-                imageSpan = rowSpan;
-                imageOffset = rowOffset;
-            }
+            boolean resetTrace = count == 0 || centers[head] != dial + (double)rowOffset
+                    || rowSpan != imageSpan;
+            imageSpan = rowSpan;
+            imageOffset = rowOffset;
             if (count > 0) pending = Math.min(4, pending + 1);
             head = (head + ROWS - 1) % ROWS;
             count = Math.min(count + 1, ROWS);
@@ -276,6 +282,7 @@ public final class PanadapterView extends LinearLayout {
             int age = (batch[0] & 255) * 256 + (batch[1] & 255);
             int past = batch[3] & 255;
             render(batch, 4, head, true);
+            if (resetTrace) System.arraycopy(target, 0, trace, 0, trace.length);
             for (int i = 0; i < past; i++) {
                 int slot = (head + age + i) % ROWS;
                 render(batch, 4 + (i + 1) * pixels.length, slot, false);
@@ -290,7 +297,8 @@ public final class PanadapterView extends LinearLayout {
                 pixels[x] = colors[peak];
                 if (live) target[x] = top * (1 - Math.min(1, Math.max(0, (peak - 26) / 110f)));
             }
-            if (live && count == 1) System.arraycopy(target, 0, trace, 0, trace.length);
+            centers[slot] = dial + (double)imageOffset;
+            widthsHz[slot] = imageSpan;
             image.setPixels(pixels, 0, pixels.length, 0, slot, pixels.length, 1);
         }
 
@@ -314,11 +322,24 @@ public final class PanadapterView extends LinearLayout {
             clear();
         }
 
-        private void strip(Canvas c, int start, int length, float y, float height) {
-            if (length == 0) return;
-            src.set(0, start, pixels.length, start + length);
-            dst.set(0, y, getWidth(), y + height);
-            c.drawBitmap(image, src, dst, filter);
+        private void history(Canvas c, double center, float origin, float pitch) {
+            float pixelsPerHz = getWidth() / (float)span;
+            for (int age = 0; age < count;) {
+                int start = (head + age) % ROWS;
+                int limit = Math.min(ROWS, start + count - age);
+                int end = start + 1;
+                while (end < limit && centers[end] == centers[start]
+                        && widthsHz[end] == widthsHz[start]) end++;
+                float mid = getWidth() * .5f + (float)(centers[start] - center) * pixelsPerHz;
+                float half = widthsHz[start] * .5f * pixelsPerHz;
+                int next = age + end - start;
+                if (half > 0 && mid + half > 0 && mid - half < getWidth()) {
+                    src.set(0, start, pixels.length, end);
+                    dst.set(mid - half, origin + age * pitch, mid + half, origin + next * pitch);
+                    c.drawBitmap(image, src, dst, filter);
+                }
+                age = next;
+            }
         }
 
         @Override protected void onDraw(Canvas c) {
@@ -348,19 +369,19 @@ public final class PanadapterView extends LinearLayout {
                     float speed = Math.min(1.5f, .8f + .2f * pending);
                     pending = Math.max(0, pending - elapsed * speed / ROW_MS);
                 }
-                int n = Math.min(ROWS-head, count);
                 float pitch = (h-y)/(float)(ROWS-4);
                 float origin = y - pending * pitch;
-                // Move both traces and history together. Uncaptured edges stay blank.
-                c.save();
-                c.translate(w * (.5f + ((dial - shown) + imageOffset - offset) / span), 0);
-                c.scale(imageSpan / (float)span, 1);
-                c.translate(-w / 2f, 0);
+                double center = shown + (double)offset;
                 c.save();
                 c.clipRect(0, y, w, h);
-                strip(c, head, n, origin, n*pitch);
-                strip(c, 0, count-n, origin+n*pitch, (count-n)*pitch);
+                history(c, center, origin, pitch);
                 c.restore();
+                // Until the first row at the new dial arrives, the live trace
+                // still belongs to the previous capture, just like its row.
+                c.save();
+                c.translate(w * (.5f + (float)(centers[head] - center) / span), 0);
+                c.scale(imageSpan / (float)span, 1);
+                c.translate(-w / 2f, 0);
                 float blend = 1 - (float)Math.exp(-elapsed / 45f);
                 line.rewind();
                 for (int i = 0; i < trace.length; i++) {
