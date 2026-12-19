@@ -1195,6 +1195,10 @@ public class MainViewModel extends AndroidViewModel {
         }
     }
 
+    public boolean receiveDialBusy() {
+        return dial.hasWork() || bands.getCurrent().pendingHz > 0;
+    }
+
     public void beginSpectrumDialGesture() {
         ToastMessage.clearFrequency();
         dial.beginGesture();

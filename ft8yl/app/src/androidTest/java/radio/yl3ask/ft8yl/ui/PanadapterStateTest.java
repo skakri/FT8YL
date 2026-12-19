@@ -132,6 +132,61 @@ public class PanadapterStateTest {
         });
     }
 
+    @Test public void rapidRetunesRestartCaptureDrainAndRejectStaleBackfill() {
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            PanadapterView view = new PanadapterView(runner.getTargetContext(), null);
+            PanadapterView.Plot plot = (PanadapterView.Plot) view.getChildAt(0);
+            view.viewport(6000);
+            plot.layout(0, 0, 600, 800);
+            view.confirmDial(7000000);
+            byte[] old = new byte[604];
+            old[4] = 100;
+            plot.append(old, 6000, 1500, 384);
+            view.preview(7002000);
+            view.confirmDial(7001000);
+            TextView label = (TextView)((ViewGroup)view.getChildAt(1)).getChildAt(1);
+            assertEquals("→ 07.002000", label.getText().toString());
+            PanadapterView.CaptureWindow window = new PanadapterView.CaptureWindow();
+            window.retuned();
+            for (int i = 0; i < 5; i++) assertFalse(window.accept());
+            view.confirmDial(7002000);
+            window.retuned();
+            for (int i = 0; i < 8; i++) assertFalse(window.accept());
+            assertTrue(window.accept());
+            byte[] batch = new byte[1204];
+            batch[1] = 1;
+            batch[3] = 1;
+            batch[604] = 120;
+            plot.append(batch, 12000, 1500, window.historyLimit());
+            int previous = (plot.head + 1) % 384;
+            assertEquals(7001500, plot.centers[previous], 0);
+            assertEquals(plot.colors[100], plot.image.getPixel(0, previous));
+            assertTrue(window.accept());
+            plot.append(batch, 12000, 1500, window.historyLimit());
+            assertEquals(plot.colors[120], plot.image.getPixel(0, (plot.head + 1) % 384));
+        });
+    }
+
+    @Test public void previousConfirmationIsAllowedButUnrelatedTuningIsNot() {
+        try (RadioState.Writer radio = RadioState.openSession()) {
+            radio.tune(7000000);
+            RadioState origin = RadioState.current();
+            java.util.Set<Long> requested = new java.util.HashSet<>(java.util.Arrays.asList(7000500L, 7001000L));
+            radio.invalidate();
+            assertTrue(SpectrumNavigation.followsPending(origin, RadioState.current(), requested));
+            radio.tune(7000500);
+            assertTrue(SpectrumNavigation.followsPending(origin, RadioState.current(), requested));
+            radio.tune(7001000);
+            assertTrue(SpectrumNavigation.followsPending(origin, RadioState.current(), requested));
+            radio.tune(7004000);
+            assertFalse(SpectrumNavigation.followsPending(origin, RadioState.current(), requested));
+            radio.tune(7001000);
+            radio.mode(true, false);
+            assertFalse(SpectrumNavigation.followsPending(origin, RadioState.current(), requested));
+        }
+    }
+
     @Test public void confirmedRetuneKeepsOverlappingRowsAtTheirRfFrequency() {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         runner.runOnMainSync(() -> {
@@ -142,11 +197,11 @@ public class PanadapterStateTest {
             plot.layout(0, 0, 800, 2000);
             byte[] old = new byte[804];
             old[4 + 680] = 121;
-            for (int i = 0; i < 384; i++) plot.append(old, 80000, 0);
+            for (int i = 0; i < 384; i++) plot.append(old, 80000, 0, 384);
             view.confirmDial(7010000);
             byte[] fresh = new byte[804];
             fresh[4 + 580] = 121;
-            for (int i = 0; i < 30; i++) plot.append(fresh, 80000, 0);
+            for (int i = 0; i < 30; i++) plot.append(fresh, 80000, 0, 384);
             assertEquals(384, plot.count);
             Bitmap frame = Bitmap.createBitmap(800, 2000, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(frame);
@@ -182,22 +237,22 @@ public class PanadapterStateTest {
             batch[4] = 121;
             batch[4 + 1080] = 96;
             batch[4 + 2160] = 64;
-            plot.append(batch, 20000, 1250.25f);
+            plot.append(batch, 20000, 1250.25f, 384);
             assertEquals(3, plot.count);
             assertEquals(plot.colors[121], plot.image.getPixel(0, plot.head));
             assertEquals(plot.colors[96], plot.image.getPixel(0, 0));
             assertEquals(plot.colors[64], plot.image.getPixel(0, 1));
             assertTrue(plot.target[0] < plot.target[1]);
-            for (int i = 0; i < 390; i++) plot.append(new byte[1084], 20000, 1250.25f);
+            for (int i = 0; i < 390; i++) plot.append(new byte[1084], 20000, 1250.25f, 384);
             assertEquals(384, plot.count);
-            plot.append(batch, 20000, -1000f);
+            plot.append(batch, 20000, -1000f, 384);
             assertEquals(384, plot.count);
             assertEquals(plot.colors[96], plot.image.getPixel(0, (plot.head + 1) % 384));
             assertEquals(-1000f, plot.imageOffset, 0f);
             plot.layout(0, 0, 2400, 1080);
             assertEquals(2048, plot.pixels.length);
             assertEquals(0, plot.count);
-            plot.append(new byte[2052], 2500, 1250f);
+            plot.append(new byte[2052], 2500, 1250f, 384);
             assertEquals(1, plot.count);
             plot.layout(0, 0, 2400, 900);
             assertEquals(1, plot.count);

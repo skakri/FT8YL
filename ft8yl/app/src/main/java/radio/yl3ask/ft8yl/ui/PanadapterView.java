@@ -41,6 +41,32 @@ public final class PanadapterView extends LinearLayout {
     private Object subscription;
     private DigibrigConnector source;
     private long dial;
+    private final CaptureWindow capture = new CaptureWindow();
+
+    // IQ02 can have two old replies queued. Each 96 kHz FFT covers 16384
+    // samples and advances by 3072. Drain through a complete new window
+    // after confirmation, including on IQ03 where the pipeline drains earlier.
+    static final class CaptureWindow {
+        private static final int DRAIN = 2 + (16384 + 3072 - 1) / 3072;
+        private int remaining;
+        private int clean;
+
+        void retuned() {
+            remaining = DRAIN;
+            clean = 0;
+        }
+
+        boolean accept() {
+            if (remaining > 0) {
+                remaining--;
+                return false;
+            }
+            if (clean < Plot.ROWS) clean++;
+            return true;
+        }
+
+        int historyLimit() { return clean; }
+    }
     private int span;
     private long preview;
     private int tone;
@@ -130,7 +156,9 @@ public final class PanadapterView extends LinearLayout {
         if (subscription != null) return;
         this.model = model;
         subscription = new Object();
-        dial = RadioState.current().band;
+        long current = RadioState.current().band;
+        if (dial != 0 && dial != current) capture.retuned();
+        dial = current;
         preview(0);
         plot.clear();
         poll.run();
@@ -139,7 +167,9 @@ public final class PanadapterView extends LinearLayout {
     void confirmDial(long frequency) {
         if (dial == frequency) return;
         dial = frequency;
-        preview(0);
+        capture.retuned();
+        // An earlier command may finish while another drag owns the display.
+        preview(preview);
     }
 
     void stop() {
@@ -191,6 +221,7 @@ public final class PanadapterView extends LinearLayout {
             float requestOffset = settling ? plot.imageOffset : offset;
             int width = plot.pixels.length;
             boolean restore = plot.count < Plot.ROWS;
+            boolean tuning = model.receiveDialBusy();
             stream.execute(() -> {
                 try {
                     long started = SystemClock.uptimeMillis();
@@ -205,7 +236,9 @@ public final class PanadapterView extends LinearLayout {
                             if (delivered - requested >= 3 * Plot.ROW_MS)
                                 Log.i("Digibrig", "Spectrum delay worker_ms=" + (started - requested)
                                         + " read_ms=" + (ready - started) + " ui_ms=" + (delivered - ready));
-                            plot.append(row, requestSpan, requestOffset);
+                            if (tuning || model.receiveDialBusy()) capture.retuned();
+                            else if (capture.accept())
+                                plot.append(row, requestSpan, requestOffset, capture.historyLimit());
                         }
                         run();
                     });
@@ -270,7 +303,7 @@ public final class PanadapterView extends LinearLayout {
             status("Connecting I/Q…");
         }
 
-        void append(byte[] batch, int rowSpan, float rowOffset) {
+        void append(byte[] batch, int rowSpan, float rowOffset, int historyLimit) {
             boolean resetTrace = count == 0 || centers[head] != dial + (double)rowOffset
                     || rowSpan != imageSpan;
             imageSpan = rowSpan;
@@ -280,7 +313,9 @@ public final class PanadapterView extends LinearLayout {
             count = Math.min(count + 1, ROWS);
             // Native validates the header and expands narrow views to screen width.
             int age = (batch[0] & 255) * 256 + (batch[1] & 255);
-            int past = batch[3] & 255;
+            // A zoom can replay rows omitted during a tune. Only replace
+            // ages known to belong to the clean part of this capture.
+            int past = Math.min(batch[3] & 255, Math.max(0, historyLimit - age));
             render(batch, 4, head, true);
             if (resetTrace) System.arraycopy(target, 0, trace, 0, trace.length);
             for (int i = 0; i < past; i++) {

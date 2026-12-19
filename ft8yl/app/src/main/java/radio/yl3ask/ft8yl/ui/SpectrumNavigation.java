@@ -11,7 +11,9 @@ import android.widget.PopupMenu;
 
 import androidx.lifecycle.LifecycleOwner;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 import radio.yl3ask.ft8yl.BandSelection;
 import radio.yl3ask.ft8yl.MainViewModel;
@@ -38,6 +40,9 @@ final class SpectrumNavigation implements View.OnTouchListener {
     private float startX, startY, distance;
     private int initialSpan;
     private long startDial, target;
+    // The CAT worker may already be writing A while B is queued and C is
+    // under the finger. Either A or B can be confirmed before C is released.
+    private final Set<Long> requested = new HashSet<>();
     private RadioState origin;
     private RadioPanelState route;
 
@@ -138,6 +143,7 @@ final class SpectrumNavigation implements View.OnTouchListener {
         if (menu != null) menu.dismiss();
         cancelReturn();
         touching = false;
+        requested.clear();
         target = 0;
         if (wide()) zoom(audioSpan);
     }
@@ -157,6 +163,15 @@ final class SpectrumNavigation implements View.OnTouchListener {
         });
         menu.setOnDismissListener(ignored -> { menu = null; idle(); });
         menu.show();
+    }
+
+    // A previous drag can invalidate DSP and then publish its confirmed dial
+    // between this drag's DOWN and UP. Keep the newer absolute target only
+    // for that expected transition, never across a route or mode change.
+    static boolean followsPending(RadioState origin, RadioState now, Set<Long> requested) {
+        return !requested.isEmpty() && origin.sameSession(now) && origin.phoneMode == now.phoneMode
+                && origin.isFT4 == now.isFT4 && origin.receiveSpectrum == now.receiveSpectrum
+                && (now.band == origin.band || requested.contains(now.band));
     }
 
     private boolean canTune(RadioPanelState panel, RadioState state) {
@@ -186,6 +201,7 @@ final class SpectrumNavigation implements View.OnTouchListener {
         model.beginSpectrumDialGesture();
         try {
             model.requestSpectrumDial(panel, false, hz);
+            requested.add(hz);
         } finally {
             model.endSpectrumDialGesture();
         }
@@ -212,7 +228,9 @@ final class SpectrumNavigation implements View.OnTouchListener {
             wideStart = wide();
             origin = RadioState.current();
             route = model.radioPanel.getValue();
-            startDial = model.spectrumTarget(route, false, origin.band);
+            long pending = model.spectrumTarget(route, false, 0);
+            if (!requested.contains(pending)) requested.clear();
+            startDial = pending > 0 ? pending : origin.band;
             startX = event.getX();
             startY = event.getY();
             target = 0;
@@ -237,8 +255,11 @@ final class SpectrumNavigation implements View.OnTouchListener {
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             touching = false;
-            if (action == MotionEvent.ACTION_UP && target > 0 && target != startDial)
-                tune(route, origin, target);
+            if (action == MotionEvent.ACTION_UP && target > 0 && target != startDial) {
+                RadioState now = RadioState.current();
+                boolean continued = followsPending(origin, now, requested);
+                tune(route, continued ? now : origin, target);
+            }
             target = 0;
             preview();
             idle();
