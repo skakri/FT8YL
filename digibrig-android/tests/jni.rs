@@ -108,6 +108,10 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
             assert_eq!(header[0], protocol::CONTROL_VERSION);
             let mut expected = b"\xa2\x64type\x6creceive_rate\x62hz\x19".to_vec();
             expected.extend_from_slice(&hz.to_be_bytes());
+            if hz == 12000 {
+                expected[0] = 0xa3;
+                expected.extend_from_slice(b"\x64rice\xf5");
+            }
             assert_eq!(&header[1..], &(expected.len() as u32).to_be_bytes());
             let mut payload = vec![0; expected.len()];
             recv.read_exact(&mut payload).await.unwrap();
@@ -118,7 +122,14 @@ async fn java_calls_carry_serial_and_audio_to_loopback_server() {
                     let mut packet = b"RX12".to_vec();
                     packet.extend_from_slice(&seq.to_be_bytes());
                     packet.extend_from_slice(&samples[..240]);
-                    packet
+                    if seq % 2 == 0 {
+                        let mut buf = [0; 248];
+                        ft8yl_digibrig_transport::rice::compress(
+                            packet.as_slice().try_into().unwrap(), &mut buf,
+                        ).to_vec()
+                    } else {
+                        packet
+                    }
                 } else {
                     protocol::encode_audio(seq + 6, &samples).unwrap()
                 };

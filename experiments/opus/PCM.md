@@ -54,11 +54,25 @@ each rate before QUIC/IP. All frames are independent.
 * LZ4 uses liblz4 1.10.0 on each 240-byte PCM block with a one-byte selector
   and raw fallback. Its sizes can differ from the router's 48 kHz Rust codec.
 
-This is an offline size and signal-fidelity comparison. The readers expect
-only test-generated packets. No network parsing, loss handling, router CPU
-load or end-to-end latency was tested. Before deployment, compare Rice
-against the simpler width packing on the target CPU with loud and quiet RX,
-and specify a negotiated raw fallback and strict packet bounds.
+The C benchmark reads only test-generated packets. The Rust implementation
+checks packet bounds and falls back to ordinary RX12 whenever Rice would
+save no bytes. Router CPU load and end-to-end latency remain unmeasured.
+
+## AUX OUT and production codec replay
+
+Two 153-second captures on 2026-12-19 used the same 48 to 12 kHz filter.
+RMS is the median of one-second windows after filtering. Rates here include
+the application header and all frames, excluding QUIC, UDP and IP overhead.
+Plain RX12 uses 198.4 kbit/s.
+
+| AUX OUT | RMS dBFS | Peak counts | Rust Rice kbit/s | Nine-slot benchmark decodes kept |
+|---|---:|---:|---:|---:|
+| 7 | −80.35 | 73 | 49.40 | 155/155 |
+| 10 | −74.79 | 135 | 60.37 | 175/175 |
+
+The Rust codec reproduced all 3,672,000 samples exactly. Neither capture
+clipped or needed a raw frame. The slots were recorded about 18 minutes
+apart, so changes in band activity confound comparisons between settings.
 
 ## Reproduce
 

@@ -16,8 +16,10 @@ to the saved address. Changing the router's IP may require pairing again.
 
 When the router confirms `reliable_tx`, each transmission uses a separate
 QUIC stream with a 300 ms write timeout. Older peers keep TX datagrams.
-Receive audio uses 48 kHz mono PCM over QUIC datagrams, adaptive buffering,
-clock recovery, and a low-pass conversion to the decoder's 12 kHz sample rate.
+For 12 kHz receive audio FT8YL requests lossless Rice compression. It accepts
+both compressed RX1R and uncompressed RX12 datagrams in the same stream.
+Older RX12 routers ignore the option. Full-rate 48 kHz audio still uses
+local low-pass conversion to the decoder's 12 kHz sample rate.
 The Digibrig path does not use the phone microphone, automatic gain, echo
 cancellation, or audio enhancements. The existing clock recovery experiment
 can shift a 1500 Hz tone by up to about 1.5 Hz at its correction limit.

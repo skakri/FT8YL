@@ -10,7 +10,8 @@ use quinn::{self, rustls::pki_types::CertificateDer};
 use tokio::time;
 
 mod handshake;
-// Generated snapshot of digirig_bridge::wire. Update with scripts/sync-digibrig-wire.sh.
+// Generated snapshots of digirig_bridge modules. Update with scripts/sync-digibrig-wire.sh.
+pub mod rice;
 pub mod wire;
 
 /// One low-priority IQ02 subscription. Dropping this closes both directions.
@@ -176,7 +177,12 @@ impl ControlSender {
     pub async fn receive_rate(&mut self, hz: u32) -> Result<()> {
         anyhow::ensure!(matches!(hz, 12000 | 48000), "invalid receive rate");
         let mut payload = Vec::new();
-        ciborium::into_writer(&cbor!({"type"=>"receive_rate","hz"=>hz})?, &mut payload)?;
+        let command = if hz == 12000 {
+            cbor!({"type"=>"receive_rate","hz"=>hz,"rice"=>true})?
+        } else {
+            cbor!({"type"=>"receive_rate","hz"=>hz})?
+        };
+        ciborium::into_writer(&command, &mut payload)?;
         self.stream.write_all(&protocol::CONTROL_MAGIC).await?;
         self.stream.write_all(&[protocol::CONTROL_VERSION]).await?;
         self.stream
@@ -427,7 +433,12 @@ impl AudioSender {
 }
 
 fn decode_capture(packet: &[u8]) -> Option<(u32, [u8; protocol::PCM_BYTES], usize)> {
-    if packet.len() == wire::RX12_BYTES && packet.starts_with(&wire::RX12) {
+    if packet.starts_with(&rice::MAGIC) {
+        let (sequence, pcm) = rice::decode(packet)?;
+        let mut data = [0; protocol::PCM_BYTES];
+        data[..pcm.len()].copy_from_slice(&pcm);
+        Some((sequence, data, wire::RX12_SAMPLES))
+    } else if packet.len() == wire::RX12_BYTES && packet.starts_with(&wire::RX12) {
         let sequence = u32::from_be_bytes(packet[4..8].try_into().ok()?);
         let mut data = [0; protocol::PCM_BYTES];
         data[..wire::RX12_SAMPLES * 2].copy_from_slice(&packet[8..]);
