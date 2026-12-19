@@ -12,10 +12,16 @@
             android:paddingStart="8dp" android:paddingEnd="8dp" android:textSize="12sp"
             android:textColor="#EEF4F6" android:background="@drawable/spectrum_header_action"
             android:visibility="gone" android:text="@string/spectrum_listen" />
-        <TextView android:id="@+id/iqToggle" android:layout_width="48dp" android:layout_height="48dp"
-            android:layout_marginStart="4dp" android:gravity="center" android:textSize="12sp"
+        <TextView android:id="@+id/spectrumBand" android:layout_width="wrap_content"
+            android:minWidth="48dp" android:layout_height="48dp" android:layout_marginStart="4dp"
+            android:paddingHorizontal="8dp" android:gravity="center" android:textSize="12sp"
             android:textColor="#77E4EC" android:background="@drawable/spectrum_header_action"
-            android:text="I/Q" android:contentDescription="Wideband panadapter" android:visibility="gone" />
+            android:visibility="gone" />
+        <TextView android:id="@+id/spectrumSpan" android:layout_width="wrap_content"
+            android:minWidth="48dp" android:layout_height="48dp" android:layout_marginStart="4dp"
+            android:paddingHorizontal="8dp" android:gravity="center" android:textSize="12sp"
+            android:textColor="#FFBF59" android:background="@drawable/spectrum_header_action"
+            android:visibility="gone" />
         <TextView android:id="@id/timersTextView" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:textColor="#A7BBC2"
             android:gravity="center" android:textSize="12sp" />

@@ -3,30 +3,130 @@ package radio.yl3ask.ft8yl.ui;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import androidx.lifecycle.SavedStateHandle;
+import android.view.MotionEvent;
+import android.view.LayoutInflater;
+import android.view.ContextThemeWrapper;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleRegistry;
+import androidx.lifecycle.LifecycleOwner;
+import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.RadioState;
+import radio.yl3ask.ft8yl.R;
+import radio.yl3ask.ft8yl.databinding.FragmentSpectrumBinding;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PanadapterStateTest {
-    @Test public void zoomRestoresWithoutRadio() {
+    private static final class Screen implements LifecycleOwner {
+        final LifecycleRegistry lifecycle = new LifecycleRegistry(this);
+        @Override public Lifecycle getLifecycle() { return lifecycle; }
+    }
+
+    private static final class Offline extends MainViewModel {
+        Offline(android.app.Application app) { super(app); }
+        void close() { onCleared(); }
+    }
+
+    private static void touch(View view, int action, float x) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, x, 60, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    private static void pinch(View view, int action, int separation) {
+        MotionEvent.PointerProperties[] ids = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] positions = new MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            ids[i] = new MotionEvent.PointerProperties();
+            ids[i].id = i;
+            positions[i] = new MotionEvent.PointerCoords();
+            positions[i].x = 100 + i * separation;
+            positions[i].y = 60;
+        }
+        if (action != MotionEvent.ACTION_MOVE) action |= 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
+        MotionEvent event = MotionEvent.obtain(0, 0, action, 2, ids, positions,
+                0, 0, 1, 1, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    @Test public void pinchFromAudioDoesNotFinishAsASwipe() {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         runner.runOnMainSync(() -> {
-            SavedStateHandle state = new SavedStateHandle();
-            state.set("iq.offset", 2400f);
-            state.set("iq.span", 20000);
-            PanadapterView view = new PanadapterView(runner.getTargetContext(), null);
-            view.restoreViewport(state);
-            ViewGroup bar = (ViewGroup) view.getChildAt(1);
-            for (int i = 0; i < bar.getChildCount(); i++) {
-                View action = bar.getChildAt(i);
-                if ("Zoom in".equals(action.getContentDescription())) action.performClick();
+            Screen screen = new Screen();
+            Offline model = new Offline((android.app.Application)runner.getTargetContext().getApplicationContext());
+            ContextThemeWrapper context = new ContextThemeWrapper(runner.getTargetContext(), R.style.Theme_FT8YL);
+            FragmentSpectrumBinding ui = FragmentSpectrumBinding.inflate(LayoutInflater.from(context));
+            java.util.List<Integer> audio = new java.util.ArrayList<>();
+            SpectrumNavigation nav = new SpectrumNavigation(ui, model, screen, (v, e) -> {
+                audio.add(e.getActionMasked());
+                return true;
+            });
+            try {
+                screen.lifecycle.setCurrentState(Lifecycle.State.STARTED);
+                nav.update(true);
+                long before = RadioState.current().band;
+                View af = ui.waterfallView;
+                touch(af, MotionEvent.ACTION_DOWN, 100);
+                pinch(af, MotionEvent.ACTION_POINTER_DOWN, 400);
+                pinch(af, MotionEvent.ACTION_MOVE, 200);
+                pinch(af, MotionEvent.ACTION_MOVE, 100);
+                pinch(af, MotionEvent.ACTION_POINTER_UP, 100);
+                touch(af, MotionEvent.ACTION_MOVE, 350);
+                touch(af, MotionEvent.ACTION_UP, 350);
+                assertEquals(java.util.Arrays.asList(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN), audio);
+                assertEquals("12 kHz ▾", ui.spectrumSpan.getText().toString());
+                assertEquals(View.VISIBLE, ui.panadapter.getVisibility());
+                assertEquals(before, RadioState.current().band);
+            } finally {
+                nav.pause();
+                screen.lifecycle.setCurrentState(Lifecycle.State.DESTROYED);
+                model.close();
             }
-            PanadapterView restored = new PanadapterView(runner.getTargetContext(), null);
-            restored.restoreViewport(state);
-            ViewGroup controls = (ViewGroup) restored.getChildAt(1);
-            TextView label = (TextView) controls.getChildAt(1);
-            assertEquals("10.0 kHz, +2.4 kHz", label.getText().toString());
+        });
+    }
+
+    @Test public void wideDragPreviewsBeyondCaptureAndCancelKeepsDial() {
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            Screen screen = new Screen();
+            Offline model = new Offline((android.app.Application)runner.getTargetContext().getApplicationContext());
+            ContextThemeWrapper context = new ContextThemeWrapper(runner.getTargetContext(), R.style.Theme_FT8YL);
+            FragmentSpectrumBinding ui = FragmentSpectrumBinding.inflate(LayoutInflater.from(context));
+            SpectrumNavigation nav = new SpectrumNavigation(ui, model, screen, (v, e) -> true);
+            try {
+                screen.lifecycle.setCurrentState(Lifecycle.State.STARTED);
+                nav.update(true);
+                long before = RadioState.current().band;
+                assertEquals("3 kHz ▾", ui.spectrumSpan.getText().toString());
+                for (int i = 0; i < 5; i++) ui.spectrumSpan.performClick();
+                assertEquals("80 kHz ▾", ui.spectrumSpan.getText().toString());
+                View plot = ui.panadapter.getChildAt(0);
+                ViewGroup bar = (ViewGroup)ui.panadapter.getChildAt(1);
+                TextView label = (TextView)bar.getChildAt(1);
+                plot.layout(0, 0, 1000, 600);
+                String confirmed = label.getText().toString();
+                touch(plot, MotionEvent.ACTION_DOWN, 900);
+                touch(plot, MotionEvent.ACTION_MOVE, 150);
+                assertEquals("→ " + radio.yl3ask.ft8yl.radio.DialFrequency.format(before + 60000),
+                        label.getText().toString());
+                touch(plot, MotionEvent.ACTION_CANCEL, 150);
+                assertEquals(confirmed, label.getText().toString());
+                assertEquals(before, RadioState.current().band);
+                bar.getChildAt(3).performClick();
+                assertEquals("Held", ((TextView)bar.getChildAt(3)).getText().toString());
+                nav.pause();
+                assertEquals(View.GONE, ui.panadapter.getVisibility());
+                assertEquals(View.VISIBLE, ui.waterfallView.getVisibility());
+                nav.update(false);
+                assertEquals(View.GONE, ui.spectrumSpan.getVisibility());
+                assertEquals(View.GONE, ui.spectrumBand.getVisibility());
+            } finally {
+                nav.pause();
+                screen.lifecycle.setCurrentState(Lifecycle.State.DESTROYED);
+                model.close();
+            }
         });
     }
 

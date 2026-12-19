@@ -19,9 +19,6 @@ import android.widget.CompoundButton;
 
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
-import androidx.lifecycle.SavedStateHandle;
-import androidx.lifecycle.ViewModel;
-import androidx.lifecycle.ViewModelProvider;
 import radio.yl3ask.ft8yl.MainActivity;
 import radio.yl3ask.ft8yl.RadioSession;
 
@@ -48,12 +45,7 @@ public class SpectrumFragment extends Fragment {
     private FragmentSpectrumBinding binding;
     private MainViewModel mainViewModel;
 
-    /** Only the viewport is saved. Restoring a screen never opens an I/Q stream by itself. */
-    public static final class SpectrumState extends ViewModel {
-        final SavedStateHandle saved;
-        public SpectrumState(SavedStateHandle saved) { this.saved = saved; }
-    }
-
+    private SpectrumNavigation navigation;
     private int inputStatus;
 
 
@@ -73,6 +65,7 @@ public class SpectrumFragment extends Fragment {
 	
 	@Override
 	public void onDestroyView() {
+        navigation = null;
         inputStatus = 0;
 		super.onDestroyView();
 		spectrumInited = false;
@@ -134,9 +127,6 @@ public class SpectrumFragment extends Fragment {
 						 GeneralVariables.getStringFromResource(R.string.decoding_takes_milliseconds), aLong) + (aLong > (preferences().transmitDelay+preferences().pttDelay) ? "⚠️" :"")  );
             }
         });
-        binding.iqToggle.setOnClickListener(v -> {
-            showPanadapter(binding.panadapter.getVisibility() != View.VISIBLE);
-        });
         //Show UTC time
         mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
             @Override
@@ -156,7 +146,7 @@ public class SpectrumFragment extends Fragment {
         StateFlows.observe(getViewLifecycleOwner(), mainViewModel.spectrumDialPreview,
                 ignored -> updateWaterfallDial());
 
-        binding.waterfallView.setOnTouchListener((view, event) ->
+        navigation = new SpectrumNavigation(binding, mainViewModel, getViewLifecycleOwner(), (view, event) ->
                 activity.vfo().onWaterfallTouch(view, event) || touchListener.onTouch(view, event));
         binding.spectrumListen.setOnClickListener(v -> {
             if (Boolean.TRUE.equals(mainViewModel.listening.getValue())) mainViewModel.stopListening();
@@ -178,7 +168,10 @@ public class SpectrumFragment extends Fragment {
         mainViewModel.ft4Mode.observe(getViewLifecycleOwner(), ft4 -> updateOperatingControls());
         // The marker follows the tone in use, which is the other station's when following it.
         mainViewModel.ft8TransmitSignal.mutableTxFrequency.observe(getViewLifecycleOwner(), hz -> {
-            if (hz != null && hz > 0) binding.rulerFrequencyView.setFreq(Math.round(hz));
+            if (hz != null && hz > 0) {
+                binding.rulerFrequencyView.setFreq(Math.round(hz));
+                binding.panadapter.setTone(Math.round(hz));
+            }
         });
         mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(getViewLifecycleOwner(), active -> {
             updateOperatingControls();
@@ -208,9 +201,6 @@ public class SpectrumFragment extends Fragment {
 		super.onViewCreated(view, savedInstanceState);
 		
 		mainViewModel = RadioSession.host(this);
-        SpectrumState state = new ViewModelProvider(requireActivity()).get(SpectrumState.class);
-        binding.panadapter.restoreViewport(state.saved);
-
 		mainViewModel.coreInitialized.observe(getViewLifecycleOwner(), ready -> {
 			if (Boolean.TRUE.equals(ready) && !spectrumInited) {
 				spectrumInited = true;
@@ -221,30 +211,13 @@ public class SpectrumFragment extends Fragment {
 
 
 
-    private void showPanadapter(boolean show) {
-        binding.panadapter.setVisibility(show ? View.VISIBLE : View.GONE);
-        binding.waterfallView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
-        binding.columnarView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
-        binding.rulerFrequencyView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
-        binding.iqToggle.setText(show ? "AF" : "I/Q");
-        binding.iqToggle.setContentDescription(show ? "Return to audio spectrum" : "Wideband panadapter");
-        if (show) binding.panadapter.start(mainViewModel);
-        else binding.panadapter.stop();
-    }
-
-    @Override public void onResume() {
-        super.onResume();
-        if (binding != null && binding.panadapter.getVisibility() == View.VISIBLE)
-            binding.panadapter.start(mainViewModel);
-    }
-
     @Override public void onPause() {
-        if (binding != null) binding.panadapter.stop();
+        if (navigation != null) navigation.pause();
         super.onPause();
     }
 
-
     private void updateWaterfallDial() {
+        if (navigation != null) navigation.preview();
         binding.waterfallView.previewReceiveDial(
                 mainViewModel.spectrumTarget(mainViewModel.radioPanel.getValue(), false, 0));
     }
@@ -252,8 +225,7 @@ public class SpectrumFragment extends Fragment {
     private void updateOperatingControls() {
         if (binding == null) return;
         boolean bridge = preferences().connectMode == ConnectMode.DIGIBRIG;
-        binding.iqToggle.setVisibility(bridge ? View.VISIBLE : View.GONE);
-        if (!bridge && binding.panadapter.getVisibility() == View.VISIBLE) showPanadapter(false);
+        if (navigation != null) navigation.update(bridge);
         RadioState state = RadioState.current();
         int digitalVisibility = state.phoneMode ? View.INVISIBLE : View.VISIBLE;
         int status = receiveStatus();

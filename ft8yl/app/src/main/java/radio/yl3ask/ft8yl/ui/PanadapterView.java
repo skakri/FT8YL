@@ -13,13 +13,11 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.Log;
-import android.view.MotionEvent;
-import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.lifecycle.SavedStateHandle;
+import radio.yl3ask.ft8yl.radio.DialFrequency;
 
 import java.io.IOException;
 import java.util.Locale;
@@ -30,7 +28,7 @@ import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 
-/** Independent, read-only view of the G90 quadrature output. */
+/** Wide spectrum. Only confirmed dial changes start a new IQ history. */
 public final class PanadapterView extends LinearLayout {
     private final Plot plot;
     private final TextView label;
@@ -43,7 +41,11 @@ public final class PanadapterView extends LinearLayout {
     private Object subscription;
     private DigibrigConnector source;
     private long dial;
-    private int span = 80000;
+    private int span;
+    private long preview;
+    private int tone;
+    private int sideband;
+    private final TextView lower, higher, hold, home;
     private float offset;
 
     public PanadapterView(Context context, AttributeSet attrs) {
@@ -54,51 +56,71 @@ public final class PanadapterView extends LinearLayout {
         addView(plot, new LayoutParams(-1, 0, 1));
         LinearLayout bar = new LinearLayout(context);
         addView(bar, new LayoutParams(-1, dp(48)));
-        button(bar, "−", "Zoom out", () -> zoom(span * 2, .5f));
-        label = new TextView(context);
-        label.setTextColor(0xffc7dce2);
-        label.setTextSize(12);
-        label.setGravity(android.view.Gravity.CENTER);
-        bar.addView(label, new LayoutParams(0, -1, 1));
-        button(bar, "+", "Zoom in", () -> zoom(span / 2, .5f));
-        button(bar, "Reset", "Center and reset zoom", () -> zoom(80000, .5f));
+        lower = button(bar, 56);
+        label = button(bar, 0);
+        label.setTextColor(0xffffbf59);
+        label.setMaxLines(1);
+        label.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        higher = button(bar, 56);
+        hold = button(bar, 52);
+        home = button(bar, 48);
+        home.setText("AF");
+        home.setContentDescription("Return to audio spectrum");
     }
 
     private int dp(int value) { return Math.round(value * density); }
 
-    private void button(LinearLayout bar, String text, String description, Runnable action) {
+    private TextView button(LinearLayout bar, int width) {
         TextView button = new TextView(getContext());
-        button.setText(text);
         button.setTextColor(0xff77e4ec);
-        button.setTextSize(text.length() == 1 ? 21 : 13);
-        button.setContentDescription(description);
+        button.setTextSize(12);
         button.setGravity(android.view.Gravity.CENTER);
-        button.setBackgroundResource(R.drawable.spectrum_header_action);
-        button.setOnClickListener(v -> action.run());
-        bar.addView(button, new LayoutParams(dp(text.length() == 1 ? 48 : 64), -1));
+        if (width > 0) button.setBackgroundResource(R.drawable.spectrum_header_action);
+        bar.addView(button, new LayoutParams(dp(width), -1, width == 0 ? 1 : 0));
+        return button;
     }
 
-    private SavedStateHandle viewport;
-
-    void restoreViewport(SavedStateHandle state) {
-        viewport = state;
-        Integer width = state.get("iq.span");
-        Float center = state.get("iq.offset");
-        offset = center == null ? 0f : center;
-        zoom(width == null ? 80000 : width, .5f);
+    void controls(OnTouchListener touch, Runnable down, Runnable up, Runnable toggle, Runnable back) {
+        plot.setOnTouchListener(touch);
+        lower.setOnClickListener(v -> down.run());
+        higher.setOnClickListener(v -> up.run());
+        hold.setOnClickListener(v -> toggle.run());
+        home.setOnClickListener(v -> back.run());
     }
 
-    private void zoom(int hz, float anchor) {
-        int next = Math.max(2500, Math.min(80000, hz));
-        offset += (anchor - .5f) * (span - next);
-        span = next;
-        int limit = (80000 - span) / 2;
-        offset = Math.min(limit, Math.max(-limit, offset));
-        if (viewport != null) {
-            viewport.set("iq.span", span);
-            viewport.set("iq.offset", offset);
-        }
-        label.setText(String.format(Locale.ROOT, "%.1f kHz, %+.1f kHz", span / 1000f, offset / 1000f));
+    void hold(boolean active) {
+        hold.setText(active ? "Held" : "Hold");
+        hold.setTextColor(active ? 0xffffbf59 : 0xff77e4ec);
+        hold.setContentDescription(active ? "Resume automatic return" : "Stay wide");
+    }
+
+    void setTone(int hz) {
+        tone = hz;
+        plot.invalidate();
+    }
+
+    void preview(long hz) {
+        preview = hz;
+        label.setText((hz == 0 || hz == dial ? "RX " : "→ ") +
+                DialFrequency.format(hz == 0 ? dial : hz));
+        plot.changed = true;
+        plot.invalidate();
+    }
+
+    void viewport(int hz) {
+        RadioState state = RadioState.current();
+        int side = state.receiveSpectrum.sideband;
+        if (!state.phoneMode && side == 0) side = 1;
+        if (span == hz && sideband == side) return;
+        sideband = side;
+        span = hz;
+        int audio = state.receiveSpectrum.spanHz(state.phoneMode);
+        offset = sideband * Math.min(audio / 2f, (80000 - span) / 2f);
+        String step = SpectrumNavigation.kHz(span / 2);
+        lower.setText("−" + step + "k");
+        higher.setText("+" + step + "k");
+        lower.setContentDescription("Tune down " + step + " kHz");
+        higher.setContentDescription("Tune up " + step + " kHz");
         settleAt = SystemClock.uptimeMillis() + 120;
         plot.changed = true;
         plot.invalidate();
@@ -108,7 +130,8 @@ public final class PanadapterView extends LinearLayout {
         if (subscription != null) return;
         this.model = model;
         subscription = new Object();
-        zoom(span, .5f);
+        dial = RadioState.current().band;
+        preview(0);
         plot.clear();
         poll.run();
     }
@@ -153,6 +176,7 @@ public final class PanadapterView extends LinearLayout {
             long frequency = state.band;
             if (dial != frequency || source == null && plot.count == 0) {
                 dial = frequency;
+                preview(0);
                 plot.clear();
             }
             source = link;
@@ -208,14 +232,12 @@ public final class PanadapterView extends LinearLayout {
         final int[] colors = new int[256];
         final Rect src = new Rect();
         final RectF dst = new RectF();
-        final ScaleGestureDetector pinch;
         Bitmap image;
         int[] pixels;
         int head, count;
         boolean changed = true;
         int imageSpan;
         float imageOffset;
-        float lastX;
         String message;
 
         Plot(Context context) {
@@ -226,12 +248,6 @@ public final class PanadapterView extends LinearLayout {
                 int j = (int)t;
                 colors[i] = androidx.core.graphics.ColorUtils.blendARGB(stops[j], stops[j+1], t-j);
             }
-            pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                @Override public boolean onScale(ScaleGestureDetector d) {
-                    zoom(Math.round(span / d.getScaleFactor()), d.getFocusX() / getWidth());
-                    return true;
-                }
-            });
         }
 
         void status(String text) { message = text; invalidate(); }
@@ -278,17 +294,6 @@ public final class PanadapterView extends LinearLayout {
             image.setPixels(pixels, 0, pixels.length, 0, slot, pixels.length, 1);
         }
 
-        @Override public boolean onTouchEvent(MotionEvent event) {
-            pinch.onTouchEvent(event);
-            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1) {
-                offset += (lastX - event.getX()) * span / getWidth();
-                zoom(span, .5f);
-            }
-            lastX = event.getX(event.getActionMasked() == MotionEvent.ACTION_POINTER_UP
-                    && event.getActionIndex() == 0 ? 1 : 0);
-            return true;
-        }
-
         int top;
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
             if (w == 0 || h == 0) return;
@@ -319,14 +324,15 @@ public final class PanadapterView extends LinearLayout {
         @Override protected void onDraw(Canvas c) {
             if (image == null) return;
             int w = getWidth(), h = getHeight(), y = top + dp(28);
-            int ticks = w >= dp(600) ? 8 : 4;
+            int ticks = Math.max(2, Math.min(8, w / dp(90)));
+            long shown = preview > 0 ? preview : dial;
             if (changed) {
                 if (count == 0) {
                     imageSpan = span;
                     imageOffset = offset;
                 }
                 for (int i = 0; i <= ticks; i++) {
-                    double hz = dial + (double)imageOffset + (i / (double)ticks - .5) * imageSpan;
+                    double hz = shown + (double)offset + (i / (double)ticks - .5) * span;
                     ticksText[i] = String.format(Locale.ROOT, "%.4f", hz / 1e6);
                 }
                 changed = false;
@@ -345,6 +351,11 @@ public final class PanadapterView extends LinearLayout {
                 int n = Math.min(ROWS-head, count);
                 float pitch = (h-y)/(float)(ROWS-4);
                 float origin = y - pending * pitch;
+                // Move both traces and history together. Uncaptured edges stay blank.
+                c.save();
+                c.translate(w * (.5f + ((dial - shown) + imageOffset - offset) / span), 0);
+                c.scale(imageSpan / (float)span, 1);
+                c.translate(-w / 2f, 0);
                 c.save();
                 c.clipRect(0, y, w, h);
                 strip(c, head, n, origin, n*pitch);
@@ -362,6 +373,7 @@ public final class PanadapterView extends LinearLayout {
                 paint.setStrokeWidth(density);
                 paint.setStyle(Paint.Style.STROKE);
                 c.drawPath(line, paint);
+                c.restore();
                 paint.setStyle(Paint.Style.FILL);
             }
             paint.setTextSize(dp(11));
@@ -371,7 +383,20 @@ public final class PanadapterView extends LinearLayout {
                 paint.setColor(0xffb3cbd3);
                 c.drawText(ticksText[i], x, y-dp(9), paint);
             }
-            float center = w * (.5f - imageOffset/imageSpan);
+            float center = w * (.5f - offset/span);
+            RadioState state = RadioState.current();
+            if (sideband != 0) {
+                float edge = center + sideband * state.receiveSpectrum.spanHz(state.phoneMode) * (float)w / span;
+                paint.setColor(0x24ffbf59);
+                c.drawRect(Math.min(center, edge), y, Math.max(center, edge), h, paint);
+                paint.setColor(0x99ffbf59);
+                c.drawLine(edge, y, edge, h, paint);
+                if (!state.phoneMode && tone > 0) {
+                    float x = center + sideband * tone * (float)w / span;
+                    paint.setColor(0xff77efbc);
+                    c.drawLine(x, y, x, h, paint);
+                }
+            }
             paint.setColor(0x99ffbf59);
             c.drawLine(center, y, center, h, paint);
             if (message != null) {
