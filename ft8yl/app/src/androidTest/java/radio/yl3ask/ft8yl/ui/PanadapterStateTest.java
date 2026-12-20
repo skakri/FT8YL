@@ -151,6 +151,20 @@ public class PanadapterStateTest {
         });
     }
 
+    @Test public void onlyContinuousRouterCaptureCanBackfillAfterAudioView() {
+        PanadapterView.CaptureWindow capture = new PanadapterView.CaptureWindow();
+        capture.begin(true);
+        assertTrue(capture.accept());
+        assertEquals(384, capture.historyLimit());
+        capture.begin(false); // disconnected or older bridge
+        assertTrue(capture.accept());
+        assertEquals(1, capture.historyLimit());
+        capture.begin(true);
+        capture.retuned();
+        assertFalse(capture.accept());
+        assertEquals(0, capture.historyLimit());
+    }
+
     @Test public void rapidRetunesRestartCaptureDrainAndRejectStaleBackfill() {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         runner.runOnMainSync(() -> {

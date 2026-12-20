@@ -32,6 +32,8 @@ pub struct Ready {
     pub tx_rice: bool,
     #[serde(default)]
     pub iq03: bool,
+    #[serde(default)]
+    pub iq_cache: bool,
 }
 
 pub async fn authenticate(

@@ -77,7 +77,7 @@ impl Session {
                 stream: None,
             },
             audio_receive: AudioReceiver(connection.clone()),
-            spectrum: Spectrum::new(ready.iq03),
+            spectrum: Spectrum::new(ready.iq03, ready.iq_cache),
         })
     }
 

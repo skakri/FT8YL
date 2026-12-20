@@ -39,6 +39,8 @@ public final class PanadapterView extends LinearLayout {
             r -> new Thread(r, "iq-spectrum"));
     private long settleAt;
     private Object subscription;
+    private boolean reading;
+    private static final long CACHE_INTERVAL_MS = 750; // bridge expires a quiet stream after 2 s
     private DigibrigConnector source;
     private long dial;
     private final CaptureWindow capture = new CaptureWindow();
@@ -50,6 +52,12 @@ public final class PanadapterView extends LinearLayout {
         private static final int DRAIN = 2 + (16384 + 3072 - 1) / 3072;
         private int remaining;
         private int clean;
+
+        void begin(boolean cached) {
+            remaining = 0;
+            // Trust history only after an ACK for this uninterrupted capture.
+            clean = cached ? Plot.ROWS : 0;
+        }
 
         void retuned() {
             remaining = DRAIN;
@@ -156,12 +164,24 @@ public final class PanadapterView extends LinearLayout {
         if (subscription != null) return;
         this.model = model;
         subscription = new Object();
-        long current = RadioState.current().band;
-        if (dial != 0 && dial != current) capture.retuned();
-        dial = current;
+        dial = RadioState.current().band;
+        capture.begin(false);
         preview(0);
         plot.clear();
         poll.run();
+    }
+
+    void showWide(boolean show) {
+        setVisibility(show ? VISIBLE : GONE);
+        if (show) {
+            preview(0);
+            plot.clear();
+        }
+        // Wake a sleeping AF heartbeat. A pending read wakes itself on completion.
+        if (subscription != null && !reading) {
+            removeCallbacks(poll);
+            poll.run();
+        }
     }
 
     void confirmDial(long frequency) {
@@ -176,6 +196,7 @@ public final class PanadapterView extends LinearLayout {
         removeCallbacks(poll);
         closeSource();
         subscription = null;
+        reading = false;
         model = null;
     }
 
@@ -187,6 +208,7 @@ public final class PanadapterView extends LinearLayout {
     private void closeSource() {
         DigibrigConnector old = source;
         source = null;
+        capture.begin(false);
         if (old != null) stream.execute(() -> {
             try { old.spectrumRow(0, 0, 0, 0, false); } catch (IOException ignored) { }
         });
@@ -198,13 +220,14 @@ public final class PanadapterView extends LinearLayout {
             if (subscription == null) return;
             DigibrigConnector link = model.receiveDigibrig();
             boolean tx = model.isTransmitAudioActive();
-            if (link != source || tx) closeSource();
+            if (link != source || tx || (link != null && !link.isConnected())) closeSource();
             if (tx || link == null || !link.isConnected()) {
                 plot.status(tx ? "TX, paused" : "Waiting for Digibrig");
                 postDelayed(this, 200);
                 return;
             }
-            if (plot.pixels == null) {
+            boolean af = getVisibility() != VISIBLE;
+            if (!af && plot.pixels == null) {
                 postOnAnimation(this);
                 return;
             }
@@ -219,9 +242,10 @@ public final class PanadapterView extends LinearLayout {
             boolean settling = plot.count != 0 && requested < settleAt;
             int requestSpan = settling ? plot.imageSpan : span;
             float requestOffset = settling ? plot.imageOffset : offset;
-            int width = plot.pixels.length;
+            int width = af ? 0 : plot.pixels.length;
             boolean restore = plot.count < Plot.ROWS;
             boolean tuning = model.receiveDialBusy();
+            reading = true;
             stream.execute(() -> {
                 try {
                     long started = SystemClock.uptimeMillis();
@@ -229,8 +253,16 @@ public final class PanadapterView extends LinearLayout {
                     long ready = SystemClock.uptimeMillis();
                     post(() -> {
                         if (subscription != owner) return;
-                        if (!model.isTransmitAudioActive() && model.receiveDigibrig() == link
-                                && state.isCurrent() && plot.pixels.length == width) {
+                        reading = false;
+                        boolean current = !model.isTransmitAudioActive() && model.receiveDigibrig() == link
+                                && state.isCurrent();
+                        if (af) {
+                            capture.begin(current && row != null && !tuning && !model.receiveDialBusy());
+                            if (getVisibility() == VISIBLE) run();
+                            else postDelayed(this, CACHE_INTERVAL_MS);
+                            return;
+                        }
+                        if (current && getVisibility() == VISIBLE && plot.pixels.length == width) {
                             long delivered = SystemClock.uptimeMillis();
                             // Report delays of at least three row periods, before drawing.
                             if (delivered - requested >= 3 * Plot.ROW_MS)
@@ -245,6 +277,8 @@ public final class PanadapterView extends LinearLayout {
                 } catch (IOException error) {
                     post(() -> {
                         if (subscription != owner) return;
+                        reading = false;
+                        closeSource();
                         plot.status("I/Q unavailable: check card and bridge");
                         postDelayed(this, 2500);
                     });

@@ -103,7 +103,8 @@ public final class DigibrigConnector extends BaseRigConnector {
     private final ScheduledExecutorService playout = Executors.newSingleThreadScheduledExecutor();
     private volatile long handle;
 
-    /** Called only by the panadapter worker. Spectrum failures leave CAT and FT8 connected. */
+    /** Worker only. Width zero with a positive dial requests router-local capture
+     * (empty ACK or null if unsupported). Zero dial and width close the stream. */
     public byte[] spectrumRow(long dial, int width, int span, float center, boolean restore) throws IOException {
         long session = handle;
         if (session == 0) throw new IOException("Digibrig disconnected");

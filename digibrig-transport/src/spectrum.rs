@@ -4,8 +4,9 @@ use quinn::{Connection, RecvStream, SendStream};
 
 pub struct Spectrum {
     adaptive: bool,
+    cache_supported: bool,
     active: Option<Stream>,
-    // Only allocated on IQ02 connections. Hold across a short TX pause.
+    // Only allocated on IQ02 connections.
     legacy: iq::History,
 }
 
@@ -16,9 +17,10 @@ struct Stream {
 }
 
 impl Spectrum {
-    pub fn new(adaptive: bool) -> Self {
+    pub fn new(adaptive: bool, cache_supported: bool) -> Self {
         Self {
             adaptive,
+            cache_supported: adaptive && cache_supported,
             active: None,
             legacy: iq::History::default(),
         }
@@ -26,16 +28,12 @@ impl Spectrum {
 
     pub fn close(&mut self) {
         self.active = None;
+        self.legacy = iq::History::default();
     }
 
-    /// Take the stream out during reads. A timeout or partial frame must drop it.
-    pub async fn read(
-        &mut self,
-        connection: &Connection,
-        view: iq::View,
-        restore: bool,
-    ) -> Result<Vec<u8>> {
-        let mut stream = match self.active.take() {
+    // A timeout or partial frame must drop the stream, including during an AF transition.
+    async fn take_stream(&mut self, connection: &Connection) -> Result<Stream> {
+        Ok(match self.active.take() {
             Some(stream) => stream,
             None => {
                 let (mut send, recv) = connection.open_bi().await?;
@@ -52,7 +50,36 @@ impl Spectrum {
                     view: None,
                 }
             }
-        };
+        })
+    }
+
+    /// Keep a rolling history on the bridge without downloading spectrum rows.
+    pub async fn cache(&mut self, connection: &Connection, dial: u64) -> Result<bool> {
+        if !self.cache_supported {
+            self.close();
+            return Ok(false);
+        }
+        let mut stream = self.take_stream(connection).await?;
+        stream.send.write_all(&iq::cache_request(dial)).await?;
+        if let Some(old) = stream.view.take() {
+            // Both pipeline slots precede the cache ACK on the ordered stream.
+            stream.receive(old).await?;
+            stream.receive(old).await?;
+        }
+        let mut ack = [0];
+        stream.recv.read_exact(&mut ack).await?;
+        anyhow::ensure!(ack == [iq::CACHE], "invalid spectrum cache ACK");
+        self.active = Some(stream);
+        Ok(true)
+    }
+
+    pub async fn read(
+        &mut self,
+        connection: &Connection,
+        view: iq::View,
+        restore: bool,
+    ) -> Result<Vec<u8>> {
+        let mut stream = self.take_stream(connection).await?;
         let row = if self.adaptive {
             stream.read_view(view, restore).await?
         } else {

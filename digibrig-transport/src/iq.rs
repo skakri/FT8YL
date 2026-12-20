@@ -8,6 +8,22 @@ pub const REQUEST: usize = 19;
 pub const ROWS: usize = 384;
 const BATCH: usize = 8;
 
+/// Negotiated IQ03 cache-only request. No spectrum payload, just an ACK.
+pub const CACHE: u8 = 2;
+
+pub fn cache_request(dial: u64) -> [u8; REQUEST] {
+    let mut data = [0; REQUEST];
+    data[..8].copy_from_slice(&dial.to_be_bytes());
+    data[18] = CACHE;
+    data
+}
+
+pub fn cache_dial(data: &[u8; REQUEST]) -> Result<u64> {
+    let dial = u64::from_be_bytes(data[..8].try_into()?);
+    ensure!(dial > 0 && *data == cache_request(dial), "invalid IQ cache request");
+    Ok(dial)
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct View {
     dial: u64,
@@ -111,26 +127,32 @@ impl View {
 #[derive(Default)]
 pub struct History {
     rows: VecDeque<Vec<u8>>,
+    dial: u64,
     view: Option<View>,
     next: usize,
 }
 
 impl History {
-    /// Age zero is live. Send history newest first and advance its age by
-    /// one extra slot on each request to account for the next live row.
-    pub fn push(&mut self, view: View, restore: bool, row: Vec<u8>) -> Vec<u8> {
+    pub fn record(&mut self, dial: u64, row: Vec<u8>) {
         assert_eq!(row.len(), IQ02_BINS);
-        if self.view.is_some_and(|old| old.dial != view.dial) {
+        if self.dial != dial {
             self.rows.clear();
+            self.dial = dial;
         }
-        if restore || self.view != Some(view) {
-            self.next = 1;
-        }
-        self.view = Some(view);
         if self.rows.len() == ROWS {
             self.rows.pop_back();
         }
         self.rows.push_front(row);
+    }
+
+    /// Age zero is live. Send history newest first and advance its age by
+    /// one extra slot on each request to account for the next live row.
+    pub fn push(&mut self, view: View, restore: bool, row: Vec<u8>) -> Vec<u8> {
+        if restore || self.view != Some(view) {
+            self.next = 1;
+        }
+        self.view = Some(view);
+        self.record(view.dial, row);
         let age = self.next;
         let count = self.rows.len().saturating_sub(age).min(BATCH);
         self.next = if age + count < self.rows.len() {
@@ -205,6 +227,24 @@ mod tests {
         v.dial = 2;
         assert_eq!(history.push(v, false, vec![1; IQ02_BINS]), [0, 0, 0, 0, 1]);
     }
+    #[test]
+    fn cache_tracks_elapsed_rows_and_rejects_old_dials() {
+        let v = View::new(1, 1, 80000, 0.).unwrap();
+        let mut history = History::default();
+        for i in 0..500 {
+            history.record(1, vec![i as u8; IQ02_BINS]);
+        }
+        assert_eq!(history.rows.len(), ROWS);
+        let batch = history.push(v, true, vec![0; IQ02_BINS]);
+        assert_eq!(&batch[..5], &[0, 1, 0, 8, 0]);
+        for i in 0..8 {
+            assert_eq!(batch[5 + i], (499 - i) as u8);
+        }
+        history.record(2, vec![99; IQ02_BINS]);
+        assert_eq!(history.push(v, true, vec![42; IQ02_BINS]), [0, 0, 0, 0, 42]);
+        assert!(cache_dial(&cache_request(0)).is_err());
+    }
+
     #[test]
     fn reject_invalid_views_and_replies() {
         assert!(View::new(0, 0, 80000, 0.).is_err());

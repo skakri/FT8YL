@@ -711,8 +711,23 @@ pub extern "system" fn Java_radio_yl3ask_ft8yl_digibrig_DigibrigNative_spectrumR
         let client = client(id)?;
         let mut spectrum = lock(&client.spectrum, "spectrum")?;
         if width == 0 {
-            spectrum.close();
-            return Ok(std::ptr::null_mut());
+            if dial == 0 {
+                spectrum.close();
+                return Ok(std::ptr::null_mut());
+            }
+            let supported = client.runtime.block_on(async {
+                tokio::time::timeout(
+                    Duration::from_millis(1500),
+                    spectrum.cache(&client.connection, dial.try_into()?),
+                )
+                .await
+                .context("I/Q cache timed out")?
+            })?;
+            return if supported {
+                Ok(env.byte_array_from_slice(&[])?.into_raw())
+            } else {
+                Ok(std::ptr::null_mut())
+            };
         }
         let view = transport::iq::View::new(
             dial.try_into()?, width.try_into()?, span.try_into()?, center,

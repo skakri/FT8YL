@@ -104,16 +104,14 @@ final class SpectrumNavigation implements View.OnTouchListener {
         boolean show = span > audioSpan;
         if (show) ui.panadapter.viewport(span);
         if (show == wide()) return;
-        ui.panadapter.setVisibility(show ? View.VISIBLE : View.GONE);
+        ui.panadapter.showWide(show);
         ui.waterfallView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
         ui.columnarView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
         ui.rulerFrequencyView.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
         if (show) {
             ui.panadapter.hold(held);
-            ui.panadapter.start(model);
         } else {
             held = false;
-            ui.panadapter.stop();
             ui.waterfallView.updateHistory();
         }
     }

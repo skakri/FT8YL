@@ -198,7 +198,7 @@ async fn check_iq03() {
             .await
             .unwrap();
         let ready =
-            cbor!({"type"=>"ready","version"=>protocol::PROTOCOL_VERSION,"iq03"=>true}).unwrap();
+            cbor!({"type"=>"ready","version"=>protocol::PROTOCOL_VERSION,"iq03"=>true,"iq_cache"=>true}).unwrap();
         let mut data = Vec::new();
         ciborium::into_writer(&ready, &mut data).unwrap();
         send.write_all(&protocol::CONTROL_MAGIC).await.unwrap();
@@ -211,6 +211,22 @@ async fn check_iq03() {
             let mut magic = [0; 4];
             input.read_exact(&mut magic).await.unwrap();
             assert_eq!(&magic, b"IQ03");
+            if views.len() == 1 {
+                // Initial AF, then a pipelined wide view, then AF again.
+                for round in 0..2 {
+                    let mut request = [0; iq::REQUEST];
+                    input.read_exact(&mut request).await.unwrap();
+                    assert_eq!(iq::cache_dial(&request).unwrap(), 7074000);
+                    out.write_all(&[iq::CACHE]).await.unwrap();
+                    if round == 0 {
+                        for i in 0..3 {
+                            input.read_exact(&mut request).await.unwrap();
+                            assert_eq!(iq::View::parse(request).unwrap(), (wide, i == 0));
+                            out.write_all(&[0; 1444]).await.unwrap();
+                        }
+                    }
+                }
+            }
             for (i, &view) in views.iter().enumerate() {
                 let mut request = [0; iq::REQUEST];
                 input.read_exact(&mut request).await.unwrap();
@@ -248,6 +264,9 @@ async fn check_iq03() {
                 .await
                 .is_err()
         );
+        assert!(spectrum.cache(&client.connection, 7074000).await.unwrap());
+        spectrum.read(&client.connection, wide, true).await.unwrap();
+        assert!(spectrum.cache(&client.connection, 7074000).await.unwrap());
         let restored = spectrum.read(&client.connection, zoom, true).await.unwrap();
         assert_eq!(&restored[..4], &[0, 1, 0, 4]);
         spectrum.close();

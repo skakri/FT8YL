@@ -211,7 +211,20 @@ public class SpectrumFragment extends Fragment {
 
 
 
+    @Override public void onResume() {
+        super.onResume();
+        updateSpectrumCapture();
+    }
+
+    private void updateSpectrumCapture() {
+        if (navigation == null || !isResumed()) return;
+        if (preferences().connectMode == ConnectMode.DIGIBRIG)
+            binding.panadapter.start(mainViewModel);
+        else binding.panadapter.stop();
+    }
+
     @Override public void onPause() {
+        if (binding != null) binding.panadapter.stop();
         if (navigation != null) navigation.pause();
         super.onPause();
     }
@@ -226,6 +239,7 @@ public class SpectrumFragment extends Fragment {
         if (binding == null) return;
         boolean bridge = preferences().connectMode == ConnectMode.DIGIBRIG;
         if (navigation != null) navigation.update(bridge);
+        updateSpectrumCapture();
         RadioState state = RadioState.current();
         int digitalVisibility = state.phoneMode ? View.INVISIBLE : View.VISIBLE;
         int status = receiveStatus();

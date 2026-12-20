@@ -33,8 +33,11 @@ source (see below).
   The view returns to the current audio range after eight idle seconds. Tap
   **Hold** to keep scanning or **AF** to return immediately. Zooming preserves
   the dial. FT8 continues to use the Digirig audio input.
-  Wide views request IQ03 from the bridge with IQ02 fallback. Returning to AF,
-  backgrounding the app and transmitting stop the spectrum stream.
+  While Spectrum is open, bridges advertising `iq_cache` keep about 12 seconds
+  of wide history in RAM. AF sends a heartbeat every 750 ms and receives only
+  an acknowledgment. Zooming out retrieves that history. Leaving Spectrum,
+  backgrounding the app and transmitting stop capture. Older IQ03 and IQ02
+  bridges start a fresh waterfall on each return from AF.
 - **Settings → App → Auto AF noise floor** adjusts audio waterfall contrast
   by default. Turn it off to hold the current reference. After a restart or
   FFT window change the first non-silent audio sets a new reference. The
