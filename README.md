@@ -30,7 +30,7 @@ source (see below).
   Pinch inward on the Spectrum waterfall or tap the span to widen the view
   up to 80 kHz. Drag and release to tune the RX dial, or use the −/+ buttons
   to step half a screen. Tap the band to select a preset. Disable TX before tuning.
-  The view returns to the current audio range after three idle seconds. Tap
+  The view returns to the current audio range after eight idle seconds. Tap
   **Hold** to keep scanning or **AF** to return immediately. Zooming preserves
   the dial. FT8 continues to use the Digirig audio input.
   Wide views request IQ03 from the bridge with IQ02 fallback. Returning to AF,

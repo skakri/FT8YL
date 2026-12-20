@@ -26,7 +26,7 @@ import radio.yl3ask.ft8yl.radio.DialFrequency;
 /** One gesture owner across the AF waterfall and the wide spectrum. */
 final class SpectrumNavigation implements View.OnTouchListener {
     private static final int[] SPANS = {6000, 12000, 24000, 48000, 80000};
-    private static final int IDLE_MS = 3000;
+    private static final int IDLE_MS = 8000;
     private final FragmentSpectrumBinding ui;
     private final MainViewModel model;
     private final View.OnTouchListener audio;
