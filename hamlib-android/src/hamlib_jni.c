@@ -320,12 +320,7 @@ JNIEXPORT void JNICALL Java_radio_yl3ask_ft8yl_hamlib_HamlibNative_setSplit(
     (void)cls;
     RIG *rig = get_rig(handle);
     split_t wanted = enabled ? RIG_SPLIT_ON : RIG_SPLIT_OFF;
-    split_t actual;
-    vfo_t routed;
-    int rc = rig_get_split_vfo(rig, RIG_VFO_CURR, &actual, &routed);
-    if (rc == RIG_OK) rc = rig_set_split_vfo(rig, RIG_VFO_CURR, wanted, tx ? (vfo_t)tx : RIG_VFO_CURR);
-    if (rc == RIG_OK) rc = rig_get_split_vfo(rig, RIG_VFO_CURR, &actual, &routed);
-    if (rc == RIG_OK && (actual != wanted || (enabled && routed != (vfo_t)tx))) rc = -RIG_EPROTO;
+    int rc = ft8yl_set_split_route(rig, wanted, (vfo_t)tx, rig && rig->caps->rig_model == RIG_MODEL_G90);
     if (rc != RIG_OK) fail(env, "set split route", rc);
 }
 struct model_list { JNIEnv *env; jobject list; jmethodID add; };

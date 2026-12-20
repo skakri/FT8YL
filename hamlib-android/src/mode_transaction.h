@@ -17,6 +17,29 @@ static inline int ft8yl_read_split(RIG *rig, split_t *split, vfo_t *tx, int retr
     return rc;
 }
 
+/* A G90 can ACK split before its status query reflects the new route.
+ * Retry only a successful but mismatched readback, never the write. */
+static inline int ft8yl_set_split_route(RIG *rig, split_t wanted, vfo_t tx, int retry_mismatch) {
+    split_t actual;
+    vfo_t routed;
+    int rc = rig_get_split_vfo(rig, RIG_VFO_CURR, &actual, &routed);
+    if (rc != RIG_OK) return rc;
+    rc = rig_set_split_vfo(rig, RIG_VFO_CURR, wanted, tx ? tx : RIG_VFO_CURR);
+    if (rc != RIG_OK) return rc;
+
+    const int attempts = retry_mismatch ? 2 : 1;
+    for (int i = 0; i < attempts; i++) {
+        if (i > 0) {
+            const struct timespec settle = { .tv_nsec = 75 * 1000 * 1000 };
+            if (nanosleep(&settle, NULL) != 0) return -RIG_EPROTO;
+        }
+        rc = rig_get_split_vfo(rig, RIG_VFO_CURR, &actual, &routed);
+        if (rc != RIG_OK) return rc;
+        if (actual == wanted && (wanted == RIG_SPLIT_OFF || routed == tx)) return RIG_OK;
+    }
+    return -RIG_EPROTO;
+}
+
 static int ft8yl_known_tx_vfo(vfo_t tx) {
     return tx != RIG_VFO_NONE && tx != RIG_VFO_CURR && tx != RIG_VFO_TX;
 }
