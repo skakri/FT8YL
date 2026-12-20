@@ -16,7 +16,7 @@ stubs = {
     "timer.UtcTimer": "public static long getSystemTime(){return android.os.SystemClock.now;}",
     "Ft8Message": "public int band,signalFormat; public long getSlotStartUtc(){return 0;}",
     "Ft8DecodedMessage": """public static volatile int calls;
-        public static float getFFTDataInt(float[] audio,int[] bins,float noise){calls++;
+        public static float getFFTDataInt(float[] audio,int[] bins,float noise,boolean autoFloor){calls++;
             float center=audio[(audio.length/480)*240+120];
             if(center!=0) {
                 for(int i=120;i<audio.length;i+=240)
@@ -150,6 +150,9 @@ class Timing {
                 await(listener,21);
                 assert listener.framesAfter(20).get(0).bins[0]==100 : "first RX hop lost";
                 SystemClock.now+=600;
+                Thread.sleep(100);
+                assert listener.framesAfter(21).isEmpty() : "short stall inserted silence";
+                SystemClock.now+=1500; // pass the 2 s receiver silence threshold
                 for(int k=0;k<200 && listener.framesAfter(21).isEmpty();k++) Thread.sleep(5);
                 assert !listener.framesAfter(21).isEmpty();
                 for(var row:listener.framesAfter(21)) assert row.bins[0]==0 : "real gap hidden";

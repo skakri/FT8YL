@@ -34,7 +34,6 @@ import radio.yl3ask.ft8yl.timer.UtcTimer;
 public class WaterfallView extends FrameLayout {
     private static final int TILE_ROWS = 64;
     private static final int HISTORY_ROWS = SpectrumListener.HISTORY_ROWS;
-    private static final int[] PALETTE = makePalette();
     private static final int PREVIEW_OPACITY = 200;
     private static final long LABEL_FADE_MS = 240;
     private static final long LABEL_ENTRY_MS = 250;
@@ -392,7 +391,7 @@ public class WaterfallView extends FrameLayout {
         capturedSideband[newestRow] = frame.receiveSideband;
         SpectrumListener.resample(frame.bins, columns);
         for (int x = 0; x < columns.length; x++) {
-            pixels[x] = PALETTE[Math.max(0, Math.min(255, columns[x]))];
+            pixels[x] = SpectrumColors.color(columns[x]);
         }
         tiles[tileNumber].setPixels(pixels, 0, pixels.length, 0, newestRow % TILE_ROWS, pixels.length, 1);
     }
@@ -592,19 +591,5 @@ public class WaterfallView extends FrameLayout {
         selectedHz = hz;
         touchX = hz > 0 ? Math.round(frequencyX(hz)) : -1;
         invalidate();
-    }
-
-    private static int[] makePalette() {
-        int[] palette = new int[256];
-        for (int i = 0; i < palette.length; i++) {
-            if (i < 128) {
-                palette[i] = 0xff000000 | i << 1;
-            } else if (i < 192) {
-                palette[i] = 0xff0000ff | (i - 127) << 10;
-            } else {
-                palette[i] = 0xff00ffff | (i - 191) << 18;
-            }
-        }
-        return palette;
     }
 }

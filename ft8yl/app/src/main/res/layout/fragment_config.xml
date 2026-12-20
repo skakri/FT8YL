@@ -193,6 +193,10 @@
           <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@+id/distanceMilesRadioButton" android:text="@string/config_distance_miles" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
       </LinearLayout>
+      <LinearLayout style="@style/SettingsCard" android:id="@+id/autoAfNoiseFloorLayout">
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/autoAfNoiseFloorSwitch" android:saveEnabled="false" android:text="@string/auto_af_noise_floor" />
+        <TextView style="@style/SettingsLabel" android:text="@string/auto_af_noise_floor_hint" />
+      </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/keepScreenOnLayout">
         <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/keepScreenOnSwitch" android:checked="true" android:text="@string/settings_keepscreenonswitch" />
       </LinearLayout>

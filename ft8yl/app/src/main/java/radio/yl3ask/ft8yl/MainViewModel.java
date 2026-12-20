@@ -739,7 +739,8 @@ public class MainViewModel extends AndroidViewModel {
         });
 
         //spectrum listener
-        spectrumListener = new SpectrumListener(hamRecorder, this::hasReceiveInput, transmitter);
+        spectrumListener = new SpectrumListener(hamRecorder, this::hasReceiveInput, transmitter,
+                () -> preferences().autoAfNoiseFloor);
 
 
         //create the transmitter; callbacks: before TX, after TX, after QSL

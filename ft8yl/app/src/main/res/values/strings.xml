@@ -513,6 +513,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="calling_edit_target">Edit target callsign</string>
     <string name="calling_slot_header">%1$s UTC, Slot %2$d</string>
     <string name="calling_slot_frequency">%1$s, %2$s</string>
+    <string name="auto_af_noise_floor">Auto AF noise floor</string>
+    <string name="auto_af_noise_floor_hint">Adjust audio waterfall contrast as noise changes. Turn off to hold the current reference until the receiver restarts or the audio mode changes.</string>
     <string name="spectrum_listen">Listen</string>
     <string name="spectrum_stop">Stop</string>
     <string name="spectrum_stop_listening">Stop listening</string>

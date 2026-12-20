@@ -34,6 +34,7 @@ public class SettingsRepositoryTest {
     @Test public void defaultsMatchAFreshInstall() {
         Settings fresh = new SettingsRepository((k, v, s) -> fail("loading wrote " + k)).getCurrent();
         assertTrue(fresh.pskReporter);
+        assertTrue(fresh.autoAfNoiseFloor);
         assertFalse(fresh.wavelog || fresh.qrz || fresh.saveDecodes || fresh.saveSwlQsos);
         assertEquals("", fresh.wavelogUrl + fresh.wavelogApiKey + fresh.wavelogStationId + fresh.qrzApiKey);
         assertEquals(0, fresh.wavelogUploadPeriod + fresh.qrzUploadPeriod);
@@ -43,6 +44,8 @@ public class SettingsRepositoryTest {
         Table table = new Table();
         SettingsRepository first = new SettingsRepository(table);
         first.setPskReporter(false);
+        first.setAutoAfNoiseFloor(false);
+        assertFalse(first.getCurrent().autoAfNoiseFloor);
         first.setWavelog(true);
         first.setWavelogUrl(" https://log.example/ ");
         first.setWavelogApiKey(" key ");

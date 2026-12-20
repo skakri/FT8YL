@@ -199,7 +199,7 @@ static bool fft_state_alloc(int n, int padded) {
 }
 
 JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
-    JNIEnv* env, jclass cls, jfloatArray data, jintArray fft, jfloat previousNoise) {
+    JNIEnv* env, jclass cls, jfloatArray data, jintArray fft, jfloat previousNoise, jboolean autoFloor) {
     (void)cls;
     float noise = -200.0f;
     if (data == NULL || fft == NULL) return -200.0f;
@@ -245,11 +245,13 @@ JNIEXPORT jfloat JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_getFFTDataInt(
     // Bound the contrast for near-silent input and numerical sidelobes.
     noise = median - 119.5f;
     // Smooth only the broadband estimate. Follow large gain changes immediately.
-    if (fabsf(noise - previousNoise) < 10.0f) {
+    if (!autoFloor && previousNoise > -120.0f) {
+        noise = previousNoise;
+    } else if (fabsf(noise - previousNoise) < 10.0f) {
         float weight = n == 3840 ? 0.2f : 0.1f;
         noise = previousNoise + weight * (noise - previousNoise);
     }
-    float displayFloor = fmaxf(noise, peak - 65.0f);
+    float displayFloor = autoFloor ? fmaxf(noise, peak - 65.0f) : noise;
     for (int k = 0; k <= last; k++) {
         float above = fft_state.db[k] - displayFloor;
         float level = (above + 6.0f) * (254.0f / 48.0f);

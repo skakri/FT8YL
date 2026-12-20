@@ -73,6 +73,7 @@ data class Settings(
     @JvmField val audioSampleRate: Int = 12000,
     @JvmField val simpleCallItemMode: Boolean = false,
     @JvmField val vibrateOn73: Boolean = true,
+    @JvmField val autoAfNoiseFloor: Boolean = true,
     @JvmField val useMiles: Boolean = false,
 ) {
     // A snapshot contains credentials. Keep them out of diagnostics and assertion messages.
@@ -171,6 +172,7 @@ class SettingsRepository @JvmOverloads constructor(
             "audiorate" -> saved.copy(audioSampleRate = value.toIntOrNull() ?: 12000)
             "msgmode" -> saved.copy(simpleCallItemMode = value == "1")
             "vibrate73" -> saved.copy(vibrateOn73 = value != "0")
+            "autoafnoisefloor" -> saved.copy(autoAfNoiseFloor = value != "0")
             "distanceunit" -> saved.copy(useMiles = value == "mi")
             else -> return false
         }
@@ -271,6 +273,8 @@ class SettingsRepository @JvmOverloads constructor(
     fun setAudioSampleRate(value: Int) = edit("audioRate", value.toString()) { it.copy(audioSampleRate = value) }
     fun setSimpleCallItemMode(value: Boolean) = edit("msgMode", flag(value)) { it.copy(simpleCallItemMode = value) }
     fun setVibrateOn73(value: Boolean) = edit("vibrate73", flag(value)) { it.copy(vibrateOn73 = value) }
+    fun setAutoAfNoiseFloor(value: Boolean) =
+        edit("autoAfNoiseFloor", flag(value)) { it.copy(autoAfNoiseFloor = value) }
     fun setUseMiles(value: Boolean) = edit("distanceUnit", if (value) "mi" else "km") { it.copy(useMiles = value) }
 
     /** Resolve the saved name against the current model list without rewriting old rows. */

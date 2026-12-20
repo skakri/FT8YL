@@ -20,6 +20,25 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PanadapterStateTest {
+    @Test public void wideContrastUsesHalfDbLevelsAndBackfillLeavesLiveFloorAlone() {
+        SpectrumColors.IqLevels levels = new SpectrumColors.IqLevels();
+        byte[] row = new byte[100];
+        java.util.Arrays.fill(row, (byte)80);
+        row[50] = (byte)164;
+        assertEquals(80f, levels.floor(row, 0, row.length, true, true), 0);
+        assertEquals(31, SpectrumColors.IqLevels.level(80, 80));
+        assertEquals(254, SpectrumColors.IqLevels.level(164, 80));
+        assertEquals(0, SpectrumColors.IqLevels.level(68, 80));
+        java.util.Arrays.fill(row, (byte)120);
+        assertEquals(120f, levels.floor(row, 0, row.length, false, false), 0);
+        java.util.Arrays.fill(row, (byte)90);
+        assertEquals(82f, levels.floor(row, 0, row.length, true, false), 0);
+        assertEquals(90f, levels.floor(row, 0, row.length, true, true), 0);
+        assertEquals(0xff000000, SpectrumColors.color(0));
+        assertEquals(0xff00ffff, SpectrumColors.color(191));
+        assertEquals(0xffffffff, SpectrumColors.color(255));
+    }
+
     private static final class Screen implements LifecycleOwner {
         final LifecycleRegistry lifecycle = new LifecycleRegistry(this);
         @Override public Lifecycle getLifecycle() { return lifecycle; }
@@ -141,7 +160,7 @@ public class PanadapterStateTest {
             plot.layout(0, 0, 600, 800);
             view.confirmDial(7000000);
             byte[] old = new byte[604];
-            old[4] = 100;
+            old[4] = 60;
             plot.append(old, 6000, 1500, 384);
             view.preview(7002000);
             view.confirmDial(7001000);
@@ -157,14 +176,14 @@ public class PanadapterStateTest {
             byte[] batch = new byte[1204];
             batch[1] = 1;
             batch[3] = 1;
-            batch[604] = 120;
+            batch[604] = 65;
             plot.append(batch, 12000, 1500, window.historyLimit());
             int previous = (plot.head + 1) % 384;
             assertEquals(7001500, plot.centers[previous], 0);
-            assertEquals(plot.colors[100], plot.image.getPixel(0, previous));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(60, 0)), plot.image.getPixel(0, previous));
             assertTrue(window.accept());
             plot.append(batch, 12000, 1500, window.historyLimit());
-            assertEquals(plot.colors[120], plot.image.getPixel(0, (plot.head + 1) % 384));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(65, 0)), plot.image.getPixel(0, (plot.head + 1) % 384));
         });
     }
 
@@ -196,11 +215,11 @@ public class PanadapterStateTest {
             view.confirmDial(7000000);
             plot.layout(0, 0, 800, 2000);
             byte[] old = new byte[804];
-            old[4 + 680] = 121;
+            old[4 + 680] = 70;
             for (int i = 0; i < 384; i++) plot.append(old, 80000, 0, 384);
             view.confirmDial(7010000);
             byte[] fresh = new byte[804];
-            fresh[4 + 580] = 121;
+            fresh[4 + 580] = 70;
             for (int i = 0; i < 30; i++) plot.append(fresh, 80000, 0, 384);
             assertEquals(384, plot.count);
             Bitmap frame = Bitmap.createBitmap(800, 2000, Bitmap.Config.ARGB_8888);
@@ -208,9 +227,9 @@ public class PanadapterStateTest {
             plot.pending = 0;
             plot.draw(canvas);
             int top = plot.top + Math.round(28 * view.getResources().getDisplayMetrics().density);
-            assertEquals(plot.colors[121], frame.getPixel(580, top + 25));
-            assertEquals(plot.colors[121], frame.getPixel(580, 1500));
-            assertEquals(plot.colors[0], frame.getPixel(680, 1500));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(70, 0)), frame.getPixel(580, top + 25));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(70, 0)), frame.getPixel(580, 1500));
+            assertEquals(SpectrumColors.color(0), frame.getPixel(680, 1500));
             assertEquals("No invented history in the new slice", 0, frame.getPixel(750, 1500));
 
             view.confirmDial(14000000);
@@ -220,8 +239,8 @@ public class PanadapterStateTest {
             view.confirmDial(7000000);
             frame.eraseColor(0);
             plot.draw(canvas);
-            assertEquals(plot.colors[121], frame.getPixel(680, 1500));
-            assertEquals(plot.colors[0], frame.getPixel(750, 1500));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(70, 0)), frame.getPixel(680, 1500));
+            assertEquals(SpectrumColors.color(0), frame.getPixel(750, 1500));
         });
     }
 
@@ -234,20 +253,20 @@ public class PanadapterStateTest {
             byte[] batch = new byte[4 + 3 * 1080];
             batch[1] = 1;
             batch[3] = 2;
-            batch[4] = 121;
-            batch[4 + 1080] = 96;
-            batch[4 + 2160] = 64;
+            batch[4] = 70;
+            batch[4 + 1080] = 50;
+            batch[4 + 2160] = 30;
             plot.append(batch, 20000, 1250.25f, 384);
             assertEquals(3, plot.count);
-            assertEquals(plot.colors[121], plot.image.getPixel(0, plot.head));
-            assertEquals(plot.colors[96], plot.image.getPixel(0, 0));
-            assertEquals(plot.colors[64], plot.image.getPixel(0, 1));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(70, 0)), plot.image.getPixel(0, plot.head));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(50, 0)), plot.image.getPixel(0, 0));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(30, 0)), plot.image.getPixel(0, 1));
             assertTrue(plot.target[0] < plot.target[1]);
             for (int i = 0; i < 390; i++) plot.append(new byte[1084], 20000, 1250.25f, 384);
             assertEquals(384, plot.count);
             plot.append(batch, 20000, -1000f, 384);
             assertEquals(384, plot.count);
-            assertEquals(plot.colors[96], plot.image.getPixel(0, (plot.head + 1) % 384));
+            assertEquals(SpectrumColors.color(SpectrumColors.IqLevels.level(50, 0)), plot.image.getPixel(0, (plot.head + 1) % 384));
             assertEquals(-1000f, plot.imageOffset, 0f);
             plot.layout(0, 0, 2400, 1080);
             assertEquals(2048, plot.pixels.length);

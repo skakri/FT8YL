@@ -121,6 +121,7 @@ public class SpectrumListener {
     private final ScheduledThreadPoolExecutor worker = new ScheduledThreadPoolExecutor(1,
             task -> new Thread(task, "spectrum-fft"));
     private boolean skipHop;
+    private final BooleanSupplier autoFloor;
     private float noise = -200;
     private long noiseContext;
     private int noiseLength;
@@ -137,6 +138,12 @@ public class SpectrumListener {
 
     public SpectrumListener(HamRecorder recorder, BooleanSupplier receiveInput,
                             java.util.function.Supplier<FT8TransmitSignal> transmitter) {
+        this(recorder, receiveInput, transmitter, () -> true);
+    }
+
+    public SpectrumListener(HamRecorder recorder, BooleanSupplier receiveInput,
+                            java.util.function.Supplier<FT8TransmitSignal> transmitter, BooleanSupplier autoFloor) {
+        this.autoFloor = autoFloor;
         this.transmitter = transmitter;
         this.receiveInput = receiveInput;
         this.recorder = recorder;
@@ -197,7 +204,7 @@ public class SpectrumListener {
         // Stay on the same row grid even when the timer runs late.
         long at = publishedTime + (target - publishedTime) / HOP_MS * HOP_MS;
         if (at <= publishedTime) return;
-        noise = -200;
+        if (autoFloor.getAsBoolean()) noise = -200;
         publish(BLANK, UtcTimer.getSystemTime() + at - now, radio.band,
                 mode, slotDuration, at, false);
     }
@@ -309,7 +316,8 @@ public class SpectrumListener {
         }
         if (context != RadioState.current().spectrumContext || (frameNumber > 0 && capturedAt <= publishedTime)) return;
         if (lastTxAt >= 0 && capturedAt <= centerTime(lastTxAt, window.length)) return;
-        if (context != noiseContext || noiseLength != window.length || capturedAt - publishedTime > WINDOW_MS) {
+        if (noiseLength != window.length || (autoFloor.getAsBoolean()
+                && (context != noiseContext || capturedAt - publishedTime > WINDOW_MS))) {
             noise = -200;
             noiseContext = context;
             noiseLength = window.length;
@@ -373,7 +381,7 @@ public class SpectrumListener {
         int[] visible = window.length == SHORT_SAMPLES ? shortBins : bins;
         // The bundled FFT shares its workspace between invocations.
         synchronized (SpectrumListener.class) {
-            noise = Ft8DecodedMessage.getFFTDataInt(window, visible, noise);
+            noise = Ft8DecodedMessage.getFFTDataInt(window, visible, noise, autoFloor.getAsBoolean());
         }
         if (visible != bins) resample(visible, bins);
     }

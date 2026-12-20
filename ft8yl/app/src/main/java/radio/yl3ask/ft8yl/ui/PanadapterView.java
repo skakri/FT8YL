@@ -261,10 +261,13 @@ public final class PanadapterView extends LinearLayout {
         final String[] ticksText = new String[9];
         long lastDraw;
         float pending;
-        float[] trace, target;
+        float[] trace, target, peakY;
+        final Paint peakPaint = SpectrumColors.peakPaint();
+        final Path peaks = new Path();
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path line = new Path();
-        final int[] colors = new int[256];
+        final Paint fill = new Paint();
+        final SpectrumColors.IqLevels levels = new SpectrumColors.IqLevels();
         final Rect src = new Rect();
         final RectF dst = new RectF();
         Bitmap image;
@@ -281,12 +284,6 @@ public final class PanadapterView extends LinearLayout {
 
         Plot(Context context) {
             super(context);
-            int[] stops = {0xff081217,0xff0a2853,0xff126aa2,0xff19ceb8,0xfff0e677,0xffff8643};
-            for (int i = 0; i < colors.length; i++) {
-                float t = Math.max(0, Math.min(4.999f, (i - 32) / 18f));
-                int j = (int)t;
-                colors[i] = androidx.core.graphics.ColorUtils.blendARGB(stops[j], stops[j+1], t-j);
-            }
         }
 
         void status(String text) { message = text; invalidate(); }
@@ -316,21 +313,25 @@ public final class PanadapterView extends LinearLayout {
             // A zoom can replay rows omitted during a tune. Only replace
             // ages known to belong to the clean part of this capture.
             int past = Math.min(batch[3] & 255, Math.max(0, historyLimit - age));
-            render(batch, 4, head, true);
-            if (resetTrace) System.arraycopy(target, 0, trace, 0, trace.length);
+            render(batch, 4, head, true, resetTrace);
+            if (resetTrace) {
+                System.arraycopy(target, 0, trace, 0, trace.length);
+                System.arraycopy(target, 0, peakY, 0, peakY.length);
+            }
             for (int i = 0; i < past; i++) {
                 int slot = (head + age + i) % ROWS;
-                render(batch, 4 + (i + 1) * pixels.length, slot, false);
+                render(batch, 4 + (i + 1) * pixels.length, slot, false, false);
             }
             if (past > 0) count = Math.max(count, age + past);
             status(null);
         }
 
-        private void render(byte[] batch, int base, int slot, boolean live) {
+        private void render(byte[] batch, int base, int slot, boolean live, boolean reset) {
+            float floor = levels.floor(batch, base, pixels.length, live, reset);
             for (int x = 0; x < pixels.length; x++) {
-                int peak = batch[base + x] & 255;
-                pixels[x] = colors[peak];
-                if (live) target[x] = top * (1 - Math.min(1, Math.max(0, (peak - 26) / 110f)));
+                int level = SpectrumColors.IqLevels.level(batch[base + x] & 255, floor);
+                pixels[x] = SpectrumColors.color(level);
+                if (live) target[x] = top * (1 - level * (.95f / 255));
             }
             centers[slot] = dial + (double)imageOffset;
             widthsHz[slot] = imageSpan;
@@ -340,9 +341,11 @@ public final class PanadapterView extends LinearLayout {
         int top;
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
             if (w == 0 || h == 0) return;
-            int newTop = Math.min(dp(105), h / 4);
+            int newTop = Math.max(1, Math.min(dp(72), h / 4));
+            fill.setShader(SpectrumColors.fill(newTop));
             if (pixels != null && pixels.length == Math.min(w, 2048) && top > 0) {
                 for (int i = 0; i < pixels.length; i++) {
+                    peakY[i] *= newTop / (float) top;
                     trace[i] *= newTop / (float) top;
                     target[i] *= newTop / (float) top;
                 }
@@ -351,6 +354,7 @@ public final class PanadapterView extends LinearLayout {
             }
             top = newTop;
             pixels = new int[Math.min(w, 2048)];
+            peakY = new float[pixels.length];
             trace = new float[pixels.length];
             target = new float[pixels.length];
             image = Bitmap.createBitmap(pixels.length, ROWS, Bitmap.Config.ARGB_8888);
@@ -418,19 +422,24 @@ public final class PanadapterView extends LinearLayout {
                 c.scale(imageSpan / (float)span, 1);
                 c.translate(-w / 2f, 0);
                 float blend = 1 - (float)Math.exp(-elapsed / 45f);
+                float fall = SpectrumColors.peakFall((long)elapsed);
+                peaks.rewind();
                 line.rewind();
+                line.moveTo(0, top);
                 for (int i = 0; i < trace.length; i++) {
                     trace[i] += (target[i] - trace[i]) * blend;
-                    if (i == 0) line.moveTo(0, trace[i]);
-                    else line.lineTo(i * (float)w / trace.length, trace[i]);
+                    float x = i * (float)w / trace.length;
+                    line.lineTo(x, trace[i]);
+                    peakY[i] = Math.min(target[i], peakY[i] + fall);
+                    if (i == 0) peaks.moveTo(x, peakY[i]);
+                    else peaks.lineTo(x, peakY[i]);
                 }
                 if (pending > 0 && message == null && subscription != null) postInvalidateOnAnimation();
-                paint.setColor(0xff77e4ec);
-                paint.setStrokeWidth(density);
-                paint.setStyle(Paint.Style.STROKE);
-                c.drawPath(line, paint);
+                line.lineTo(w, top);
+                line.close();
+                c.drawPath(line, fill);
+                c.drawPath(peaks, peakPaint);
                 c.restore();
-                paint.setStyle(Paint.Style.FILL);
             }
             paint.setTextSize(dp(11));
             for (int i = 0; i <= ticks; i++) {

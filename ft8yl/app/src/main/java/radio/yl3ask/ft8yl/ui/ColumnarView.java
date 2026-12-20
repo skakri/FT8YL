@@ -3,10 +3,8 @@ package radio.yl3ask.ft8yl.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -15,7 +13,7 @@ import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
 /** Live signal strength for the same frequency range shown by the waterfall. */
 public class ColumnarView extends View {
     private final Paint fill = new Paint();
-    private final Paint peakPaint = new Paint();
+    private final Paint peakPaint = SpectrumColors.peakPaint();
     private final Paint touchPaint = new Paint();
     private final Path spectrum = new Path();
     private final Path peaks = new Path();
@@ -33,9 +31,6 @@ public class ColumnarView extends View {
 
     public ColumnarView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        peakPaint.setColor(Color.CYAN);
-        peakPaint.setStyle(Paint.Style.STROKE);
-        peakPaint.setStrokeWidth(1);
         touchPaint.setColor(Color.CYAN);
         touchPaint.setStrokeWidth(2);
         float density = getResources().getDisplayMetrics().scaledDensity;
@@ -77,7 +72,7 @@ public class ColumnarView extends View {
             float height = getHeight();
             float scale = height * 0.95f / 255f;
             long now = android.os.SystemClock.elapsedRealtime();
-            float peakFall = 5f * (now - previousPeakTime) / 160f;
+            float peakFall = SpectrumColors.peakFall(now - previousPeakTime);
             previousPeakTime = now;
             spectrum.moveTo(0, height);
             for (int x = 0; x < width; x++) {
@@ -107,7 +102,7 @@ public class ColumnarView extends View {
         spectrum.rewind();
         peaks.rewind();
         if (h > 0) {
-            fill.setShader(new LinearGradient(0, 0, 0, h, Color.CYAN, Color.BLUE, Shader.TileMode.CLAMP));
+            fill.setShader(SpectrumColors.fill(h));
         }
     }
 

@@ -56,7 +56,7 @@
         app:layout_constraintEnd_toStartOf="@id/showMessageSwitch" />
     <radio.yl3ask.ft8yl.ui.PanadapterView android:id="@+id/panadapter"
         android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"
-        android:background="#081217"
+        android:background="@color/black"
         app:layout_constraintTop_toBottomOf="@id/spectrumHeader"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />

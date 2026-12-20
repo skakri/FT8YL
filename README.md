@@ -35,6 +35,10 @@ source (see below).
   the dial. FT8 continues to use the Digirig audio input.
   Wide views request IQ03 from the bridge with IQ02 fallback. Returning to AF,
   backgrounding the app and transmitting stop the spectrum stream.
+- **Settings → App → Auto AF noise floor** adjusts audio waterfall contrast
+  by default. Turn it off to hold the current reference. After a restart or
+  FFT window change the first non-silent audio sets a new reference. The
+  wide spectrum always adjusts independently. Display levels do not affect decoding.
 - Phone (SSB) mode: spectrum and waterfall as a receive monitor
 - Connections: Digibrig, USB serial CAT (CAT, RTS or DTR PTT), Bluetooth serial,
   Icom network (RS-BA1), FlexRadio, Xiegu X6100, and audio only (VOX)
