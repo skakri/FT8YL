@@ -41,7 +41,6 @@ JAVA = [
     ("JetBrains annotations", "Apache-2.0", "Copyright JetBrains s.r.o.", "https://github.com/JetBrains/java-annotations"),
     ("Apache Commons Net, Apache Commons IO", "Apache-2.0", "Copyright The Apache Software Foundation",
      "https://commons.apache.org"),
-    ("MPAndroidChart", "Apache-2.0", "Copyright 2020 Philipp Jahoda", "https://github.com/PhilJay/MPAndroidChart"),
     ("TapTargetView", "Apache-2.0", "Copyright 2016 Keepsafe Software Inc.", "https://github.com/KeepSafe/TapTargetView"),
     ("NanoHTTPD (vendored source)", "BSD-3-Clause", "Copyright (c) 2012-2013 by Paul S. Hawke, "
      "2001,2005-2013 by Jarno Elonen, 2010 by Konstantinos Togias", "https://github.com/NanoHttpd/nanohttpd"),

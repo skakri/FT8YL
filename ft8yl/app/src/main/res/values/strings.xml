@@ -37,7 +37,6 @@
     <string name="audio_stream">Audio stream</string>
     <string name="auto_follow_help">auto_follow_help_en.txt</string>
     <string name="average_offset_seconds">Offset Avg: %.2f Sec</string>
-    <string name="band_statistics">Band statistics</string>
     <string name="band_total">Band \t Total</string>
     <string name="bau_rate">Baud rate</string>
     <string name="be_excluded_callsigns">Excluded callsign prefixes</string>
@@ -81,7 +80,6 @@ DXCC prefix: %9$s"</string>
     <string name="config_msg_std_mode">Standard</string>
     <string name="config_save_swl">Save SWL Decoded</string>
     <string name="config_save_swl_qso">Save QSO for SWL</string>
-    <string name="confirmation_statistics">Log confirmation statistics</string>
     <string name="confirmed">Confirmed</string>
     <string name="connectMode">Control</string>
     <string name="connectMode_help">connectMode_en.txt</string>
@@ -93,32 +91,6 @@ DXCC prefix: %9$s"</string>
     <string name="controlMode_help">controlMode_en.txt</string>
     <string name="control_stream">Control stream</string>
     <string name="copy_success">Error message copied successfully</string>
-    <string name="count_completed">Completed</string>
-    <string name="count_confirmed">Confirmed</string>
-    <string name="count_confirmed_log">Confirmed: %d</string>
-    <string name="count_confirmed_proportion">Confirmed proportion: %.1f%%</string>
-    <string name="count_cqzone_completed">CQ Zone Statistics</string>
-    <string name="count_cqzone_proportion">CQ Zone Statistics</string>
-    <string name="count_distance_info">"Maximum distance: %1$.0f km (%2$s)
-Nearest distance: %3$.0f km (%4$s)"</string>
-    <string name="count_down">down</string>
-    <string name="count_dxcc_proportion">DXCC statistics</string>
-    <string name="count_incomplete">Incomplete</string>
-    <string name="count_itu_completed_scale">ITU statistics</string>
-    <string name="count_lotw_confirmed">LoTW confirmed: %d</string>
-    <string name="count_manually_confirmed">Manually confirmed: %d</string>
-    <string name="count_tota_callsigns">Total of callsigns: %d</string>
-    <string name="count_total">Total: %d</string>
-    <string name="count_total_cqzone">"Total CQ Zone: %1$d 
- Completed: %2$d (%3$.1f%%)"</string>
-    <string name="count_total_dxcc">"Total DXCC: %1$d 
-Completed: %2$d (%3$.1f%%)"</string>
-    <string name="count_total_itu">"Total ITU: %1$d
-Completed %2$d (%3$.1f%%)"</string>
-    <string name="count_total_logs">Total: %d</string>
-    <string name="count_unconfirmed">Unconfirmed</string>
-    <string name="count_up">Up</string>
-    <string name="count_zone">Zone %s</string>
     <string name="cqFilterOpt">Exclude QSOs</string>
     <string name="config_enable_wavelog">Upload QSOs to Wavelog</string>
     <string name="wavelog_url">Server URL</string>
@@ -149,10 +121,8 @@ Completed %2$d (%3$.1f%%)"</string>
     <string name="delete_confirmation">Delete Confirmation</string>
     <string name="disconnect_rig">The rig connection is broken</string>
     <string name="dist">Distance</string>
-    <string name="distance_statistics">Distance statistics</string>
     <string name="does_not_support_recording">Bluetooth device does not support recording</string>
     <string name="dt">Δt</string>
-    <string name="dxcc_completion_statistics">DXCC statistics</string>
     <string name="dxcc_image">dxcc</string>
     <string name="error_title">We are sorry, something went wrong.</string>
     <string name="excludeCallsign_help">excludeCallsign_en.txt</string>
@@ -322,7 +292,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="import_update_count_html">Update QSLs: %d</string>
     <string name="instruction_failed">The instruction %1$s failed to execute. Message: %2$s</string>
     <string name="instruction_success">The instruction %s was executed successfully.</string>
-    <string name="itu_completion_statistics">ITU completion statistics</string>
     <string name="itu_image">itu zone</string>
     <string name="launch">TX</string>
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
@@ -345,9 +314,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="manual_confirmation">Manually confirmed</string>
     <string name="map_location_image">Locate in map</string>
     <string name="markMessage">Show Msg</string>
-    <string name="maximum_distance">"Maximum distance
-
-%s"</string>
     <string name="message">Message</string>
     <string name="message_count">%1$d QSO, %2$d Msg</string>
     <string name="message_count_count">Messages(%1$d/%2$d)</string>
@@ -355,9 +321,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="message_list_standard_mode">Standard List Mode</string>
     <string name="message_mode_help">messageMode_en.txt</string>
     <string name="milliseconds">%d ms</string>
-    <string name="minimum_distance">"Nearest distance
-
-%s"</string>
     <string name="minutes">%d min</string>
     <string name="modifier_editor">CQ Modifier</string>
     <string name="my_grid">Grid: %s</string>
@@ -586,4 +549,29 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="digibrig_rate_48">48 kHz</string>
     <string name="digibrig_rate_hint">FT8 and FT4 use the selected rate. Phone mode always uses 48 kHz.</string>
     <string name="listen_overnight_hint">Skip the 30-minute screen-off reminder for this session. Low-battery protection stays on.</string>
+    <string name="stats_award_caption">%1$d confirmed, %2$d to go</string>
+    <string name="stats_awards">Countries and zones</string>
+    <string name="stats_band_caption">%1$s confirmed, %2$d countries</string>
+    <string name="stats_bands">Bands</string>
+    <string name="stats_callsigns">Callsigns</string>
+    <string name="stats_closed">List closed</string>
+    <string name="stats_confirmed">Confirmed</string>
+    <string name="stats_confirmed_of">%s confirmed</string>
+    <string name="stats_cq_zones">CQ zones</string>
+    <string name="stats_days">Last 30 days</string>
+    <string name="stats_days_summary">%1$s QSOs, %2$s today</string>
+    <string name="stats_distance">Farthest contact</string>
+    <string name="stats_dxcc">DXCC countries</string>
+    <string name="stats_empty">No QSOs in the log yet</string>
+    <string name="stats_hours">Time of day, UTC</string>
+    <string name="stats_hours_summary">Busiest %s</string>
+    <string name="stats_itu_zones">ITU zones</string>
+    <string name="stats_none_confirmed">None confirmed</string>
+    <string name="stats_of">%1$d of %2$d</string>
+    <string name="stats_open">List open</string>
+    <string name="stats_percent">%d%%</string>
+    <string name="stats_qsos">QSOs</string>
+    <string name="stats_selected">%1$s: %2$s QSOs</string>
+    <string name="stats_worked_only">Worked, not confirmed</string>
+    <string name="stats_zone">Zone %s</string>
 </resources>

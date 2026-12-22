@@ -390,7 +390,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         // The restored destination can arrive before initFloatingUi creates the toolbar.
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             int id = destination.getId();
-            shouldHideFloatView = id == R.id.menu_nav_config || id == R.id.menu_nav_history;
+            shouldHideFloatView = id == R.id.menu_nav_config || id == R.id.menu_nav_history
+                    || id == R.id.countFragment;
             if (floatView != null) floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
         });
     }

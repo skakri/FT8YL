@@ -47,7 +47,6 @@ dependencies {
  implementation 'androidx.navigation:navigation-fragment:2.10.2'
  implementation 'androidx.navigation:navigation-ui:2.10.2'
  implementation 'commons-net:commons-net:3.13.0'
- implementation 'com.github.PhilJay.MPAndroidChart:MPChartLib:v4.0.1'
 }
 
 // Build the matching ARM64 QUIC library before packaging the app.

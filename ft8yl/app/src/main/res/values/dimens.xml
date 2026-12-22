@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Room under the statistics; in landscape the tab bar floats over the page. -->
+    <dimen name="stats_bottom">12dp</dimen>
+</resources>

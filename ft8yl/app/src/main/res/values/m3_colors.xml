@@ -33,4 +33,6 @@
     <color name="m3_inverse_surface">#2D3135</color>
     <color name="m3_inverse_on_surface">#EFF1F6</color>
     <color name="m3_inverse_primary">#9ECAFC</color>
+    <!-- Statistics: worked but not confirmed, a lighter step of the primary. -->
+    <color name="stats_worked">#7FA5CB</color>
 </resources>

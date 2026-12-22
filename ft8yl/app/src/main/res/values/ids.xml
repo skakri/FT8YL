@@ -107,18 +107,8 @@
     <id name="controlShowMessageSwitch" />
     <id name="controlWaterfallView" />
     <id name="copyButton" />
-    <id name="countChart" />
-    <id name="countDetailItemLayout" />
-    <id name="countDetailLayout" />
-    <id name="countDetailTextView" />
-    <id name="countDetailValueTextView" />
-    <id name="countDownImageButton" />
     <id name="countFragment" />
     <id name="countImageButton" />
-    <id name="countInfoTextView" />
-    <id name="countRecyclerView" />
-    <id name="countTitleTextView" />
-    <id name="countUpImageButton" />
     <id name="cqFilterOptLabel" />
     <id name="cqFilterOptSpinner" />
     <id name="cqFromImageView" />
@@ -220,8 +210,6 @@
     <id name="guideline20" />
     <id name="guideline21" />
     <id name="guideline22" />
-    <id name="guideline23" />
-    <id name="guideline24" />
     <id name="guideline25" />
     <id name="guideline26" />
     <id name="guideline27" />

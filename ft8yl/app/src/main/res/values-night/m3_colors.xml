@@ -33,4 +33,5 @@
     <color name="m3_inverse_surface">#E0E2E8</color>
     <color name="m3_inverse_on_surface">#2D3135</color>
     <color name="m3_inverse_primary">#33618D</color>
+    <color name="stats_worked">#4A78A5</color>
 </resources>
