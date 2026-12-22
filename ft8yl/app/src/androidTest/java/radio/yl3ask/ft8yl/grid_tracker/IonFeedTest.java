@@ -141,6 +141,12 @@ public class IonFeedTest {
         assertEquals(81.9, published.get(2).flux, 0.001);
     }
 
+    @Test public void fluxCanArriveJustAfterSlotButNotInTheFuture() {
+        String data = snapshot(SLOT).replace("81.9]", "82.2],[" + (SLOT / 1000 + 2) + ",81.9]");
+        assertEquals(82.2, IonSnapshot.parse(data, SLOT).flux, 0.001);
+        assertEquals(81.9, IonSnapshot.parse(data, NOW).flux, 0.001);
+    }
+
     @Test public void partialInputsAreIndependent() {
         String data = snapshot(SLOT).replace("81.9", "700").replace("6.8", "-1")
                 .replace("{\"time\"", "{\"f2\":{\"time\":" + SLOT + ",\"cover\":[1]},\"time\"");

@@ -15,7 +15,7 @@ final class IonSnapshot {
     static final long MINUTE = 60_000L, SLOT = 10 * MINUTE;
     private static final DateTimeFormatter UTC = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
             .withZone(ZoneOffset.UTC);
-    static final IonSnapshot EMPTY = new IonSnapshot(new JSONObject(), 0);
+    static final IonSnapshot EMPTY = new IonSnapshot(new JSONObject(), 0, 0);
 
     final long time, fluxTime, f2Time;
     final double flux;
@@ -28,13 +28,13 @@ final class IonSnapshot {
             JSONObject data = new JSONObject(json);
             long time = data.optLong("time", 0);
             if (time <= 0 || time % SLOT != 0 || time > now || now - time > 72 * 60 * MINUTE) return EMPTY;
-            return new IonSnapshot(data, time);
+            return new IonSnapshot(data, time, now);
         } catch (org.json.JSONException invalid) {
             return EMPTY;
         }
     }
 
-    private IonSnapshot(JSONObject data, long time) {
+    private IonSnapshot(JSONObject data, long time, long now) {
         this.time = time;
         long latest = 0;
         double value = Double.NaN;
@@ -45,7 +45,8 @@ final class IonSnapshot {
                 if (pair == null) continue;
                 long seconds = pair.optLong(0, 0);
                 double sfi = pair.optDouble(1);
-                if (seconds > latest && seconds <= time / 1000 && sfi >= 40 && sfi <= 400) {
+                // The collector runs after the slot boundary. KC2G can be a few seconds newer.
+                if (seconds > latest && seconds <= now / 1000 && seconds < (time + SLOT) / 1000 && sfi >= 40 && sfi <= 400) {
                     latest = seconds;
                     value = sfi;
                 }
@@ -96,7 +97,7 @@ final class IonSnapshot {
         return rows;
     }
 
-    boolean hasFlux(long now) { return fluxTime > 0 && time <= now && now - fluxTime <= 72 * 60 * MINUTE; }
+    boolean hasFlux(long now) { return fluxTime > 0 && fluxTime <= now && time <= now && now - fluxTime <= 72 * 60 * MINUTE; }
     boolean fresh(long now) { return time > 0 && time <= now && now - time <= 40 * MINUTE; }
     boolean hasF2(long now) { return fresh(now) && f2Time > 0; }
     boolean hasRegions(long now) { return fresh(now) && regions != null && regions.length > 0; }
