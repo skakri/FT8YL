@@ -174,7 +174,9 @@ licence listed.
 | Natural Earth land and borders (grid tracker map) | Public domain | Natural Earth | https://www.naturalearthdata.com |
 | P.1239 decile factors (p1239.bin) | ITU-R implementation terms | ITU-R Study Group 3 | [P.533 reference data and terms](https://github.com/ITU-R-Study-Group-3/ITU-R-HF/tree/82017594a1c6cacfaa7e86954c4ae7b3a5825a3d), packed by tools/map/p1239.c |
 | CCIR foF2 / M(3000)F2 maps, via PyIRI and IRI (MUF overlay) | MIT (PyIRI); IRI licence | victoriyaforsythe (PyIRI); International Reference Ionosphere | https://github.com/victoriyaforsythe/PyIRI, https://irimodel.org; see assets/third-party/ccir/LICENSE |
-| NOAA SWPC solar cycle forecast and D-RAP (downloaded, MUF overlay) | US Government work | NOAA Space Weather Prediction Center | https://www.swpc.noaa.gov |
+| NOAA SWPC solar cycle, Kp, D-RAP, OVATION and GloTEC (grid tracker) | US Government work | NOAA Space Weather Prediction Center | https://www.swpc.noaa.gov |
+| Propotrack F2 corrections and Sporadic E model | MIT | Copyright (c) 2026 Kristaps Karlsons | https://propo.yl3ask.radio |
+| Effective solar flux and regional F2 and Es estimates via Propotrack | CC BY-NC-SA 4.0 with GIRO sharing conditions | Contributing ionosonde observatories and Lowell GIRO Data Center via KC2G | [KC2G](https://prop.kc2g.com/) · [GIRO terms](https://giro.uml.edu/didbase/RulesOfTheRoad.html) · [Reinisch and Galkin, 2011](https://doi.org/10.5047/eps.2011.03.001) |
 | PSK Reporter spots (live, grid tracker map) | Free to use under the feed's terms | PSK Reporter by Philip Gladstone; MQTT feed by Tom Fanning M0LTE | https://pskreporter.info, https://www.mqtt.pskreporter.info — credited on the map |
 
 ## Licence texts

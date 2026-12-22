@@ -83,6 +83,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String DataConfigMuf = "tracker_map_muf";
     private MufOverlay mufOverlay;
     private AuroraOverlay auroraOverlay;
+    private static final String SPORADIC_E = "tracker_map_sporadic_e";
     private static final String AURORA = "tracker_map_aurora";
     private static final String DataConfigSpots = "tracker_map_spots";
     private SpotFeed spotFeed;
@@ -390,6 +391,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             auroraOverlay.setEnabled(on);
             prefs.edit().putBoolean(AURORA, on).apply();
         });
+        panel.sporadicE.setChecked(mufOverlay.isEsEnabled());
+        panel.sporadicE.setOnCheckedChangeListener((button, on) -> {
+            mufOverlay.setEsEnabled(on);
+            prefs.edit().putBoolean(SPORADIC_E, on).apply();
+        });
         panel.muf.setChecked(mufOverlay.isEnabled());
         panel.spots.setChecked(spotsOn);
         panel.infer.setChecked(prefs.getBoolean(INFER_REPLIES, true));
@@ -528,6 +534,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         auroraOverlay = new AuroraOverlay(binding.azimuthalMap);
         auroraOverlay.setEnabled(getPreferences(MODE_PRIVATE).getBoolean(AURORA, false));
         mufOverlay = new MufOverlay(this, binding.azimuthalMap);
+        mufOverlay.setEsEnabled(getPreferences(MODE_PRIVATE).getBoolean(SPORADIC_E, false));
         spotFeed = new SpotFeed(trackerMap::setSpots);
         // Our transmissions are never decoded by us: draw them from the transmit row.
         mainViewModel.transmitRow.observe(this, row -> {

@@ -1,6 +1,7 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 
 import radio.yl3ask.ft8yl.RadioState;
+import radio.yl3ask.ft8yl.R;
 
 import android.content.Context;
 import android.os.Handler;
@@ -46,8 +47,14 @@ final class MufOverlay {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService downloads = Executors.newSingleThreadExecutor();
     private final SpaceWeather weather;
+    private final ExecutorService measurements = Executors.newSingleThreadExecutor();
+    private final IonFeed feed;
+    private Future<?> collecting;
+    private IonSnapshot snapshot = IonSnapshot.EMPTY, modelSnapshot;
+    private boolean esEnabled;
+    private final Runnable expireEs = this::showEs;
     private final Runnable tick = this::poll;
-    private boolean enabled, started; // Wait for the saved preference before contacting NOAA.
+    private boolean enabled, started; // Wait for the saved layer preferences before going online.
     private Future<?> rendering, fetching, refinement;
     private PathMuf.Conditions displayedConditions;
     private AzimuthalProjection displayedProjection, requestedProjection;
@@ -62,9 +69,14 @@ final class MufOverlay {
     private MufDeciles deciles;
 
     MufOverlay(Context context, AzimuthalMapView view) {
+        this(context, view, new IonFeed(context.getCacheDir()), new SpaceWeather(context.getCacheDir()));
+    }
+
+    MufOverlay(Context context, AzimuthalMapView view, IonFeed feed, SpaceWeather weather) {
         this.context = context.getApplicationContext();
         this.view = view;
-        weather = new SpaceWeather(context.getCacheDir());
+        this.feed = feed;
+        this.weather = weather;
         view.setOnViewportSettled(this::refine);
     }
 
@@ -75,11 +87,41 @@ final class MufOverlay {
     void setEnabled(boolean on) {
         if (enabled == on) return;
         enabled = on;
-        if (on) poll();
-        else {
+        if (!on) {
             cancel();
             clear();
         }
+        poll();
+    }
+
+    boolean isEsEnabled() { return esEnabled; }
+
+    void setEsEnabled(boolean on) {
+        if (on == esEnabled) return;
+        esEnabled = on;
+        showEs();
+        if (!enabled) {
+            if (!on) cancel();
+            else poll();
+        }
+    }
+
+    private void showEs() {
+        main.removeCallbacks(expireEs);
+        long now = System.currentTimeMillis();
+        boolean visible = started && esEnabled;
+        boolean fresh = visible && snapshot.hasEs(now);
+        view.setSporadicE(fresh ? snapshot.es : null, RadioState.current().band / 1e6);
+        String legend = null;
+        if (visible) {
+            if (!fresh) legend = context.getString(R.string.es_unavailable);
+            else {
+                legend = context.getString(snapshot.es.size() == 0 ? R.string.es_empty : R.string.es_forecast,
+                        IonSnapshot.utc(snapshot.time));
+                main.postDelayed(expireEs, snapshot.time + 20 * IonSnapshot.MINUTE - now);
+            }
+        }
+        view.setLegend(3, legend);
     }
 
     void start() {
@@ -95,6 +137,7 @@ final class MufOverlay {
     void close() {
         stop();
         view.setOnViewportSettled(null);
+        measurements.shutdownNow();
         downloads.shutdownNow();
         worker.shutdownNow();
         raster.close();
@@ -106,6 +149,8 @@ final class MufOverlay {
         main.removeCallbacks(tick);
         if (rendering != null) rendering.cancel(true);
         if (fetching != null) fetching.cancel(true);
+        if (collecting != null) collecting.cancel(true);
+        main.removeCallbacks(expireEs);
     }
 
     private void clear() {
@@ -119,9 +164,17 @@ final class MufOverlay {
 
     // Panning and tuning must neither postpone the next weather check nor wait for a download.
     private void poll() {
-        if (!started || !enabled) return;
+        if (!started || (!enabled && !esEnabled)) return;
         refresh();
-        if (fetching == null || fetching.isDone()) {
+        if (collecting == null || collecting.isDone()) {
+            collecting = measurements.submit(() -> feed.update(System.currentTimeMillis(), next ->
+                    main.post(() -> {
+                        if (!started || (!enabled && !esEnabled) || snapshot == next) return;
+                        snapshot = next;
+                        refresh();
+                    })));
+        }
+        if (enabled && (fetching == null || fetching.isDone())) {
             fetching = downloads.submit(() -> {
                 if (weather.update()) main.post(this::refresh);
             });
@@ -131,6 +184,7 @@ final class MufOverlay {
     }
 
     void refresh() {
+        if (started && esEnabled) showEs();
         if (!enabled || !started) return;
         long request = ++generation;
         if (rendering != null) rendering.cancel(true);
@@ -140,7 +194,8 @@ final class MufOverlay {
         if (projection == null || hz <= 0) return;
         cancelDetail();
         requestedProjection = projection;
-        rendering = worker.submit(() -> compute(request, projection, hz));
+        IonSnapshot inputs = snapshot;
+        rendering = worker.submit(() -> compute(request, projection, hz, inputs));
     }
 
     private boolean current(long request, AzimuthalProjection projection, long hz) {
@@ -189,7 +244,7 @@ final class MufOverlay {
         });
     }
 
-    private void compute(long request, AzimuthalProjection projection, long hz) {
+    private void compute(long request, AzimuthalProjection projection, long hz, IonSnapshot inputs) {
         double mhz = hz / 1e6;
         try {
             if (ccir == null || modip == null || deciles == null) {
@@ -201,16 +256,19 @@ final class MufOverlay {
             Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US);
             utc.setTimeInMillis(now);
             int month = utc.get(Calendar.MONTH) + 1;
-            double hours = utc.get(Calendar.HOUR_OF_DAY) + utc.get(Calendar.MINUTE) / 60.0;
 
             Double f107 = weather.flux(utc.get(Calendar.YEAR), month);
-            SolarIndex sun = new SolarIndex(f107 == null ? DEFAULT_F107 : f107);
+            SolarIndex sun = new SolarIndex(inputs.hasFlux(now) ? inputs.flux : f107 == null ? DEFAULT_F107 : f107);
             Drap drap = weather.drap(now);
             SpaceWeather.Kp kp = weather.kp(now);
             if (Thread.currentThread().isInterrupted()) return;
-            long time = now / REFRESH_MS;
-            if (ionosphere == null || time != modelTime || modelFlux != sun.f107) {
-                ionosphere = new Ionosphere(ccir, modip, deciles, sun, month, hours);
+            long time = now / IonSnapshot.MINUTE;
+            IonSnapshot corrections = inputs.fresh(now) ? inputs : IonSnapshot.EMPTY;
+            if (ionosphere == null || time != modelTime || modelFlux != sun.f107 || corrections != modelSnapshot) {
+                ionosphere = Ionosphere.corrected(ccir, modip, deciles, sun, month, now, inputs.time, inputs.f2Time,
+                        inputs.hasF2(now) ? inputs.fo : null, inputs.coverage,
+                        inputs.hasRegions(now) ? inputs.regions : null);
+                modelSnapshot = corrections;
                 modelTime = time;
                 modelFlux = sun.f107;
             }
@@ -219,8 +277,8 @@ final class MufOverlay {
             int[] argb = new int[SIZE * SIZE];
             double rim = AzimuthalProjection.RIM_KM;
             raster.render(projection, conditions, mhz, SIZE, SIZE, argb, -rim, rim, 2 * rim / SIZE);
-            String legend = String.format(Locale.US, "%.3f MHz short-path support: green stronger, amber weaker. SFI %.0f%s, %s, %s",
-                    mhz, sun.f107, f107 == null ? " assumed" : " forecast",
+            String legend = String.format(Locale.US, "%.3f MHz short-path support: green stronger, amber weaker. SFI %.0f %s, %s, %s",
+                    mhz, sun.f107, inputs.sources(now, f107 != null),
                     drap == null ? "no D-RAP" : "D-RAP " + drap.validAt.substring(11)
                             + (drap.sensorWarning ? " (sensor warning)" : ""),
                     kp == null ? "Kp unavailable" : kp);

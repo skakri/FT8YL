@@ -556,6 +556,10 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tracker_map_recenter">Back to my grid</string>
     <string name="tracker_map_day_night">Day and night</string>
     <string name="tracker_map_muf">MUF at my frequency</string>
+    <string name="tracker_map_sporadic_e">Sporadic E (Es)</string>
+    <string name="es_forecast">GIRO Es %1$s UTC · 2,000 km MUF meets dial in cyan, below in violet</string>
+    <string name="es_empty">GIRO Es %1$s UTC · No reporting regions</string>
+    <string name="es_unavailable">No recent Sporadic E data</string>
     <string name="tracker_map_aurora">Aurora (northern and southern lights)</string>
     <string name="aurora_forecast">NOAA aurora at %1$s UTC: violet to pink as activity increases</string>
     <string name="aurora_loading">Loading NOAA aurora forecast…</string>

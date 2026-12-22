@@ -10,6 +10,7 @@
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/dayNight" style="@style/SettingsSwitch" android:text="@string/tracker_map_day_night" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/muf" style="@style/SettingsSwitch" android:text="@string/tracker_map_muf" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/aurora" style="@style/SettingsSwitch" android:text="@string/tracker_map_aurora" />
+    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/sporadicE" style="@style/SettingsSwitch" android:text="@string/tracker_map_sporadic_e" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/spots" style="@style/SettingsSwitch" android:text="@string/tracker_map_spots" />
     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/infer" style="@style/SettingsSwitch" android:text="@string/tracker_map_infer_replies" />
     <TextView style="@style/SettingsSection" android:text="@string/tracker_show_info_mode" />

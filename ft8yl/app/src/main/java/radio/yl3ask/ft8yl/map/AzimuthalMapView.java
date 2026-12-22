@@ -24,6 +24,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import radio.yl3ask.ft8yl.propagation.SporadicE;
+
 /**
  * Azimuthal equidistant map centred on the QTH: a straight line from the centre is the
  * great-circle path, its angle the beam heading and its length the distance. The base map comes
@@ -82,8 +84,12 @@ public class AzimuthalMapView extends View {
     private Runnable onViewportSettled;
     private final Runnable viewportSettled = () -> { if (onViewportSettled != null) onViewportSettled.run(); };
     private Bitmap aurora;
+    private SporadicE sporadicE;
+    private double dialMhz;
+    private final Paint esPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float[] esPoint = new float[2];
     private Runnable onProjectionChanged;
-    private final String[] legend = new String[3];
+    private final String[] legend = new String[4];
     private final Paint legendBubble = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Top of the legend in the last frame; ring labels below it would be hidden. */
@@ -305,7 +311,13 @@ public class AzimuthalMapView extends View {
         invalidate();
     }
 
-    /** Bottom legend slots for MUF, spots and aurora. */
+    public void setSporadicE(@Nullable SporadicE observations, double mhz) {
+        sporadicE = observations;
+        dialMhz = mhz;
+        invalidate();
+    }
+
+    /** Bottom legend slots for MUF, spots, aurora and Sporadic E. */
     public void setLegend(int line, @Nullable String text) {
         legend[line] = text;
         invalidate();
@@ -473,6 +485,7 @@ public class AzimuthalMapView extends View {
             drawCells(canvas, frame, aurora, -rim, rim, 2 * rim / aurora.getWidth());
         }
         drawGrid(canvas, frame);
+        if (sporadicE != null) drawEs(canvas, frame);
         if (overlay != null) overlay.draw(canvas, frame);
         drawQth(canvas, frame);
         drawPicked(canvas, frame);
@@ -599,6 +612,21 @@ public class AzimuthalMapView extends View {
         canvas.drawText(qthLabel, cx, y, label);
     }
 
+    private void drawEs(Canvas canvas, MapFrame frame) {
+        float radius = Math.max(4 * density, 200 * frame.pxPerKm);
+        for (int i = 0; i < sporadicE.size(); i++) {
+            frame.toScreen(sporadicE.latitude(i), sporadicE.longitude(i), esPoint);
+            boolean active = dialMhz > 0 && sporadicE.muf(i) >= dialMhz;
+            esPaint.setStyle(Paint.Style.FILL);
+            esPaint.setColor(active ? 0x660cbbda : 0x66482b75);
+            canvas.drawCircle(esPoint[0], esPoint[1], radius, esPaint);
+            esPaint.setStyle(Paint.Style.STROKE);
+            esPaint.setStrokeWidth(density * (active ? 2 : 1));
+            esPaint.setColor(active ? 0xff50f1ff : 0xffb9a2ff);
+            canvas.drawCircle(esPoint[0], esPoint[1], radius, esPaint);
+        }
+    }
+
     private void drawPicked(Canvas canvas, MapFrame frame) {
         if (picked == null) return;
         float[] at = new float[2];
@@ -609,11 +637,17 @@ public class AzimuthalMapView extends View {
                 new radio.yl3ask.ft8yl.maidenhead.LatLng(picked[0], picked[1]));
         String text = String.format(Locale.US, "%.0f°  %,.0f km  %s",
                 projection.bearingDeg(picked[0], picked[1]), projection.distanceKm(picked[0], picked[1]), grid);
-        float width = label.measureText(text) + 16 * density, height = label.getTextSize() + 12 * density;
+        double es = sporadicE == null ? Double.NaN : sporadicE.estimate(projection, picked[0], picked[1]);
+        String extra = Double.isFinite(es) ? String.format(Locale.US, "Es MUF ≈ %.1f MHz", es) : "";
+        float width = Math.max(label.measureText(text), label.measureText(extra)) + 16 * density;
+        float line = label.getTextSize() * 1.25f;
+        float height = label.getTextSize() + 12 * density + (extra.isEmpty() ? 0 : line);
         float left = Math.max(4 * density, Math.min(getWidth() - width - 4 * density, at[0] - width / 2));
         float top = at[1] - height - 10 * density;
         if (top < 4 * density) top = at[1] + 10 * density;
         canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, bubble);
-        canvas.drawText(text, left + width / 2, top + height / 2 + label.getTextSize() / 3, label);
+        float baseline = top + 6 * density + label.getTextSize() * 0.83f;
+        canvas.drawText(text, left + width / 2, baseline, label);
+        if (!extra.isEmpty()) canvas.drawText(extra, left + width / 2, baseline + line, label);
     }
 }

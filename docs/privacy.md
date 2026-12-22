@@ -10,10 +10,16 @@ unless you turn on a feature that sends it.
 | Callsign, grid, QSOs, decodes | Operating and the log | Only to services you enable: QRZ.com, Wavelog, PSKReporter |
 | Digibrig pairing (certificate, token) | Connecting to your router | Only to that router; stored encrypted with the Android Keystore |
 
-The grid tracker's MUF overlay downloads NOAA's solar cycle forecast (once a day)
-and D-region absorption data (every 10 minutes while the map is open) from
-services.swpc.noaa.gov. Nothing about you is sent; turn the overlay off in the
-map's Map menu to stop it.
+While the grid tracker is open, MUF checks services.swpc.noaa.gov for the
+monthly solar flux prediction daily, D-RAP every five minutes and observed
+Kp every 15 minutes. Aurora checks NOAA separately every ten minutes.
+
+MUF and Sporadic E share a global ten-minute snapshot from
+`https://propo.yl3ask.radio/api/ion/<UTC-milliseconds>`. Only the time slot
+appears in the request. Neither weather service receives your callsign, grid,
+GPS coordinates or frequency. The services can see your IP address. Disable
+both MUF and Sporadic E in Map settings to stop Propotrack downloads.
+The app keeps the latest usable snapshot in its private cache.
 
 PSK Reporter spots on the map come from mqtt.pskreporter.info. While the map is
 open the app connects there (encrypted), names itself with your callsign as the

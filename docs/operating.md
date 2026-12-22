@@ -89,6 +89,23 @@ frequency. Green indicates stronger support and amber weaker support. Clear
 areas have little or no modeled support. The colors cannot tell you the
 probability of decoding a signal.
 
+The map can render offline using bundled CCIR tables. While MUF or Sporadic E
+is enabled, FT8YL checks [Propotrack](https://propo.yl3ask.radio/) for a
+global snapshot in ten-minute slots. If the newest slot is missing it tries
+up to two earlier slots. The legend names the inputs in use and their UTC
+times. KC2G effective flux takes priority for up to 72 hours after its
+measurement. The fallback is NOAA's monthly prediction, then an assumed 120.
+GloTEC adjusts foF2 according to data coverage. GIRO ionosonde regions
+then correct nearby foF2 and M(3000)F2 estimates. The app drops these
+corrections when the snapshot is over 40 minutes old.
+
+**Sporadic E** is an independent switch in Map settings, off by default.
+Circles mark reporting regions. Cyan means the estimated MUF for a 2,000 km
+hop reaches the dial frequency, violet means it falls short. Long-press a
+destination to see a single-hop Es estimate if a region is within 200 km of
+the path midpoint and the path fits a 110 km reflection height. Reports
+disappear 20 minutes after the snapshot. Es does not affect the F2 colors.
+
 The model compares up to eight equal-length F2 hops and shows the strongest
 configuration. It uses the CCIR median ionosphere for the month, hour and
 solar flux. The [ITU-R P.533 section 3.6](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.533-14-201908-I%21%21PDF-E.pdf)

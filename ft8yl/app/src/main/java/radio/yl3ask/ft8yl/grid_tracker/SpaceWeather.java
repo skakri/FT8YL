@@ -21,7 +21,7 @@ import radio.yl3ask.ft8yl.propagation.Drap;
 import radio.yl3ask.ft8yl.propagation.SolarIndex;
 
 /** NOAA SWPC products. Only the download worker writes files, the renderer can read them offline. */
-final class SpaceWeather {
+class SpaceWeather {
     private static final String ROOT = "https://services.swpc.noaa.gov/";
     private final File cycle, absorption, planetary;
 
@@ -120,7 +120,7 @@ final class SpaceWeather {
         long age = System.currentTimeMillis() - file.lastModified();
         if (age >= 0 && age < lifetime && valid.test(read(file))) return false;
         try {
-            String text = download(ROOT + path);
+            String text = download(ROOT + path, 2 * 1024 * 1024);
             if (Thread.currentThread().isInterrupted() || !valid.test(text)) return false;
             File temp = File.createTempFile("swpc", ".tmp", file.getParentFile());
             try {
@@ -144,7 +144,7 @@ final class SpaceWeather {
         }
     }
 
-    private static String download(String url) throws IOException {
+    static String download(String url, int limit) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(10_000);
         connection.setReadTimeout(15_000);
@@ -153,7 +153,10 @@ final class SpaceWeather {
             if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             byte[] buffer = new byte[16 * 1024];
-            for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+            for (int n; (n = in.read(buffer)) > 0; ) {
+                if (out.size() + n > limit) throw new IOException("Weather response too large");
+                out.write(buffer, 0, n);
+            }
             return out.toString(StandardCharsets.UTF_8.name());
         } finally {
             connection.disconnect();
