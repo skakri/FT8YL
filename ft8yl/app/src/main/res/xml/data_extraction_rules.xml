@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. The transmit log stays out of cloud backups. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="tx_log.txt" />
+    </cloud-backup>
+</data-extraction-rules>

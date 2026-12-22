@@ -114,9 +114,12 @@ final class TransmitLink {
 
     Result send(Job job, Events events) {
         if (!events.current()) return Result.CANCELLED;
+        long started = UtcTimer.getSystemTime();
         try {
             Result result = job.settings.connectMode == ConnectMode.DIGIBRIG
                     ? digibrig(job, events) : keyed(job, events);
+            // Before a late stop turns it into CANCELLED: this one did go out.
+            if (result.outcome == Outcome.SENT) TxLog.sent(job.message, started, result.rfHz);
             return events.current() ? result : Result.CANCELLED;
         } catch (InterruptedException cancelled) {
             Thread.currentThread().interrupt();

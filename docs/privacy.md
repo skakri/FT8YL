@@ -8,6 +8,7 @@ unless you turn on a feature that sends it.
 | Microphone audio | Decoding, when the phone's microphone is the receive input | Never |
 | Location | Filling in your grid locator and GPS time | Only as your grid in transmitted messages and enabled uploads |
 | Callsign, grid, QSOs, decodes | Operating and the log | Only to services you enable: QRZ.com, Wavelog, PSKReporter |
+| Transmit log: time, frequency, mode and text of each transmission | Comparing what you sent with where you were heard | Never; also kept out of Google backups |
 | Digibrig pairing (certificate, token) | Connecting to your router | Only to that router; stored encrypted with the Android Keystore |
 
 While the grid tracker is open, MUF checks services.swpc.noaa.gov for the

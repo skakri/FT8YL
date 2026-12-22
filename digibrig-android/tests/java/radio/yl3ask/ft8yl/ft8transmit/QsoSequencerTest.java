@@ -38,7 +38,11 @@ public final class QsoSequencerTest {
 
     public static void main(String[] args) throws Exception {
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> { error.printStackTrace(); System.exit(1); });
+        java.io.File logs = java.nio.file.Files.createTempDirectory("ft8yl-txlog").toFile();
+        TxLog.directory = logs;
         completionAcrossLinks();
+        transmitLogLines();
+        transmitLogAcrossOutcomes(logs);
         incompleteExchanges();
         networkDelivery();
         selectionDuringDecode();
@@ -815,6 +819,88 @@ public final class QsoSequencerTest {
         }
         preferences().audioOutput32Bit = floats;
         preferences().connectMode = initial;
+    }
+
+    private static void transmitLogLines() {
+        Ft8Message cq = signal.getFunctionCommand(6);
+        cq.transmitState = RadioState.current();
+        cq.band = 7074000;
+        cq.freq_hz = 1210.4f;
+        // The worker wakes just before the slot: 21:14:29.960 belongs to 21:14:30.
+        long early = java.time.Instant.parse("2026-12-22T21:14:29.960Z").toEpochMilli();
+        String want = "2026-12-22T21:14:30Z\t7074000\t1210\tFT8\tCQ YL3ASK KO26\n";
+        check(TxLog.line(cq, early, null).equals(want), TxLog.line(cq, early, null));
+        check(TxLog.line(cq, early + 2000, 7075210L).equals(want), "confirmed frequency on the receive dial");
+        check(TxLog.line(cq, early, 7076210L).contains("\t7075000\t1210\t"), "split transmits on its own dial");
+    }
+
+    private static List<String> transmitLog(java.io.File directory) throws Exception {
+        TxLog.WRITER.submit(() -> { }).get(3, TimeUnit.SECONDS);
+        java.io.File file = new java.io.File(directory, TxLog.FILE_NAME);
+        return file.exists() ? java.nio.file.Files.readAllLines(file.toPath()) : new ArrayList<>();
+    }
+
+    private static void transmitLogAcrossOutcomes(java.io.File directory) throws Exception {
+        int initial = preferences().connectMode;
+        for (int link : new int[]{ConnectMode.USB_CABLE, ConnectMode.NETWORK, ConnectMode.DIGIBRIG}) {
+            preferences().connectMode = link;
+            fresh();
+            signal.setActivated(true);
+            signal.resetToCQ();
+            int before = transmitLog(directory).size();
+            play(6, TransmitLink.Outcome.MISSED);
+            // This test's Digibrig finishes the audio before the stop, which is the late stop below.
+            if (link != ConnectMode.DIGIBRIG) play(6, TransmitLink.Outcome.CANCELLED);
+            play(6, TransmitLink.Outcome.FAILED);
+            check(transmitLog(directory).size() == before, "unsent transmission logged " + link);
+            signal.setActivated(true);
+            play(6, TransmitLink.Outcome.SENT);
+            List<String> lines = transmitLog(directory);
+            check(lines.size() == before + 1, "sent transmission missing " + link);
+            String line = lines.get(before);
+            check(line.equals("1970-01-01T00:00:00Z\t" + RadioState.current().band + "\t" + Math.round(txTone())
+                    + "\tFT8\tCQ YL3ASK KO26"), link + ": " + line);
+
+            // A directory that is not there: the write fails, the transmission does not.
+            TxLog.directory = new java.io.File(directory, "missing");
+            play(6, TransmitLink.Outcome.SENT);
+            transmitLog(directory);
+            TxLog.directory = directory;
+            check(transmitLog(directory).size() == before + 1, "failed write changed the log " + link);
+        }
+        preferences().connectMode = initial;
+
+        // Stopped once the audio was out: cancelled for the QSO, still on the air.
+        Ft8Message cq = signal.getFunctionCommand(6);
+        cq.transmitState = RadioState.current();
+        cq.band = cq.transmitState.band;
+        cq.freq_hz = 1200;
+        TransmitLink idle = new TransmitLink(null);
+        TransmitLink.Events off = new TransmitLink.Events() {
+            @Override public boolean current() { return false; }
+            @Override public boolean started() { return false; }
+            @Override public void progress(int percent) { }
+        };
+        int none = transmitLog(directory).size();
+        check(idle.send(new TransmitLink.Job(cq, preferences(), 6), off).outcome == TransmitLink.Outcome.CANCELLED
+                && transmitLog(directory).size() == none, "cancelled before keying was logged");
+        int before = transmitLog(directory).size();
+        boolean[] stopped = {false};
+        AudioTrack.onRelease = () -> stopped[0] = true;
+        try {
+            TransmitLink.Result result = new TransmitLink(null).send(new TransmitLink.Job(cq, preferences(), 6),
+                    new TransmitLink.Events() {
+                        @Override public boolean current() { return !stopped[0]; }
+                        @Override public boolean started() { return true; }
+                        @Override public void progress(int percent) { }
+                    });
+            check(result.outcome == TransmitLink.Outcome.CANCELLED, "late stop gave " + result.outcome);
+        } finally {
+            AudioTrack.onRelease = null;
+        }
+        check(transmitLog(directory).size() == before + 1, "transmission stopped after its audio is missing");
+        for (java.io.File file : directory.listFiles()) file.delete();
+        directory.delete();
     }
 
     private static void incompleteExchanges() throws Exception {

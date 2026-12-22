@@ -36,6 +36,7 @@ public class AudioTrack {
     }
     public void pause() { }
     public int releases;
-    public void release() { releases++; }
+    public static Runnable onRelease;
+    public void release() { releases++; if (onRelease != null) onRelease.run(); }
     public int setVolume(float v) { return 0; }
 }
