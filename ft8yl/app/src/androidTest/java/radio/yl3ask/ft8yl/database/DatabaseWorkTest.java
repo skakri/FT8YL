@@ -9,7 +9,6 @@ import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -18,7 +17,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.callsign.CallsignDatabase;
-import radio.yl3ask.ft8yl.count.CountDbOpr;
 import radio.yl3ask.ft8yl.log.ImportSharedLogs;
 import radio.yl3ask.ft8yl.log.LogTransfer;
 
@@ -99,7 +97,8 @@ public class DatabaseWorkTest {
         runner.runOnMainSync(read::cancel);
         SQLiteDatabase closed = SQLiteDatabase.create(null);
         closed.close();
-        CountDbOpr.load(closed, charts -> delivered.set(true), error -> {
+        DatabaseWork.ORDERED.query(signal -> DatabaseUtils.queryNumEntries(closed, "QSLTable"),
+                count -> delivered.set(true), error -> {
             if (Looper.myLooper() == Looper.getMainLooper()) failed.countDown();
         });
         await(failed);
@@ -173,9 +172,10 @@ public class DatabaseWorkTest {
             });
             AtomicReference<RuntimeException> failure = new AtomicReference<>();
             CountDownLatch counted = new CountDownLatch(1);
-            AtomicReference<ArrayList<CountDbOpr.CountInfo>> result = new AtomicReference<>();
-            runner.runOnMainSync(() -> CountDbOpr.load(db, charts -> {
-                if (Looper.myLooper() == Looper.getMainLooper()) result.set(charts);
+            AtomicReference<Long> result = new AtomicReference<>();
+            runner.runOnMainSync(() -> DatabaseWork.ORDERED.query(signal ->
+                    DatabaseUtils.queryNumEntries(db, "QSLTable"), count -> {
+                if (Looper.myLooper() == Looper.getMainLooper()) result.set(count);
                 counted.countDown();
             }, error -> {
                 failure.set(error);
@@ -188,8 +188,7 @@ public class DatabaseWorkTest {
             assertEquals(size, transfer.getProgress().getValue().position);
             assertEquals(size, DatabaseUtils.queryNumEntries(db, "QSLTable"));
             assertEquals(size, DatabaseUtils.queryNumEntries(db, "QslCallsigns"));
-            assertEquals(size, result.get().get(0).values.get(1).value);
-            assertEquals(size, result.get().get(7).values.get(0).value);
+            assertEquals(size, (long) result.get());
         }
     }
 }
