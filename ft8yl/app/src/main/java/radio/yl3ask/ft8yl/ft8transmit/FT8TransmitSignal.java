@@ -143,9 +143,10 @@ public class FT8TransmitSignal {
     public UtcTimer transmitSlotTimer;
 	private int timerSlotLen;
 
-    public ArrayList<FunctionOfTransmit> functionList = new ArrayList<>();
-    private final MutableLiveData<ArrayList<FunctionOfTransmit>> mutableFunctionsWriter = new MutableLiveData<>();
-    public final LiveData<ArrayList<FunctionOfTransmit>> mutableFunctions = mutableFunctionsWriter;
+    /** Replaced whole, never added to or cleared: the UI reads it while the transmitter rebuilds it. */
+    public volatile List<FunctionOfTransmit> functionList = new ArrayList<>();
+    private final MutableLiveData<List<FunctionOfTransmit>> mutableFunctionsWriter = new MutableLiveData<>();
+    public final LiveData<List<FunctionOfTransmit>> mutableFunctions = mutableFunctionsWriter;
 	
 	
 	private final QsoSequencer sequencer = new QsoSequencer();
@@ -382,22 +383,16 @@ public class FT8TransmitSignal {
      * Build the message sequence
      */
     private void generateFun() {
-        functionList.clear();
-		
-		if (functionOrder == 6){ //if the current sequence is 6 (CQ), build only one message
-			functionList.add(new FunctionOfTransmit(6, getFunctionCommand(6), false));
-		}
-		else{
-			for (int i = 1; i <= 6; i++) {
-				functionList.add(new FunctionOfTransmit(i, getFunctionCommand(i), false));
-			}
-		}
-		
-		for (int i = 0; i < functionList.size(); i++) {
-            functionList.get(i).setCurrentOrder(functionOrder);
+        int order = functionOrder;
+        ArrayList<FunctionOfTransmit> functions = new ArrayList<>();
+        // A CQ (6) is a single message; a QSO shows the whole sequence.
+        for (int i = order == 6 ? 6 : 1; i <= 6; i++) {
+            FunctionOfTransmit function = new FunctionOfTransmit(i, getFunctionCommand(i), false);
+            function.setCurrentOrder(order);
+            functions.add(function);
         }
-		
-        mutableFunctionsWriter.postValue(functionList);
+        functionList = functions;
+        mutableFunctionsWriter.postValue(functions);
         //setCurrentFunctionOrder(functionOrder);//set the current message
     }
 

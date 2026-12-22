@@ -65,7 +65,9 @@ public final class CallingCommandsTest {
         fresh();
         Ft8Message cq = rx("CQ", DX, "KO26", 0);
         int slot = signal.sequential, before = targets();
+        java.util.List<?> shown = signal.functionList; // what the TX shelf is iterating on the main thread
         calls.callNow(cq);
+        check(shown.size() == 1, "calling rebuilt the message list the shelf was reading (" + shown.size() + " rows)");
         check(targets() == before + 1, "call now changed the target " + (targets() - before) + " times");
         check(DX.equals(target()) && signal.isActivated(), "call now did not call the sender with TX on");
         check(signal.sequential == slot, "call now moved our slot");
