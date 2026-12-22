@@ -13,6 +13,9 @@ import radio.yl3ask.ft8yl.digibrig.HamlibModels
 /** Immutable process preferences. Defaults match a fresh install. */
 data class Settings(
     @JvmField val pskReporter: Boolean = true,
+    /** PSK Reporter spots on the map, and whether they keep arriving while it is closed. */
+    @JvmField val mapSpots: Boolean = true,
+    @JvmField val keepSpots: Boolean = true,
     @JvmField val wavelog: Boolean = false,
     @JvmField val wavelogUrl: String = "",
     @JvmField val wavelogApiKey: String = "",
@@ -110,6 +113,7 @@ class SettingsRepository @JvmOverloads constructor(
     val settings: StateFlow<Settings> = state.asStateFlow()
     val current: Settings get() = state.value
     val volume = settings.map { it.volume }.distinctUntilChanged()
+    val mapSpots = settings.map { it.mapSpots }.distinctUntilChanged()
     val grid = settings.map { it.myMaidenheadGrid }.distinctUntilChanged()
     val bluetoothCat = settings.map {
         it.controlMode == ControlMode.CAT && it.connectMode == ConnectMode.BLUE_TOOTH
@@ -124,6 +128,8 @@ class SettingsRepository @JvmOverloads constructor(
         val saved = current
         state.value = when (key.lowercase()) {
             "spotpsk" -> saved.copy(pskReporter = value == "1")
+            "tracker_map_spots" -> saved.copy(mapSpots = value != "0")
+            "keepspots" -> saved.copy(keepSpots = value != "0")
             "enablewavelog" -> saved.copy(wavelog = value == "1")
             "wavelogurl" -> saved.copy(wavelogUrl = value)
             "wavelogapikey" -> saved.copy(wavelogApiKey = value)
@@ -179,6 +185,8 @@ class SettingsRepository @JvmOverloads constructor(
         return true
     }
 
+    fun setMapSpots(on: Boolean) = edit("tracker_map_spots", flag(on)) { it.copy(mapSpots = on) }
+    fun setKeepSpots(on: Boolean) = edit("keepSpots", flag(on)) { it.copy(keepSpots = on) }
     fun setPskReporter(on: Boolean) = edit("spotPSK", flag(on)) { it.copy(pskReporter = on) }
     fun setWavelog(on: Boolean) = edit("enableWavelog", flag(on)) { it.copy(wavelog = on) }
     fun setWavelogUrl(url: String) = edit("wavelogUrl", url.trim()) { it.copy(wavelogUrl = url.trim()) }

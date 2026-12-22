@@ -89,6 +89,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import radio.yl3ask.ft8yl.log.PskSpotter;
+import radio.yl3ask.ft8yl.ui.StateFlows;
 
 import android.app.Application;
 import androidx.lifecycle.AndroidViewModel;
@@ -167,6 +168,9 @@ public class MainViewModel extends AndroidViewModel {
         needsStationSetup = preferences().myMaidenheadGrid.isEmpty()
                 || preferences().myCallsign.isEmpty();
         pskSpotter.setEnabled(preferences().pskReporter);
+        kotlinx.coroutines.CoroutineScope scope = androidx.lifecycle.ViewModelKt.getViewModelScope(this);
+        StateFlows.collect(scope, settings().getSettings(), changed -> spotFeed.update());
+        StateFlows.collect(scope, bands.getStates(), changed -> spotFeed.update());
         initAll();
         ready.setValue(true);
     }
@@ -234,6 +238,8 @@ public class MainViewModel extends AndroidViewModel {
 
 	
     private final PskSpotter pskSpotter = new PskSpotter();
+    /** Spots of us and our area for the map, collected for as long as the session lasts. */
+    public final radio.yl3ask.ft8yl.spots.SpotFeed spotFeed = new radio.yl3ask.ft8yl.spots.SpotFeed();
 
     /** The one switch for PSK Reporter: the saved setting and this session's spotter change together. */
     public void setPskReporting(boolean enabled) {
@@ -1770,6 +1776,7 @@ public class MainViewModel extends AndroidViewModel {
         connectionJobs.close();
         qth.close();
         pskSpotter.close();
+        spotFeed.close();
         ready.setValue(false);
         timeSync.close();
         handler.removeCallbacksAndMessages(null);

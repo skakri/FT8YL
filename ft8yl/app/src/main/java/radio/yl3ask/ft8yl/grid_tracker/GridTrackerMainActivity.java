@@ -3,6 +3,7 @@ package radio.yl3ask.ft8yl.grid_tracker;
 import radio.yl3ask.ft8yl.RadioState;
 
 import static radio.yl3ask.ft8yl.AppContext.preferences;
+import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
  * Main grid tracker window.
  *
@@ -85,10 +86,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private AuroraOverlay auroraOverlay;
     private static final String SPORADIC_E = "tracker_map_sporadic_e";
     private static final String AURORA = "tracker_map_aurora";
-    private static final String DataConfigSpots = "tracker_map_spots";
-    private SpotFeed spotFeed;
-    private boolean spotsOn = true;
-    private boolean isResumed;
 
     private MainViewModel mainViewModel;
     private ActivityGridTrackerMainBinding binding;
@@ -401,7 +398,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             prefs.edit().putBoolean(SPORADIC_E, on).apply();
         });
         panel.muf.setChecked(mufOverlay.isEnabled());
-        panel.spots.setChecked(spotsOn);
+        panel.spots.setChecked(preferences().mapSpots);
         panel.infer.setChecked(prefs.getBoolean(INFER_REPLIES, true));
         panel.cqTips.setChecked(trackerMap.showCQ);
         panel.pathTips.setChecked(trackerMap.showQSX);
@@ -423,10 +420,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             mufOverlay.setEnabled(on);
             writeConfig(DataConfigMuf, on ? "1" : "0");
         });
-        panel.spots.setOnCheckedChangeListener((button, on) -> {
-            setSpots(on);
-            writeConfig(DataConfigSpots, on ? "1" : "0");
-        });
+        panel.spots.setOnCheckedChangeListener((button, on) -> settings().setMapSpots(on));
         panel.infer.setOnCheckedChangeListener((button, on) -> {
             binding.pathFlow.setShowInferred(on);
             prefs.edit().putBoolean(INFER_REPLIES, on).apply();
@@ -539,7 +533,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         auroraOverlay.setEnabled(getPreferences(MODE_PRIVATE).getBoolean(AURORA, false));
         mufOverlay = new MufOverlay(this, binding.azimuthalMap);
         mufOverlay.setEsEnabled(getPreferences(MODE_PRIVATE).getBoolean(SPORADIC_E, false));
-        spotFeed = new SpotFeed(trackerMap::setSpots);
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getMapSpots(), this::showSpots);
         // Our transmissions are never decoded by us: draw them from the transmit row.
         mainViewModel.transmitRow.observe(this, row -> {
             trackerMap.setTransmission(row, mainViewModel.databaseOpr);
@@ -550,22 +544,16 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             if (state.confirmedHz == shownHz[0]) return;
             shownHz[0] = state.confirmedHz;
             mufOverlay.refresh();
-            if (spotsOn && spotFeed != null) spotFeed.start(); // follows the new band
         });
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
         binding.pathFlow.setShowInferred(getPreferences(MODE_PRIVATE).getBoolean(INFER_REPLIES, true));
     }
 
-    /** PSK Reporter spots on the map, with the feed's credit; connected only while shown. */
-    private void setSpots(boolean on) {
-        spotsOn = on;
+    /** PSK Reporter spots on the map, with the feed's credit. Runs at each start; onStop detaches. */
+    private void showSpots(boolean on) {
         binding.azimuthalMap.setLegend(1, on ? getString(R.string.tracker_spots_credit) : null);
-        if (on && isResumed) {
-            spotFeed.start();
-        } else {
-            spotFeed.stop();
-            trackerMap.setSpots(new ArrayList<>());
-        }
+        mainViewModel.spotFeed.setListener(on ? trackerMap::setSpots : null);
+        if (!on) trackerMap.setSpots(new ArrayList<>());
     }
 
     /** Outlines unless plain was chosen (an older "classic" choice also gets outlines). */
@@ -602,7 +590,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                         if (KeyName.equalsIgnoreCase(DataConfigMapSource)) showMap(Value);
                         if (KeyName.equalsIgnoreCase(DataConfigDayNight)) binding.azimuthalMap.setDayNight(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigMuf) && mufOverlay != null) mufOverlay.setEnabled(!"0".equals(Value));
-                        if (KeyName.equalsIgnoreCase(DataConfigSpots) && spotFeed != null) setSpots(!"0".equals(Value));
                         if (KeyName.equalsIgnoreCase(DataConfigShowCQ)) {
                             trackerMap.setShowCQ(Value.equals("1"));
                         }
@@ -616,7 +603,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigMapSource, queryConfig));
         queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigDayNight, queryConfig));
         queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigMuf, queryConfig));
-        queries.add(mainViewModel.databaseOpr.getConfigByKey(DataConfigSpots, queryConfig));
     }
 
     /**
@@ -744,8 +730,6 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         ToastMessage.attach(binding.getRoot(), null);
         if (auroraOverlay != null) auroraOverlay.start();
         if (mufOverlay != null) mufOverlay.start();
-        isResumed = true;
-        if (spotFeed != null) setSpots(spotsOn);
     }
 
     @Override
@@ -765,7 +749,11 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         super.onPause();
         if (auroraOverlay != null) auroraOverlay.stop();
         if (mufOverlay != null) mufOverlay.stop();
-        isResumed = false;
-        if (spotFeed != null) spotFeed.stop();
+    }
+
+    @Override
+    protected void onStop() {
+        mainViewModel.spotFeed.setListener(null);
+        super.onStop();
     }
 }

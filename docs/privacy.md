@@ -21,10 +21,12 @@ GPS coordinates or frequency. The services can see your IP address. Disable
 both MUF and Sporadic E in Map settings to stop Propotrack downloads.
 The app keeps the latest usable snapshot in its private cache.
 
-PSK Reporter spots on the map come from mqtt.pskreporter.info. While the map is
-open the app connects there (encrypted), names itself with your callsign as the
+PSK Reporter spots on the map come from mqtt.pskreporter.info. While the app is
+running it connects there (encrypted), names itself with your callsign as the
 feed asks, and subscribes to spots of your callsign and of senders in and around
-your grid square on the current band. Turn spots off in the Map menu to stop it.
+your grid square on the current band. Turn off "Keep PSK Reporter spots up to
+date" in App settings to connect only while the map is open, or turn spots off in
+the Map menu to stop it.
 
 ## Local web servers
 

@@ -386,6 +386,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
         binding.autoAfNoiseFloorSwitch.setChecked(preferences().autoAfNoiseFloor);
         binding.autoAfNoiseFloorSwitch.setOnCheckedChangeListener((button, checked) ->
                 settings().setAutoAfNoiseFloor(checked));
+        binding.keepSpotsSwitch.setChecked(preferences().keepSpots);
+        binding.keepSpotsSwitch.setOnCheckedChangeListener((button, checked) -> settings().setKeepSpots(checked));
         binding.keepScreenOnSwitch.setChecked(ScreenAwake.enabled(requireContext()));
         binding.keepScreenOnSwitch.setOnCheckedChangeListener((button, checked) ->
                 ScreenAwake.set(requireActivity(), checked));

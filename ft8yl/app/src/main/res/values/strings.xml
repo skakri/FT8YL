@@ -543,6 +543,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="listen_ask">Keep listening?</string>
     <string name="listen_timeout">FT8YL will disconnect in 5 minutes.</string>
     <string name="listen_continue">Continue 30 min</string>
+    <string name="keep_spots">Keep PSK Reporter spots up to date</string>
+    <string name="keep_spots_hint">Stay connected while the map is closed, so it opens with the last 15 minutes. Uses about 1 to 3 MB an hour.</string>
     <string name="listen_overnight">Keep listening overnight</string>
     <string name="digibrig_rate">Digibrig receive audio</string>
     <string name="digibrig_rate_12">12 kHz</string>

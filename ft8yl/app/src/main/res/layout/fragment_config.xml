@@ -204,6 +204,10 @@
         <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/keepOvernightSwitch" android:saveEnabled="false" android:text="@string/listen_overnight" />
         <TextView style="@style/SettingsLabel" android:text="@string/listen_overnight_hint" />
       </LinearLayout>
+      <LinearLayout style="@style/SettingsCard" android:id="@+id/keepSpotsLayout">
+        <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/keepSpotsSwitch" android:saveEnabled="false" android:text="@string/keep_spots" />
+        <TextView style="@style/SettingsLabel" android:text="@string/keep_spots_hint" />
+      </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/vibrate73Layout">
         <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@+id/vibrate73Switch" android:text="@string/config_vibrate_73" />
       </LinearLayout>

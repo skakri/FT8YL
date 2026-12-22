@@ -33,7 +33,7 @@ public class SettingsRepositoryTest {
 
     @Test public void defaultsMatchAFreshInstall() {
         Settings fresh = new SettingsRepository((k, v, s) -> fail("loading wrote " + k)).getCurrent();
-        assertTrue(fresh.pskReporter);
+        assertTrue(fresh.pskReporter && fresh.mapSpots && fresh.keepSpots);
         assertTrue(fresh.autoAfNoiseFloor);
         assertFalse(fresh.wavelog || fresh.qrz || fresh.saveDecodes || fresh.saveSwlQsos);
         assertEquals("", fresh.wavelogUrl + fresh.wavelogApiKey + fresh.wavelogStationId + fresh.qrzApiKey);
@@ -44,6 +44,8 @@ public class SettingsRepositoryTest {
         Table table = new Table();
         SettingsRepository first = new SettingsRepository(table);
         first.setPskReporter(false);
+        first.setMapSpots(false);
+        first.setKeepSpots(false);
         first.setAutoAfNoiseFloor(false);
         assertFalse(first.getCurrent().autoAfNoiseFloor);
         first.setWavelog(true);
@@ -59,6 +61,7 @@ public class SettingsRepositoryTest {
         assertEquals(java.util.Arrays.asList("wavelogApiKey", "qrzApiKey"), table.secrets);
         assertEquals("1", table.rows.get("saveSWLQSO"));
         assertEquals("0", table.rows.get("spotPSK"));
+        assertEquals("0", table.rows.get("tracker_map_spots"));
         assertEquals("https://log.example/", table.rows.get("wavelogUrl"));
 
         SettingsRepository next = new SettingsRepository((k, v, s) -> fail("loading wrote " + k));

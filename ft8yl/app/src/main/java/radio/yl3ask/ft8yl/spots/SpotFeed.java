@@ -1,4 +1,4 @@
-package radio.yl3ask.ft8yl.grid_tracker;
+package radio.yl3ask.ft8yl.spots;
 
 import radio.yl3ask.ft8yl.RadioState;
 
@@ -23,41 +23,69 @@ import java.util.function.Consumer;
 
 import javax.net.ssl.SSLSocketFactory;
 
-import radio.yl3ask.ft8yl.spots.MqttClient;
-import radio.yl3ask.ft8yl.spots.PskTopics;
-import radio.yl3ask.ft8yl.spots.Spot;
+import radio.yl3ask.ft8yl.settings.Settings;
 
 /**
  * Live PSK Reporter spots from mqtt.pskreporter.info for the tracker map: who hears us, and where
  * senders in and around our grid square are heard, on the current band and mode. Following the
  * feed's terms: one connection, filtered to our callsign and grid, a client id naming the app and
  * callsign, a 60 s keepalive and gentle reconnects (5 s doubling to 2 minutes).
+ *
+ * <p>Owned by the radio session, so the last 15 minutes survive closing the map. It is connected
+ * while the map shows spots and, if the user keeps it so, for the rest of the session too.
  */
-final class SpotFeed {
+public final class SpotFeed implements AutoCloseable {
     private static final String HOST = "mqtt.pskreporter.info";
     private static final int TLS_PORT = 1884, KEEPALIVE_S = 60;
+    /** The broker answers each ping, so a longer silence means the connection is dead. */
+    private static final int SILENCE_MS = 90_000;
+    /** Lets typing a callsign or turning the dial finish before resubscribing. */
+    private static final long SETTLE_MS = 2_000;
     private static final long PING_MS = 50_000, KEEP_MS = 15 * 60_000L;
     private static final long FIRST_RETRY_MS = 5_000, MAX_RETRY_MS = 120_000;
     private static final int MAX_SPOTS = 2_000;
 
-    private final Consumer<List<Spot>> listener;
+    private Consumer<List<Spot>> listener; // the open map, on the main thread
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> new Thread(r, "psk-mqtt-write"));
     private final Map<Long, Spot> spots = new LinkedHashMap<>(); // by sequence number: copies dropped
     private final Runnable publish = this::publish;
     private final Runnable ping = this::schedulePing;
+    private final Runnable apply = this::apply;
     private volatile boolean running;
     private volatile Thread reader;
     private volatile MqttClient client;
     private volatile List<String> topics = Collections.emptyList();
 
-    SpotFeed(Consumer<List<Spot>> listener) {
+    /** The map showing the spots, or null when it closes. Main thread. */
+    public void setListener(Consumer<List<Spot>> listener) {
         this.listener = listener;
+        apply();
+        publish();
     }
 
-    /** Connects (if not already) and follows the current band, mode, grid and callsign. */
-    synchronized void start() {
+    /** Follows a changed band, mode, grid, callsign or setting. Main thread. */
+    public void update() {
+        main.removeCallbacks(apply);
+        main.postDelayed(apply, SETTLE_MS);
+    }
+
+    @Override public void close() {
+        listener = null;
+        main.removeCallbacks(apply);
+        main.removeCallbacks(publish);
+        stop();
+        writer.shutdown();
+    }
+
+    private void apply() {
+        Settings settings = preferences();
         List<String> wanted = wantedTopics();
+        if (settings.mapSpots && (listener != null || settings.keepSpots) && !wanted.isEmpty()) start(wanted);
+        else stop();
+    }
+
+    private synchronized void start(List<String> wanted) {
         if (!wanted.equals(topics)) {
             List<String> old = topics;
             topics = wanted;
@@ -82,7 +110,8 @@ final class SpotFeed {
         main.postDelayed(ping, PING_MS);
     }
 
-    synchronized void stop() {
+    private synchronized void stop() {
+        if (!running) return;
         running = false;
         main.removeCallbacks(ping);
         MqttClient c = client;
@@ -106,6 +135,7 @@ final class SpotFeed {
             try {
                 Socket socket = SSLSocketFactory.getDefault().createSocket();
                 socket.connect(new InetSocketAddress(HOST, TLS_PORT), 15_000);
+                socket.setSoTimeout(SILENCE_MS);
                 c = MqttClient.connect(socket, clientId(), KEEPALIVE_S);
                 client = c;
                 if (!running || reader != self) break; // stopped while connecting: the finally closes it
@@ -155,7 +185,7 @@ final class SpotFeed {
             spots.values().removeIf(s -> s.time < oldest);
             recent.addAll(spots.values());
         }
-        listener.accept(recent);
+        if (listener != null) listener.accept(recent);
     }
 
     private void schedulePing() {

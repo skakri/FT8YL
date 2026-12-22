@@ -131,8 +131,10 @@ estimate unadjusted. Sporadic E is outside the model.
 PSK Reporter spots show what is actually being heard right now on your band and
 mode: a cyan dot where a station reported hearing you, a grey dot where a station
 in or around your grid square was heard. Dots fade over 15 minutes. Turn them off
-in the Map menu. Spots come live from PSK Reporter by Philip Gladstone, through
-the mqtt.pskreporter.info feed by Tom Fanning M0LTE.
+in the Map menu. The app collects spots while the map is closed too, using about
+1 to 3 MB an hour; turn that off in App settings. Spots come live from PSK
+Reporter by Philip Gladstone, through the mqtt.pskreporter.info feed by Tom
+Fanning M0LTE.
 
 The map works offline.
 
