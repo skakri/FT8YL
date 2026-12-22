@@ -51,6 +51,7 @@ final class TrackerMap implements MapOverlay {
     static final class Square {
         final String grid;
         GridMode mode;
+        boolean drawn;
         String title, snippet, subDescription;
 
         Square(String grid, GridMode mode) {
@@ -339,8 +340,15 @@ final class TrackerMap implements MapOverlay {
         return b.ordinal() > a.ordinal() ? b : a;
     }
 
+    // Display GPS locators at the same precision as tap lookup and the map label.
+    static String squareKey(String grid) {
+        String key = MaidenheadGrid.canonicalGrid(grid);
+        return key != null && key.length() > 6 ? key.substring(0, 6) : key;
+    }
+
     private Square squareFor(String grid) {
-        if (grid == null || latLon(grid) == null) return null;
+        grid = squareKey(grid);
+        if (grid == null) return null;
         Square square = squares.get(grid);
         if (square == null) squares.put(grid, square = new Square(grid, GridMode.QSX));
         return square;
@@ -422,11 +430,11 @@ final class TrackerMap implements MapOverlay {
         if (transmission != null) paths.add(transmission);
         paths.addAll(recordPaths);
         for (PathLine p : paths) {
-            double[][] points = Geodesy.greatCircle(p.from[0], p.from[1], p.to[0], p.to[1], 32);
+            double[][] points = pathPoints(p);
             for (int i = 0; i < points.length; i++) {
                 frame.toScreen(points[i][0], points[i][1], at);
-                // A step longer than the map's radius wraps around the rim: not a drawn segment.
-                if (i > 0 && Math.hypot(at[0] - prev[0], at[1] - prev[1]) < frame.rimPx()
+                // Skip exactly the gaps left by addPath at the projection rim.
+                if (i > 0 && Math.hypot(at[0] - prev[0], at[1] - prev[1]) <= WRAP_KM * frame.pxPerKm
                         && segmentDistance(x, y, prev, at) < reach) {
                     openPath(p);
                     return;
@@ -436,9 +444,9 @@ final class TrackerMap implements MapOverlay {
             }
         }
         String tapped = MaidenheadGrid.getGridSquare(new LatLng(lat, lon));
-        for (int length : new int[]{6, 4}) {
+        for (int length : new int[]{6, 4, 2}) {
             Square square = tapped.length() >= length ? squares.get(tapped.substring(0, length)) : null;
-            if (square != null) {
+            if (square != null && square.drawn) {
                 double[] c = latLon(square.grid);
                 View v = inflate(R.layout.tracker_record_info_win);
                 TrackerPopups.setRecordTexts(v, square.title, square.snippet, square.subDescription);
@@ -571,27 +579,48 @@ final class TrackerMap implements MapOverlay {
         canvas.drawPath(screen, paint);
     }
 
+    static void projectSquare(AzimuthalProjection projection, String grid, Path target) {
+        target.rewind();
+        LatLng[] corners = MaidenheadGrid.gridToPolygon(grid);
+        if (corners == null) return;
+        double[] km = new double[2];
+        double firstX = 0, firstY = 0;
+        for (int c = 0; c < corners.length; c++) {
+            LatLng a = corners[c], b = corners[(c + 1) % corners.length];
+            // LatLng wraps +180 to -180. Interpolate the short arc in either direction.
+            double deltaLon = Math.IEEEremainder(b.longitude - a.longitude, 360);
+            for (int s = 0; s < 4; s++) { // a square's edges are parallels and meridians, not great circles
+                double t = s / 4.0;
+                double prevX = km[0], prevY = km[1];
+                projection.forward(a.latitude + (b.latitude - a.latitude) * t,
+                        a.longitude + deltaLon * t, km);
+                if (c == 0 && s == 0) {
+                    firstX = km[0];
+                    firstY = km[1];
+                    target.moveTo((float) firstX, (float) firstY);
+                } else if (Math.hypot(km[0] - prevX, km[1] - prevY) > WRAP_KM) {
+                    // A closed fill across the antipode would cut across the entire disc.
+                    target.rewind();
+                    return;
+                } else {
+                    target.lineTo((float) km[0], (float) km[1]);
+                }
+            }
+        }
+        if (Math.hypot(km[0] - firstX, km[1] - firstY) > WRAP_KM) target.rewind();
+        else target.close();
+    }
+
     private void rebuild(AzimuthalProjection projection) {
         for (Path p : squareFills) p.rewind();
         squareEdges.rewind();
-        double[] km = new double[2];
+        Path boundary = new Path();
         for (Square square : squares.values()) {
-            LatLng[] corners = MaidenheadGrid.gridToPolygon(square.grid);
-            if (corners == null || corners.length < 3) continue;
-            Path fill = squareFills[square.mode.ordinal()];
-            for (Path target : new Path[]{fill, squareEdges}) {
-                for (int c = 0; c < corners.length; c++) {
-                    LatLng a = corners[c], b = corners[(c + 1) % corners.length];
-                    for (int s = 0; s < 4; s++) { // a square's edges are parallels and meridians, not great circles
-                        double t = s / 4.0;
-                        projection.forward(a.latitude + (b.latitude - a.latitude) * t,
-                                a.longitude + (b.longitude - a.longitude) * t, km);
-                        if (c == 0 && s == 0) target.moveTo((float) km[0], (float) km[1]);
-                        else target.lineTo((float) km[0], (float) km[1]);
-                    }
-                }
-                target.close();
-            }
+            projectSquare(projection, square.grid, boundary);
+            square.drawn = !boundary.isEmpty();
+            if (!square.drawn) continue;
+            squareFills[square.mode.ordinal()].addPath(boundary);
+            squareEdges.addPath(boundary);
         }
         flow.reset();
         directions.clear();
@@ -623,11 +652,15 @@ final class TrackerMap implements MapOverlay {
         return directions.add(to + ">" + from);
     }
 
-    private void addPath(AzimuthalProjection projection, PathLine line, Path target) {
+    private static double[][] pathPoints(PathLine line) {
         double degrees = Math.toDegrees(Geodesy.distanceKm(line.from[0], line.from[1], line.to[0], line.to[1])
                 / AzimuthalProjection.EARTH_RADIUS_KM);
-        double[][] points = Geodesy.greatCircle(line.from[0], line.from[1], line.to[0], line.to[1],
+        return Geodesy.greatCircle(line.from[0], line.from[1], line.to[0], line.to[1],
                 Math.max(2, (int) Math.ceil(degrees / 2)));
+    }
+
+    private void addPath(AzimuthalProjection projection, PathLine line, Path target) {
+        double[][] points = pathPoints(line);
         double[] km = new double[2];
         float[] route = line.msg == null ? null : new float[points.length * 2];
         double prevX = 0, prevY = 0;

@@ -22,268 +22,74 @@ public class MaidenheadGrid {
     private static final String TAG = "MaidenheadGrid";
     private static final double EARTH_RADIUS = 6371393; // mean radius in m, not the equatorial radius (about 6378 km)
 
-    /**
-     * Compute lat/lon of a 4- or 6-character Maidenhead grid. Returns null if the grid is invalid. For 4 characters, append "ll" to take the center.
-     *
-     * @param grid Maidenhead grid
-     * @return LatLng lat/lon, or null if the data is invalid
-     */
-    public static LatLng gridToLatLng(String grid) {
-        if (grid==null) return null;
-        if (grid.length()==0) return null;
-        // GPS precision High/Ultra gives 8/10-character grids; sub-squares beyond 6 don't matter here.
-        if (grid.length() > 6 && grid.length() % 2 == 0) grid = grid.substring(0, 6);
-        //check that it follows the Maidenhead grid rules
-        if (grid.length() != 2&&grid.length() != 4 && grid.length() != 6) {
-            return null;
-        }
-        if (grid.equalsIgnoreCase("RR73")) return null;
-        if (grid.equalsIgnoreCase("RR")) return null;
-        double x=0;
-        double y=0;
-        double z=0;
-        //latitude
-        double lat=0;
-        if (grid.length()==2){
-            x=grid.toUpperCase().getBytes()[1]-'A'+0.5f;
-        }else {
-            x=grid.toUpperCase().getBytes()[1]-'A';
-        }
-        x*=10;
+    // Each successive pair subdivides the previous cell in both axes.
+    private static final int[] DIVISIONS = {18, 10, 24, 10, 24};
+    private static final char[] BASE = {'A', '0', 'a', '0', 'a'};
 
-        if (grid.length()==4){
-            y=grid.getBytes()[3]-'0'+0.5f;
-        }else if (grid.length()==6){
-            y=grid.getBytes()[3]-'0';
+    /** Canonical case for map keys. Exclude FT8 acknowledgements mistaken for locators. */
+    public static String canonicalGrid(String grid) {
+        if (grid == null || grid.length() < 2 || grid.length() > 10 || grid.length() % 2 != 0
+                || grid.equalsIgnoreCase("RR73") || grid.equalsIgnoreCase("RR")) return null;
+        char[] chars = grid.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            int pair = i / 2;
+            char c = chars[i];
+            if (c > 127) return null;
+            if (pair == 0) c = Character.toUpperCase(c);
+            else if (pair % 2 == 0) c = Character.toLowerCase(c);
+            if (c < BASE[pair] || c >= BASE[pair] + DIVISIONS[pair]) return null;
+            chars[i] = c;
         }
-
-        if (grid.length()==6){
-            z=grid.toUpperCase().getBytes()[5]-'A'+0.5f;
-            z=z*(1/18f);
-        }
-        lat=x+y+z-90;
-
-        //longitude
-        x=0;
-        y=0;
-        z=0;
-        double lng=0;
-        if (grid.length()==2){
-            x=grid.toUpperCase().getBytes()[0]-'A'+0.5;
-        }else {
-            x=grid.toUpperCase().getBytes()[0]-'A';
-        }
-        x*=20;
-        if (grid.length()==4){
-            y=grid.getBytes()[2]-'0'+0.5;
-        }else if (grid.length()==6){
-            y=grid.getBytes()[2]-'0';
-        }
-        y*=2;
-        if (grid.length()==6){
-            z=grid.toUpperCase().getBytes()[4]-'A'+0.5;
-            z=z*(2/18f);
-        }
-        lng=x+y+z-180;
-        if (lat>85) lat=85;//keep within map bounds
-        if (lat<-85) lat=-85;//keep within map bounds
-
-
-        return new LatLng(lat,lng);
-
-
+        return new String(chars);
     }
 
+    /** South-west corner and height in degrees. Longitude spans twice the height. */
+    private static final class Cell {
+        double south = -90, west = -180, height = 180;
 
+        Cell(String grid) {
+            for (int pair = 0; pair < grid.length() / 2; pair++) {
+                height /= DIVISIONS[pair];
+                west += 2 * height * (grid.charAt(2 * pair) - BASE[pair]);
+                south += height * (grid.charAt(2 * pair + 1) - BASE[pair]);
+            }
+        }
+    }
 
-
-
+    public static LatLng gridToLatLng(String grid) {
+        String key = canonicalGrid(grid);
+        if (key == null) return null;
+        Cell cell = new Cell(key);
+        return new LatLng(cell.south + cell.height / 2, cell.west + cell.height);
+    }
 
     public static LatLng[] gridToPolygon(String grid) {
-        if (grid.length() != 2 && grid.length() != 4 && grid.length() != 6) {
-            return null;
-        }
-        LatLng[] latLngs = new LatLng[4];
-
-        //latitude 1
-        double x;
-        double y = 0;
-        double z = 0;
-        double lat1;
-        x = grid.toUpperCase().getBytes()[1] - 'A';
-        x *= 10;
-        if (grid.length() > 2) {
-            y = grid.getBytes()[3] - '0';
-        }
-        if (grid.length() > 4) {
-            z = grid.toUpperCase().getBytes()[5] - 'A';
-            z = z * (1f / 18f);
-        }
-        lat1 = x + y + z - 90;
-        if (lat1<-85.0){
-            lat1=-85.0;
-        }
-        if (lat1>85.0){
-            lat1=85.0;
-        }
-
-        //latitude 2
-        x = 0;
-        y = 0;
-        z = 0;
-        double lat2;
-        if (grid.length() == 2) {
-            x = grid.toUpperCase().getBytes()[1] - 'A' + 1;
-        } else {
-            x = grid.toUpperCase().getBytes()[1] - 'A';
-        }
-        x *= 10;
-        if (grid.length() == 4) {
-            y = grid.getBytes()[3] - '0' + 1;
-        } else if (grid.length() == 6) {
-            y = grid.getBytes()[3] - '0';
-        }
-        if (grid.length() == 6) {
-            z = grid.toUpperCase().getBytes()[5] - 'A' + 1;
-            z = z * (1f / 18f);
-        }
-        lat2 = x + y + z - 90;
-        if (lat2<-85.0){
-            lat2=-85.0;
-        }
-        if (lat2>85.0){
-            lat2=85.0;
-        }
-
-
-        //longitude 1
-        x=0;y=0;z=0;
-        double lng1;
-        x=grid.toUpperCase().getBytes()[0]-'A';
-        x*=20;
-
-        if (grid.length()>2){
-            y=grid.getBytes()[2]-'0';
-            y*=2;
-        }
-        if (grid.length()>4){
-            z=grid.toUpperCase().getBytes()[4]-'A';
-            z=z*2/18f;
-        }
-        lng1=x+y+z-180;
-
-        //longitude 2
-        x=0;y=0;z=0;
-        double lng2;
-        if (grid.length()==2){
-            x=grid.toUpperCase().getBytes()[0]-'A'+1;
-        }else {
-            x=grid.toUpperCase().getBytes()[0]-'A';
-        }
-        x*=20;
-        if (grid.length()==4){
-            y=grid.getBytes()[2]-'0'+1;
-        }else if (grid.length()==6){
-            y=grid.getBytes()[2]-'0';
-        }
-        y*=2;
-        if (grid.length()==6){
-            z=grid.toUpperCase().getBytes()[4]-'A'+1;
-            z=z*2/18f;
-        }
-        lng2=x+y+z-180;
-
-        latLngs[0] = new LatLng(lat1,lng1);
-        latLngs[1] = new LatLng(lat1,lng2);
-        latLngs[2] = new LatLng(lat2,lng2);
-        latLngs[3] = new LatLng(lat2,lng1);
-
-        return latLngs;
-
-
+        String key = canonicalGrid(grid);
+        if (key == null) return null;
+        Cell cell = new Cell(key);
+        double north = cell.south + cell.height, east = cell.west + 2 * cell.height;
+        return new LatLng[]{
+                new LatLng(cell.south, cell.west), new LatLng(cell.south, east),
+                new LatLng(north, east), new LatLng(north, cell.west)
+        };
     }
 
-    /**
-     * Compute the 6-character Maidenhead grid from a location.
-     * Lat/lon in NMEA convention: west longitude and south latitude are negative. Given as double
-     *
-     * @param location lat/lon
-     * @return String Maidenhead grid
-     */
+    /** Ten characters, with shorter locators obtained by taking a prefix. */
     public static String getGridSquare(LatLng location) {
-        double tempNumber;//for intermediate calculations
-        int index;//selects the character to output
-        double _long = location.longitude;
-        double _lat = location.latitude;
-        StringBuilder buff = new StringBuilder();
-
-        /*
-         *	compute the first pair of characters
-         */
-        _long += 180;                    // start from the middle of the Pacific
-        tempNumber = _long / 20;            // each field is 20 degrees wide
-        index = (int) tempNumber;            // uppercase letter index
-        buff.append(String.valueOf((char) (index + 'A')));  // set the first character
-        _long = _long - (index * 20);            // remainder for step 2
-
-        _lat += 90;                    //start 180 degrees from the South Pole
-        tempNumber = _lat / 10;                // each field is 10 degrees high
-        index = (int) tempNumber;            // uppercase letter index
-        buff.append(String.valueOf((char) (index + 'A')));//set the second character
-        _lat = _lat - (index * 10);            // remainder for step 2
-
-        /*
-         *	now the second pair, two digits:
-         */
-        tempNumber = _long / 2;                // step 1 remainder divided by 2
-        index = (int) tempNumber;            // digit index
-        buff.append(String.valueOf((char) (index + '0')));//set the third character
-        _long = _long - (index * 2);            //remainder for step 3
-
-        tempNumber = _lat;                // step 1 remainder divided by 1
-        index = (int) tempNumber;            // digit index
-        buff.append(String.valueOf((char) (index + '0')));//set the fourth character
-        _lat = _lat - index;                //remainder for step 3
-
-        /*
-         *now the third pair, two lowercase letters:
-         */
-        tempNumber = _long / 0.083333;            //step 2 remainder divided by 0.083333
-        index = (int) tempNumber;            // lowercase letter index
-        buff.append(String.valueOf((char) (index + 'a')));//set the fifth character
-
-        tempNumber = _lat / 0.0416665;            // step 2 remainder divided by 0.0416665
-        index = (int) tempNumber;            // lowercase letter index
-        buff.append(String.valueOf((char) (index + 'a')));//set the sixth character
-		
-		/*
-		 * now the fourth pair, two digits:
-		 */
-		tempNumber = (_long % 0.083333) / 0.0083333; // finer longitude, divide by 0.0083333 deg (0.5 min per square)
-		index = (int) tempNumber; // digit index
-		buff.append(String.valueOf((char) (index + '0'))); // add the seventh (digit)
-
-		tempNumber = (_lat % 0.0416665) / 0.00416665; // finer latitude, divide by 0.00416665 deg (0.25 min per square)
-		index = (int) tempNumber; // digit index
-		buff.append(String.valueOf((char) (index + '0'))); // // add the eighth (digit)
-		
-		/*
-		 * now the fifth pair, two lowercase letters:
-		 */
-		// longitude error 92.6 m (at the equator)
-		// latitude error 46.3 m (fixed, independent of latitude)
-		tempNumber = (_long % 0.0083333) / 0.00083333; // even finer longitude, 0.00083333 deg per step (5 s per square)
-		index = (int) tempNumber; // lowercase letter index
-		buff.append(String.valueOf((char) (index + 'a'))); // add the ninth letter (lowercase)
-
-		tempNumber = (_lat % 0.00416665) / 0.000416665; // even finer latitude, 0.000416665 deg per step (2.5 s per square)
-		index = (int) tempNumber; // lowercase letter index
-		buff.append(String.valueOf((char) (index + 'a'))); // add the tenth letter
-		
-		
-		
-		return buff.toString();
-        //return buff.toString().substring(0, 6);
+        double x = (location.longitude + 180) / 2;
+        double y = location.latitude + 90;
+        StringBuilder grid = new StringBuilder(10);
+        int scale = 1;
+        for (int pair = 0; pair < DIVISIONS.length; pair++) {
+            if (pair > 0) scale *= DIVISIONS[pair];
+            // Keep the north pole and rounding at the east edge inside the last cell.
+            int last = 18 * scale - 1;
+            int column = Math.min(last, (int) (x * scale / 10));
+            int row = Math.min(last, (int) (y * scale / 10));
+            grid.append((char) (BASE[pair] + column % DIVISIONS[pair]));
+            grid.append((char) (BASE[pair] + row % DIVISIONS[pair]));
+        }
+        return grid.toString();
     }
 
     /**
@@ -302,7 +108,7 @@ public class MaidenheadGrid {
         // the "cosB1cosB2cos(A1-A2)+sinB1sinB2" part of the formula gives cos of angle AOB
         double cos = Math.cos(radiansAY) * Math.cos(radiansBY) * Math.cos(radiansAX - radiansBX)
                 + Math.sin(radiansAY) * Math.sin(radiansBY);
-        double acos = Math.acos(cos); // arc cosine
+        double acos = Math.acos(Math.max(-1, Math.min(1, cos))); // arc cosine
         return EARTH_RADIUS * acos / 1000; // result in km
     }
 
@@ -435,21 +241,6 @@ public class MaidenheadGrid {
      * @return boolean whether it is a Maidenhead grid.
      */
     public static boolean checkMaidenhead(String s) {
-        if (s.length() != 4 && s.length() != 6) {
-            return false;
-        } else {
-            if (s.equals("RR73")) {
-                return false;
-            }
-            return Character.isAlphabetic(s.charAt(0))
-                    && Character.isAlphabetic(s.charAt(1))
-                    && Character.isDigit(s.charAt(2))
-                    && Character.isDigit(s.charAt(3));
-        }
+        return s != null && (s.length() == 4 || s.length() == 6) && canonicalGrid(s) != null;
     }
-
-
-
-
-
 }
