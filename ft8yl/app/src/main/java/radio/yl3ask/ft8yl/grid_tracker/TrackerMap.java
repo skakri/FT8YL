@@ -136,6 +136,7 @@ final class TrackerMap implements MapOverlay {
     private List<radio.yl3ask.ft8yl.spots.Spot> spots = new ArrayList<>();
     private final Map<String, double[]> locators = new java.util.HashMap<>();
     private final Paint spotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint spotEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     TrackerMap(Context context, AzimuthalMapView view, PathFlowView flow, FrameLayout popupLayer, MainViewModel mainViewModel) {
         this.context = context;
@@ -158,6 +159,9 @@ final class TrackerMap implements MapOverlay {
         myLine = line(R.color.tracker_in_my_line_color, 1.5f, 0xe0);
         historyLine = line(R.color.tracker_history_line_color, 1f, 0xb0);
         selectedLine = line(R.color.tracker_select_line_color, 2.5f, 0xff);
+        spotEdge.setColor(0xff101416);
+        spotEdge.setStyle(Paint.Style.STROKE);
+        spotEdge.setStrokeWidth(density);
         this.flow = flow;
         cqColor = context.getColor(R.color.tracker_cq_dot);
         qsoColor = context.getColor(R.color.tracker_qso_dot);
@@ -593,7 +597,11 @@ final class TrackerMap implements MapOverlay {
             spotPaint.setColor(ours ? 0xff22d3ee : 0xffd1d5db);
             spotPaint.setAlpha(Math.round(255 * fade));
             frame.toScreen(where[0], where[1], at);
-            canvas.drawCircle(at[0], at[1], (ours ? 3.5f : 2.5f) * density, spotPaint);
+            float radius = (ours ? 3.5f : 2.5f) * density;
+            canvas.drawCircle(at[0], at[1], radius, spotPaint);
+            // Around the dot, not under it: a faded dot would darken. Sets it off from the grid squares.
+            spotEdge.setAlpha(spotPaint.getAlpha());
+            canvas.drawCircle(at[0], at[1], radius + density / 2, spotEdge);
         }
     }
 
