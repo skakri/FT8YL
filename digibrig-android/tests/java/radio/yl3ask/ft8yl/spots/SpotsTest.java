@@ -48,6 +48,8 @@ public class SpotsTest {
                 "spot fields");
         Spot noTx = Spot.parse("{\"sq\":1,\"rp\":-21,\"t\":100,\"sc\":\"A\",\"rc\":\"B\",\"rl\":\"KO26\"}");
         check(noTx != null && noTx.time == 100 && noTx.snr == -21, "time without t_tx");
+        Spot noSnr = Spot.parse("{\"sq\":1,\"t\":100,\"sc\":\"A\",\"rc\":\"B\",\"rl\":\"KO26\"}");
+        check(noSnr != null && noSnr.snr == Spot.NO_SNR, "a missing report is not 0 dB");
         check(Spot.parse("{\"sq\":1,\"t\":100,\"sc\":\"A\",\"rc\":\"B\"}") == null, "spot without a receiver locator");
 
         // A whole session against a fake broker.

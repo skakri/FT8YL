@@ -6,6 +6,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -137,6 +138,10 @@ final class TrackerMap implements MapOverlay {
     private final Map<String, double[]> locators = new java.util.HashMap<>();
     private final Paint spotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint spotEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Map scale from which spots show their strength: about 1,900 km across a phone. */
+    private static final float SPOT_LABEL_DP_PER_KM = 0.2f;
+    private final Paint spotText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint spotTextBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     TrackerMap(Context context, AzimuthalMapView view, PathFlowView flow, FrameLayout popupLayer, MainViewModel mainViewModel) {
         this.context = context;
@@ -159,6 +164,9 @@ final class TrackerMap implements MapOverlay {
         myLine = line(R.color.tracker_in_my_line_color, 1.5f, 0xe0);
         historyLine = line(R.color.tracker_history_line_color, 1f, 0xb0);
         selectedLine = line(R.color.tracker_select_line_color, 2.5f, 0xff);
+        spotText.setColor(0xffffffff);
+        spotText.setTextSize(10 * context.getResources().getDisplayMetrics().scaledDensity);
+        spotTextBackground.setColor(0xb5101416);
         spotEdge.setColor(0xff101416);
         spotEdge.setStyle(Paint.Style.STROKE);
         spotEdge.setStrokeWidth(density);
@@ -585,12 +593,7 @@ final class TrackerMap implements MapOverlay {
         String me = preferences().myCallsign == null ? "" : preferences().myCallsign.trim();
         float[] at = new float[2];
         for (radio.yl3ask.ft8yl.spots.Spot s : current) {
-            double[] where = locators.get(s.receiverLocator);
-            if (where == null && !locators.containsKey(s.receiverLocator)) {
-                String loc = s.receiverLocator.length() >= 6 ? s.receiverLocator.substring(0, 6) : s.receiverLocator.substring(0, 4);
-                where = latLon(loc);
-                locators.put(s.receiverLocator, where);
-            }
+            double[] where = receiver(s);
             if (where == null) continue;
             boolean ours = s.sender.equalsIgnoreCase(me);
             float fade = Math.max(0.25f, 1 - (now - s.time) / (float) SPOT_FADE_S);
@@ -603,6 +606,43 @@ final class TrackerMap implements MapOverlay {
             spotEdge.setAlpha(spotPaint.getAlpha());
             canvas.drawCircle(at[0], at[1], radius + density / 2, spotEdge);
         }
+        if (frame.pxPerKm < SPOT_LABEL_DP_PER_KM * density) return;
+        List<RectF> taken = new ArrayList<>();
+        labelSpots(canvas, frame, current, me, true, taken);
+        labelSpots(canvas, frame, current, me, false, taken);
+    }
+
+    /** Reported strength beside each spot, newest first, skipping labels that would overlap. */
+    private void labelSpots(Canvas canvas, MapFrame frame, List<radio.yl3ask.ft8yl.spots.Spot> current,
+                            String me, boolean ours, List<RectF> taken) {
+        float[] at = new float[2];
+        float height = spotText.getTextSize() + 2 * density;
+        for (int i = current.size() - 1; i >= 0; i--) {
+            radio.yl3ask.ft8yl.spots.Spot s = current.get(i);
+            if (s.snr == radio.yl3ask.ft8yl.spots.Spot.NO_SNR || s.sender.equalsIgnoreCase(me) != ours) continue;
+            double[] where = receiver(s);
+            if (where == null) continue;
+            frame.toScreen(where[0], where[1], at);
+            if (at[0] < 0 || at[0] > view.getWidth() || at[1] < 0 || at[1] > view.getHeight()) continue;
+            String text = s.snr > 0 ? "+" + s.snr : Integer.toString(s.snr);
+            float left = at[0] + 6 * density;
+            RectF box = new RectF(left, at[1] - height / 2, left + spotText.measureText(text) + 6 * density, at[1] + height / 2);
+            boolean free = true;
+            for (RectF other : taken) if (RectF.intersects(box, other)) { free = false; break; }
+            if (!free) continue;
+            taken.add(box);
+            canvas.drawRoundRect(box, 3 * density, 3 * density, spotTextBackground);
+            canvas.drawText(text, left + 3 * density, at[1] + spotText.getTextSize() * 0.36f, spotText);
+        }
+    }
+
+    private double[] receiver(radio.yl3ask.ft8yl.spots.Spot s) {
+        double[] where = locators.get(s.receiverLocator);
+        if (where == null && !locators.containsKey(s.receiverLocator)) {
+            where = latLon(s.receiverLocator.substring(0, s.receiverLocator.length() >= 6 ? 6 : 4));
+            locators.put(s.receiverLocator, where);
+        }
+        return where;
     }
 
     /** Km paths are moved to the screen, so dashes and widths stay in pixels at any zoom. */
