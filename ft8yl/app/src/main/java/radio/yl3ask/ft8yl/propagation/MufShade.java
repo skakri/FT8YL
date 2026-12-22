@@ -18,14 +18,14 @@ import radio.yl3ask.ft8yl.map.AzimuthalProjection;
  * rim. Same layout as the night shade, so the map draws both the same way.
  */
 public final class MufShade {
-    // Interpolate opacity as well as hue so weak support fades into the map.
+    // Propotrack's amber to green. Interpolate opacity as well as hue so weak support fades into the map.
     static int colour(double support) {
         if (!(support > 0)) return 0;
-        double t = Math.max(0, Math.min(1, (support - 0.30) / 0.50));
-        int alpha = (int) Math.round(85 * Math.sqrt(Math.min(1, support)));
-        int red = (int) Math.round(245 - 211 * t);
-        int green = (int) Math.round(183 + 14 * t);
-        int blue = (int) Math.round(11 + 83 * t);
+        double t = Math.max(0, Math.min(1, (support - 0.28) / 0.58));
+        int alpha = (int) Math.round(150 * Math.sqrt(Math.min(1, support)));
+        int red = (int) Math.round(240 - 200 * t);
+        int green = (int) Math.round(157 + 47 * t);
+        int blue = (int) Math.round(45 + 99 * t);
         return (alpha << 24) | (red << 16) | (green << 8) | blue;
     }
 

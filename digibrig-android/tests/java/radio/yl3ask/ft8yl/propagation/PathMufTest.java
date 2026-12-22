@@ -130,7 +130,7 @@ public class PathMufTest {
         near(PathMuf.probability(8.5, 10, 0.85, 1.15), 0.9, 1e-10, "lower decile");
         near(PathMuf.probability(10, 10, 0.85, 1.15), 0.5, 1e-10, "median");
         near(PathMuf.probability(11.5, 10, 0.85, 1.15), 0.1, 1e-10, "upper decile");
-        check(MufShade.colour(0) == 0 && MufShade.colour(1) == 0x5522c55e, "overlay endpoints");
+        check(MufShade.colour(0) == 0 && MufShade.colour(1) == 0x9628cc90, "overlay endpoints");
         check(MufShade.colour(0.45) != MufShade.colour(0.55), "continuous colour");
 
         AzimuthalProjection projection = new AzimuthalProjection(riga[0], riga[1]);

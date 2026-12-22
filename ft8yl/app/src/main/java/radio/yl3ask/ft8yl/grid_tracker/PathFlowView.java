@@ -52,7 +52,7 @@ public final class PathFlowView extends View {
         float dp = getResources().getDisplayMetrics().density;
         inferred = new Batch(0x88ffffff, 3 * dp);
         other = new Batch(0xffffffff, 3 * dp);
-        mine = new Batch(0xffffb0a5, 5 * dp);
+        mine = new Batch(0xffffd9a8, 5 * dp);
     }
 
     void setShowInferred(boolean show) {

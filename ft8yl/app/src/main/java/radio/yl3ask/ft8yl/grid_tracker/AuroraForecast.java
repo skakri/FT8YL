@@ -97,10 +97,9 @@ final class AuroraForecast {
                 double x = (col + 0.5 - size / 2.0) * cell;
                 if (!projection.inverse(x, y, point)) continue;
                 double value = intensity(point[0], point[1]);
-                // Violet to bright pink, distinct from the green/amber radio layer.
-                int alpha = (int) Math.min(200, value * 7);
-                int red = 140 + (int) Math.min(115, value * 3);
-                pixels[row * size + col] = alpha == 0 ? 0 : (alpha << 24) | (red << 16) | 0x50ff;
+                // Pink, distinct from the green and amber radio layer and the blue grid squares.
+                int alpha = (int) Math.min(170, value * 170 / 65);
+                pixels[row * size + col] = alpha == 0 ? 0 : (alpha << 24) | 0xd063f3;
             }
         }
         return pixels;

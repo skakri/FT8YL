@@ -11,4 +11,7 @@ public interface MapSource {
     String id();
 
     void draw(Canvas canvas, MapFrame frame);
+
+    /** Coastlines and borders, drawn over the forecast, night and grid squares to stay visible. */
+    default void drawLines(Canvas canvas, MapFrame frame) { }
 }

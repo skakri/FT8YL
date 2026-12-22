@@ -11,7 +11,7 @@ public final class NightShade {
     /** Sun this far below the horizon or lower counts as full night. */
     static final double DUSK_DEG = 12;
     /** Alpha of full night, 0-255. */
-    static final int NIGHT_ALPHA = 140;
+    static final int NIGHT_ALPHA = 102;
 
     private NightShade() { }
 

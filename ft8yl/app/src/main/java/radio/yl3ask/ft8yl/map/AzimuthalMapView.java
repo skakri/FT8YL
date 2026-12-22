@@ -7,7 +7,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Path;
-import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
@@ -105,7 +104,6 @@ public class AzimuthalMapView extends View {
         ring.setColor(MapColors.RING);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(density);
-        ring.setPathEffect(new DashPathEffect(new float[]{4 * density, 4 * density}, 0));
         label.setColor(MapColors.LABEL);
         label.setTextSize(10 * getResources().getDisplayMetrics().scaledDensity);
         label.setTextAlign(Paint.Align.CENTER);
@@ -113,8 +111,8 @@ public class AzimuthalMapView extends View {
         pickLine.setColor(MapColors.QTH);
         pickLine.setStyle(Paint.Style.STROKE);
         pickLine.setStrokeWidth(1.5f * density);
-        bubble.setColor(0xe0101820);
-        labelBackground.setColor(0xb0101820);
+        bubble.setColor(0xe0101416);
+        labelBackground.setColor(0xb5101416);
         source = new PlainSource();
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(@NonNull ScaleGestureDetector detector) {
@@ -500,6 +498,8 @@ public class AzimuthalMapView extends View {
             float rim = (float) AzimuthalProjection.RIM_KM;
             drawCells(canvas, frame, aurora, -rim, rim, 2 * rim / aurora.getWidth());
         }
+        if (overlay != null) overlay.drawAreas(canvas, frame);
+        source.drawLines(canvas, frame);
         drawGrid(canvas, frame);
         if (sporadicE != null) drawEs(canvas, frame);
         if (overlay != null) overlay.draw(canvas, frame);

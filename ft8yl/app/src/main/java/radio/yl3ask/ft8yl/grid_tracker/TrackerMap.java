@@ -44,7 +44,6 @@ final class TrackerMap implements MapOverlay {
     /** Which popups open by themselves: all, only for new zones and unworked stations, or none. */
     enum ShowTipsMode { ALL, NEW, NONE }
 
-    private static final int SQUARE_ALPHA = 0x48;
     /** A step this long on the map wraps around the rim near the antipode; paths break there. */
     static final double WRAP_KM = 4_000;
 
@@ -120,12 +119,12 @@ final class TrackerMap implements MapOverlay {
     // Km-based paths for the current projection, rebuilt when the content changes.
     private AzimuthalProjection builtFor;
     private boolean dirty = true;
-    private final Path[] squareFills = {new Path(), new Path(), new Path()}; // by GridMode
+    private final Path[] squarePaths = {new Path(), new Path(), new Path()}; // by GridMode
     private final Path squareEdges = new Path();
     private final Path decodeLines = new Path(), myLines = new Path(), historyLines = new Path(), selectedLines = new Path();
     private final Path screen = new Path();
 
-    private final Paint[] squareFill = new Paint[3];
+    private final Paint[] squarePaint = new Paint[3];
     private final Paint squareEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint decodeLine, myLine, historyLine, selectedLine;
     private final PathFlowView flow;
@@ -146,11 +145,13 @@ final class TrackerMap implements MapOverlay {
         density = context.getResources().getDisplayMetrics().density;
         int[] fills = {R.color.tracker_sample_qsx_color, R.color.tracker_sample_qso_color, R.color.tracker_sample_qsl_color};
         for (int i = 0; i < 3; i++) {
-            squareFill[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
-            // The colour key's hues, faint enough for the map underneath to show through.
-            squareFill[i].setColor(withAlpha(context.getColor(fills[i]), SQUARE_ALPHA));
+            squarePaint[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
+            squarePaint[i].setColor(context.getColor(fills[i]));
         }
-        squareEdge.setColor(0x26ffffff);
+        // Heard is only an outline; worked and confirmed fill in, brighter as they get better.
+        squarePaint[0].setStyle(Paint.Style.STROKE);
+        squarePaint[0].setStrokeWidth(density);
+        squareEdge.setColor(0x80101416);
         squareEdge.setStyle(Paint.Style.STROKE);
         squareEdge.setStrokeWidth(0);
         decodeLine = line(R.color.tracker_line_color, 1f, 0x92);
@@ -521,14 +522,21 @@ final class TrackerMap implements MapOverlay {
     // ---- drawing ----
 
     @Override
+    public void drawAreas(Canvas canvas, MapFrame frame) {
+        synchronized (this) {
+            if (dirty || builtFor != frame.projection) rebuild(frame.projection);
+        }
+        for (int i = 0; i < 3; i++) drawKm(canvas, frame, squarePaths[i], squarePaint[i]);
+        drawKm(canvas, frame, squareEdges, squareEdge);
+    }
+
+    @Override
     public void draw(Canvas canvas, MapFrame frame) {
         List<Station> visible;
         synchronized (this) {
             if (dirty || builtFor != frame.projection) rebuild(frame.projection);
             visible = new ArrayList<>(stations);
         }
-        for (int i = 0; i < 3; i++) drawKm(canvas, frame, squareFills[i], squareFill[i]);
-        drawKm(canvas, frame, squareEdges, squareEdge);
         drawKm(canvas, frame, historyLines, historyLine);
         flow.present(frame);
         drawKm(canvas, frame, decodeLines, decodeLine);
@@ -539,7 +547,7 @@ final class TrackerMap implements MapOverlay {
         for (Station s : visible) {
             if (!(s.msg.checkIsCQ() ? cqDots : qsoDots)) continue;
             frame.toScreen(s.lat, s.lon, at);
-            marker.setColor(0xff101820);
+            marker.setColor(0xff101416);
             canvas.drawCircle(at[0], at[1], 5 * density, marker);
             marker.setColor(s.msg.checkIsCQ() ? cqColor : qsoColor);
             canvas.drawCircle(at[0], at[1], 3.8f * density, marker);
@@ -612,15 +620,16 @@ final class TrackerMap implements MapOverlay {
     }
 
     private void rebuild(AzimuthalProjection projection) {
-        for (Path p : squareFills) p.rewind();
+        for (Path p : squarePaths) p.rewind();
         squareEdges.rewind();
         Path boundary = new Path();
         for (Square square : squares.values()) {
             projectSquare(projection, square.grid, boundary);
             square.drawn = !boundary.isEmpty();
             if (!square.drawn) continue;
-            squareFills[square.mode.ordinal()].addPath(boundary);
-            squareEdges.addPath(boundary);
+            squarePaths[square.mode.ordinal()].addPath(boundary);
+            // Six-character squares are too small for an edge: it would hide the fill.
+            if (square.mode != GridMode.QSX && square.grid.length() <= 4) squareEdges.addPath(boundary);
         }
         flow.reset();
         directions.clear();

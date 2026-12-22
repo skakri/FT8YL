@@ -15,6 +15,7 @@ public final class OutlineSource implements MapSource {
     private static Outlines outlines;
 
     private final Context context;
+    private final float density;
     private final Paint sea = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint land = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint coast = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -37,10 +38,9 @@ public final class OutlineSource implements MapSource {
         land.setColor(MapColors.LAND);
         coast.setColor(MapColors.COAST);
         coast.setStyle(Paint.Style.STROKE);
-        coast.setStrokeWidth(0); // hairline: one pixel at any zoom
+        density = context.getResources().getDisplayMetrics().density;
         border.setColor(MapColors.BORDER);
         border.setStyle(Paint.Style.STROKE);
-        border.setStrokeWidth(0);
     }
 
     @Override public String id() { return ID; }
@@ -53,6 +53,16 @@ public final class OutlineSource implements MapSource {
         canvas.concat(frame.kmToScreen);
         canvas.drawPath(ready.wrapped, land);
         canvas.drawPath(ready.land, land);
+        canvas.restore();
+    }
+
+    @Override public void drawLines(Canvas canvas, MapFrame frame) {
+        Geometry ready = geometry;
+        if (ready == null || ready.projection != frame.projection) return;
+        coast.setStrokeWidth(density / frame.pxPerKm); // the paths are in km
+        border.setStrokeWidth(0.7f * density / frame.pxPerKm);
+        canvas.save();
+        canvas.concat(frame.kmToScreen);
         canvas.drawPath(ready.land, coast);
         canvas.drawPath(ready.borders, border);
         canvas.restore();

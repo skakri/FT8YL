@@ -418,13 +418,13 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 		if (callsign.isEmpty()) {
 			TapTargetView.showFor(requireActivity(),
 				TapTarget.forView(binding.inputMycallEdit, GeneralVariables.getStringFromResource(R.string.set_you_callsign), GeneralVariables.getStringFromResource(R.string.set_you_callsign_in_field))
-					.outerCircleColor(android.R.color.holo_red_dark)
-					.targetCircleColor(R.color.white)
+					.outerCircleColor(R.color.m3_primary)
+					.targetCircleColor(R.color.m3_on_primary)
 					.titleTextSize(20)
 					.descriptionTextSize(14)
-					.outerCircleAlpha(0.8f)
-					.titleTextColor(android.R.color.white)           // white title
-					.descriptionTextColor(android.R.color.white)     // white description
+					.outerCircleAlpha(0.96f)
+					.titleTextColor(R.color.m3_on_primary)
+					.descriptionTextColor(R.color.m3_on_primary)
 					.cancelable(true),
 				new TapTargetView.Listener() {
 					@Override
