@@ -297,9 +297,13 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             }
         });
 
+        SplitPane.Room notice = MapNotice.bind(binding, getPreferences(MODE_PRIVATE));
         messages = new SplitPane("tracker.messages", binding.callingListConstraintLayout,
                 R.string.tracker_open_messages, R.string.tracker_close_messages, false,
-                (start, end, bottom) -> binding.azimuthalMap.setInsets(end, bottom),
+                (start, end, bottom) -> {
+                    binding.azimuthalMap.setInsets(end, bottom);
+                    notice.give(start, end, bottom);
+                },
                 java.util.Arrays.asList(binding.trackerSampleLayout, binding.trackerTargetTextView,
                         binding.gridMessageLayout, binding.transmittingLayout),
                 0f, false);

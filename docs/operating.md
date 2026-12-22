@@ -89,6 +89,11 @@ frequency. Green indicates stronger support and amber weaker support. Clear
 areas have little or no modeled support. The colors cannot tell you the
 probability of decoding a signal.
 
+Tap **Map info** or the notice text to collapse or expand it. The app remembers
+your choice. When MUF or Sporadic E is on, tap **Propotrack ↗** in the expanded
+notice to open its homepage in your browser. The link leaves out your station
+and dial frequency.
+
 The map can render offline using bundled CCIR tables. While MUF or Sporadic E
 is enabled, FT8YL checks [Propotrack](https://propo.yl3ask.radio/) for a
 global snapshot in ten-minute slots. If the newest slot is missing it tries

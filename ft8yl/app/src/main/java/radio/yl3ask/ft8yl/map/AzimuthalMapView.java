@@ -90,10 +90,9 @@ public class AzimuthalMapView extends View {
     private final float[] esPoint = new float[2];
     private Runnable onProjectionChanged;
     private final String[] legend = new String[4];
-    private final Paint legendBubble = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private java.util.function.BiConsumer<String, Boolean> legendListener;
     private final Paint labelBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** Top of the legend in the last frame; ring labels below it would be hidden. */
-    private float legendTop = Float.MAX_VALUE;
+    private int legendHeight;
     private double[] picked; // long-pressed point {lat, lon}
 
     public AzimuthalMapView(Context context, @Nullable AttributeSet attrs) {
@@ -169,7 +168,7 @@ public class AzimuthalMapView extends View {
         if (projection == null || projection.centerLat() != lat || projection.centerLon() != lon) {
             projection = new AzimuthalProjection(lat, lon);
             aurora = null;
-            legend[2] = null;
+            setLegend(2, null);
             if (onProjectionChanged != null) onProjectionChanged.run();
             prepareOutlines();
             prepareShade();
@@ -320,6 +319,23 @@ public class AzimuthalMapView extends View {
     /** Bottom legend slots for MUF, spots, aurora and Sporadic E. */
     public void setLegend(int line, @Nullable String text) {
         legend[line] = text;
+        publishLegend();
+    }
+
+    public void setLegendListener(java.util.function.BiConsumer<String, Boolean> listener) {
+        legendListener = listener;
+        publishLegend();
+    }
+
+    private void publishLegend() {
+        if (legendListener == null) return;
+        java.util.StringJoiner lines = new java.util.StringJoiner("\n");
+        for (String line : legend) if (line != null && !line.isEmpty()) lines.add(line);
+        legendListener.accept(lines.toString(), legend[0] != null || legend[3] != null);
+    }
+
+    public void setLegendHeight(int height) {
+        legendHeight = height;
         invalidate();
     }
 
@@ -489,47 +505,6 @@ public class AzimuthalMapView extends View {
         if (overlay != null) overlay.draw(canvas, frame);
         drawQth(canvas, frame);
         drawPicked(canvas, frame);
-        drawLegend(canvas);
-    }
-
-    private void drawLegend(Canvas canvas) {
-        float pad = 6 * density, maxWidth = visibleWidth() - getPaddingRight() - 16 * density - 2 * pad;
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        for (String line : legend) if (line != null && !line.isEmpty()) wrap(line, maxWidth, lines);
-        if (lines.isEmpty()) {
-            legendTop = Float.MAX_VALUE;
-            return;
-        }
-        float lineHeight = label.getTextSize() * 1.25f, width = 0;
-        for (String line : lines) width = Math.max(width, label.measureText(line));
-        width += 2 * pad;
-        float height = lines.size() * lineHeight + 2 * pad - (lineHeight - label.getTextSize());
-        // Right and bottom padding stay clear for the controls on those edges (the list's open and close buttons).
-        float left = 8 * density, top = visibleHeight() - getPaddingBottom() - height - 8 * density;
-        legendTop = top;
-        legendBubble.setColor(0xd0101820);
-        canvas.drawRoundRect(new RectF(left, top, left + width, top + height), 6 * density, 6 * density, legendBubble);
-        Paint.Align align = label.getTextAlign();
-        label.setTextAlign(Paint.Align.LEFT);
-        for (int i = 0; i < lines.size(); i++) {
-            canvas.drawText(lines.get(i), left + pad, top + pad + i * lineHeight + label.getTextSize() * 0.85f, label);
-        }
-        label.setTextAlign(align);
-    }
-
-    /** Word-wraps {@code text} to {@code maxWidth} pixels of the label font. */
-    private void wrap(String text, float maxWidth, java.util.List<String> out) {
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = line.length() == 0 ? word : line + " " + word;
-            if (line.length() > 0 && label.measureText(candidate) > maxWidth) {
-                out.add(line.toString());
-                line = new StringBuilder(word);
-            } else {
-                line = new StringBuilder(candidate);
-            }
-        }
-        if (line.length() > 0) out.add(line.toString());
     }
 
     private void drawShade(Canvas canvas, MapFrame frame) {
@@ -585,7 +560,7 @@ public class AzimuthalMapView extends View {
             if (km % labelStep == 0) { // on the south side, clear of the controls along the top
                 String text = km >= 1000 && km % 1000 == 0 ? km / 1000 + "k km" : km + " km";
                 float half = label.measureText(text) / 2 + 3 * density, y = cy + r + label.getTextSize() * 0.35f;
-                if (y + 3 * density > legendTop) continue;
+                if (y + 3 * density > visibleHeight() - legendHeight) continue;
                 canvas.drawRoundRect(new RectF(cx - half, y - label.getTextSize(), cx + half, y + 3 * density),
                         4 * density, 4 * density, labelBackground);
                 canvas.drawText(text, cx, y, label);

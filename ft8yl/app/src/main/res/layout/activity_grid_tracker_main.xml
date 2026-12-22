@@ -8,6 +8,67 @@
     <radio.yl3ask.ft8yl.map.AzimuthalMapView android:id="@+id/azimuthalMap" android:layerType="hardware" android:layout_width="0.0dp" android:layout_height="0.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/utcProgressBar" />
     <radio.yl3ask.ft8yl.grid_tracker.PathFlowView android:id="@+id/pathFlow" android:layout_width="0.0dp" android:layout_height="0.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/utcProgressBar" />
     <FrameLayout android:id="@+id/azimuthalPopups" android:clipChildren="true" android:layout_width="0.0dp" android:layout_height="0.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/utcProgressBar" />
+    <LinearLayout
+        android:id="@+id/mapNotice"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/tracker_notice_background"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_constrainedWidth="true"
+        app:layout_constrainedHeight="true"
+        app:layout_constraintHorizontal_bias="0"
+        app:layout_constraintVertical_bias="1"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/trackerSampleLayout">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/noticeToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="36dp"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="8dp"
+                android:drawablePadding="4dp"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/tracker_map_info"
+                android:textColor="#E1EBF5"
+                android:textSize="12sp" />
+            <TextView
+                android:id="@+id/propotrackLink"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="36dp"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/tracker_propotrack"
+                android:contentDescription="@string/tracker_open_propotrack"
+                android:textColor="#9FCEFF"
+                android:textSize="12sp" />
+        </LinearLayout>
+        <ScrollView
+            android:id="@+id/noticeDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <TextView
+                android:id="@+id/noticeText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="10dp"
+                android:paddingBottom="8dp"
+                android:background="?attr/selectableItemBackground"
+                android:textColor="#BECFDF"
+                android:textSize="11sp" />
+        </ScrollView>
+    </LinearLayout>
     <ImageButton android:id="@+id/mapRecenterButton" android:background="@drawable/tracker_config_bar_style" android:padding="8.0dp" android:layout_marginStart="8.0dp" android:layout_marginTop="6.0dp" android:layout_width="40.0dp" android:layout_height="40.0dp" android:src="@drawable/lucide_locate_fixed" android:contentDescription="@string/tracker_map_recenter" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/utcProgressBar" />
     <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@id/guideline32" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.5" />
     <androidx.constraintlayout.widget.ConstraintLayout android:id="@id/gridMessageLayout" android:background="@drawable/tracker_config_bar_style" android:paddingStart="8.0dp" android:paddingEnd="8.0dp" android:paddingTop="4.0dp" android:paddingBottom="4.0dp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6.0dp" android:layout_marginEnd="8.0dp" app:layout_constrainedWidth="true" app:layout_constraintHorizontal_bias="1.0" app:layout_constraintStart_toStartOf="@id/guideline32" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toBottomOf="@id/trackerTargetTextView">
