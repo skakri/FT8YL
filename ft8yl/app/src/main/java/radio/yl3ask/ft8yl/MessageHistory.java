@@ -2,6 +2,7 @@ package radio.yl3ask.ft8yl;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 
 /**
  * A bounded list of messages, oldest first. Readers get copies; rows are removed by identity, so
@@ -13,6 +14,13 @@ public final class MessageHistory {
     private final ArrayList<Ft8Message> rows = new ArrayList<>();
 
     public MessageHistory(int limit) { this.limit = limit; }
+
+    /** One slot's decodes as the lists show them: by time offset, then frequency. */
+    public static ArrayList<Ft8Message> slotRows(Collection<Ft8Message> decoded) {
+        ArrayList<Ft8Message> sorted = new ArrayList<>(decoded);
+        sorted.sort(Comparator.<Ft8Message>comparingDouble(m -> m.time_sec).thenComparingDouble(m -> m.freq_hz));
+        return sorted;
+    }
 
     public synchronized void add(Ft8Message message) {
         rows.add(message);

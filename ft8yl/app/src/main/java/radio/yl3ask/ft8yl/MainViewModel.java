@@ -316,7 +316,7 @@ public class MainViewModel extends AndroidViewModel {
     private void publishDecodes() {
         synchronized (decodes) {
             decodeUpdates.setValue(new DecodeRows(Collections.unmodifiableList(decodes.snapshot()),
-                    Collections.unmodifiableList(new ArrayList<>(earlyFt8Messages))));
+                    Collections.unmodifiableList(MessageHistory.slotRows(earlyFt8Messages))));
         }
     }
 
@@ -661,7 +661,7 @@ public class MainViewModel extends AndroidViewModel {
                 synchronized (decodes) {
                     historyGeneration = qth.generation();
                     earlyFt8Messages.clear();
-                    decodes.addAll(messages);
+                    decodes.addAll(MessageHistory.slotRows(messages));
                 }
                 publishDecodes();
                 mutableTimerOffsetWriter.postValue(offsetSeconds);//time offset of this decode
@@ -849,7 +849,7 @@ public class MainViewModel extends AndroidViewModel {
                 }
             }
         }
-        calling.addAll(included);
+        calling.addAll(MessageHistory.slotRows(included));
         publishCalling();
     }
 

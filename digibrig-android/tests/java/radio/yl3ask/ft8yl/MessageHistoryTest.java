@@ -21,6 +21,18 @@ public final class MessageHistoryTest {
     }
 
     public static void main(String[] args) throws Exception {
+        // A slot is shown by time offset, then frequency; the decoder's own list keeps its order.
+        List<Ft8Message> decoded = batch(1, 4);
+        float[][] offsets = {{0.4f, 900}, {-0.3f, 2000}, {0.4f, 500}, {0.1f, 1500}};
+        for (int i = 0; i < 4; i++) {
+            decoded.get(i).time_sec = offsets[i][0];
+            decoded.get(i).freq_hz = offsets[i][1];
+        }
+        List<Ft8Message> unsorted = new ArrayList<>(decoded);
+        check(MessageHistory.slotRows(decoded).equals(List.of(unsorted.get(1), unsorted.get(3),
+                unsorted.get(2), unsorted.get(0))), "slot rows are not ordered by time offset, then frequency");
+        check(decoded.equals(unsorted), "sorting the rows reordered the decoder's list");
+
         // Equal-sized batches at the limit: the size stays put but the oldest batch goes.
         MessageHistory history = new MessageHistory(6);
         List<Ft8Message> first = batch(1, 3), second = batch(2, 3), third = batch(3, 3);

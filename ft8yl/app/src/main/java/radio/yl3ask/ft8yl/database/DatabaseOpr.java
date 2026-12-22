@@ -807,7 +807,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             }
             String querySQL = "select * from QSLTable where ([call] like ?) \n" +
                     filterStr +
-                    " ORDER BY qso_date DESC, time_off DESC\n"+
+                    " ORDER BY qso_date DESC, time_off DESC, id DESC\n"+
                     //" order by ID desc\n"+
                     limitStr;
             try (Cursor cursor = db.rawQuery(querySQL, new String[]{"%" + callsign + "%"}, signal)) {
@@ -870,7 +870,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     "group by q.[call] ,q.gridsquare,q.freq ,q.qso_date,q.band\n" +
                     ",q.mode,q.isQSL,q.isLotW_QSL\n" +
                     "HAVING q.qso_date =MAX(q2.qso_date) \n" +
-                    "order by q.qso_date desc\n"+
+                    "order by last_time desc, max(q.id) desc\n"+
                     limitStr;
 
 
