@@ -141,6 +141,21 @@ final class TrackerMap implements MapOverlay {
     /** Map scale from which spots show their strength: about 1,900 km across a phone. */
     private static final float SPOT_LABEL_DP_PER_KM = 0.2f;
     private final Paint spotText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final class SpotLabel {
+        final RectF box; // pixels from the map centre
+        final String text;
+
+        SpotLabel(RectF box, String text) {
+            this.box = box;
+            this.text = text;
+        }
+    }
+
+    // Kept until the spots, the centre or the zoom change.
+    private final List<SpotLabel> spotLabels = new ArrayList<>();
+    private List<radio.yl3ask.ft8yl.spots.Spot> labelledSpots;
+    private AzimuthalProjection labelledFor;
+    private float labelledScale;
     private final Paint spotTextBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     TrackerMap(Context context, AzimuthalMapView view, PathFlowView flow, FrameLayout popupLayer, MainViewModel mainViewModel) {
@@ -607,14 +622,31 @@ final class TrackerMap implements MapOverlay {
             canvas.drawCircle(at[0], at[1], radius + density / 2, spotEdge);
         }
         if (frame.pxPerKm < SPOT_LABEL_DP_PER_KM * density) return;
-        List<RectF> taken = new ArrayList<>();
-        labelSpots(canvas, frame, current, me, true, taken);
-        labelSpots(canvas, frame, current, me, false, taken);
+        if (labelledSpots != current || labelledFor != frame.projection || labelledScale != frame.pxPerKm) {
+            spotLabels.clear();
+            placeLabels(frame, current, me, true);
+            placeLabels(frame, current, me, false);
+            labelledSpots = current;
+            labelledFor = frame.projection;
+            labelledScale = frame.pxPerKm;
+        }
+        canvas.save();
+        canvas.translate(frame.centerX, frame.centerY);
+        for (SpotLabel label : spotLabels) {
+            RectF box = label.box;
+            if (box.right < -frame.centerX || box.left > view.getWidth() - frame.centerX
+                    || box.bottom < -frame.centerY || box.top > view.getHeight() - frame.centerY) continue;
+            canvas.drawRoundRect(box, 3 * density, 3 * density, spotTextBackground);
+            canvas.drawText(label.text, box.left + 3 * density, box.centerY() + spotText.getTextSize() * 0.36f, spotText);
+        }
+        canvas.restore();
     }
 
-    /** Reported strength beside each spot, newest first, skipping labels that would overlap. */
-    private void labelSpots(Canvas canvas, MapFrame frame, List<radio.yl3ask.ft8yl.spots.Spot> current,
-                            String me, boolean ours, List<RectF> taken) {
+    /**
+     * Reported strength beside each spot, newest first, skipping labels that would overlap. Places
+     * them relative to the map centre and on or off screen alike, so panning never changes the choice.
+     */
+    private void placeLabels(MapFrame frame, List<radio.yl3ask.ft8yl.spots.Spot> current, String me, boolean ours) {
         float[] at = new float[2];
         float height = spotText.getTextSize() + 2 * density;
         for (int i = current.size() - 1; i >= 0; i--) {
@@ -623,16 +655,12 @@ final class TrackerMap implements MapOverlay {
             double[] where = receiver(s);
             if (where == null) continue;
             frame.toScreen(where[0], where[1], at);
-            if (at[0] < 0 || at[0] > view.getWidth() || at[1] < 0 || at[1] > view.getHeight()) continue;
             String text = s.snr > 0 ? "+" + s.snr : Integer.toString(s.snr);
-            float left = at[0] + 6 * density;
-            RectF box = new RectF(left, at[1] - height / 2, left + spotText.measureText(text) + 6 * density, at[1] + height / 2);
+            float left = at[0] - frame.centerX + 6 * density, y = at[1] - frame.centerY;
+            RectF box = new RectF(left, y - height / 2, left + spotText.measureText(text) + 6 * density, y + height / 2);
             boolean free = true;
-            for (RectF other : taken) if (RectF.intersects(box, other)) { free = false; break; }
-            if (!free) continue;
-            taken.add(box);
-            canvas.drawRoundRect(box, 3 * density, 3 * density, spotTextBackground);
-            canvas.drawText(text, left + 3 * density, at[1] + spotText.getTextSize() * 0.36f, spotText);
+            for (SpotLabel other : spotLabels) if (RectF.intersects(box, other.box)) { free = false; break; }
+            if (free) spotLabels.add(new SpotLabel(box, text));
         }
     }
 
