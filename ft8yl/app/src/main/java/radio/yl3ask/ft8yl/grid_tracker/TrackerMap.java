@@ -301,7 +301,7 @@ final class TrackerMap implements MapOverlay {
         if (tipsMode == ShowTipsMode.NONE) return;
         boolean all = tipsMode == ShowTipsMode.ALL;
         if (showQSX) {
-            List<PathLine> paths = new ArrayList<>(decodePaths);
+            List<PathLine> paths = shownDecodes();
             paths.addAll(myPaths.values());
             for (PathLine p : paths) {
                 if (all || ((p.msg.fromDxcc || p.msg.fromItu || p.msg.fromCq)
@@ -317,11 +317,23 @@ final class TrackerMap implements MapOverlay {
         }
     }
 
-    void setDots(boolean cq, boolean visible) {
-        if (cq) cqDots = visible;
-        else qsoDots = visible;
+    /** The CQ or QSO switch: station dots and, for QSO, the paths between other stations. */
+    synchronized void setDots(boolean cq, boolean visible) {
+        if (cq) {
+            cqDots = visible;
+        } else {
+            qsoDots = visible;
+            if (!visible) for (PathLine p : decodePaths) p.selected = false;
+        }
         hidePopups();
-        view.invalidate();
+        changed();
+    }
+
+    /** Paths between other stations; with QSO off, only one picked from the message list. */
+    private List<PathLine> shownDecodes() {
+        List<PathLine> shown = new ArrayList<>();
+        for (PathLine p : decodePaths) if (qsoDots || p.selected) shown.add(p);
+        return shown;
     }
 
     public void setShowCQ(boolean show) { showCQ = show; showPopups(); }
@@ -426,7 +438,7 @@ final class TrackerMap implements MapOverlay {
             openStation(nearest);
             return;
         }
-        List<PathLine> paths = new ArrayList<>(decodePaths);
+        List<PathLine> paths = shownDecodes();
         paths.addAll(myPaths.values());
         if (transmission != null) paths.add(transmission);
         paths.addAll(recordPaths);
@@ -641,7 +653,7 @@ final class TrackerMap implements MapOverlay {
         historyLines.rewind();
         selectedLines.rewind();
         for (PathLine p : recordPaths) addPath(projection, p, p.selected ? selectedLines : historyLines);
-        for (PathLine p : decodePaths) addPath(projection, p, p.selected ? selectedLines : decodeLines);
+        for (PathLine p : shownDecodes()) addPath(projection, p, p.selected ? selectedLines : decodeLines);
         for (PathLine p : myPaths.values()) addPath(projection, p, p.selected ? selectedLines : myLines);
         if (transmission != null) addPath(projection, transmission, myLines);
         builtFor = projection;
