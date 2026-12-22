@@ -329,6 +329,11 @@ final class TrackerMap implements MapOverlay {
         changed();
     }
 
+    /** Stations calling us stay visible with QSO off, like their paths. */
+    private boolean shown(Station s) {
+        return s.msg.checkIsCQ() ? cqDots : qsoDots || partner(s.msg) != null;
+    }
+
     /** Paths between other stations; with QSO off, only one picked from the message list. */
     private List<PathLine> shownDecodes() {
         List<PathLine> shown = new ArrayList<>();
@@ -426,7 +431,7 @@ final class TrackerMap implements MapOverlay {
         Station nearest = null;
         double best = reach;
         for (Station s : stations) {
-            if (!(s.msg.checkIsCQ() ? cqDots : qsoDots)) continue;
+            if (!shown(s)) continue;
             frame.toScreen(s.lat, s.lon, at);
             double distance = Math.hypot(x - at[0], y - at[1]);
             if (distance <= best) {
@@ -557,7 +562,7 @@ final class TrackerMap implements MapOverlay {
         drawSpots(canvas, frame);
         float[] at = new float[2];
         for (Station s : visible) {
-            if (!(s.msg.checkIsCQ() ? cqDots : qsoDots)) continue;
+            if (!shown(s)) continue;
             frame.toScreen(s.lat, s.lon, at);
             marker.setColor(0xff101416);
             canvas.drawCircle(at[0], at[1], 5 * density, marker);
