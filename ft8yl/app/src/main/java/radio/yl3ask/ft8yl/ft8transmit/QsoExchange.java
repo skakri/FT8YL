@@ -12,6 +12,8 @@ final class QsoExchange {
         this.ft4 = ft4;
     }
 
+    boolean sameChannel(QsoExchange other) { return band == other.band && ft4 == other.ft4; }
+
     private static Integer report(String text) {
         if (text == null) return null;
         String value = text.trim();

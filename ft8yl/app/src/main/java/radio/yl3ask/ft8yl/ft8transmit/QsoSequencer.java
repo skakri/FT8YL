@@ -168,6 +168,11 @@ final class QsoSequencer {
         return (replyOrder == 4 || replyOrder == 5) && !alreadyLogged;
     }
 
+    /** RR73 and 73 end the contact for us once sent; a plain RRR still waits for their 73. */
+    static boolean isFinal(String text) {
+        return text != null && (text.trim().equalsIgnoreCase("RR73") || text.trim().equals("73"));
+    }
+
     /** Next step while calling CQ. */
     static Step whileCallingCq(boolean haveBest, int bestHeardOrder, boolean queueEmpty) {
         if (haveBest) {

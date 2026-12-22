@@ -33,12 +33,14 @@ The easiest first contact is answering a CQ:
 3. If the station stops answering, the app gives up after the **No response** count
    and returns to CQ.
 
-After sending 73, FT8YL repeats it if the same station sends you RR73 again
-in the very next receive slot. This takes priority over automatically calling
-another station. **No response** limits the total number of 73 transmissions
-including the first. A setting of 4 allows three repeats. With 0, each
-consecutive RR73 can trigger another reply. A gap or a manual target change
-ends the sequence. The contact is logged once.
+FT8YL sends its final RR73 or 73 once, then moves on to the next caller or CQ. If
+the other station missed it and repeats RRR, RR73 or a report within three minutes
+on the same band and mode, FT8YL answers again. When it is already calling someone
+else who has not answered, it uses one slot for the repeat and then goes back to
+calling them. **No response** limits how many times it answers, including the first
+final message; with 0 there is no limit. Repeats end when the station sends 73,
+calls CQ or works someone else, and when you stop transmitting. The contact is
+logged once.
 
 To call CQ yourself, start transmitting from **Calling** with no target selected.
 **Auto response CQ** answers CQs automatically; **CQ method** picks which station to
