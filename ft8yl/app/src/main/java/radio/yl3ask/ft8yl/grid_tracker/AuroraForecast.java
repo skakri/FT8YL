@@ -4,8 +4,8 @@ import android.util.JsonReader;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.time.DateTimeException;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.concurrent.CancellationException;
 
@@ -65,13 +65,14 @@ final class AuroraForecast {
             }
             in.endObject();
             if (count != grid.length || observation == null || forecast == null
-                    || observation.toEpochMilli() > now || forecast.isBefore(observation)
-                    || forecast.isAfter(observation.plusSeconds(3600))) return null;
+                    || observation.toEpochMilli() > now || forecast.isBefore(observation)) return null;
+            // OVATION lead times can exceed an hour. Freshness is bounded by the
+            // observation age even when the forecast is still in the future.
             AuroraForecast model = new AuroraForecast(grid, observation, forecast);
             return now < model.expires ? model : null;
         } catch (CancellationException cancelled) {
             throw cancelled;
-        } catch (IOException | IllegalStateException | NumberFormatException | DateTimeParseException badData) {
+        } catch (IOException | IllegalStateException | NumberFormatException | DateTimeException | ArithmeticException badData) {
             return null;
         }
     }

@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 
 public class ForecastTest {
     private static final long NOW = Instant.parse("2026-12-15T05:45:00Z").toEpochMilli();
-    @Test public void auroraCoordinatesWrapAndExpire() {
+    private static String forecastJson() {
         StringBuilder json = new StringBuilder("{\"Observation Time\":\"2026-12-15T05:40:00Z\","
                 + "\"Forecast Time\":\"2026-12-15T06:10:00Z\",\"coordinates\":[");
         for (int lon = 0; lon < 360; lon++) {
@@ -21,7 +21,21 @@ public class ForecastTest {
                         .append(lon == 359 && lat == 60 ? 40 : 0).append(']');
             }
         }
-        String text = json.append("]}").toString();
+        return json.append("]}").toString();
+    }
+
+    @Test public void longForecastLeadStillExpiresFromObservation() {
+        // NOAA OVATION on Dec 22 had an 83-minute lead.
+        String text = forecastJson().replace("06:10:00", "07:03:00");
+        AuroraForecast model = AuroraForecast.parse(text, NOW);
+        assertNotNull(model);
+        assertEquals(Instant.parse("2026-12-15T07:10:00Z").toEpochMilli(), model.expires);
+        assertNull(AuroraForecast.parse(text, model.expires));
+        assertNull(AuroraForecast.parse(text.replace("07:03:00", "05:39:00"), NOW));
+    }
+
+    @Test public void auroraCoordinatesWrapAndExpire() {
+        String text = forecastJson();
         AuroraForecast model = AuroraForecast.parse(text, NOW);
         assertNotNull(model);
         assertEquals(40, model.intensity(60, -1), 0);
