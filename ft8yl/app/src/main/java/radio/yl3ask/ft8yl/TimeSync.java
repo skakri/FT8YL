@@ -119,10 +119,8 @@ final class TimeSync implements AutoCloseable {
         void acceptFix(long time, int delay, double lat, double lng, boolean phone) {
             if (active != this || ntp) return;
             close();
-            Date date = new Date(time);
-            ToastMessage.show((phone ? "GPS time " : "GPRMC time ")
-                    + new SimpleDateFormat("HH:mm:ss").format(date) + " UTC");
-            if (phone) rigTime.accept(new SimpleDateFormat("HHmmss").format(date));
+            ToastMessage.show((phone ? "GPS time " : "GPRMC time ") + UtcTimer.formatUtcTime(time) + " UTC");
+            if (phone) rigTime.accept(new SimpleDateFormat("HHmmss").format(new Date(time)));
             applyOffset(delay);
             if (lat != 0 || lng != 0) {
                 String grid = MaidenheadGrid.getGridSquare(new LatLng(lat, lng));
