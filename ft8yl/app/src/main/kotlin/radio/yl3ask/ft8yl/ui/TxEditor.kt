@@ -375,8 +375,10 @@ class TxEditor(
                     textSize = 12f
                     typeface = Typeface.MONOSPACE
                     setTextColor(colors.secondary)
-                    setPaddingRelative(dp(16 + 46), 0, dp(12), dp(6))
-                }
+                    setPaddingRelative(dp(16 + 46), 0, dp(12), dp(12))
+                },
+                // Closer to the callsign it belongs to than to the chips below.
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(-6) }
             )
         }
     }
