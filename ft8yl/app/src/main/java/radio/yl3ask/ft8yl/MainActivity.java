@@ -645,7 +645,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
 	private void restorePinnedShelf() {
 		if (mainProgramStarted && mainViewModel != null && AppContext.layout().getShelfPinned()
-				&& !binding.vfoShelf.isOpen()) openShelf(SHELF_TX);
+				&& binding.navView.getVisibility() == View.VISIBLE && !binding.vfoShelf.isOpen()) openShelf(SHELF_TX);
 	}
 
 	/** In portrait the pinned shelf takes its height from the screens, so the newest rows stay in view. */
@@ -729,12 +729,15 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		// With a digit selected, Spectrum's waterfall drags tune it: they must not close the shelf.
 		binding.vfoShelf.setKeepsOutsideTouches(() -> shelfContent == SHELF_RX && vfo != null && vfo.ownsWaterfall()
 				&& onSpectrum());
+		binding.vfoShelf.setOnDismiss(() -> {
+			closeShelf();
+			return kotlin.Unit.INSTANCE;
+		});
 		binding.vfoShelf.setOnClosed(() -> {
 			int closed = shelfContent;
 			shelfContent = SHELF_NONE;
 			hideShelfContent(closed);
 			makeRoomForShelf.run();
-			if (closed == SHELF_RX) restorePinnedShelf();
 			return kotlin.Unit.INSTANCE;
 		});
 		binding.navView.setOnTxTap(() -> {
@@ -870,6 +873,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
                             }
                         } else {
                             binding.navView.setVisibility(View.VISIBLE);
+                            restorePinnedShelf();
                             if (button != null) {
                                 button.setImageResource(R.drawable.lucide_maximize);
                             }

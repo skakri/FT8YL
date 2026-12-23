@@ -257,10 +257,29 @@ class TxEditorTest {
         runner.runOnMainSync { bar.onRxTap?.invoke() }
         SystemClock.sleep(400)
         assertTrue("the VFO controls were pinned", !shelf.pinned)
+        runner.runOnMainSync {
+            touch(activity.findViewById(R.id.fragmentContainerView), MotionEvent.ACTION_DOWN, 0.5f)
+            assertTrue("a touch outside slid the shelf shut before the pinned controls came back", shelf.isOpen)
+            touch(activity.findViewById(R.id.fragmentContainerView), MotionEvent.ACTION_UP, 0.5f)
+            textView(activity.getString(R.string.calling_enable_tx))
+            assertTrue(shelf.pinned)
+            bar.onRxTap?.invoke()
+        }
+        SystemClock.sleep(400)
         runner.runOnMainSync { bar.onRxTap?.invoke() }
         SystemClock.sleep(400)
         runner.runOnMainSync { textView(activity.getString(R.string.calling_enable_tx)) }
         assertTrue(shelf.isOpen && shelf.pinned)
+
+        // Full screen hides them along with the tab bar, also from under the VFO controls.
+        runner.runOnMainSync {
+            bar.onRxTap?.invoke()
+            activity.findViewById<View>(R.id.float_nav).performClick()
+        }
+        SystemClock.sleep(500)
+        assertTrue("the shelf stayed without its tab bar", !shelf.isOpen)
+        runner.runOnMainSync { activity.findViewById<View>(R.id.float_nav).performClick() }
+        waitFor("leaving full screen lost the pinned shelf") { shelf.isOpen && shelf.pinned }
 
         // Rotation and TX: neither the pin nor the running watchdog depends on the activity.
         runner.runOnMainSync { activity.radioModel().calls.toggleTransmit() }

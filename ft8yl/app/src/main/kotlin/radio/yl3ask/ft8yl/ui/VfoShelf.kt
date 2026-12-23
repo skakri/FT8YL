@@ -32,6 +32,9 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
     /** Called once the shelf has slid shut, whatever closed it. */
     var onClosed: (() -> Unit)? = null
 
+    /** What a touch outside or a downward swipe does; the owner may show other content instead of closing. */
+    var onDismiss: () -> Unit = ::close
+
     /** True while a touch outside the shelf belongs to its content (tuning on the waterfall). */
     var keepsOutsideTouches: (() -> Boolean)? = null
 
@@ -95,7 +98,7 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
         val x = event.rawX - origin[0]
         val y = event.rawY - origin[1]
         if (x >= 0 && x < panel.width && y >= 0 && y < panel.height) return false
-        close()
+        onDismiss()
         return true
     }
 
@@ -148,7 +151,7 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (swiping) {
                     swiping = false
-                    close()
+                    onDismiss()
                     return true
                 }
             }
