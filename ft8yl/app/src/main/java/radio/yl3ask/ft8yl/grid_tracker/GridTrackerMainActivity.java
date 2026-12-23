@@ -172,6 +172,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 , mainViewModel::removeDecode, CallingListAdapter.ShowMode.TRACKER);
         callMessagesRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         callMessagesRecyclerView.setAdapter(callingListAdapter);
+        radio.yl3ask.ft8yl.ui.EmptyLogo.behind(callMessagesRecyclerView, () -> true);
 
 
         callingListAdapter.setOnItemClickListener(new View.OnClickListener() {

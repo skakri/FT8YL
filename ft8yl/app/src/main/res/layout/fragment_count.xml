@@ -13,6 +13,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:drawableTop="@drawable/ft8yl_launcher"
+        android:drawableTint="@color/ui_empty_logo"
+        android:gravity="center_horizontal"
         android:text="@string/stats_empty"
         android:textAppearance="?attr/textAppearanceBodyLarge"
         android:visibility="gone" />

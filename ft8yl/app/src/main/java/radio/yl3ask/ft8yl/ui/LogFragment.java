@@ -137,6 +137,7 @@ public class LogFragment extends Fragment {
         logCallsignAdapter = new LogCallsignAdapter(requireContext(), mainViewModel);
         logQSLAdapter = new LogQSLAdapter(requireContext(), mainViewModel);
         binding.logRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+        EmptyLogo.behind(binding.logRecyclerView, () -> !loading);
 
 
         setShowStyle();//set display mode

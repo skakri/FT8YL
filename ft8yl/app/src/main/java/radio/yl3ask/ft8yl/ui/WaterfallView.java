@@ -121,6 +121,8 @@ public class WaterfallView extends FrameLayout {
         }
     }
 
+    /** The waterfall is black in light mode too. */
+    private final EmptyLogo emptyLogo = new EmptyLogo(getContext(), 0x26ffffff, () -> true);
     private final Bitmap[] tiles = new Bitmap[(HISTORY_ROWS + TILE_ROWS - 1) / TILE_ROWS];
     private final ArrayDeque<Slot> slots = new ArrayDeque<>();
     private final ArrayDeque<MessageOverlay> messages = new ArrayDeque<>();
@@ -408,6 +410,7 @@ public class WaterfallView extends FrameLayout {
             surface.present(scroll, displayDial, displaySideband);
         }
         super.dispatchDraw(canvas);
+        if (rowCount == 0) emptyLogo.draw(canvas, getWidth(), getHeight());
 
         float rowHeight = getHeight() / (float) SpectrumListener.VISIBLE_ROWS;
         long now = SystemClock.uptimeMillis();

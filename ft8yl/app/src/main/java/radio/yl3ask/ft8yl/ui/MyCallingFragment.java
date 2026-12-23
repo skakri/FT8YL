@@ -154,6 +154,7 @@ public class MyCallingFragment extends Fragment {
         transmitRecycleView.setLayoutManager(new LinearLayoutManager(requireContext()));
         transmitRecycleView.setAdapter(transmitCallListAdapter);
         transmitRecycleView.addItemDecoration(new SlotHeaderDecoration(transmitCallListAdapter));
+        EmptyLogo.behind(transmitRecycleView, () -> true);
 
 
         //Message list swipe, for quick calling

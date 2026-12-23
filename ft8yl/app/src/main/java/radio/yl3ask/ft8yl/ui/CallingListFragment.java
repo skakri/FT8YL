@@ -89,6 +89,7 @@ public class CallingListFragment extends Fragment {
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);
         callListRecyclerView.addItemDecoration(new SlotHeaderDecoration(callingListAdapter));
+        EmptyLogo.behind(callListRecyclerView, () -> true);
 		callListRecyclerView.setSaveEnabled(false); // BV6LC do not persist RecyclerView state:
 		// The list comes first: the waterfall is the pane that collapses, left in landscape, below in portrait.
 		boolean landscape = binding.listArea != null;
