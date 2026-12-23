@@ -26,6 +26,7 @@ import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.FT8Common;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.OperatorWatchdog;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.log.QSLRecord;
@@ -39,6 +40,9 @@ import java.util.Map;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import java.util.List;
 
@@ -161,6 +165,17 @@ public class FT8TransmitSignal {
 
     private final RadioState session = RadioState.current();
 
+    /** How long this session may go on transmitting without the operator. */
+    public final OperatorWatchdog watchdog = new OperatorWatchdog(
+            android.os.SystemClock::elapsedRealtime, () -> preferences().launchSupervision);
+    private final ScheduledExecutorService watchdogTimer =
+            Executors.newSingleThreadScheduledExecutor(task -> {
+                Thread thread = new Thread(task, "operator-watchdog");
+                thread.setDaemon(true);
+                return thread;
+            });
+    private boolean watching; // guarded by qsoLock
+
     public void setVolume(float level) {
         link.setVolume(level);
     }
@@ -244,7 +259,7 @@ public class FT8TransmitSignal {
 		
 		mutableSequentialWriter.postValue(sequential);//notify the transmit sequence changed
 		
-		if (!activated) {
+		if (!isActivated()) {
 			ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tx_skip_not_activated));
 			LogExt.d(TAG, "doTransmit() skipped: activated=false");
 			GeneralVariables.log(TAG, "TX skipped: transmit not enabled (activated=false)");
@@ -589,18 +604,53 @@ public class FT8TransmitSignal {
         return preferences().synFrequency;
     }
 
+    /** Transmitting is enabled, and the operator watchdog still allows it. */
     public boolean isActivated() {
-        return activated;
+        return activated && watchdog.authorized();
+    }
+
+    /** Stop once when the operator's time is up. Enabling TX meanwhile waits, so it is not undone. */
+    void checkWatchdog() {
+        synchronized (qsoLock) {
+            if (!watchdog.expire()) return;
+            setActivated(false);
+        }
+        GeneralVariables.log(TAG, "TX stopped: the operator watchdog expired");
+        ToastMessage.show(GeneralVariables.getStringFromResource(R.string.watchdog_expired));
+    }
+
+    /** The timer sleeps with the device, so it looks again at least every second, and never by the slot. */
+    private void watchLocked() {
+        if (watching) return;
+        try {
+            watchdogTimer.schedule(this::watch, Math.max(1, Math.min(1000, watchdog.remainingMs())), TimeUnit.MILLISECONDS);
+            watching = true;
+        } catch (RejectedExecutionException closed) {
+            LogExt.d(TAG, "Watchdog closed with the session");
+        }
+    }
+
+    private void watch() {
+        try {
+            checkWatchdog();
+        } finally {
+            synchronized (qsoLock) {
+                watching = false;
+                if (activated) watchLocked();
+            }
+        }
     }
 
     public void setActivated(boolean activated) {
         if (activated && RadioState.current().phoneMode) return;
-        if (activated && !this.activated) GeneralVariables.resetLaunchSupervision();
         synchronized (qsoLock) {
+            if (!activated) watchdog.disarm();
+            else if (!isActivated()) watchdog.arm();
             if (this.activated && !activated) book.stop();
             boolean changed = this.activated != activated;
             this.activated = activated;
             if (changed) chooseLocked(false);
+            if (activated) watchLocked();
         }
         if (activated) prestage();
         if (!this.activated) {//force transmit off
@@ -775,7 +825,7 @@ public class FT8TransmitSignal {
                 try { txLock.wait(remaining); }
                 catch (InterruptedException stopped) { return TransmitLink.Outcome.CANCELLED; }
             }
-            if (!state.isCurrent() || !activated || txThread != null) return TransmitLink.Outcome.CANCELLED;
+            if (!state.isCurrent() || !isActivated() || txThread != null) return TransmitLink.Outcome.CANCELLED;
             if (waited) {
                 long now = UtcTimer.getSystemTime();
                 if (UtcTimer.sequential(now, state.isFT4) != sequential
@@ -811,7 +861,7 @@ public class FT8TransmitSignal {
             if (!state.isCurrent() || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
             try { awaitDecodeLocked(state.isFT4); }
             catch (InterruptedException stopped) { return TransmitLink.Outcome.CANCELLED; }
-            if (!state.isCurrent() || !activated || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
+            if (!state.isCurrent() || !isActivated() || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
             useChannelLocked();
             chooseLocked(false);
             sending = pick;
@@ -824,7 +874,7 @@ public class FT8TransmitSignal {
         }
         TransmitLink.Result result = link.send(new TransmitLink.Job(msg, settings, order), new TransmitLink.Events() {
             @Override public boolean current() {
-                return activated && state.isCurrent() && playbackId.get() == playback
+                return isActivated() && state.isCurrent() && playbackId.get() == playback
                         && !Thread.currentThread().isInterrupted();
             }
 
@@ -869,7 +919,7 @@ public class FT8TransmitSignal {
         if (msg.transmitState == null || !msg.transmitState.isCurrent()) return false;
 		boolean ft4 = msg.transmitState.isFT4;
 		long now = UtcTimer.getSystemTime();
-		return activated && currentMessage == msg && UtcTimer.sequential(now, ft4) == sequential
+		return isActivated() && currentMessage == msg && UtcTimer.sequential(now, ft4) == sequential
 				&& now % slotMs(ft4) < latestStartMs(ft4);
 	}
 
@@ -898,6 +948,7 @@ public class FT8TransmitSignal {
 		}
 		// shutdown, not shutdownNow: a running worker still owns its PTT release.
 		doTransmitThreadPool.shutdown();
+		watchdogTimer.shutdownNow();
 	}
 
 	public void restartTimer() {
@@ -920,13 +971,8 @@ public class FT8TransmitSignal {
 			transmitSlotTimer = new UtcTimer(slotLen, new OnUtcTimer() {
 				@Override
 				public void doOnSecTimer(long utc) {
-					if (GeneralVariables.isLaunchSupervisionTimeout()) {
-						setActivated(false);
-						return;
-					}
-
 					RadioState state = RadioState.current();
-					if (state.isFT4 == ft4 && UtcTimer.sequential(utc, ft4) == sequential && activated) {
+					if (state.isFT4 == ft4 && UtcTimer.sequential(utc, ft4) == sequential && isActivated()) {
 						if (preferences().myCallsign.length() < 3) {
 							ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
 							return;
@@ -941,7 +987,7 @@ public class FT8TransmitSignal {
     public void prestage() {
         Settings settings = preferences();
         RadioState state = RadioState.current();
-        if (!session.sameSession(state) || state.phoneMode || state.band <= 0 || !activated
+        if (!session.sameSession(state) || state.phoneMode || state.band <= 0 || !isActivated()
                 || isTransmitAudioActive() || !link.needsPrestage(settings)) return;
         Ft8Message message;
         synchronized (qsoLock) {

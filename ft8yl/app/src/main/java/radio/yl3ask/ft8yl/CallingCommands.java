@@ -5,7 +5,8 @@ import java.util.function.Supplier;
 import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 
 /**
- * What the calling screens, map popups and tracker can ask of the transmitter. Each user action
+ * What the operator can ask of the transmitter, from any screen. Only these renew the operator
+ * watchdog: automatic sequencing must never go through here. Each user action
  * changes the target once. An action that turns TX on also records its message in the Calling
  * list, unless the message is already there. None of them changes Auto (autoFollowCQ).
  */
@@ -32,15 +33,14 @@ public final class CallingCommands {
                 && !(message.i3 == 0 && (message.n3 == 0 || message.n3 == 5));
     }
 
-    /** A user call: TX on (recording the message if it was off) and the watchdog restarted. */
+    /** A user call: TX on, recording the message if it was off. */
     private FT8TransmitSignal arm(Ft8Message message) {
         FT8TransmitSignal tx = transmitter();
         if (tx == null) return null;
-        if (!tx.isActivated()) {
+        if (!tx.watchdog.renew()) {
             tx.setActivated(true);
             if (message != null && !calling.contains(message)) addToCalling.accept(message);
         }
-        GeneralVariables.resetLaunchSupervision();
         return tx;
     }
 
@@ -91,7 +91,6 @@ public final class CallingCommands {
         if (tx.isCallingCQ()) tx.restTransmittingAndChangeSeq();
         else tx.resumeCalling();
         tx.setActivated(true);
-        GeneralVariables.resetLaunchSupervision();
     }
 
     /** Turn TX off, e.g. when the receiver stops. */
@@ -105,7 +104,7 @@ public final class CallingCommands {
         FT8TransmitSignal tx = transmitter();
         if (tx == null) return;
         tx.selectSlot(1 - tx.sequential);
-        GeneralVariables.resetLaunchSupervision();
+        tx.watchdog.renew();
     }
 
     /** Stop calling a station and call CQ. */
@@ -113,7 +112,39 @@ public final class CallingCommands {
         FT8TransmitSignal tx = transmitter();
         if (tx == null) return;
         tx.selectCQ();
-        GeneralVariables.resetLaunchSupervision();
+        tx.watchdog.renew();
+    }
+
+    /** Send this message (1 to 6) of the sequence next. */
+    public void selectMessage(int order) {
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null) return;
+        tx.setTransmitFreeText(false);
+        tx.selectMessage(order);
+        tx.watchdog.renew();
+    }
+
+    /** Send this free text instead of the sequence. */
+    public void selectFreeText(String text) {
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null) return;
+        tx.setTransmitFreeText(true);
+        tx.setFreeText(text);
+        tx.watchdog.renew();
+    }
+
+    /** Transmit on this audio frequency. */
+    public void setTone(float hz) {
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null) return;
+        tx.setBaseFrequency(hz);
+        tx.watchdog.renew();
+    }
+
+    /** The operator is here. Changes nothing else, and does not turn TX back on once time is up. */
+    public void confirmPresence() {
+        FT8TransmitSignal tx = transmitter();
+        if (tx != null) tx.watchdog.renew();
     }
 
     /** Hide a station: off the lists and out of automatic calling for a while. */

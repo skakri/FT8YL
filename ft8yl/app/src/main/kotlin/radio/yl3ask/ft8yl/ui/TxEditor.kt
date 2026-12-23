@@ -1,7 +1,12 @@
 package radio.yl3ask.ft8yl.ui
 
+import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -27,7 +32,17 @@ import radio.yl3ask.ft8yl.R
  * The transmit controls in the tab bar's shelf, opened from the TX wing: Stop or Enable TX first,
  * then who is being called and how. It shares the shelf's panel with the VFO controls, one at a time.
  */
-class TxEditor(private val model: MainViewModel, private val panel: LinearLayout, owner: LifecycleOwner) {
+class TxEditor(
+    private val model: MainViewModel,
+    private val panel: LinearLayout,
+    owner: LifecycleOwner,
+    private val pin: Pin,
+) {
+    /** Whether these controls stay open until the operator closes them. */
+    interface Pin {
+        var pinned: Boolean
+    }
+
     private enum class Section { NONE, SEQUENCE, SLOT, AUTO, AUDIO, TIMING, CALLSIGNS }
 
     private val colors = ShelfColors(panel)
@@ -35,7 +50,10 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
     private val sections = RadioSections(panel.context, colors, model, {}, { release() })
     private var watchdogView: TextView? = null
     private var toggleLabel: TextView? = null
+    private var watchdogFill: GradientDrawable? = null
+    private var expiredView: View? = null
     private var toggleFill: GradientDrawable? = null
+    private var toggleProgress: Drawable? = null
     private var shownArmed = false
     private var stoppedAt = 0L
     private var freeTextField: EditText? = null
@@ -123,7 +141,10 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         sectionView = null
         watchdogView = null
         toggleLabel = null
+        watchdogFill = null
+        expiredView = null
         toggleFill = null
+        toggleProgress = null
         freeTextField = null
         chipScroll = null
         chipScrollX = 0
@@ -155,23 +176,18 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         addChips()
     }
 
-    /** Stop TX in red while armed or transmitting, Enable TX otherwise; the watchdog at its end. */
+    /** Stop or Enable TX, with the watchdog's time as the button's progress; then its countdown, and the pin. */
     private fun addToggle() {
-        val fill =
-            GradientDrawable().apply {
-                cornerRadius = 8 * density
-            }
-        val row =
+        val fill = GradientDrawable().apply { cornerRadius = 8 * density }
+        val left = GradientDrawable().apply { cornerRadius = 8 * density }
+        left.setColor(colors.danger)
+        val progress = ClipDrawable(left, Gravity.START, ClipDrawable.HORIZONTAL)
+        val toggle =
             LinearLayout(panel.context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(48)
-                setPaddingRelative(dp(16), 0, dp(16), 0)
-                background =
-                    android.graphics.drawable.RippleDrawable(
-                        android.content.res.ColorStateList.valueOf(colors.selected),
-                        fill,
-                        null
-                    )
+                setPaddingRelative(dp(16), 0, dp(12), 0)
+                background = ripple(LayerDrawable(arrayOf(fill, progress)))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { press() }
@@ -181,27 +197,70 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
             }
-        row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
-        watchdogView = TextView(panel.context).apply { textSize = 12f }
-        row.addView(watchdogView)
+        toggle.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+        val expired =
+            TextView(panel.context).apply {
+                textSize = 12f
+                setText(R.string.watchdog_expired_short)
+                setTextColor(colors.danger)
+            }
+        toggle.addView(expired)
+        val countdownFill = GradientDrawable().apply { cornerRadius = 8 * density }
+        val countdown =
+            TextView(panel.context).apply {
+                textSize = 14f
+                fontFeatureSettings = "tnum"
+                gravity = Gravity.CENTER
+                minimumHeight = dp(48)
+                minWidth = dp(84)
+                background = ripple(countdownFill)
+                isFocusable = true
+                setOnClickListener {
+                    model.calls.confirmPresence()
+                    updateWatchdog()
+                }
+            }
+        val pinned = pin.pinned
+        val pinButton =
+            ImageButton(panel.context).apply {
+                setImageResource(R.drawable.lucide_pin)
+                imageTintList = ColorStateList.valueOf(if (pinned) colors.accent else colors.text)
+                val shape = GradientDrawable().apply { cornerRadius = 8 * density }
+                shape.setColor(if (pinned) colors.selected else colors.action)
+                background = ripple(shape)
+                isSelected = pinned
+                contentDescription = string(if (pinned) R.string.shelf_unpin else R.string.shelf_pin)
+                setOnClickListener {
+                    pin.pinned = !pinned
+                    release()
+                }
+            }
         toggleLabel = label
         toggleFill = fill
+        toggleProgress = progress
+        expiredView = expired
+        watchdogView = countdown
+        watchdogFill = countdownFill
         updateToggle()
+        val row = LinearLayout(panel.context)
+        row.addView(toggle, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(countdown, LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(6) })
+        row.addView(pinButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) })
         panel.addView(
             row,
             LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(10), dp(12), dp(6)) }
         )
     }
 
+    private fun ripple(content: Drawable) = RippleDrawable(ColorStateList.valueOf(colors.selected), content, null)
+
     /** Shows Stop or Enable for the TX state now, and remembers which one the operator sees. */
     private fun updateToggle() {
         val label = toggleLabel ?: return
         shownArmed = armed()
-        val text = if (shownArmed) colors.onDanger else colors.text
-        toggleFill?.setColor(if (shownArmed) colors.danger else colors.action)
+        toggleFill?.setColor(if (shownArmed) colors.dangerSpent else colors.action)
         label.setText(TxShelfText.toggleLabel(shownArmed))
-        label.setTextColor(text)
-        watchdogView?.setTextColor(text)
+        label.setTextColor(if (shownArmed) colors.onDanger else colors.text)
         updateWatchdog()
     }
 
@@ -254,7 +313,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         row.addView(
             ImageButton(panel.context).apply {
                 setImageResource(R.drawable.lucide_keyboard)
-                imageTintList = android.content.res.ColorStateList.valueOf(colors.text)
+                imageTintList = ColorStateList.valueOf(colors.text)
                 background = null
                 contentDescription = panel.context.getString(R.string.calling_edit_target)
                 setOnClickListener { editTarget() }
@@ -390,12 +449,10 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
             sections.list(messages + "Free text…", selected, true) { index ->
                 if (index < messages.size) {
                     pick {
-                        model.setTransmitIsFreeText(false)
-                        tx().selectMessage(functions[index].functionOrder)
+                        model.calls.selectMessage(functions[index].functionOrder)
                     }
                 } else {
-                    model.setTransmitIsFreeText(true)
-                    tx().setFreeText(AppContext.preferences().sotamat.orEmpty())
+                    model.calls.selectFreeText(AppContext.preferences().sotamat.orEmpty())
                     render()
                     freeTextField?.let { field ->
                         field.requestFocus()
@@ -470,17 +527,19 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         val sync = AppContext.preferences().synFrequency
         return sections.stack(
             sections.valueRow("Tone", R.string.frequency_help, GeneralVariables.getBaseFrequencyStr() + " Hz", !sync) {
-                editNumber("Transmit tone (Hz)", GeneralVariables.getBaseFrequencyStr()) { saveTone(it) }
+                editNumber("Transmit tone (Hz)", GeneralVariables.getBaseFrequencyStr()) {
+                    model.calls.setTone(tone(it))
+                }
             },
             sections.choiceRow("RX=TX", R.string.frequency_help, listOf("On", "Off"), if (sync) 0 else 1, true) {
                 AppContext.settings().setSynFrequency(it == 0)
                 // Leaving it returns to the tone shown above.
-                if (it != 0) saveTone(GeneralVariables.getBaseFrequencyStr())
+                if (it != 0) GeneralVariables.setBaseFrequency(GeneralVariables.getBaseFrequency())
             }
         )
     }
 
-    /** Transmit delay, PTT delay and the TX watchdog. */
+    /** Transmit delay, PTT delay and the operator watchdog. */
     private fun timing(): View {
         val saved = AppContext.preferences()
         val settings = AppContext.settings()
@@ -497,7 +556,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                 "Watchdog",
                 R.string.launch_supervision_help,
                 labels(watchdog),
-                IntChoiceAdapter.supervisionPosition(saved.launchSupervision),
+                watchdog.getPosition(saved.launchSupervision),
                 true,
                 ::hold
             ) { settings.setLaunchSupervision(watchdog.getValue(it)) }
@@ -568,12 +627,8 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
             .show()
     }
 
-    /** The transmit tone, kept within 100 to 2900 Hz; anything unreadable becomes 1000 Hz. */
-    private fun saveTone(text: String) {
-        val hz = text.toFloatOrNull()?.coerceIn(100f, 2900f) ?: 1000f
-        model.databaseOpr.writeConfig("freq", String.format(java.util.Locale.ROOT, "%.0f", hz), null)
-        GeneralVariables.setBaseFrequency(hz)
-    }
+    /** A typed transmit tone, kept within 100 to 2900 Hz; anything unreadable becomes 1000 Hz. */
+    private fun tone(text: String) = text.toFloatOrNull()?.coerceIn(100f, 2900f) ?: 1000f
 
     /** FT8 free text: up to 13 of the characters it can carry, upper case; saved as it is typed. */
     private fun freeTextEditor(): View {
@@ -617,18 +672,31 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
         redrawSoon()
     }
 
+    /** The time left moves on by itself, without redrawing the shelf. */
     private fun updateWatchdog() {
         val view = watchdogView ?: return
-        val left =
-            TxShelfText.watchdog(
-                AppContext.preferences().launchSupervision,
-                GeneralVariables.launchSupervisionCount().toLong(),
-                armed()
-            )
-        if (view.text?.toString() != left.orEmpty()) view.text = left.orEmpty()
+        val watchdog = tx().watchdog
+        val left = watchdog.remainingMs()
+        val counting = shownArmed && left > 0
+        toggleProgress?.level = if (counting) (MAX_LEVEL * left / watchdog.allowedMs()).toInt() else 0
+        expiredView?.visibility = if (!shownArmed && watchdog.hasExpired()) View.VISIBLE else View.GONE
+        view.visibility = if (counting) View.VISIBLE else View.GONE
+        if (!counting) return
+        val soon = left <= TxShelfText.WATCHDOG_SOON_MS
+        val text = TxShelfText.watchdog(left)
+        if (view.text?.toString() != text) {
+            view.text = text
+            view.contentDescription = panel.context.getString(R.string.watchdog_confirm, text)
+        }
+        watchdogFill?.setColor(if (soon) colors.danger else colors.action)
+        view.setTextColor(if (soon) colors.onDanger else colors.text)
+        view.typeface = if (soon) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
     private companion object {
+        /** A ClipDrawable's level when nothing is clipped. */
+        const val MAX_LEVEL = 10_000L
+
         /** The characters FT8 free text carries. */
         val FREE_TEXT_CHARACTERS =
             InputFilter { source, start, end, _, _, _ ->

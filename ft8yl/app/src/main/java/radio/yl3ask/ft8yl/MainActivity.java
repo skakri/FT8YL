@@ -608,7 +608,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	public radio.yl3ask.ft8yl.ui.VfoEditor vfo() {
 		if (vfo == null) {
 			vfo = new radio.yl3ask.ft8yl.ui.VfoEditor(radioModel(), binding.vfoShelf.getPanel(), this,
-				shown -> { if (!shown && shelfContent == SHELF_RX) binding.vfoShelf.close(); });
+				shown -> { if (!shown && shelfContent == SHELF_RX) closeShelf(); });
 			vfo.setWaterfallVisible(onSpectrum());
 		}
 		return vfo;
@@ -625,9 +625,41 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	private radio.yl3ask.ft8yl.ui.TxEditor tx;
 
 	private radio.yl3ask.ft8yl.ui.TxEditor tx() {
-		if (tx == null) tx = new radio.yl3ask.ft8yl.ui.TxEditor(radioModel(), binding.vfoShelf.getPanel(), this);
+		if (tx == null) tx = new radio.yl3ask.ft8yl.ui.TxEditor(radioModel(), binding.vfoShelf.getPanel(), this,
+				new radio.yl3ask.ft8yl.ui.TxEditor.Pin() {
+					@Override public boolean getPinned() { return AppContext.layout().getShelfPinned(); }
+					@Override public void setPinned(boolean on) { pinTxShelf(on); }
+				});
 		return tx;
 	}
+
+	/**
+	 * Pinned transmit controls stay open over other touches, tabs, rotation and leaving the app, until
+	 * the operator unpins or closes them.
+	 */
+	private void pinTxShelf(boolean on) {
+		AppContext.layout().setShelfPinned(on);
+		binding.vfoShelf.setPinned(on && shelfContent == SHELF_TX);
+		makeRoomForShelf.run();
+	}
+
+	private void restorePinnedShelf() {
+		if (mainProgramStarted && mainViewModel != null && AppContext.layout().getShelfPinned()
+				&& !binding.vfoShelf.isOpen()) openShelf(SHELF_TX);
+	}
+
+	/** In portrait the pinned shelf takes its height from the screens, so the newest rows stay in view. */
+	private final Runnable makeRoomForShelf = () -> {
+		boolean room = binding.vfoShelf.getPinned() && binding.vfoShelf.isOpen()
+				&& getResources().getConfiguration().orientation
+						!= android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+		int bottom = room ? binding.vfoShelf.getPanel().getHeight() : 0;
+		android.view.ViewGroup.MarginLayoutParams params =
+				(android.view.ViewGroup.MarginLayoutParams) binding.fragmentContainerView.getLayoutParams();
+		if (params.bottomMargin == bottom) return;
+		params.bottomMargin = bottom;
+		binding.fragmentContainerView.setLayoutParams(params);
+	};
 
 	/** Opens the shelf under the tab bar with the VFO controls in it. */
 	public void openVfo() {
@@ -645,13 +677,25 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		if (previous != which) hideShelfContent(previous);
 		if (which == SHELF_RX) vfo().show();
 		else tx().show();
+		binding.vfoShelf.setPinned(which == SHELF_TX && AppContext.layout().getShelfPinned());
 		binding.vfoShelf.open();
+		makeRoomForShelf.run();
 	}
 
 	/** A wing tap: closes the shelf when it already shows that wing's controls, else shows them. */
 	private void toggleShelf(int which) {
-		if (binding.vfoShelf.isOpen() && shelfContent == which) binding.vfoShelf.close();
+		if (binding.vfoShelf.isOpen() && shelfContent == which) closeShelf();
 		else openShelf(which);
+	}
+
+	/** Closing the transmit controls also unpins them; closing the VFO controls uncovers pinned ones. */
+	private void closeShelf() {
+		if (shelfContent == SHELF_RX && AppContext.layout().getShelfPinned()) {
+			openShelf(SHELF_TX);
+			return;
+		}
+		if (shelfContent == SHELF_TX) pinTxShelf(false);
+		binding.vfoShelf.close();
 	}
 
 	private void hideShelfContent(int which) {
@@ -672,6 +716,12 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getSettings(), saved -> mode.onChanged(null));
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
 		binding.vfoShelf.setBar(binding.navView);
+		// Wait for a section to finish unfolding rather than resize the screens on every frame.
+		binding.vfoShelf.getPanel().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			if (b - t == ob - ot) return;
+			v.removeCallbacks(makeRoomForShelf);
+			v.postDelayed(makeRoomForShelf, 100);
+		});
 		binding.navView.setOnRxTap(() -> {
 			toggleShelf(SHELF_RX);
 			return kotlin.Unit.INSTANCE;
@@ -683,6 +733,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			int closed = shelfContent;
 			shelfContent = SHELF_NONE;
 			hideShelfContent(closed);
+			makeRoomForShelf.run();
+			if (closed == SHELF_RX) restorePinnedShelf();
 			return kotlin.Unit.INSTANCE;
 		});
 		binding.navView.setOnTxTap(() -> {
@@ -702,6 +754,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             if (Boolean.TRUE.equals(ready) && mainViewModel.consumeStationSetupRequest()) {
                 openTab(R.id.menu_nav_config);
             }
+            if (Boolean.TRUE.equals(ready)) restorePinnedShelf();
         });
     }
 
@@ -1055,7 +1108,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     @Override
     public void onBackPressed() {
 		if (binding != null && binding.vfoShelf.isOpen()) {
-			binding.vfoShelf.close();
+			closeShelf();
 			return;
 		}
 		
@@ -1154,12 +1207,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     }
 
 
-    @Override
-    public void onUserInteraction() {
-        super.onUserInteraction();
-        GeneralVariables.resetLaunchSupervision();
-    }
-
     private void updatePhoneStopAction() {
         if (binding == null) return;
         binding.phoneStopListening.setVisibility(!onSpectrum() && mainViewModel != null
@@ -1176,6 +1223,12 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         if (mainViewModel != null && !isChangingConfigurations()) mainViewModel.stopListening();
         super.onStop();
     }
+
+	@Override
+	protected void onStart() {
+		super.onStart();
+		restorePinnedShelf();
+	}
 
 	@Override
 	protected void onPause() {

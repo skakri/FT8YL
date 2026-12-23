@@ -25,10 +25,21 @@ public class SettingsRepositoryTest {
     }
 
     @Test
-    public void aWatchdogPastThirtyMinutesLoadsAsThirty() {
-        SettingsRepository repo = new SettingsRepository((key, value, secret) -> { });
-        repo.load("launchSupervision", "5700000"); // 95 minutes, once offered
-        assertEquals(1_800_000, repo.getCurrent().launchSupervision);
+    public void theWatchdogIsNeverOffAndAtMostFifteenMinutes() {
+        Table table = new Table();
+        SettingsRepository repo = new SettingsRepository(table);
+        assertEquals(180_000, repo.getCurrent().launchSupervision);
+        String[][] saved = {{"0", "180000"}, {"-5", "180000"}, {"", "180000"}, {"soon", "180000"}, // off, or nonsense
+                {"300000", "300000"}, {"900000", "900000"}, {"1800000", "900000"}, {"5700000", "900000"},
+                {"9999999999", "900000"}, {"1", "60000"}, {" 600000 ", "600000"}};
+        for (String[] row : saved) {
+            repo.load("launchSupervision", row[0]);
+            assertEquals("saved " + row[0], Integer.parseInt(row[1]), repo.getCurrent().launchSupervision);
+        }
+        repo.setLaunchSupervision(0);
+        assertEquals("180000", table.rows.get("launchSupervision"));
+        repo.setLaunchSupervision(1_800_000);
+        assertEquals("900000", table.rows.get("launchSupervision"));
     }
 
     @Test public void defaultsMatchAFreshInstall() {
@@ -187,7 +198,7 @@ public class SettingsRepositoryTest {
         repo.setSynFrequency(true);
         repo.editTransmitDelay("750");
         repo.setPttDelay(90);
-        repo.setLaunchSupervision(0);
+        repo.setLaunchSupervision(600_000);
         repo.setNoReplyLimit(3);
         repo.setAutoFollowCQ(true);
         repo.setAutoFollowCQOrder(6);
@@ -236,7 +247,7 @@ public class SettingsRepositoryTest {
         assertEquals(50001, saved.icomUdpPort);
         assertEquals(0xa4, saved.civAddress);
         assertEquals(500, saved.transmitDelay);
-        assertEquals(900000, saved.launchSupervision);
+        assertEquals(180000, saved.launchSupervision);
         assertEquals(0, saved.qsoFilterOpt);
         assertEquals(6, saved.autoFollowCQOrder);
         assertEquals(4, saved.modelNo);

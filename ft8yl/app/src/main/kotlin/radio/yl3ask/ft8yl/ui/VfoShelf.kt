@@ -18,7 +18,7 @@ import kotlin.math.abs
  * A shelf under the tab bar: opening it slides the whole bar up and shows [panel] beneath, in the
  * bar's surface tone so it reads as the bar growing. It covers the screen; nothing above resizes.
  * In landscape the panel is as wide as the expanded bar and the bar is [LiquidTabBar.held] open.
- * It closes on [close], a downward swipe, or a touch outside both ([dismissIfOutside]).
+ * It closes on [close], and unless [pinned] on a downward swipe or a touch outside both ([dismissIfOutside]).
  */
 class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
     /** The bar this shelf lifts; set before [open]. */
@@ -34,6 +34,9 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
 
     /** True while a touch outside the shelf belongs to its content (tuning on the waterfall). */
     var keepsOutsideTouches: (() -> Boolean)? = null
+
+    /** Touches outside and swipes leave the shelf open; only [close] closes it. */
+    var pinned = false
 
     /** Holds the shelf's content. */
     val panel = LinearLayout(context).apply {
@@ -86,7 +89,7 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
     /** Closes the shelf when a touch starts outside it and the bar; true when it did, so the touch can be swallowed. */
     fun dismissIfOutside(event: MotionEvent): Boolean {
         if (event.actionMasked != MotionEvent.ACTION_DOWN || !isOpen) return false
-        if (bar?.hits(event) == true || keepsOutsideTouches?.invoke() == true) return false
+        if (pinned || bar?.hits(event) == true || keepsOutsideTouches?.invoke() == true) return false
         val origin = IntArray(2)
         panel.getLocationOnScreen(origin)
         val x = event.rawX - origin[0]
@@ -139,7 +142,7 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
 
             MotionEvent.ACTION_MOVE -> {
                 val dy = event.y - downY
-                if (!swiping && !onControl && dy > slop && dy > abs(event.x - downX)) swiping = true
+                if (!pinned && !swiping && !onControl && dy > slop && dy > abs(event.x - downX)) swiping = true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {

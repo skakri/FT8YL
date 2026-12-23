@@ -25,7 +25,7 @@ public class IntChoiceAdapterTest {
             assertEquals(30, IntChoiceAdapter.replyLimits(context).getValue(30));
             IntChoiceAdapter supervision = IntChoiceAdapter.supervision(context);
             for (int i = 0; i < supervision.getCount(); i++)
-                assertEquals(i, IntChoiceAdapter.supervisionPosition(supervision.getValue(i)));
+                assertEquals(i, supervision.getPosition(supervision.getValue(i)));
         });
     }
 }

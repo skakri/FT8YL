@@ -8,16 +8,14 @@ class ChoiceListsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun watchdogStopsAtThirtyMinutes() {
+    fun watchdogOffersOneToFifteenMinutesAndNoOff() {
         val watchdog = IntChoiceAdapter.supervision(context)
         val minute = 60_000
         assertEquals(
-            listOf(0, 5, 10, 15, 20, 25, 30).map { it * minute },
+            listOf(1, 2, 3, 5, 10, 15).map { it * minute },
             (0 until watchdog.count).map { watchdog.getValue(it) }
         )
-        assertEquals("Ignore", watchdog.label(0))
-        assertEquals("15 min", watchdog.label(3))
-        assertEquals(3, IntChoiceAdapter.supervisionPosition(15 * minute))
-        assertEquals(6, IntChoiceAdapter.supervisionPosition(95 * minute))
+        assertEquals("1 min", watchdog.label(0))
+        assertEquals("15 min", watchdog.label(5))
     }
 }

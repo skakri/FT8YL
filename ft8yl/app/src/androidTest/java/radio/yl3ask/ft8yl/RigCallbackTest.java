@@ -70,6 +70,28 @@ public class RigCallbackTest {
         }
     }
 
+    /** Losing the radio turns TX off, and no reconnection turns it on again. */
+    @Test public void reconnectingLeavesTransmitOff() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            MainViewModel model = new MainViewModel((Application) runner.getTargetContext().getApplicationContext());
+            model.ft8TransmitSignal = new radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal(
+                    model.databaseOpr, model.transmit, record -> { });
+            try {
+                for (boolean lost : new boolean[]{true, false}) {
+                    OnRigStateChanged callbacks = attach(model, new Rig());
+                    model.ft8TransmitSignal.setActivated(true);
+                    if (lost) callbacks.onDisconnected(); else model.disconnectRig();
+                    assertFalse("TX outlived the connection", model.ft8TransmitSignal.isActivated());
+                    attach(model, new Rig()).onConnected();
+                    assertFalse("reconnecting turned TX on", model.ft8TransmitSignal.isActivated());
+                }
+            } finally {
+                model.onCleared();
+            }
+        });
+    }
+
     @Test public void networkFailureAndItsDisconnectProduceOneNotice() {
         var runner = InstrumentationRegistry.getInstrumentation();
         Notices[] model = new Notices[1];

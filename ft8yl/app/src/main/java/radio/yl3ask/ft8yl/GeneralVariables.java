@@ -199,8 +199,6 @@ public class GeneralVariables {
 	
 	public static volatile String webPin = ""; // Password for the web log server, made once and kept in config
 
-    private static volatile long launchSupervisionStart = android.os.SystemClock.elapsedRealtime();// Last user interaction, including time spent asleep.
-
     public static ArrayList<String> QSL_Callsign_list = new ArrayList<>();//callsigns with a successful QSL
     public static ArrayList<String> QSL_Callsign_list_other_band = new ArrayList<>();//callsigns QSLed on other bands
 
@@ -317,29 +315,6 @@ public class GeneralVariables {
         if (!checkQSLCallsign(callsign)) {
             QSL_Callsign_list.add(callsign);
         }
-    }
-
-    /**
-     * Reset the automation start time
-     */
-    public static void resetLaunchSupervision() {
-        launchSupervisionStart = android.os.SystemClock.elapsedRealtime();
-    }
-
-    /**
-     * How long the automation has been running
-     *
-     * @return ms
-     */
-    public static int launchSupervisionCount() {
-        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L,
-                android.os.SystemClock.elapsedRealtime() - launchSupervisionStart));
-    }
-
-    public static boolean isLaunchSupervisionTimeout() {
-        int launchSupervision = preferences().launchSupervision;
-        if (launchSupervision == 0) return false;//0 = no supervision
-        return launchSupervisionCount() > launchSupervision;
     }
 
     /**

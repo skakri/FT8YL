@@ -3,6 +3,7 @@ package radio.yl3ask.ft8yl.ui;
 import android.content.Context;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
+import radio.yl3ask.ft8yl.OperatorWatchdog;
 import radio.yl3ask.ft8yl.R;
 
 /** Spinner positions are UI indices. Stored values can have a different order or unit. */
@@ -71,11 +72,9 @@ final class IntChoiceAdapter extends TextChoiceAdapter {
                 v -> v == 0 ? context.getString(R.string.ignore) : context.getString(R.string.times, v));
     }
 
-    /** The TX watchdog: off, or 5 to 30 minutes in 5-minute steps. */
+    /** The operator watchdog's timeouts. */
     static IntChoiceAdapter supervision(Context context) {
-        return range(IntStream.rangeClosed(0, 6).map(i -> i * 5 * 60000).toArray(),
-                v -> v == 0 ? context.getString(R.string.launch_supervision_ignore) :
-                        context.getString(R.string.minutes, v / 60000));
+        return range(OperatorWatchdog.choices(), v -> context.getString(R.string.minutes, v / 60000));
     }
 
     /**
@@ -85,9 +84,5 @@ final class IntChoiceAdapter extends TextChoiceAdapter {
     static IntChoiceAdapter qsoFilters(Context context) {
         String[] labels = context.getResources().getStringArray(R.array.cq_filter_opt_str_array);
         return new IntChoiceAdapter(new int[]{1, 2, 3, 4, 6, 5, 0}, labels, 0, false);
-    }
-
-    static int supervisionPosition(int ms) {
-        return ms <= 0 ? 0 : Math.min(6, Math.max(1, Math.round(ms / 300000f)));
     }
 }

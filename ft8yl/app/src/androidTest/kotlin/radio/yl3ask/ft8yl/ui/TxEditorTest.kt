@@ -20,6 +20,7 @@ import org.junit.Test
 import radio.yl3ask.ft8yl.AppContext
 import radio.yl3ask.ft8yl.GeneralVariables
 import radio.yl3ask.ft8yl.MainActivity
+import radio.yl3ask.ft8yl.OperatorWatchdog
 import radio.yl3ask.ft8yl.R
 
 class TxEditorTest {
@@ -50,7 +51,14 @@ class TxEditorTest {
 
     @After
     fun tearDown() {
-        if (::shelf.isInitialized) runner.runOnMainSync { shelf.close() }
+        AppContext.layout().shelfPinned = false
+        if (!::shelf.isInitialized) return
+        shell("input keyevent KEYCODE_WAKEUP")
+        runner.runOnMainSync {
+            activity.radioModel().calls.stop()
+            shelf.pinned = false
+            shelf.close()
+        }
     }
 
     private fun all(view: View): List<View> = listOf(view) +
@@ -157,10 +165,157 @@ class TxEditorTest {
             runner.runOnMainSync { textView("Timing").performClick() }
             SystemClock.sleep(500)
             dragSlider("Watchdog") {
-                assertEquals(AppContext.preferences().launchSupervision, it.value.toInt() * 300_000)
+                assertEquals(AppContext.preferences().launchSupervision, OperatorWatchdog.choices()[it.value.toInt()])
             }
         } finally {
             AppContext.settings().setLaunchSupervision(before)
         }
+    }
+
+    private fun shell(command: String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(command))
+            .use { it.readBytes() }
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        var done = false
+        while (!done && SystemClock.uptimeMillis() < deadline) {
+            runner.runOnMainSync { done = condition() }
+            if (!done) SystemClock.sleep(50)
+        }
+        assertTrue(what, done)
+    }
+
+    private fun openTx(enable: Boolean) {
+        runner.runOnMainSync {
+            if (enable) activity.radioModel().calls.toggleTransmit()
+            activity.findViewById<LiquidTabBar>(R.id.nav_view).onTxTap?.invoke()
+        }
+        SystemClock.sleep(500)
+    }
+
+    private fun tap(view: View) {
+        runner.runOnMainSync { touch(view, MotionEvent.ACTION_DOWN, 0.5f) }
+        SystemClock.sleep(50)
+        runner.runOnMainSync { touch(view, MotionEvent.ACTION_UP, 0.5f) }
+        SystemClock.sleep(300)
+    }
+
+    private fun pin(): View = all(shelf.panel).first {
+        it.contentDescription?.toString() in
+            listOf(activity.getString(R.string.shelf_pin), activity.getString(R.string.shelf_unpin))
+    }
+
+    private fun countdown(): View =
+        all(shelf.panel).first { it is TextView && it.text.toString().endsWith(" left") && it.isShown }
+
+    @Test
+    fun onlyTheCountdownConfirmsPresenceAndItLeavesTxOn() {
+        openTx(enable = true)
+        val tx = activity.radioModel().ft8TransmitSignal
+        val watchdog = tx.watchdog
+        val start = watchdog.deadline()
+        assertTrue("TX is off", start > 0)
+        // Opening a section, dragging, switching tabs and touching the list are not operating.
+        runner.runOnMainSync { textView("Timing").performClick() }
+        SystemClock.sleep(400)
+        dragSlider("PTT") {}
+        runner.runOnMainSync {
+            activity.openTab(R.id.menu_nav_spectrum)
+            activity.onUserInteraction()
+        }
+        SystemClock.sleep(500)
+        runner.runOnMainSync { activity.openTab(R.id.menu_nav_calling_list) }
+        assertEquals("something other than the operator renewed it", start, watchdog.deadline())
+        lateinit var button: View
+        runner.runOnMainSync { button = countdown() }
+        tap(button)
+        assertTrue("the countdown did not renew the watchdog", watchdog.deadline() > start)
+        assertTrue("the countdown stopped TX", tx.isActivated)
+        lateinit var stop: View
+        runner.runOnMainSync { stop = textView(activity.getString(R.string.calling_stop_tx)).parent as View }
+        tap(stop)
+        assertTrue("Stop did not stop", !tx.isActivated)
+    }
+
+    @Test
+    fun aPinnedShelfStaysOpenUntilItIsClosed() {
+        openTx(enable = false)
+        lateinit var button: View
+        runner.runOnMainSync { button = pin() }
+        tap(button)
+        assertTrue(shelf.pinned && AppContext.layout().shelfPinned)
+        tap(activity.findViewById(R.id.fragmentContainerView))
+        assertTrue("a touch outside closed the pinned shelf", shelf.isOpen)
+        val screens = activity.findViewById<View>(R.id.fragmentContainerView)
+        val params = screens.layoutParams as ViewGroup.MarginLayoutParams
+        waitFor("the pinned shelf covers the list") { params.bottomMargin == shelf.panel.height }
+
+        // The VFO controls show in its place, and it comes back when they close.
+        val bar = activity.findViewById<LiquidTabBar>(R.id.nav_view)
+        runner.runOnMainSync { bar.onRxTap?.invoke() }
+        SystemClock.sleep(400)
+        assertTrue("the VFO controls were pinned", !shelf.pinned)
+        runner.runOnMainSync { bar.onRxTap?.invoke() }
+        SystemClock.sleep(400)
+        runner.runOnMainSync { textView(activity.getString(R.string.calling_enable_tx)) }
+        assertTrue(shelf.isOpen && shelf.pinned)
+
+        // Rotation and TX: neither the pin nor the running watchdog depends on the activity.
+        runner.runOnMainSync { activity.radioModel().calls.toggleTransmit() }
+        val deadline = activity.radioModel().ft8TransmitSignal.watchdog.deadline()
+        val old = activity
+        runner.runOnMainSync { old.recreate() }
+        waitFor("the activity did not come back") {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>().firstOrNull { it !== old }?.also { activity = it } != null
+        }
+        shelf = activity.findViewById(R.id.vfoShelf)
+        waitFor("the pinned shelf did not reopen") { shelf.isOpen && shelf.pinned }
+        val tx = activity.radioModel().ft8TransmitSignal
+        assertTrue("recreating the activity stopped TX", tx.isActivated)
+        assertEquals(deadline, tx.watchdog.deadline())
+
+        runner.runOnMainSync { activity.findViewById<LiquidTabBar>(R.id.nav_view).onTxTap?.invoke() }
+        waitFor("closing did not close it") { !shelf.isOpen }
+        assertTrue("closing did not unpin it", !AppContext.layout().shelfPinned)
+    }
+
+    @Test
+    fun lockingThePhoneStopsTxAndKeepsReceiving() {
+        openTx(enable = true)
+        val model = activity.radioModel()
+        assertTrue(model.ft8TransmitSignal.isActivated && model.hamRecorder.isRunning)
+        shell("input keyevent KEYCODE_SLEEP")
+        waitFor("TX went on with the phone locked") { !model.ft8TransmitSignal.isActivated }
+        SystemClock.sleep(1500)
+        assertTrue("receiving stopped with the phone locked", model.hamRecorder.isRunning)
+        assertTrue("taken for an expiration", !model.ft8TransmitSignal.watchdog.hasExpired())
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        SystemClock.sleep(1500)
+        assertTrue("unlocking turned TX on", !model.ft8TransmitSignal.isActivated)
+    }
+
+    @Test
+    fun anExpiredWatchdogShowsAndReceivingGoesOn() {
+        openTx(enable = true)
+        val model = activity.radioModel()
+        val watchdog = model.ft8TransmitSignal.watchdog
+        // The time is up, as if the operator had last been here long ago.
+        OperatorWatchdog::class.java.getDeclaredField("renewedAt").apply { isAccessible = true }
+            .setLong(watchdog, SystemClock.elapsedRealtime() - OperatorWatchdog.DEFAULT_MS * 10L)
+        waitFor("no expiration status") { model.txStatus.value == radio.yl3ask.ft8yl.TxStatus.EXPIRED }
+        waitFor("the shelf does not say so") {
+            all(shelf.panel).any {
+                it is TextView && it.isShown && it.text == activity.getString(R.string.watchdog_expired_short)
+            }
+        }
+        assertTrue(model.hamRecorder.isRunning)
+        runner.runOnMainSync { model.calls.confirmPresence() }
+        assertTrue("confirming presence turned TX on", !model.ft8TransmitSignal.isActivated)
+        runner.runOnMainSync { model.calls.toggleTransmit() }
+        waitFor("enabling TX kept the old status") { model.txStatus.value == radio.yl3ask.ft8yl.TxStatus.ENABLED }
     }
 }

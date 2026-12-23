@@ -38,6 +38,9 @@ public class FT8ForegroundService extends LifecycleService {
                     && intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) == 0;
         }
     };
+    private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) { stopTransmitIfLocked(); }
+    };
     private static volatile FT8ForegroundService instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Status incoming;
@@ -53,6 +56,8 @@ public class FT8ForegroundService extends LifecycleService {
         final String chip;
         final int percent;
         final boolean canStop;
+        /** When the operator watchdog ends TX, on the elapsed clock; 0 with TX off. */
+        long deadline;
 
         Status(String title, String body, String chip, int percent, boolean canStop) {
             this.title = title;
@@ -63,10 +68,17 @@ public class FT8ForegroundService extends LifecycleService {
         }
 
         boolean matches(Status other) {
-            return other != null && percent == other.percent && canStop == other.canStop
+            return other != null && percent == other.percent && canStop == other.canStop && deadline == other.deadline
                     && title.equals(other.title) && Objects.equals(body, other.body)
                     && Objects.equals(chip, other.chip);
         }
+    }
+
+    private Status status() {
+        Status current = describe();
+        FT8TransmitSignal tx = session == null ? null : session.model.ft8TransmitSignal;
+        if (tx != null) current.deadline = tx.watchdog.deadline();
+        return current;
     }
 
     private void updateNotification() {
@@ -78,7 +90,9 @@ public class FT8ForegroundService extends LifecycleService {
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
-            if (session == null || checkTimeout()) return;
+            if (session == null) return;
+            stopTransmitIfLocked();
+            if (checkTimeout()) return;
             updateNotification();
             handler.postDelayed(this, 1000);
         }
@@ -88,6 +102,20 @@ public class FT8ForegroundService extends LifecycleService {
         Intent intent = new Intent(this, FT8ForegroundService.class).setAction(action);
         PendingIntent pending = PendingIntent.getService(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Action.Builder(null, getString(label), pending).build();
+    }
+
+    /**
+     * Nobody watches a locked phone or a dark screen, so transmitting stops at once and receiving
+     * goes on. This asks the device, not the activity, which also stops on rotation and app switches.
+     */
+    private void stopTransmitIfLocked() {
+        FT8TransmitSignal tx = session == null ? null : session.model.ft8TransmitSignal;
+        if (tx == null || !tx.isActivated()) return;
+        if (getSystemService(android.os.PowerManager.class).isInteractive()
+                && !getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) return;
+        GeneralVariables.log("FT8ForegroundService", "TX stopped: the phone is locked");
+        tx.setActivated(false);
+        updateNotification();
     }
 
     private boolean checkTimeout() {
@@ -132,6 +160,7 @@ public class FT8ForegroundService extends LifecycleService {
                 new NotificationChannel(WARNING_CHANNEL, getString(R.string.listen_channel),
                         NotificationManager.IMPORTANCE_DEFAULT));
         registerReceiver(battery, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        registerReceiver(screenOff, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
         session = ((AppContext) getApplication()).session;
         instance = this;
         lastStatus = status();
@@ -204,6 +233,7 @@ public class FT8ForegroundService extends LifecycleService {
         StringBuilder lines = new StringBuilder();
         Ft8Message queued = tx.isActivated() ? tx.getCurrentMessage() : null;
         if (queued != null) lines.append("TX: ").append(queued.getMessageText().trim());
+        else if (tx.watchdog.hasExpired()) lines.append(getString(R.string.session_watchdog_expired));
         if (lastReceived != null) {
             if (lines.length() > 0) lines.append('\n');
             lines.append("RX: ").append(lastReceived);
@@ -211,7 +241,7 @@ public class FT8ForegroundService extends LifecycleService {
         return lines.length() == 0 ? null : lines.toString();
     }
 
-    private Status status() {
+    private Status describe() {
         MainViewModel vm = session == null ? null : session.model;
         if (vm == null || vm.ft8TransmitSignal == null)
             return new Status(getString(R.string.session_starting), null, null, -1, false);
@@ -251,6 +281,10 @@ public class FT8ForegroundService extends LifecycleService {
                 .setContentIntent(openIntent).setOngoing(true).setOnlyAlertOnce(true);
         if (status.canStop) builder.addAction(new Notification.Action.Builder(null,
                 getString(R.string.session_stop_transmit), stopIntent).build());
+        // The system counts this down by itself; it is posted again only when the deadline moves.
+        if (status.deadline != 0) builder.setSubText(getString(R.string.session_watchdog))
+                .setWhen(System.currentTimeMillis() + status.deadline - SystemClock.elapsedRealtime())
+                .setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
         if (Build.VERSION.SDK_INT >= 36 && status.chip != null) {
             builder.setRequestPromotedOngoing(true);
             builder.setShortCriticalText(status.chip);
@@ -296,6 +330,7 @@ public class FT8ForegroundService extends LifecycleService {
     @Override public void onDestroy() {
         finishActivities();
         unregisterReceiver(battery);
+        unregisterReceiver(screenOff);
         getSystemService(NotificationManager.class).cancel(WARNING_ID);
         handler.removeCallbacksAndMessages(null);
         if (instance == this) instance = null;

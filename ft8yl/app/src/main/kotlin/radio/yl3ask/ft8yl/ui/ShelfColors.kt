@@ -1,6 +1,7 @@
 package radio.yl3ask.ft8yl.ui
 
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
 
 /** The VFO shelf's palette, from the theme so it reads on the bar's surface in light and dark. */
@@ -19,6 +20,14 @@ class ShelfColors(view: View) {
     @JvmField val danger = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorError)
 
     @JvmField val onDanger = MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnError)
+
+    /** The part of Stop TX the watchdog has used up. The label crosses it, so it must stay readable. */
+    @JvmField val dangerSpent =
+        if (ColorUtils.calculateLuminance(onDanger) > 0.5) {
+            ColorUtils.blendARGB(danger, android.graphics.Color.BLACK, 0.45f)
+        } else {
+            ColorUtils.blendARGB(danger, onDanger, 0.25f)
+        }
 
     /** Chip background. */
     @JvmField val action = MaterialColors.compositeARGBWithAlpha(text, 20)

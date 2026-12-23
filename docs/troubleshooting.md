@@ -27,7 +27,10 @@
   cable uses.
 - Transmit is refused if the radio is not in USB or data USB, if its split route
   cannot be read, or if the transmit frequency would fall in the WSPR segment.
-- If transmission stops after some minutes, the **TX watchdog** ended it.
+- If transmission stops after some minutes, the **TX watchdog** ended it: tap the countdown
+  beside **Stop TX** now and then to show you are there.
+- Transmission also stops when the phone is locked or the radio connection is lost. Turn it
+  on again with **Enable TX**.
 
 ## Reporting a problem
 

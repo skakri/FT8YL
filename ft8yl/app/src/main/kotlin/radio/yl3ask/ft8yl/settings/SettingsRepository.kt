@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import radio.yl3ask.ft8yl.OperatorWatchdog
 import radio.yl3ask.ft8yl.connector.ConnectMode
 import radio.yl3ask.ft8yl.database.ControlMode
 import radio.yl3ask.ft8yl.digibrig.HamlibModels
@@ -65,7 +66,7 @@ data class Settings(
     @JvmField val synFrequency: Boolean = false,
     @JvmField val transmitDelay: Int = 500,
     @JvmField val pttDelay: Int = 100,
-    @JvmField val launchSupervision: Int = 900000,
+    @JvmField val launchSupervision: Int = OperatorWatchdog.DEFAULT_MS,
     @JvmField val noReplyLimit: Int = 0,
     @JvmField val autoFollowCQ: Boolean = false,
     @JvmField val autoFollowCQOrder: Int = 0,
@@ -167,7 +168,7 @@ class SettingsRepository @JvmOverloads constructor(
             "synfreq" -> saved.copy(synFrequency = value.isNotEmpty() && value != "0")
             "transdelay" -> saved.copy(transmitDelay = delay(value, 500))
             "pttdelay" -> saved.copy(pttDelay = value.toIntOrNull() ?: 100)
-            "launchsupervision" -> saved.copy(launchSupervision = watchdog(value.toIntOrNull() ?: 900000))
+            "launchsupervision" -> saved.copy(launchSupervision = watchdog(value.trim().toLongOrNull() ?: 0))
             "noreplylimit" -> saved.copy(noReplyLimit = value.toIntOrNull() ?: 0)
             "callingautofollowcq" -> saved.copy(autoFollowCQ = value == "1")
             "cqorderopt" -> saved.copy(autoFollowCQOrder = option(value))
@@ -270,8 +271,9 @@ class SettingsRepository @JvmOverloads constructor(
     fun setSynFrequency(value: Boolean) = edit("synFreq", flag(value)) { it.copy(synFrequency = value) }
     fun setTransmitDelay(value: Int) = edit("transDelay", value.toString()) { it.copy(transmitDelay = value) }
     fun setPttDelay(value: Int) = edit("pttDelay", value.toString()) { it.copy(pttDelay = value) }
-    fun setLaunchSupervision(value: Int) =
-        edit("launchSupervision", watchdog(value).toString()) { it.copy(launchSupervision = watchdog(value)) }
+    fun setLaunchSupervision(value: Int) = watchdog(value.toLong()).let { ms ->
+        edit("launchSupervision", ms.toString()) { it.copy(launchSupervision = ms) }
+    }
     fun setNoReplyLimit(value: Int) = edit("noReplyLimit", value.toString()) { it.copy(noReplyLimit = value) }
     fun setAutoFollowCQ(value: Boolean) = edit("callingAutoFollowCQ", flag(value)) { it.copy(autoFollowCQ = value) }
     fun setAutoFollowCQOrder(value: Int) = edit("cqOrderOpt", value.toString()) { it.copy(autoFollowCQOrder = value) }
@@ -326,8 +328,8 @@ class SettingsRepository @JvmOverloads constructor(
 
         fun flag(on: Boolean) = if (on) "1" else "0"
 
-        /** The TX watchdog is off (0) or at most 30 minutes; longer values once offered load as 30. */
-        fun watchdog(ms: Int) = ms.coerceIn(0, 1_800_000)
+        /** The operator watchdog cannot be off: 0, once offered, loads as the default, and longer values as 15 min. */
+        fun watchdog(ms: Long) = OperatorWatchdog.validLimit(ms)
 
         /** Bulk upload periods 0 to 3; anything else, as before, means 0. */
         fun period(saved: String) = saved.trim().toIntOrNull()?.takeIf { it in 0..3 } ?: 0

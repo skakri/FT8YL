@@ -81,6 +81,8 @@ public final class QsoSequencerTest {
         silenceCountsWithNothingDecoded();
         unusualMessages();
         nearFirstReachesFarStations();
+        automationNeverRenewsTheWatchdog();
+        watchdogStopsATransmission();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -579,6 +581,95 @@ public final class QsoSequencerTest {
         } finally {
             preferences().autoFollowCQOrder = 0;
         }
+    }
+
+    /** CQs sent and contacts worked one after another keep TX busy, but the operator did none of it. */
+    private static void automationNeverRenewsTheWatchdog() throws Exception {
+        for (boolean worked : new boolean[]{false, true}) {
+            fresh();
+            preferences().autoFollowCQ = true;
+            signal.setActivated(true);
+            long deadline = signal.watchdog.deadline();
+            int stops = signal.mutableIsActivated.posts, contacts = 0;
+            for (int slot = 0; SystemClock.now + 30_000 < deadline; slot++, SystemClock.now += 30_000) {
+                if (!worked) {
+                    parse();
+                    sent(6);
+                    continue;
+                }
+                String station = "SP" + slot + "ABC";
+                parse(rx(ME, station, "JO62", -8));
+                sent(2);
+                parse(rx(ME, station, "R-09", -8));
+                sent(4);
+                contacts++;
+            }
+            check(logged.size() == contacts && (!worked || contacts > 3), "worked " + logged.size());
+            check(signal.isActivated() && signal.watchdog.deadline() == deadline, "automation moved the deadline");
+            UtcTimer.now += 86_400_000; // a clock correction, either way, is not time passed
+            signal.checkWatchdog();
+            UtcTimer.now -= 2 * 86_400_000L;
+            signal.checkWatchdog();
+            check(signal.isActivated() && signal.watchdog.deadline() == deadline, "a clock correction moved the deadline");
+            UtcTimer.now = 0;
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            sent(1);
+            parse(rx(ME, DX, "-10", -7));
+            sent(3);
+            SystemClock.now = deadline;
+            for (int i = 0; i < 3; i++) signal.checkWatchdog();
+            check(!signal.isActivated() && signal.watchdog.hasExpired(), "TX outlived the watchdog");
+            check(signal.mutableIsActivated.posts == stops + 1, "stopped " + (signal.mutableIsActivated.posts - stops) + " times");
+
+            // Receiving goes on: a final that arrives now still completes its contact, and TX stays off.
+            signal.remember(Arrays.asList(rx(ME, DX, "RR73", -7)));
+            check(logged.size() == contacts + 1, "a contact heard after the expiration was not logged");
+            check(!signal.isActivated(), "a decode turned TX back on");
+            FT8TransmitSignal old = signal;
+            fresh();
+            check(!signal.isActivated() && !signal.watchdog.hasExpired() && old != signal, "a new session started with TX on");
+        }
+    }
+
+    /** Expiring on air stops the audio and releases PTT once; a queued key is refused at the deadline itself. */
+    private static void watchdogStopsATransmission() throws Exception {
+        int initial = preferences().connectMode;
+        for (int link : new int[]{ConnectMode.USB_CABLE, ConnectMode.NETWORK}) {
+            preferences().connectMode = link;
+            fresh();
+            UtcTimer.now = 15_000;
+            signal.setActivated(true);
+            releases = 0;
+            AudioTrack.onPlay = () -> { }; // audio that is still playing
+            int stops = signal.mutableIsActivated.posts;
+            FutureTask<TransmitLink.Outcome> slot = new FutureTask<>(() -> signal.runSlot(RadioState.current()));
+            new Thread(slot).start();
+            long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!signal.isTransmitting()) {
+                check(System.nanoTime() < limit, "transmission did not start");
+                Thread.sleep(1);
+            }
+            Thread.sleep(700); // past the PTT delay, with audio going out
+            check(!slot.isDone(), "link " + link + " ended by itself: " + (slot.isDone() ? slot.get() : ""));
+            Ft8Message sending = signal.getCurrentMessage();
+            UtcTimer.now = 15_500;
+            check(signal.mayKey(sending), "may not key before the deadline");
+            SystemClock.now = signal.watchdog.deadline();
+            check(!signal.mayKey(sending), "keyed at the deadline");
+            // Nobody calls checkWatchdog here: the watchdog's own timer does, without a slot timer.
+            check(slot.get(3, TimeUnit.SECONDS) == TransmitLink.Outcome.CANCELLED, "transmission not cancelled");
+            while (!signal.watchdog.hasExpired() || signal.mutableIsActivated.posts == stops) {
+                check(System.nanoTime() < limit, "the timer did not stop TX");
+                Thread.sleep(1);
+            }
+            Thread.sleep(50);
+            AudioTrack.onPlay = null;
+            check(releases == 1, "PTT released " + releases + " times");
+            check(signal.mutableIsActivated.posts == stops + 1, "TX stopped more than once");
+            check(signal.runSlot(RadioState.current()) == TransmitLink.Outcome.CANCELLED, "a queued slot was sent");
+            UtcTimer.now = 0;
+        }
+        preferences().connectMode = initial;
     }
 
     private static void finishTo(String station, int order) throws Exception {
@@ -1104,7 +1195,8 @@ public final class QsoSequencerTest {
             AudioTrack.onPlay = () -> new Thread(() -> signal.setTransmitting(false)).start();
         }
         AudioTrack.latest = null;
-        SystemClock.tick = 15000;
+        signal.watchdog.renew();
+        SystemClock.tick = 2000; // a few reads pass a network transmission, not the watchdog's limit
         try {
             int mode = preferences().connectMode;
             TransmitLink.Outcome actual = signal.runSlot(RadioState.current());

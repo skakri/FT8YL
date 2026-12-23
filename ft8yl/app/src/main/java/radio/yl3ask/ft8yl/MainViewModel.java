@@ -279,7 +279,8 @@ public class MainViewModel extends AndroidViewModel {
         FT8TransmitSignal tx = ft8TransmitSignal;
         txUpdates.setValue(TxStatus.of(Boolean.TRUE.equals(phoneModeWriter.getValue()),
                 tx == null ? null : tx.mutableIsActivated.getValue(),
-                tx == null ? null : tx.mutableIsTransmitting.getValue()));
+                tx == null ? null : tx.mutableIsTransmitting.getValue(),
+                tx != null && tx.watchdog.hasExpired()));
     }
 
     private final androidx.lifecycle.Observer<Boolean> transmittingObserver = on -> {
@@ -468,6 +469,7 @@ public class MainViewModel extends AndroidViewModel {
             }
             BaseRig rig = current();
             if (rig == null) return;
+            stopTransmit();
             radioState.disconnect();
             invalidateDecode();
             stopListening();
@@ -805,12 +807,6 @@ public class MainViewModel extends AndroidViewModel {
                         LogExt.e(TAG, "Could not restore Digibrig pairing", error);
                         ToastMessage.show("Could not restore Digibrig pairing; select it again");
                     });
-        }
-    }
-
-    public void setTransmitIsFreeText(boolean isFreeText) {
-        if (ft8TransmitSignal != null) {
-            ft8TransmitSignal.setTransmitFreeText(isFreeText);
         }
     }
 
@@ -1425,6 +1421,11 @@ public class MainViewModel extends AndroidViewModel {
         connectionJobs.start(connector::connect);
     }
 
+    private void stopTransmit() {
+        FT8TransmitSignal tx = ft8TransmitSignal;
+        if (tx != null) tx.setActivated(false);
+    }
+
 	public synchronized void disconnectRig() {
         connectionJobs.disconnect();
         synchronized (dial) {
@@ -1435,10 +1436,9 @@ public class MainViewModel extends AndroidViewModel {
         stopListening();
         if (baseRig != null) {
             GeneralVariables.btListen = false;
-            if (baseRig.digibrig() != null) {
-                lastDecodeAt = 0;
-                if (!cleared && ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
-            }
+            // Whatever connects next, the operator turns TX on again.
+            if (!cleared) stopTransmit();
+            if (baseRig.digibrig() != null) lastDecodeAt = 0;
         }
         transmit.forgetNetworkSimplex();
         panel.disconnected();

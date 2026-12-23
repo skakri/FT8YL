@@ -128,6 +128,51 @@ public final class CallingCommandsTest {
         check(signal.isActivated() && DX.equals(target()) && targets() == before + 1, "enabling did not resume the station");
 
         check(preferences().autoFollowCQ, "a calling command changed Auto");
+        deliberateActionsRenewTheWatchdog();
         System.out.println("Calling command tests passed");
+    }
+
+    /** Every operating command restarts the time left; nothing else does, and only some turn TX on. */
+    private static void deliberateActionsRenewTheWatchdog() {
+        Ft8Message cq = rx("CQ", DX, "KO26", 0), report = rx(ME, DX, "-10", 0);
+        java.util.Map<String, Runnable> renewing = new java.util.LinkedHashMap<>();
+        renewing.put("call sender", () -> calls.callSender(cq));
+        renewing.put("call target", () -> calls.callTarget(rx("OH2XYZ", DX, "KP20", 0)));
+        renewing.put("reply", () -> calls.reply(report));
+        renewing.put("call station", () -> calls.callStation(DX));
+        renewing.put("CQ", () -> calls.callCQ());
+        renewing.put("slot", () -> calls.switchSlot());
+        renewing.put("message", () -> calls.selectMessage(6));
+        renewing.put("free text", () -> calls.selectFreeText("TNX 73"));
+        renewing.put("tone", () -> calls.setTone(1700));
+        renewing.put("presence", () -> calls.confirmPresence());
+        java.util.Set<String> enabling = java.util.Set.of("call sender", "call target", "reply", "call station");
+        renewing.forEach((name, action) -> {
+            fresh();
+            calls.toggleTransmit();
+            check(signal.watchdog.remainingMs() == 180_000, "enabling TX did not start the watchdog");
+            android.os.SystemClock.now += 170_000;
+            action.run();
+            check(signal.isActivated() && signal.watchdog.remainingMs() == 180_000, name + " did not renew the watchdog");
+            // Time is up, whether or not the timer has noticed: only a call turns TX back on.
+            android.os.SystemClock.now += 180_000;
+            action.run();
+            check(signal.isActivated() == enabling.contains(name), name + " after the watchdog left TX " + signal.isActivated());
+            fresh();
+            action.run();
+            check(signal.isActivated() == enabling.contains(name), name + " with TX off left TX " + signal.isActivated());
+            signal.setActivated(false);
+        });
+        fresh();
+        calls.toggleTransmit();
+        android.os.SystemClock.now += 100_000;
+        calls.hide(cq);
+        signal.announceSlot();
+        signal.parseMessages(0, java.util.List.of(report), preferences(), RadioState.current());
+        signal.followRadio();
+        signal.setActivated(true); // already on
+        check(signal.watchdog.remainingMs() == 80_000, "something else renewed the watchdog");
+        calls.stop();
+        check(!signal.isActivated() && !signal.watchdog.hasExpired(), "Stop was taken for an expiration");
     }
 }

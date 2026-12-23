@@ -31,6 +31,11 @@ class LayoutState(private val prefs: SharedPreferences) {
         drop.value = clamped
     }
 
+    /** The transmit controls stay open in the shelf until the operator closes them. */
+    var shelfPinned: Boolean
+        get() = prefs.getBoolean(SHELF_PINNED, false)
+        set(pinned) = prefs.edit().putBoolean(SHELF_PINNED, pinned).apply()
+
     @Synchronized
     fun setOpen(key: String, open: Boolean) = save(key, (pane(key) ?: PaneLayout(open)).copy(open = open))
 
@@ -51,5 +56,6 @@ class LayoutState(private val prefs: SharedPreferences) {
         const val OPEN = ".open"
         const val SIZE = ".size"
         const val TAB_DROP = "tabbar.drop"
+        const val SHELF_PINNED = "shelf.pinned"
     }
 }

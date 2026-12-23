@@ -8,13 +8,15 @@ object TxShelfText {
     @JvmStatic
     fun toggleLabel(armed: Boolean) = if (armed) R.string.calling_stop_tx else R.string.calling_enable_tx
 
-    /** The TX watchdog's time left, or null when it is off or TX is not armed. */
+    /** The watchdog's time left in started seconds, so it never reads 0:00 while TX may go on. */
     @JvmStatic
-    fun watchdog(limitMs: Int, usedMs: Long, armed: Boolean): String? {
-        if (limitMs <= 0 || !armed) return null
-        val left = maxOf(0L, limitMs - usedMs) / 1000
+    fun watchdog(leftMs: Long): String {
+        val left = (maxOf(0L, leftMs) + 999) / 1000
         return String.format(java.util.Locale.ROOT, "%d:%02d left", left / 60, left % 60)
     }
+
+    /** From here the countdown is highlighted. */
+    const val WATCHDOG_SOON_MS = 30_000L
 
     /** Who is being called: the callsign, or CQ with its modifier when calling CQ or no one. */
     @JvmStatic

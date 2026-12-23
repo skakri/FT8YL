@@ -418,7 +418,6 @@ public class CallingListFragment extends Fragment {
 				//if(GeneralVariables.autoAddFollow){ //auto-save requested
 				//} BV6LC changed approach
                 mainViewModel.calls.reply(ft8Message);
-                GeneralVariables.resetLaunchSupervision();//reset launch supervision
                 navigateToMyCallFragment();//go to the transmit screen
                 break;
             default:

@@ -172,6 +172,17 @@ class VfoShelfTest {
     }
 
     @Test
+    fun aPinnedShelfLetsOutsideTouchesThroughAndStaysOpen() {
+        open()
+        shelf.pinned = true
+        assertFalse(down(990f, 150f))
+        assertTrue(shelf.isOpen)
+        shelf.pinned = false
+        assertTrue(down(990f, 150f))
+        assertFalse(shelf.isOpen)
+    }
+
+    @Test
     fun touchInsideShelfKeepsItOpen() {
         open()
         assertFalse(down(500f, 10f))

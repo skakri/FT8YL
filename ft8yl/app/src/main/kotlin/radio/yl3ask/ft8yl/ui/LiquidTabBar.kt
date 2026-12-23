@@ -444,7 +444,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             }
 
             else -> {
-                txText.color = idleTint
+                txText.color = if (txStatus == TxStatus.EXPIRED) transmitting.color else idleTint
                 canvas.drawText(TX, x, baseline, txText)
             }
         }
@@ -608,6 +608,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                         when (txStatus) {
                             TxStatus.TRANSMITTING -> R.string.tabbar_tx_transmitting
                             TxStatus.ENABLED -> R.string.tabbar_tx_enabled
+                            TxStatus.EXPIRED -> R.string.tabbar_tx_expired
                             else -> R.string.tabbar_tx_off
                         }
                     )

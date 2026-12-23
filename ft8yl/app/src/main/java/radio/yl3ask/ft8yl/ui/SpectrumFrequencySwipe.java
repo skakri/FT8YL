@@ -64,7 +64,7 @@ final class SpectrumFrequencySwipe implements View.OnTouchListener {
                 if (frequency > 0) {
                     showGuide(frequency);
                     if (viewModel.ft8TransmitSignal != null && frequency != Math.round(GeneralVariables.getBaseFrequency())) {
-                        viewModel.ft8TransmitSignal.setBaseFrequency(frequency);
+                        viewModel.calls.setTone(frequency);
                         if (ruler != null) ruler.setFreq(frequency);
                         ToastMessage.showFrequency(view.getContext().getString(R.string.sound_frequency_is_set_to, frequency));
                     }

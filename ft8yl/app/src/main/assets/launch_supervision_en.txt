@@ -1,6 +1,11 @@
 About Tx Watchdog
 
-Within a 1-minute QSO with protocols such as JT65, users have about 10 seconds to decide whether to proceed with the next stage of action. The shorter sequences of FT8 and FT4 require faster responses and the software needs a moderate amount of built-in automation in actual use. This is why the automation program is used in FT8YL.
-The FT8YL endorses the Joel Taylor philosophy and opposes the use of robots for FT8 operations, with limited use of automated programs.
-Therefore, FT8YL should supervise the automatic program.
-When no one intervenes after the launch regulatory time limit is exceeded, the launch procedure will automatically stop.
+FT8 and FT4 leave little time to choose the next message, so FT8YL sequences contacts for you. You are still the operator, and the watchdog checks that you are there.
+
+Transmitting stops when you have done nothing deliberate for the time set here. Choose 1, 2, 3, 5, 10 or 15 minutes. The watchdog cannot be turned off.
+
+The time starts again when you enable TX, call or answer a station, choose CQ, change the slot, the message or the transmit tone, or tap the countdown beside Stop TX. Scrolling, switching tabs and contacts worked automatically do not count. A longer time set here applies from your next action.
+
+When the time is up, FT8YL goes on receiving. Enable TX to transmit again.
+
+This is a safeguard to help you supervise your station. It does not make unattended transmission permitted, and it does not ensure that you meet the rules of your licence.

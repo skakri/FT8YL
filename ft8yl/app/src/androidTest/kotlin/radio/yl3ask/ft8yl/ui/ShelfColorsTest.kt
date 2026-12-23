@@ -31,6 +31,17 @@ class ShelfColorsTest {
     }
 
     @Test
+    fun stopLabelReadsOnBothPartsOfTheProgress() {
+        for (night in listOf(false, true)) {
+            val colors = ShelfColors(view(night))
+            for (part in listOf(colors.danger, colors.dangerSpent)) {
+                val contrast = androidx.core.graphics.ColorUtils.calculateContrast(colors.onDanger, part)
+                org.junit.Assert.assertTrue("night $night contrast $contrast", contrast >= 4.5)
+            }
+        }
+    }
+
+    @Test
     fun lightAndDarkDiffer() {
         assertNotEquals(ShelfColors(view(false)).text, ShelfColors(view(true)).text)
     }

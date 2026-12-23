@@ -1005,35 +1005,11 @@ public class LogHttpServer extends NanoHTTPD {
                 , String.format(GeneralVariables.getStringFromResource(R.string.html_milliseconds)
                         , saved.launchSupervision));
 
-		long ms = GeneralVariables.launchSupervisionCount();
-		// Convert to seconds first
-		long totalSeconds = ms / 1000;
-		// days
-		long days = totalSeconds / (24 * 3600);	
-		// hours
-		long hours = (totalSeconds % (24 * 3600)) / 3600;
-		// minutes
-		long minutes = (totalSeconds % 3600) / 60;
-		// seconds
-		long seconds = totalSeconds % 60;
-		// Format as "Xd HHh MMm SSs"
-		String formattedRunTime = String.format(
-				Locale.getDefault(),
-				"%dd %02dh %02dm %02ds",
-				days, hours, minutes, seconds
-		);
-
+        FT8TransmitSignal tx = mainViewModel.ft8TransmitSignal;
+        long left = tx == null ? 0 : tx.watchdog.remainingMs() / 1000;
         HtmlContext.tableKeyRow(result, false
-                , GeneralVariables.getStringFromResource(R.string.html_automatic_program_run_time)
-                , String.format(GeneralVariables.getStringFromResource(R.string.html_dHHMMSS)
-                        , days,hours,minutes, seconds));
-		
-		/*
-		HtmlContext.tableKeyRow(result, false
-                , GeneralVariables.getStringFromResource(R.string.html_automatic_program_run_time)
-                , String.format("%s"
-                        , formattedRunTime));*/
-		
+                , GeneralVariables.getStringFromResource(R.string.html_watchdog_time_left)
+                , String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60));
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.html_no_reply_limit)

@@ -69,11 +69,35 @@ prefer, and the exclude settings skip stations worked recently.
 
 Safety limits:
 
-- **TX watchdog** stops transmitting after the set number of minutes. Set it to 0 to
-  disable it.
+- **TX watchdog** checks that you are still there. It stops transmitting, also in the
+  middle of a message, when you have done nothing deliberate for the set time: 1, 2, 3,
+  5, 10 or 15 minutes, 3 by default. It cannot be turned off. See below.
+- **Locking the phone** or turning its screen off stops transmitting. Receiving goes on.
+- **Losing or changing the radio connection** stops transmitting. FT8YL does not turn it
+  on again by itself after reconnecting or restarting.
 - **Stop TX** on the Calling tab ends the current transmission at once.
 - Do not leave the radio unattended. If the phone fails while transmitting, only a
   Digibrig router can release PTT on its own.
+
+### TX watchdog
+
+The time starts when you enable TX. It starts again when you call or answer a station,
+choose CQ, change the slot, the message or the transmit tone, or tap the countdown.
+Scrolling, switching tabs and other touches do not count, and neither do decodes or the
+contacts FT8YL works for you. A new timeout applies from the next of these actions; a
+shorter one applies at once.
+
+In the transmit controls (tap **TX** on the tab bar), the colour of **Stop TX** drains as
+the time runs out. The countdown beside it is a button: tap it to show you are there. It
+turns red for the last 30 seconds. The notification shows the same time. The pin keeps
+these controls open while you use the rest of the app; closing them unpins them.
+
+When the time is up, **TX** on the tab bar turns red, the controls say **Watchdog
+expired** and receiving goes on. Only you can turn TX on again.
+
+The watchdog is a safeguard that helps you supervise your station. It does not make
+unattended transmission permitted, and it does not ensure that you meet the rules of
+your licence. You remain the operator in control.
 
 ## Phone mode
 

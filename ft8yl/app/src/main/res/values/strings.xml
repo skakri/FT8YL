@@ -168,7 +168,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_atu_tune_power">ATU tune power</string>
     <string name="html_audio_bits">Audio - bit depth</string>
     <string name="html_audio_rate">Audio - sample rate</string>
-    <string name="html_automatic_program_run_time">Automatic program run time</string>
+    <string name="html_watchdog_time_left">Tx watchdog time left</string>
     <string name="html_available_serial_ports">Available serial ports</string>
     <string name="html_average_delay_time_of_this_cycle">Average delay of this period</string>
     <string name="html_baud_rate">Baud rate</string>
@@ -180,7 +180,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="html_comment">Comment</string>
     <string name="html_connect_mode">Connect mode</string>
     <string name="html_country">Country/Area</string>
-    <string name="html_dHHMMSS">%1$d days %2$d hours %3$d minutes %4$d seconds</string>
     <string name="html_decodes_in_this_cycle">Number of decodes in this cycle</string>
     <string name="html_delete">Delete</string>
     <string name="html_distance">Distance</string>
@@ -295,7 +294,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="itu_image">itu zone</string>
     <string name="launch">TX</string>
     <string name="launch_supervision_help">launch_supervision_en.txt</string>
-    <string name="launch_supervision_ignore">Ignore</string>
     <string name="locate">Position</string>
     <string name="log_import_finished_html">Finished!</string>
     <string name="log_importing_html">Importing...</string>
@@ -435,6 +433,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tabbar_rx">RX %1$s MHz, %2$s</string>
     <string name="tabbar_rx_open">Open VFO controls</string>
     <string name="tabbar_tx_off">TX off</string>
+    <string name="tabbar_tx_expired">TX stopped by the watchdog</string>
     <string name="tabbar_tx_enabled">TX enabled</string>
     <string name="tabbar_tx_transmitting">Transmitting</string>
     <string name="tabbar_tx_open">Open transmit controls</string>
@@ -472,6 +471,11 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
     <string name="calling_enable_tx">Enable TX</string>
     <string name="calling_stop_tx">Stop TX</string>
+    <string name="watchdog_expired">TX watchdog expired. Enable TX to transmit again.</string>
+    <string name="watchdog_expired_short">Watchdog expired</string>
+    <string name="watchdog_confirm">Confirm you are present, %1$s</string>
+    <string name="shelf_pin">Keep the transmit controls open</string>
+    <string name="shelf_unpin">Stop keeping the transmit controls open</string>
     <string name="calling_clear_messages">Clear calling messages</string>
     <string name="calling_edit_target">Edit target callsign</string>
     <string name="calling_slot_header">%1$s UTC, Slot %2$d</string>
@@ -507,6 +511,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="session_tx_enabled">Transmit enabled</string>
     <string name="session_receiving_on">Receiving on %1$s</string>
     <string name="config_vibrate_73">Vibrate when a QSO ends (73)</string>
+    <string name="session_watchdog">TX watchdog</string>
+    <string name="session_watchdog_expired">TX stopped: the watchdog expired</string>
     <string name="session_stop_transmit">Stop transmit</string>
     <string name="about">About</string>
     <string name="tracker_map_settings">Map settings</string>
