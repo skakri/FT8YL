@@ -693,6 +693,7 @@ public class MainViewModel extends AndroidViewModel {
 
                 if (spectrumListener != null) spectrumListener.addMessages(currentMessages);
 
+                if (ft8TransmitSignal != null) ft8TransmitSignal.remember(messages);
                 if (ft8TransmitSignal != null && ft8TransmitSignal.isActivated()) {
                     int pttDelayMs = slotSettings.pttDelay;
                     if (OnFt8Listen.canReply(ft4, durationMs, pttDelayMs)) {

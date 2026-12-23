@@ -59,6 +59,7 @@ public final class QsoSequencerTest {
         callerThatMovedOnIsLeft();
         busyStationIsCalledAgainWhenFree();
         channelChangeForgetsStations();
+        manualCallContinuesTheContact();
         lateDecodeStillGetsItsSlot();
         silentStationIsDroppedAfterTheLimit();
         failListWithAutoFollow();
@@ -401,6 +402,56 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
         signal.selectSlot(signal.sequential);
         check(signal.waitingCount() == 1, "same slot dropped a caller");
+    }
+
+    /** Calling a station by hand goes on from what it last sent us, with the reports kept for the log. */
+    private static void manualCallContinuesTheContact() throws Exception {
+        String[][] steps = {{"JO62", "2", "-12"}, {"-10", "3", "R-12"}, {"R-10", "4", "RR73"},
+                {"RRR", "5", "73"}, {"RR73", "5", "73"}, {"73", "1", "KO26"}};
+        for (String[] step : steps) {
+            fresh();
+            signal.remember(new ArrayList<>(Arrays.asList(rx(ME, DX, step[0], -12)))); // TX is off
+            signal.callToCallSign(DX, 0, true, -12, 1200);
+            expect(Integer.parseInt(step[1]), DX, "DL1ABC YL3ASK " + step[2]);
+        }
+
+        // Dropped by mistake after the reports: RR73 completes the same contact, logged once.
+        fresh();
+        signal.setActivated(true);
+        signal.resetToCQ();
+        parse(rx(ME, DX, "JO62", -12));
+        sent(2);
+        signal.setActivated(false);
+        signal.setActivated(true);
+        signal.selectStation("K1ABC");
+        parse(rx(ME, DX, "R-09", -11));
+        signal.setTransmit(new TransmitCallsign(1, 0, DX, 1200, 0, -11), 1, "");
+        expect(4, DX, "DL1ABC YL3ASK RR73");
+        sent(4);
+        check(logged.size() == 1 && logged.get(0).getSendReport() == -12
+                && logged.get(0).getReceivedReport() == -9, "resumed contact not logged with its reports");
+        signal.callToCallSign(DX, 0, true, -11, 1200);
+        sent(4);
+        check(logged.size() == 1, "resumed contact logged twice");
+
+        // A wrong slot does not lose it. CQ, another contact, another band or time does.
+        for (String change : new String[]{"slot", "cq", "other", "band", "late"}) {
+            fresh();
+            UtcTimer.now = 0;
+            long dial = RadioState.current().band;
+            parse(rx(ME, DX, "-10", -7));
+            if ("slot".equals(change)) signal.selectSlot(1 - signal.sequential);
+            if ("cq".equals(change)) parse(rx("CQ", DX, "JO62", -7));
+            if ("other".equals(change)) parse(rx("9K2HN", DX, "-10", -7));
+            if ("band".equals(change)) writer.tune(dial + 3_000_000);
+            if ("late".equals(change)) UtcTimer.now = RecentStations.MEMORY_MS + 1;
+            signal.callToCallSign(DX, 0, true, -7, 1200);
+            if ("slot".equals(change)) expect(3, DX, "DL1ABC YL3ASK R-07");
+            else expect(1, DX, "DL1ABC YL3ASK KO26");
+            writer.tune(dial);
+            UtcTimer.now = 0;
+        }
+        signal.setActivated(false);
     }
 
     private static void finishTo(String station, int order) throws Exception {

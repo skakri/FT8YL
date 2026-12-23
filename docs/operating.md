@@ -51,6 +51,10 @@ first:
   CQ, FT8YL calls it again. It is forgotten after five minutes without hearing it,
   or when you choose CQ or stop transmitting.
 
+If you call a station from the menu or with a swipe and it has already answered
+you in the last three minutes, FT8YL continues that contact with the next message
+instead of starting over with your grid.
+
 Changing the band, mode or transmit slot clears both lists and the current target,
 and FT8YL goes back to CQ.
 

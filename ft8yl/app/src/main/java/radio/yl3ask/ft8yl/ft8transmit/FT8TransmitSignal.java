@@ -64,6 +64,8 @@ public class FT8TransmitSignal {
     private final FinishedContacts finished = new FinishedContacts();
     /** Stations to call again once they are free, longest waiting first. */
     private final CalledStations calling = new CalledStations();
+    /** What stations last sent us, for a call by hand. */
+    private final RecentStations recent = new RecentStations();
     /** The band and mode all of the above were heard on. */
     private QsoExchange channel = newExchange();
 
@@ -85,6 +87,7 @@ public class FT8TransmitSignal {
             candidates.remove(station);
             finished.forget(station);
             calling.remove(station);
+            recent.movedOn(station);
         }
     }
 
@@ -285,9 +288,46 @@ public class FT8TransmitSignal {
     public void setTransmit(TransmitCallsign target, int order, String grid) {
         if (target == null) return;
         synchronized (qsoLock) {
-            selectLocked(target, order, grid);
+            if (order == 1) continueLocked(target);
+            else selectLocked(target, order, grid);
         }
         prestage();
+    }
+
+    /** Take in what stations say to us, also while transmit is off. */
+    public void remember(List<Ft8Message> messages) {
+        synchronized (qsoLock) {
+            leaveOldChannelLocked();
+            rememberLocked(messages, preferences().myCallsign, UtcTimer.getSystemTime());
+        }
+    }
+
+    private void rememberLocked(List<Ft8Message> messages, String me, long now) {
+        recent.dropExpired(now);
+        for (Ft8Message msg : messages) {
+            String to = msg.getCallsignTo(), from = msg.getCallsignFrom();
+            if (from == null || msg.band != channel.band
+                    || (msg.signalFormat == FT8Common.FT4_MODE) != channel.ft4) continue;
+            boolean toUs = to != null && GeneralVariables.checkIsMyCallsign(to, me);
+            if (toUs && GeneralVariables.checkFunOrder(msg) != 5) recent.heard(msg, now);
+            // Their 73 ends the contact. A hashed address could still be us.
+            else if (toUs || msg.checkIsCQ() || (to != null && !to.contains("..."))) recent.movedOn(from);
+        }
+    }
+
+    /** A call by hand: answer what the station last sent us, or start with our grid. */
+    private void continueLocked(TransmitCallsign target) {
+        leaveOldChannelLocked();
+        Ft8Message last = recent.lastFrom(target.callsign, UtcTimer.getSystemTime());
+        int heard = last == null ? 0 : GeneralVariables.checkFunOrder(last);
+        if (heard < 1 || heard > 4) {
+            selectLocked(target, 1, "");
+            return;
+        }
+        selectLocked(new TransmitCallsign(target.i3, target.n3, target.callsign, target.frequency,
+                last.getSequence(), last.snr), heard + 1, last.extraInfo);
+        contact.exchange.heard(last.extraInfo);
+        contact.calledUs = true;
     }
 
     /** Start a new contact. */
@@ -302,14 +342,21 @@ public class FT8TransmitSignal {
         if (!channel.sameChannel(now)) {
             channel = now;
             forgetStationsLocked();
+            recent.clear();
         }
         Contact next = new Contact(target, now, order);
         if (!next.isCq()) {
             candidates.remove(target.callsign);
             calling.remove(target.callsign);
             Contact known = finished.forget(target.callsign);
-            // Picking up a finished contact partway is still that QSO; calling afresh is a new one.
-            next.logged = order > 1 && known != null && known.logged && known.exchange.sameChannel(next.exchange);
+            if (known == null) known = target.callsign.equals(contact.station.callsign) ? contact
+                    : recent.contactWith(target.callsign, UtcTimer.getSystemTime());
+            // Picking up a contact partway is still that QSO; calling afresh is a new one.
+            if (order > 1 && known != null && known.exchange.sameChannel(now)) {
+                next = new Contact(target, known.exchange, order);
+                next.logged = known.logged;
+                next.started = known.started;
+            }
         }
         switchToLocked(next);
     }
@@ -337,6 +384,7 @@ public class FT8TransmitSignal {
     /** Make {@code next} the contact being worked, and show it. */
     private void switchToLocked(Contact next) {
         selection++;
+        if (!contact.isCq() && contact.exchange.sameChannel(channel)) recent.left(contact, UtcTimer.getSystemTime());
         contact = next;
         updateTxFrequencyForCurrentState();
         mutableToCallsignWriter.postValue(next.station);
@@ -642,6 +690,7 @@ public class FT8TransmitSignal {
         synchronized (qsoLock) {
             if (!state.isCurrent() || revision != selection || slot != sequential) return;
             long now = UtcTimer.getSystemTime();
+            rememberLocked(messages, me, now);
             candidates.dropExpired(now);
             for (Ft8Message msg : messages) {
                 String to = msg.getCallsignTo();
@@ -951,7 +1000,7 @@ public class FT8TransmitSignal {
     private void callLocked(String station, int snr, float frequency) {
         int i3 = GenerateFT8.checkI3ByCallsign(preferences().myCallsign);
         float tone = preferences().synFrequency && frequency > 0 ? frequency : GeneralVariables.getBaseFrequency();
-        selectLocked(new TransmitCallsign(i3, 0, station, tone, sequential, snr), 1, "");
+        continueLocked(new TransmitCallsign(i3, 0, station, tone, sequential, snr));
     }
 
     public boolean isCallingCQ() {
