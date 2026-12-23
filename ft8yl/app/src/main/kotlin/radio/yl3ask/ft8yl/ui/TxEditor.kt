@@ -304,7 +304,7 @@ class TxEditor(
         val width = ceil(notice.paint.measureText(message)).toInt()
         notice.text = message
         notice.layoutParams =
-            FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.LEFT).apply { bottomMargin = dp(2) }
+            FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.LEFT).apply { bottomMargin = dp(5) }
         notice.visibility = View.VISIBLE
         liftToggleText(-dp(NOTICE_LIFT_DP).toFloat())
         slide =
