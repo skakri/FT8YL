@@ -173,13 +173,18 @@ final class QsoSequencer {
         return text != null && (text.trim().equalsIgnoreCase("RR73") || text.trim().equals("73"));
     }
 
+    /** Partway through a contact with someone else. A hashed address could still be us. */
+    static boolean worksAnother(Ft8Message msg, String myCallsign) {
+        String to = msg.getCallsignTo();
+        int order = GeneralVariables.checkFunOrder(msg);
+        return order >= 1 && order <= 4 && !isFinal(msg.extraInfo) && to != null && !to.trim().isEmpty()
+                && !to.contains("...") && !GeneralVariables.checkIsMyCallsign(to, myCallsign);
+    }
+
     /** Next step while calling CQ. */
-    static Step whileCallingCq(boolean haveBest, int bestHeardOrder, boolean queueEmpty) {
-        if (haveBest) {
-            // A station answering a CQ or sending its grid is no better than one queued.
-            return bestHeardOrder + 1 <= 2 && !queueEmpty ? Step.CALL_QUEUED : Step.CALL_BEST;
-        }
-        return queueEmpty ? Step.RETURN_TO_CQ : Step.CALL_QUEUED;
+    static Step whileCallingCq(boolean haveBest, boolean queueEmpty) {
+        if (!queueEmpty) return Step.CALL_QUEUED;
+        return haveBest ? Step.CALL_BEST : Step.RETURN_TO_CQ;
     }
 
     /** Next step after the target answered with {@code replyOrder}. */

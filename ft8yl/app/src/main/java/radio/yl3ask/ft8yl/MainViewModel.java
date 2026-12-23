@@ -973,6 +973,7 @@ public class MainViewModel extends AndroidViewModel {
         boolean changed = phone != previous.phoneMode;
         ft8TransmitSignal.setActivated(false);
         radioState.mode(phone, ft4);
+        ft8TransmitSignal.followRadio();
         mutableIsDecodingWriter.postValue(false);
         phoneModeWriter.setValue(phone);
         publishTxStatus();
@@ -1291,7 +1292,10 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     private void recordFrequency(long hz, boolean fromRadio, boolean changed) {
-        if (changed) mapDecodes.postValue(new ArrayList<>());
+        if (changed) {
+            mapDecodes.postValue(new ArrayList<>());
+            if (ft8TransmitSignal != null) ft8TransmitSignal.followRadio();
+        }
         bands.confirmed(hz);
         // During a drag the controller saves the dial once tuning settles.
         if (!dial.confirmed(hz, fromRadio)) {

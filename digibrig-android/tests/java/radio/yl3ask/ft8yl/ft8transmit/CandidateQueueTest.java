@@ -36,12 +36,19 @@ public final class CandidateQueueTest {
         if (!"BEST".equals(best.station) || best.order != 3 || !"RECENT".equals(queue.poll().station)
                 || queue.poll() != null) throw new AssertionError("expiry or refresh changed priority");
 
+        // The longest waiter goes first, even if a later one is further along or it called again since.
+        queue.offer(caller("FIRST", 1, 0));
+        queue.offer(caller("LATER", 3, 1000));
+        queue.offer(caller("FIRST", 1, 2000));
+        if (!"FIRST".equals(queue.poll().station) || !"LATER".equals(queue.poll().station))
+            throw new AssertionError("longest waiter is not first");
+
         for (int i = 0; i < 200; i++) queue.offer(caller("S" + i, 1, 0));
         queue.offer(caller("S199", 2, 1));
         if (queue.size() != 200) throw new AssertionError("refresh evicted a waiting caller");
         queue.offer(caller("NEW", 2, 1));
-        if (queue.size() != 200 || !"NEW".equals(queue.poll().station)
-                || !"S199".equals(queue.poll().station)) throw new AssertionError("capacity or tie break");
+        if (queue.size() != 200 || !"S199".equals(queue.poll().station)
+                || !"S198".equals(queue.poll().station)) throw new AssertionError("capacity or tie break");
         queue.remove("S0");
         if (queue.size() != 198) throw new AssertionError("oldest caller survived overflow");
     }

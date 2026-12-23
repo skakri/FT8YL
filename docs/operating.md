@@ -37,10 +37,22 @@ FT8YL sends its final RR73 or 73 once, then moves on to the next caller or CQ. I
 the other station missed it and repeats RRR, RR73 or a report within three minutes
 on the same band and mode, FT8YL answers again. When it is already calling someone
 else who has not answered, it uses one slot for the repeat and then goes back to
-calling them. **No response** limits how many times it answers, including the first
-final message; with 0 there is no limit. Repeats end when the station sends 73,
-calls CQ or works someone else, and when you stop transmitting. The contact is
-logged once.
+calling them. It answers for as long as the station keeps asking. Repeats end when
+the station sends 73, calls CQ or works someone else, and when you stop
+transmitting. The contact is logged once.
+
+FT8YL keeps two short waiting lists, and the station that has waited longest goes
+first:
+
+- **Stations calling you.** They are answered in turn after the current contact,
+  as long as they are still calling.
+- **Stations you are calling.** If one starts working somebody else, FT8YL stops
+  calling it and turns to another station or CQ. When it sends 73 or RR73, or calls
+  CQ, FT8YL calls it again. It is forgotten after five minutes without hearing it,
+  or when you choose CQ or stop transmitting.
+
+Changing the band, mode or transmit slot clears both lists and the current target,
+and FT8YL goes back to CQ.
 
 To call CQ yourself, start transmitting from **Calling** with no target selected.
 **Auto response CQ** answers CQs automatically; **CQ method** picks which station to

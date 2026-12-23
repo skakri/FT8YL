@@ -57,6 +57,8 @@ public final class QsoSequencerTest {
         autoFollowPicksAStrongerCq();
         callerReplacesUnansweredTarget();
         callerThatMovedOnIsLeft();
+        busyStationIsCalledAgainWhenFree();
+        channelChangeForgetsStations();
         lateDecodeStillGetsItsSlot();
         silentStationIsDroppedAfterTheLimit();
         failListWithAutoFollow();
@@ -267,7 +269,7 @@ public final class QsoSequencerTest {
             parse(rx(ME, DX, "JO62", 0), rx(ME, "OH2XYZ", "KP20", -16));
             expect(2, DX, "DL1ABC YL3ASK +00");
             parse(moved, rx(ME, "OH2XYZ", "KP20", -13));
-            expect(2, "OH2XYZ", "OH2XYZ YL3ASK -16");
+            expect(2, "OH2XYZ", "OH2XYZ YL3ASK -13");
             check(!signal.hasFailed(DX), "station that moved on marked as failed");
         }
         // Nobody waiting: back to CQ. If it calls us again it is answered.
@@ -279,12 +281,131 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "JO62", -5));
         expect(2, DX, "DL1ABC YL3ASK -05");
 
-        // A hidden address may still be us, and a station we called may work others first.
+        // A hidden address may still be us.
         parse(rx("<...>", DX, "JO62", 0));
         expect(2, DX, "DL1ABC YL3ASK -05");
+        // Ending an earlier contact is not moving on.
+        parse(rx("9K2HN", DX, "73", 0));
+        expect(2, DX, "DL1ABC YL3ASK -05");
+    }
+
+    /** A station we call that works someone else is left alone until it is free, then called again. */
+    private static void busyStationIsCalledAgainWhenFree() throws Exception {
+        for (Ft8Message free : new Ft8Message[]{rx("9K2HN", DX, "RR73", -3), rx("9K2HN", DX, "73", -3),
+                rx("CQ", DX, "JO62", -3)}) {
+            fresh();
+            preferences().noReplyLimit = 4;
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            parse(rx("9K2HN", DX, "-10", 0));
+            expect(6, "CQ", "CQ YL3ASK KO26");
+            check(!signal.hasFailed(DX), "busy station marked as failed");
+            parse(rx("9K2HN", DX, "RRR", 0)); // a plain RRR still waits for their 73
+            parse(rx("CQ", "K1ABC", "FN31", 0));
+            expect(6, "CQ", "CQ YL3ASK KO26");
+            parse(free);
+            expect(1, DX, "DL1ABC YL3ASK KO26");
+        }
+
+        // Meanwhile Auto calls another station; the first one is called again as soon as it is free.
+        fresh();
+        preferences().autoFollowCQ = true;
         signal.callToCallSign(DX, 0, true, -5, 1200);
-        parse(rx("9K2HN", DX, "-10", 0));
+        parse(rx("9K2HN", DX, "-10", 0), rx("CQ", "K1ABC", "FN31", -10));
+        expect(1, "K1ABC", "K1ABC YL3ASK KO26");
+        parse(rx("9K2HN", DX, "RR73", 0));
         expect(1, DX, "DL1ABC YL3ASK KO26");
+        // K1ABC was put aside for it, and is next once DX is busy again.
+        parse(rx("LZ3TB", DX, "-10", 0));
+        expect(1, "K1ABC", "K1ABC YL3ASK KO26");
+        // An answer is never interrupted for a station that becomes free.
+        parse(rx(ME, "K1ABC", "-04", -3), rx("LZ3TB", DX, "RR73", 0));
+        expect(3, "K1ABC", "K1ABC YL3ASK R-03");
+        parse(rx(ME, "K1ABC", "RR73", -3));
+        finishTo("K1ABC", 5);
+        parse(rx("CQ", "SP5AAA", "KO02", 5));
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+
+        // Callers go first, and the station we were calling is picked up after them.
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, "OH2XYZ", "KP20", -15));
+        expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
+        parse(rx("CQ", "OH2XYZ", "KP20", -15));
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+
+        // Several exchanges at once: such a station takes callers at any time.
+        parse(rx("9K2HN", DX, "-10", 0), rx("LZ3TB", DX, "R-10", 0));
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+
+        // Choosing CQ, stopping or hiding the station forgets it, and so does not hearing it for long.
+        for (String change : new String[]{"cq", "stop", "hide", "expired"}) {
+            fresh();
+            UtcTimer.now = 0;
+            signal.setActivated(true);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            parse(rx("9K2HN", DX, "-10", 0));
+            if ("cq".equals(change)) signal.resetToCQ();
+            if ("stop".equals(change)) signal.setActivated(false);
+            if ("hide".equals(change)) signal.hideCallsign(DX);
+            if ("expired".equals(change)) UtcTimer.now = CalledStations.MEMORY_MS + 1;
+            parse(rx("CQ", DX, "JO62", 0));
+            expect(6, "CQ", "CQ YL3ASK KO26");
+            signal.setActivated(false);
+            UtcTimer.now = 0;
+            GeneralVariables.clearHiddenCallsigns();
+        }
+    }
+
+    /** The target and everyone waiting were heard on the old band, mode or slot. */
+    private static void channelChangeForgetsStations() throws Exception {
+        long dial = RadioState.current().band;
+        int initial = preferences().connectMode;
+        for (String change : new String[]{"band", "late band", "decode", "mode", "slot", "tap"}) {
+            fresh();
+            preferences().connectMode = ConnectMode.USB_CABLE;
+            signal.setActivated(true);
+            signal.callToCallSign("K1ABC", 0, true, -5, 1200);
+            parse(rx("9K2HN", "K1ABC", "-10", 0));
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
+            expect(3, DX, "DL1ABC YL3ASK R-07");
+            check(signal.waitingCount() == 1, "waiting caller fixture");
+            if (change.contains("band") || "decode".equals(change)) writer.tune(dial + 3_000_000);
+            if ("band".equals(change)) signal.followRadio();
+            if ("late band".equals(change)) signal.runSlot(RadioState.current()); // before anyone told us
+            if ("mode".equals(change)) {
+                writer.mode(false, true);
+                signal.resumeCalling();
+            }
+            if ("slot".equals(change)) signal.selectSlot(1 - signal.sequential);
+            if ("tap".equals(change)) {
+                signal.callToCallSign("SP5AAA", signal.sequential, true, -5, 1200);
+                expect(1, "SP5AAA", "SP5AAA YL3ASK KO26");
+                signal.resetToCQ();
+            }
+            if (!"decode".equals(change)) expect(6, "CQ", "CQ YL3ASK KO26");
+            Ft8Message heard = rx("CQ", "K1ABC", "FN31", 0);
+            if (signal.sequential == 0) heard.utcTime = 15000;
+            if ("mode".equals(change)) heard.signalFormat = radio.yl3ask.ft8yl.FT8Common.FT4_MODE;
+            parse(heard);
+            expect(6, "CQ", "CQ YL3ASK KO26");
+            check(signal.waitingCount() == 0, change + " kept a caller");
+            signal.setActivated(false);
+            writer.mode(false, false);
+            writer.tune(dial);
+        }
+        preferences().connectMode = initial;
+        // The same slot again keeps them.
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
+        signal.selectSlot(signal.sequential);
+        check(signal.waitingCount() == 1, "same slot dropped a caller");
+    }
+
+    private static void finishTo(String station, int order) throws Exception {
+        expect(order, station, station + " YL3ASK 73");
+        sent(order);
     }
 
     /** The decode ends just before our slot, so the slot starts while the audio is being encoded. */
