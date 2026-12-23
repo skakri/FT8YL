@@ -38,6 +38,8 @@ public class WaterfallView extends FrameLayout {
     private static final long LABEL_FADE_MS = 240;
     private static final long LABEL_ENTRY_MS = 250;
     private static final int LABEL_EXIT_MS = 3000;
+    private static final float LABEL_DP = 11;
+    private static final float MIN_LABEL_DP = 6;
     private static final int SLOT_BOUNDARY_TOLERANCE_MS = 50;
     private static final PathInterpolator LABEL_FADE = new PathInterpolator(0.33f, 0f, 0.67f, 1f);
 
@@ -172,7 +174,7 @@ public class WaterfallView extends FrameLayout {
         guides.setColor(Color.GRAY);
         guides.setStrokeWidth(dp(1));
         guides.setPathEffect(new DashPathEffect(new float[]{6, 4}, 0));
-        messagePaint.setTextSize(dp(11));
+        messagePaint.setTextSize(dp(LABEL_DP));
         messagePaint.setTextAlign(Paint.Align.CENTER);
         messageOutline.set(messagePaint);
         messageOutline.setColor(Color.BLACK);
@@ -520,6 +522,11 @@ public class WaterfallView extends FrameLayout {
         return animating;
     }
 
+    /** Shrinks a label of [length] to fit a slot of [slotHeight], down to the smallest readable size. */
+    static float labelScale(float length, float slotHeight) {
+        return Math.max(MIN_LABEL_DP / LABEL_DP, Math.min(1f, slotHeight / length));
+    }
+
     private MessageOverlay recordMessages(Slot slot, SpectrumListener.Annotation annotation, long now,
                                           boolean preview, MessageOverlay previous) {
         boolean animate = ValueAnimator.areAnimatorsEnabled();
@@ -527,6 +534,7 @@ public class WaterfallView extends FrameLayout {
         Picture picture = new Picture();
         Canvas canvas = picture.beginRecording(getWidth(), getHeight());
         float center = getHeight() / 2f;
+        float slotHeight = getHeight() * (float) slot.duration / SpectrumListener.HISTORY_MS;
         messageOutline.setAlpha(opacity);
         for (Ft8Message message : annotation.messages) {
             float x = frequencyX(message.freq_hz);
@@ -544,10 +552,13 @@ public class WaterfallView extends FrameLayout {
             String text = message.getMessageText(true);
             int save = canvas.save();
             canvas.rotate(90, x, center);
+            float length = messagePaint.measureText(text);
+            float scale = labelScale(length + dp(6), slotHeight);
+            canvas.scale(scale, scale, x, center);
             canvas.drawText(text, x, center, messageOutline);
             canvas.drawText(text, x, center, messagePaint);
             if (GeneralVariables.checkQSLCallsign(message.getCallsignFrom())) {
-                float halfLength = messagePaint.measureText(text) / 2f;
+                float halfLength = length / 2f;
                 messageStrike.setColor(color);
                 messageStrike.setAlpha(opacity);
                 float strikeY = center - dp(4);
