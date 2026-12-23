@@ -61,19 +61,19 @@ public final class CallingCommandsTest {
         fresh();
         check(signal.functionList.size() == 1 && signal.functionList.get(0).getFunctionMessage().startsWith("CQ " + ME)
                 && signal.functionList.get(0).isCurrentOrder(), "a new transmitter had no CQ message: " + (signal.functionList.isEmpty() ? "none" : signal.functionList.get(0).getFunctionMessage() + " current=" + signal.functionList.get(0).isCurrentOrder()));
-        // Call now (call buttons, menus, map popup): TX on, one row, keeps our slot.
+        // Call buttons, menus and the map popup: TX on, one row.
         fresh();
         Ft8Message cq = rx("CQ", DX, "KO26", 0);
         int slot = signal.sequential, before = targets();
         java.util.List<?> shown = signal.functionList; // what the TX shelf is iterating on the main thread
-        calls.callNow(cq);
+        calls.callSender(cq);
         check(shown.size() == 1, "calling rebuilt the message list the shelf was reading (" + shown.size() + " rows)");
         check(targets() == before + 1, "call now changed the target " + (targets() - before) + " times");
         check(DX.equals(target()) && signal.isActivated(), "call now did not call the sender with TX on");
-        check(signal.sequential == slot, "call now moved our slot");
+        check(signal.sequential == slot, "calling moved us out of the slot opposite the sender");
         check(added.size() == 1 && added.get(0) == cq, "call now did not record its message once");
         before = targets();
-        calls.callNow(cq); // the same action again is handled again, not merged away
+        calls.callSender(cq); // the same action again is handled again, not merged away
         check(targets() == before + 1, "a repeated call was not handled on its own");
         check(added.size() == 1, "calling again with TX on added another row");
 

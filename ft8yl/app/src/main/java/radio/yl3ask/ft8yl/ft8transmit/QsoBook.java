@@ -1,0 +1,418 @@
+package radio.yl3ask.ft8yl.ft8transmit;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+
+/**
+ * One record per station, and the choice of what to send next. Decodes and completed transmissions
+ * only add facts to the station they belong to, whoever is being worked; {@link #choose} then reads
+ * them. So nothing is lost because a station was not the target when a message arrived.
+ * Not thread-safe: the transmitter calls it under its lock.
+ */
+final class QsoBook {
+    /** A caller silent for longer than two of its turns has given up. */
+    static final long CALLER_MS = 75_000L;
+    /** After this long without a message between us, the next one starts a new contact. */
+    static final long CONTACT_MS = 3 * 60_000L;
+    static final long FORGET_MS = 5 * 60_000L;
+
+    /** What to send: a station and step, or CQ (step 6) without a station. */
+    static final class Pick {
+        final QsoStation station;
+        final int step;
+        /** One message to a finished contact that asked again, between messages to others. */
+        final boolean repeat;
+
+        private Pick(QsoStation station, int step, boolean repeat) {
+            this.station = station;
+            this.step = step;
+            this.repeat = repeat;
+        }
+
+        boolean isCq() { return station == null; }
+        String callsign() { return station == null ? "CQ" : station.callsign; }
+    }
+
+    private final Map<String, QsoStation> stations = new LinkedHashMap<>();
+    private QsoStation target;
+    /** The operator's choice, a station or one CQ; it goes first until it was sent. */
+    private QsoStation pinned;
+    private boolean pinnedCq;
+    private long pinnedAt;
+    /** The CQ Auto would answer, from the latest decode. */
+    private Heard best;
+    private boolean repeatedLast;
+    /** Counts everything that happens, so "since" needs no clock. */
+    private long event = 1;
+    private int slot;
+
+    private static String key(String callsign) { return callsign.trim().toUpperCase(Locale.ROOT); }
+
+    QsoStation find(String callsign) { return stations.get(key(callsign)); }
+
+    private QsoStation open(String callsign, long now) {
+        QsoStation station = stations.computeIfAbsent(key(callsign), k -> new QsoStation(callsign.trim()));
+        station.seenAt = now;
+        return station;
+    }
+
+    long event() { return event; }
+    QsoStation target() { return target; }
+    int noReplyCount() { return target == null ? 0 : target.noReply; }
+
+    // ---- facts ----
+
+    /**
+     * Take in one decode. {@code ourTurnNext}: it was the other stations' slot, so a call without an
+     * answer in it counts. Returns the contacts it completed.
+     */
+    List<QsoStation> heard(Collection<Heard> decode, boolean ourTurnNext, int noReplyLimit, long now) {
+        event++;
+        best = null;
+        List<QsoStation> completed = new ArrayList<>();
+        stations.values().removeIf(s -> now - s.seenAt > FORGET_MS && s != target && s != pinned);
+        for (QsoStation station : stations.values()) station.freed = false;
+        Map<String, String> partners = new HashMap<>();
+        Set<String> several = new HashSet<>();
+        for (Heard h : decode) {
+            if (h.kind != Heard.Kind.OTHER && h.kind != Heard.Kind.ENDING) continue;
+            String other = partners.putIfAbsent(key(h.from), key(h.partner));
+            if (other != null && !other.equals(key(h.partner))) several.add(key(h.from));
+        }
+        for (Heard h : decode) {
+            QsoStation station = find(h.from);
+            if (station == null && (h.kind != Heard.Kind.US || h.step > 4)) continue;
+            // Heard in our own slot, the station we call cannot hear us answer.
+            if (station != null && station == target && h.sequence == slot && h.step < 4) continue;
+            station = open(h.from, now);
+            station.snr = h.snr;
+            station.sequence = h.sequence;
+            if (h.frequency > 0) station.frequency = h.frequency;
+            switch (h.kind) {
+                case US:
+                    if (heardUs(station, h, now)) completed.add(station);
+                    break;
+                case CQ:
+                    movedOn(station);
+                    free(station);
+                    break;
+                case ENDING:
+                    free(station);
+                    break;
+                case OTHER:
+                    // Several contacts at once: such a station takes callers at any time.
+                    if (several.contains(key(h.from))) break;
+                    movedOn(station);
+                    station.busy = true;
+                    if (pinned == station) pinned = null;
+                    break;
+                default:
+            }
+        }
+        if (ourTurnNext) for (QsoStation station : stations.values()) countSilence(station, noReplyLimit);
+        return completed;
+    }
+
+    private static void free(QsoStation station) {
+        station.freed |= station.busy;
+        station.busy = false;
+    }
+
+    /** Returns whether this message completed the contact. */
+    private boolean heardUs(QsoStation station, Heard h, long now) {
+        if (station.contactAt > 0 && now - station.contactAt > CONTACT_MS) station.restart();
+        station.contactAt = now;
+        station.busy = station.awaiting = station.gaveUp = false;
+        station.noReply = 0;
+        Integer report = Heard.report(h.text);
+        if (report != null) {
+            station.theirReport = report;
+            station.theyHaveReport = h.step == 3;
+        }
+        if (h.step == 5) {
+            // They need nothing more.
+            station.heardStep = 0;
+            station.waitingSince = station.callingSince = 0;
+            station.closed = true;
+        } else {
+            if (!station.owed()) station.waitingSince = event;
+            station.heardStep = h.step;
+            station.heardEvent = event;
+        }
+        // The operator chose before this message came: go by the message.
+        if (pinned == station) pinned = null;
+        pinnedCq = false;
+        return h.step >= 4 && complete(station);
+    }
+
+    /** It called CQ or someone else, so it no longer waits for us. */
+    private static void movedOn(QsoStation station) {
+        station.waitingSince = 0;
+        // We sent our R-report: it may have confirmed that in a message we missed, so keep asking.
+        if (station.heardStep != 2 || station.sentStep != 3 || station.owed()) station.heardStep = 0;
+    }
+
+    private static void countSilence(QsoStation station, int limit) {
+        if (!station.awaiting) return;
+        station.awaiting = false;
+        if (station.busy || !station.open()) return;
+        if (++station.noReply < limit || limit <= 0) return;
+        station.noReply = 0;
+        station.callingSince = 0;
+        station.gaveUp = true;
+    }
+
+    private static boolean complete(QsoStation station) {
+        if (station.logged || !station.exchanged()) return false;
+        return station.logged = true;
+    }
+
+    /**
+     * A transmission went out in full. {@code since} is {@link #event} from when it began: news and
+     * choices from after that still stand. Returns whether it completed the contact.
+     */
+    boolean sent(Pick pick, String text, long since, long began, long now, Long rfHz, int toneHz) {
+        if (pinnedAt <= since) unpin();
+        best = null;
+        repeatedLast = pick.repeat;
+        QsoStation station = pick.station;
+        // No longer in the book: hidden, or the band changed meanwhile.
+        if (station == null || find(station.callsign) != station) return false;
+        station.answeredEvent = Math.max(station.answeredEvent, since);
+        station.sentStep = pick.step;
+        station.contactAt = station.seenAt = now;
+        station.awaiting = !station.owed();
+        if (!station.owed()) station.waitingSince = 0;
+        if (pick.step <= 2 || station.started == 0) station.started = began;
+        station.rfHz = rfHz;
+        station.toneHz = toneHz;
+        Integer report = Heard.report(text);
+        if (report != null) station.ourReport = report;
+        if (Heard.isFinal(text)) {
+            station.closed = true;
+            station.callingSince = 0;
+            if (station == target && !station.owed()) target = null;
+        }
+        return station.theyHaveReport && "RR73".equalsIgnoreCase(text.trim()) && complete(station);
+    }
+
+    // ---- the operator ----
+
+    private void pin(QsoStation station) {
+        pinned = station;
+        pinnedCq = station == null;
+        pinnedAt = ++event;
+    }
+
+    private void unpin() {
+        pinned = null;
+        pinnedCq = false;
+    }
+
+    /** Call a station by hand, from the message it is waiting for. */
+    void call(String callsign, float frequency, int snr, int sequence, long now) {
+        boolean known = find(callsign) != null;
+        QsoStation station = open(callsign, now);
+        if (!known) {
+            station.snr = snr;
+            station.sequence = sequence;
+        }
+        if (frequency > 0) station.frequency = frequency;
+        if ((station.contactAt > 0 && now - station.contactAt > CONTACT_MS)
+                || (station.finished() && station.heardStep == 0)) station.restart();
+        choose(station);
+    }
+
+    /** Send this step to a station next, as if it had just sent the one before. */
+    void chooseStep(QsoStation station, int step) {
+        station.heardStep = step - 1;
+        station.answeredEvent = event;
+        choose(station);
+    }
+
+    private void choose(QsoStation station) {
+        // The station we leave for it is not called again by itself.
+        if (target != null && target != station) target.callingSince = 0;
+        station.gaveUp = false;
+        station.noReply = 0;
+        aim(station);
+        pin(station);
+    }
+
+    /** Back to CQ, not returning to stations we were calling; {@code once}: one CQ even if someone waits. */
+    void callCq(boolean once) {
+        for (QsoStation station : stations.values()) station.callingSince = 0;
+        leaveTarget();
+        unpin();
+        if (once) pin(null);
+        best = null;
+    }
+
+    /** Transmit was turned off: keep the current contact, but answer no repeats and call nobody else later. */
+    void stop() {
+        unpin();
+        best = null;
+        repeatedLast = false;
+        for (QsoStation station : stations.values()) {
+            station.awaiting = false;
+            station.noReply = 0;
+            if (station != target) station.callingSince = 0;
+            if (station.finished()) station.answeredEvent = event;
+        }
+    }
+
+    /** Stations heard so far transmit in the slot we change to: we would not hear them again. */
+    void useSlot(int next) {
+        if (next == slot) return;
+        slot = next;
+        callCq(false);
+        for (QsoStation station : stations.values()) station.answeredEvent = event;
+    }
+
+    /** The operator hid a station; the one being worked is left alone. */
+    void hide(String callsign) {
+        if (find(callsign) != target) stations.remove(key(callsign));
+    }
+
+    /** Another band or mode: nobody we know of can hear us. */
+    void clear() {
+        stations.clear();
+        target = null;
+        unpin();
+        best = null;
+        repeatedLast = false;
+    }
+
+    private void leaveTarget() {
+        // An unfinished contact is not picked up again by itself, only if the station calls.
+        if (target != null && !target.owed()) target.gaveUp = true;
+        else if (target != null) target.answeredEvent = event;
+        target = null;
+    }
+
+    private void aim(QsoStation station) {
+        if (station.heardStep == 0 && station.callingSince == 0) station.callingSince = ++event;
+        target = station;
+    }
+
+    // ---- Auto ----
+
+    /** Whether Auto may call a station: not one just worked, or that just did not answer us. */
+    boolean mayCall(String callsign, long now) {
+        QsoStation station = find(callsign);
+        if (station == null) return true;
+        if (station == target) return false;
+        long quiet = now - station.contactAt;
+        return station.gaveUp ? quiet > FORGET_MS : !station.finished() || quiet > CONTACT_MS;
+    }
+
+    void offer(Heard cq) { best = cq; }
+
+    boolean hasGivenUp(String callsign) {
+        QsoStation station = find(callsign);
+        return station != null && station.gaveUp;
+    }
+
+    // ---- the choice ----
+
+    /**
+     * What to send next. In order: the operator's choice, the contact that just answered, a finished
+     * contact asking again, the longest waiting caller, the contact or call under way, a station we
+     * were calling, Auto's pick, CQ. The same facts give the same answer.
+     */
+    Pick choose(Predicate<String> blocked, long now) {
+        if (pinnedCq) return cq();
+        if (pinned != null) return next(pinned);
+        if (target != null && (!target.open() || (target.finished() && !target.owed()))) target = null;
+        if (target != null && target.owed()) return next(target);
+
+        boolean underWay = target != null && target.heardStep > 0 && !target.busy;
+        QsoStation caller = underWay ? null : waiting(false, blocked, now);
+        QsoStation again = waiting(true, blocked, now);
+        // One that keeps repeating gets every other turn at most while others wait.
+        if (again != null && !(repeatedLast && (target != null || caller != null)))
+            return new Pick(again, again.nextStep(), true);
+        if (caller != null) {
+            aim(caller);
+            return next(caller);
+        }
+        if (target != null && target.busy) {
+            if (target.callingSince == 0) target.callingSince = event;
+            target.noReply = 0;
+            target = null;
+        }
+        if (target != null) {
+            QsoStation freed = underWay || target.freed ? null : putAside(true);
+            if (freed != null) target = freed;
+            return next(target);
+        }
+        target = putAside(false);
+        if (target != null) return next(target);
+        if (best != null) {
+            QsoStation station = open(best.from, now);
+            station.snr = best.snr;
+            station.sequence = best.sequence;
+            station.frequency = best.frequency;
+            if (station.gaveUp || station.finished()) station.restart();
+            aim(station);
+            return next(station);
+        }
+        return cq();
+    }
+
+    private static Pick cq() { return new Pick(null, 6, false); }
+    private static Pick next(QsoStation station) { return new Pick(station, station.nextStep(), false); }
+
+    /** Callers other than the target that wait for an answer now. */
+    List<String> waiting(Predicate<String> blocked, long now) {
+        List<String> names = new ArrayList<>();
+        for (QsoStation s : stations.values()) if (!s.finished() && waits(s, blocked, now)) names.add(s.callsign);
+        return names;
+    }
+
+    /** Stations that did not answer us. */
+    List<String> gaveUp() {
+        List<String> names = new ArrayList<>();
+        for (QsoStation s : stations.values()) if (s.gaveUp) names.add(s.callsign);
+        return names;
+    }
+
+    private boolean waits(QsoStation station, Predicate<String> blocked, long now) {
+        return station != target && station.owed() && station.sequence != slot && now - station.contactAt <= CALLER_MS
+                // An RR73 from someone we never sent anything is a wrong decode or meant for another contact.
+                && (station.heardStep < 4 || station.sentStep > 0) && !blocked.test(station.callsign);
+    }
+
+    private QsoStation waiting(boolean finished, Predicate<String> blocked, long now) {
+        QsoStation first = null;
+        for (QsoStation s : stations.values()) {
+            if (s.finished() != finished || !waits(s, blocked, now)) continue;
+            if (first == null || goesBefore(s, first)) first = s;
+        }
+        return first;
+    }
+
+    /** The longest wait first, then the one further along. */
+    private static boolean goesBefore(QsoStation a, QsoStation b) {
+        if (a.waitingSince != b.waitingSince) return a.waitingSince < b.waitingSince;
+        return a.heardStep > b.heardStep;
+    }
+
+    /** The station we have been calling longest that is free, or only one that just became free. */
+    private QsoStation putAside(boolean justFreed) {
+        QsoStation first = null;
+        for (QsoStation s : stations.values()) {
+            if (s == target || s.callingSince == 0 || s.busy || (justFreed && !s.freed) || !s.open()) continue;
+            if (first == null || s.callingSince < first.callingSince) first = s;
+        }
+        return first;
+    }
+}

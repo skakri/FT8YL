@@ -77,7 +77,7 @@ final class TrackerPopups {
 
     /** Calls the station that sent {@code msg} at once, enabling transmit if needed. */
     static void callNow(MainViewModel mainViewModel, Ft8Message msg) {
-        mainViewModel.calls.callNow(msg);
+        mainViewModel.calls.callSender(msg);
     }
 
     /** Worked on this band: struck through. Involving us: red; worked on another band: tinted. */

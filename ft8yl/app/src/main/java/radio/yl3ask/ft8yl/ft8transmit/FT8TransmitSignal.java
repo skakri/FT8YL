@@ -45,50 +45,51 @@ import java.util.List;
 public class FT8TransmitSignal {
     private static final String TAG = "FT8TransmitSignal";
 
+    /** How far into our slot a decode may still change the message; audio must start by 1.5 s. */
+    private static final long DECODE_WAIT_MS = 800;
+
     private boolean transmitFreeText = false;
     private String freeText = "FREE TEXT";
 
 	private volatile Ft8Message currentMessage; //current message
 	
     private final DatabaseOpr databaseOpr;
-    // One session owns the queue and the target. A selection invalidates lookups still in flight.
     private final Object qsoLock = new Object();
-    private final CandidateQueue candidates = new CandidateQueue();
-    private final List<String> failed = new ArrayList<>();
-    private long selection;
-    private boolean forceOnce;
-    /** The QSO the next transmission belongs to; never null. */
-    private volatile Contact contact = new Contact(new TransmitCallsign(0, 0, "CQ", 0), newExchange(), 6);
-    /** The contact to go back to after a finished one's repeat; null if we were calling CQ. */
-    private Contact interrupted;
-    private final FinishedContacts finished = new FinishedContacts();
-    /** Stations to call again once they are free, longest waiting first. */
-    private final CalledStations calling = new CalledStations();
-    /** What stations last sent us, for a call by hand. */
-    private final RecentStations recent = new RecentStations();
-    /** The band and mode all of the above were heard on. */
-    private QsoExchange channel = newExchange();
+    /** Everything known about the stations on this band and mode; guarded by qsoLock. */
+    private final QsoBook book = new QsoBook();
+    /** What goes out in our next slot, as the book sees it now. Decided again when the slot starts. */
+    private volatile QsoBook.Pick pick = book.choose(this::blocked, 0);
+    /** The band and mode the book was filled on. */
+    private long bookBand;
+    private boolean bookFt4;
+    /** The start of the slot being decoded, or -1. */
+    private long decodingSlot = -1;
 
     public int noReplyCount() {
-        synchronized (qsoLock) { return contact.noReply; }
+        synchronized (qsoLock) { return book.noReplyCount(); }
     }
 
     int waitingCount() {
-        synchronized (qsoLock) { return candidates.size(); }
+        synchronized (qsoLock) { return book.waiting(this::blocked, UtcTimer.getSystemTime()).size(); }
     }
 
     boolean hasFailed(String station) {
-        synchronized (qsoLock) { return failed.contains(station); }
+        synchronized (qsoLock) { return book.hasGivenUp(station); }
+    }
+
+    /** Not answered or called by itself: an excluded prefix, or hidden with a swipe. */
+    private boolean blocked(String station) {
+        return GeneralVariables.checkIsExcludeCallsign(station)
+                || GeneralVariables.isHiddenCallsign(station, preferences().qsoFilterOpt);
     }
 
     public void hideCallsign(String station) {
         synchronized (qsoLock) {
             GeneralVariables.hideCallsign(station);
-            candidates.remove(station);
-            finished.forget(station);
-            calling.remove(station);
-            recent.movedOn(station);
+            book.hide(station);
+            chooseLocked(false);
         }
+        prestage();
     }
 
     private final MutableLiveData<TransmitCallsign> mutableToCallsignWriter = new MutableLiveData<>();
@@ -113,7 +114,7 @@ public class FT8TransmitSignal {
 	/** The station being worked when the operator last set the tone; its frequency is not followed. */
 	private volatile String toneSetFor;
 
-	private boolean followsStation(TransmitCallsign target, Settings slotSettings) {
+	private boolean followsStation(QsoStation target, Settings slotSettings) {
 		return slotSettings.synFrequency && target != null && target.frequency > 0
 				&& !java.util.Objects.equals(target.callsign, toneSetFor);
 	}
@@ -153,7 +154,7 @@ public class FT8TransmitSignal {
     public final LiveData<List<FunctionOfTransmit>> mutableFunctions = mutableFunctionsWriter;
 	
 	
-	private final QsoSequencer sequencer = new QsoSequencer();
+	private final CqScore cqScore = new CqScore();
 
     private final TransmitLink link;
     private final ExecutorService doTransmitThreadPool = Executors.newFixedThreadPool(2);
@@ -189,7 +190,10 @@ public class FT8TransmitSignal {
 
         GeneralVariables.mutablePower.observeForever(powerObserver);
         // Start on CQ with its message built, so it can be shown before any call is made.
-        synchronized (qsoLock) { resetCqLocked(); }
+        synchronized (qsoLock) {
+            useChannelLocked();
+            chooseLocked(true);
+        }
 
         restartTimer(); // create a 7.5 s or 15 s timer depending on isFT4
     }
@@ -204,9 +208,7 @@ public class FT8TransmitSignal {
             return;
         }
         ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.adjust_call_target)
-                , contact.station.callsign));
-
-        //reset the signal-report fields
+                , pick.callsign()));
 		
 		RadioState state = RadioState.current();
 		boolean ft4 = state.isFT4;
@@ -254,13 +256,6 @@ public class FT8TransmitSignal {
 			GeneralVariables.log(TAG, "TX skipped: the previous transmission has not finished (isTransmitting=true)");
             return;
         }
-        synchronized (qsoLock) {
-            // A repeat answers the slot just heard; one that missed its turn is too late.
-            if (contact.finished() && UtcTimer.getSystemTime() >= contact.askedSlot + 2 * slotMs(state.isFT4)) {
-                leaveFinishedLocked();
-                return;
-            }
-        }
         //check for blacklisted frequencies (WSPR-2); frequency = rig frequency + audio frequency
         if (!link.validatesTransmitRf()
                 && BaseRigOperation.checkIsWSPR2(
@@ -277,135 +272,92 @@ public class FT8TransmitSignal {
         mutableFunctionsWriter.postValue(functionList);
     }
 
+    /** Answer a message the operator picked, in the slot opposite to it. */
     public void replyTo(Ft8Message msg) {
+        List<Runnable> completed = new ArrayList<>();
         synchronized (qsoLock) {
-            selectLocked(msg.getFromCallTransmitCallsign(), -1, msg.extraInfo);
-            if (matches(contact, msg) && GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())) contact.exchange.heard(msg.extraInfo);
+            useChannelLocked();
+            useSlotLocked(1 - msg.getSequence());
+            Heard heard = Heard.of(msg, preferences().myCallsign);
+            QsoStation known = heard == null ? null : book.find(heard.from);
+            // An old row: the book has newer news of this contact.
+            if (heard != null && heard.kind == Heard.Kind.US && (known == null || known.heardStep == 0))
+                hearLocked(java.util.Collections.singletonList(heard), false, preferences(), completed);
+            callLocked(msg.getCallsignFrom(), msg.snr, msg.freq_hz);
         }
+        completed.forEach(Runnable::run);
         prestage();
     }
 
-    public void setTransmit(TransmitCallsign target, int order, String grid) {
-        if (target == null) return;
-        synchronized (qsoLock) {
-            if (order == 1) continueLocked(target);
-            else selectLocked(target, order, grid);
-        }
-        prestage();
-    }
-
-    /** Take in what stations say to us, also while transmit is off. */
+    /** Take in what stations say while transmit is off. */
     public void remember(List<Ft8Message> messages) {
+        List<Runnable> completed = new ArrayList<>();
         synchronized (qsoLock) {
-            leaveOldChannelLocked();
-            rememberLocked(messages, preferences().myCallsign, UtcTimer.getSystemTime());
+            useChannelLocked();
+            hearLocked(onChannelLocked(messages, preferences().myCallsign), false, preferences(), completed);
         }
+        completed.forEach(Runnable::run);
     }
 
-    private void rememberLocked(List<Ft8Message> messages, String me, long now) {
-        recent.dropExpired(now);
+    private List<Heard> onChannelLocked(List<Ft8Message> messages, String me) {
+        List<Heard> decode = new ArrayList<>();
         for (Ft8Message msg : messages) {
-            String to = msg.getCallsignTo(), from = msg.getCallsignFrom();
-            if (from == null || msg.band != channel.band
-                    || (msg.signalFormat == FT8Common.FT4_MODE) != channel.ft4) continue;
-            boolean toUs = to != null && GeneralVariables.checkIsMyCallsign(to, me);
-            if (toUs && GeneralVariables.checkFunOrder(msg) != 5) recent.heard(msg, now);
-            // Their 73 ends the contact. A hashed address could still be us.
-            else if (toUs || msg.checkIsCQ() || (to != null && !to.contains("..."))) recent.movedOn(from);
+            if (msg.band != bookBand || (msg.signalFormat == FT8Common.FT4_MODE) != bookFt4) continue;
+            Heard heard = Heard.of(msg, me);
+            if (heard != null) decode.add(heard);
         }
+        return decode;
     }
 
-    /** A call by hand: answer what the station last sent us, or start with our grid. */
-    private void continueLocked(TransmitCallsign target) {
-        leaveOldChannelLocked();
-        Ft8Message last = recent.lastFrom(target.callsign, UtcTimer.getSystemTime());
-        int heard = last == null ? 0 : GeneralVariables.checkFunOrder(last);
-        if (heard < 1 || heard > 4) {
-            selectLocked(target, 1, "");
-            return;
-        }
-        selectLocked(new TransmitCallsign(target.i3, target.n3, target.callsign, target.frequency,
-                last.getSequence(), last.snr), heard + 1, last.extraInfo);
-        contact.exchange.heard(last.extraInfo);
-        contact.calledUs = true;
+    private void hearLocked(List<Heard> decode, boolean ourTurnNext, Settings settings, List<Runnable> completed) {
+        for (QsoStation station : book.heard(decode, ourTurnNext, settings.noReplyLimit, UtcTimer.getSystemTime()))
+            completed.add(logLocked(station, settings));
     }
 
-    /** Start a new contact. */
-    private void selectLocked(TransmitCallsign target, int order, String extraInfo) {
-        forceOnce = false;
-        interrupted = null;
-        if (order == -1) {
-            order = GeneralVariables.checkFunOrderByExtraInfo(extraInfo) + 1;
-            if (order == 6) order = 1;
-        }
-        QsoExchange now = newExchange();
-        if (!channel.sameChannel(now)) {
-            channel = now;
-            forgetStationsLocked();
-            recent.clear();
-        }
-        Contact next = new Contact(target, now, order);
-        if (!next.isCq()) {
-            candidates.remove(target.callsign);
-            calling.remove(target.callsign);
-            Contact known = finished.forget(target.callsign);
-            if (known == null) known = target.callsign.equals(contact.station.callsign) ? contact
-                    : recent.contactWith(target.callsign, UtcTimer.getSystemTime());
-            // Picking up a contact partway is still that QSO; calling afresh is a new one.
-            if (order > 1 && known != null && known.exchange.sameChannel(now)) {
-                next = new Contact(target, known.exchange, order);
-                next.logged = known.logged;
-                next.started = known.started;
-            }
-        }
-        switchToLocked(next);
-    }
-
-    /** Everyone we know of was heard on another band, mode or slot. */
-    private void forgetStationsLocked() {
-        interrupted = null;
-        candidates.clear();
-        calling.clear();
-        finished.clear();
-        failed.clear();
-    }
-
-    /** After a band or mode change the target cannot hear us: back to CQ with nobody waiting. */
-    private void leaveOldChannelLocked() {
-        if (!channel.sameChannel(newExchange())) resetCqLocked();
+    /** After a band or mode change nobody in the book can hear us: start again from CQ. */
+    private boolean useChannelLocked() {
+        RadioState state = RadioState.current();
+        if (state.band == bookBand && state.isFT4 == bookFt4) return false;
+        bookBand = state.band;
+        bookFt4 = state.isFT4;
+        book.clear();
+        chooseLocked(true);
+        return true;
     }
 
     /** The radio changed band or mode. */
     public void followRadio() {
-        synchronized (qsoLock) { leaveOldChannelLocked(); }
+        synchronized (qsoLock) { useChannelLocked(); }
         prestage();
     }
 
-    /** Make {@code next} the contact being worked, and show it. */
-    private void switchToLocked(Contact next) {
-        selection++;
-        if (!contact.isCq() && contact.exchange.sameChannel(channel)) recent.left(contact, UtcTimer.getSystemTime());
-        contact = next;
+    /** Decide what goes out next, and show it if it changed or the operator asked for it. */
+    private void chooseLocked(boolean show) {
+        QsoBook.Pick next = book.choose(this::blocked, UtcTimer.getSystemTime());
+        boolean changed = next.station != pick.station || next.step != pick.step;
+        pick = next;
+        // The operator's tone holds until another station is worked; one repeat does not count.
+        if (toneSetFor != null && !next.repeat && !toneSetFor.equals(next.callsign())) toneSetFor = null;
         updateTxFrequencyForCurrentState();
-        mutableToCallsignWriter.postValue(next.station);
+        if (!show && !changed) return;
+        mutableToCallsignWriter.postValue(shownStation(next));
         mutableSequentialWriter.postValue(sequential);
         generateFun();
-        mutableFunctionOrderWriter.postValue(next.order);
+        mutableFunctionOrderWriter.postValue(next.step);
     }
 
-    /** A finished contact had its repeat, or its turn passed: back to what we were doing. */
-    private void leaveFinishedLocked() {
-        if (!contact.finished()) return;
-        Contact next = interrupted;
-        interrupted = null;
-        if (next == null) resetCqLocked();
-        else switchToLocked(next);
+    private TransmitCallsign shownStation(QsoBook.Pick shown) {
+        String me = preferences().myCallsign;
+        int i3 = me == null || me.length() < 3 ? 1 : GenerateFT8.checkI3ByCallsign(me);
+        QsoStation station = shown.station;
+        return station == null ? new TransmitCallsign(i3, 0, "CQ", sequential)
+                : new TransmitCallsign(i3, 0, station.callsign, station.frequency, station.sequence, station.reportToSend());
     }
 
     @SuppressLint("DefaultLocale")
     public void setBaseFrequency(float freq) {
         // The operator's choice applies now, and wins over following the current station.
-        toneSetFor = contact.station.callsign;
+        toneSetFor = pick.callsign();
         useTxFrequency(freq);
         prestage();
         GeneralVariables.setBaseFrequency(freq);
@@ -425,22 +377,20 @@ public class FT8TransmitSignal {
     }
 
     private Ft8Message getFunctionCommand(int order, Settings slotSettings) {
-        synchronized (qsoLock) {
-            return getFunctionCommand(order, contact.station.callsign, slotSettings);
-        }
+        return getFunctionCommand(order, shownStation(pick), slotSettings);
     }
 
-    private Ft8Message getFunctionCommand(int order, String toCallsignStr, Settings slotSettings) {
+    private Ft8Message getFunctionCommand(int order, TransmitCallsign to, Settings slotSettings) {
+        String toCallsignStr = to.callsign;
         switch (order) {
             //transmit mode 1, BG7YOY BG7YOZ OL50
             case 1:
-                //resetTargetReport();//reset the report sent to the other station to -100
 				return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign
                         , slotSettings.grid4());
             case 2:
-                return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign, contact.station.getSnr());
+                return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign, to.getSnr());
             case 3:
-                return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign, "R" + contact.station.getSnr());
+                return new Ft8Message(1, 0, toCallsignStr, slotSettings.myCallsign, "R" + to.getSnr());
             //transmit mode 4, BG7YOY BG7YOZ RRR
             case 4:
 				return new Ft8Message(1, 0, toCallsignStr
@@ -452,7 +402,6 @@ public class FT8TransmitSignal {
 						
             //transmit mode 6, CQ BG7YOZ OL50
             case 6:
-                //resetTargetReport();//reset sent and received signal reports to -100
                 Ft8Message msg = new Ft8Message(1, 0, "CQ", slotSettings.myCallsign
                         , slotSettings.grid4());
                 msg.modifier = slotSettings.toModifier;
@@ -468,7 +417,7 @@ public class FT8TransmitSignal {
      * Build the message sequence
      */
     private void generateFun() {
-        int order = contact.order;
+        int order = pick.step;
         ArrayList<FunctionOfTransmit> functions = new ArrayList<>();
         // A CQ (6) is a single message; a QSO shows the whole sequence.
         for (int i = order == 6 ? 6 : 1; i <= 6; i++) {
@@ -480,83 +429,30 @@ public class FT8TransmitSignal {
         mutableFunctionsWriter.postValue(functions);
     }
 
-    private static QsoExchange newExchange() {
-        RadioState state = RadioState.current();
-        return new QsoExchange(state.band, state.isFT4);
-    }
-
-    /** Whether the message is on the contact's band and mode, and the radio still is too. */
-    private static boolean matches(Contact contact, Ft8Message msg) {
-        return contact.exchange.sameChannel(newExchange())
-                && msg.band == contact.exchange.band && (msg.signalFormat == FT8Common.FT4_MODE) == contact.exchange.ft4;
-    }
-
-    /** All links report only a completed attempt. Stop, reselection and later playback invalidate it. */
-    private void sentSuccessfully(Ft8Message msg, int order, boolean free, long revision, Settings slotSettings, int playback, Long rf) {
+    /**
+     * A transmission went out in full: note it with the station it was for, whoever is chosen by now.
+     * Stop and later playback invalidate it, and so does a change of the radio.
+     */
+    private void sentSuccessfully(Ft8Message msg, QsoBook.Pick sent, long since, long began, Settings slotSettings,
+                                  int playback, Long rf) {
         Runnable completed = null;
-        boolean over;
         synchronized (qsoLock) {
-            Contact sent = contact;
-            if (!msg.transmitState.isCurrent() || free || revision != selection || playback != playbackId.get()
-                    || !msg.getCallsignTo().equals(sent.station.callsign) || order != sent.order
-                    || !matches(sent, msg)) return;
-            sent.rfHz = rf;
-            if (sent.exchange.sent(msg.extraInfo)) completed = completeLocked(slotSettings);
-            over = !sent.isCq() && (sent.finished() || QsoSequencer.isFinal(msg.extraInfo));
-            if (over) {
-                candidates.remove(sent.station.callsign);
-                finished.sent(sent, UtcTimer.getSystemTime());
-                leaveFinishedLocked();
-            }
+            if (!msg.transmitState.isCurrent() || playback != playbackId.get() || useChannelLocked()) return;
+            if (book.sent(sent, msg.extraInfo, since, began, UtcTimer.getSystemTime(), rf, Math.round(msg.freq_hz)))
+                completed = logLocked(sent.station, slotSettings);
+            chooseLocked(false);
         }
         if (completed != null) completed.run();
-        if (over) prestage();
     }
 
-    /**
-     * The finished contact asking for its last message again, with the answer as its next step.
-     * One that says 73, calls CQ or works someone else has moved on and is forgotten.
-     */
-    private Contact askedAgainLocked(List<Ft8Message> messages, Settings slotSettings, long now) {
-        finished.dropExpired(now);
-        Contact asking = null;
-        for (Ft8Message msg : messages) {
-            Contact known = finished.get(msg.getCallsignFrom());
-            if (known == null || !matches(known, msg)) continue;
-            String to = msg.getCallsignTo();
-            int heard = GeneralVariables.checkFunOrder(msg);
-            if (!GeneralVariables.checkIsMyCallsign(to, slotSettings.myCallsign)) {
-                if (to == null || !to.contains("...")) finished.forget(known.station.callsign);
-            } else if (heard == 5) {
-                finished.forget(known.station.callsign);
-            } else if (asking == null && heard >= 1 && heard <= 4
-                    && !GeneralVariables.checkIsExcludeCallsign(known.station.callsign)) {
-                known.exchange.heard(msg.extraInfo);
-                known.order = heard + 1;
-                known.askedSlot = msg.getSlotStartUtc();
-                known.station.frequency = msg.freq_hz;
-                asking = known;
-            }
-        }
-        return asking;
-    }
-
-    /** Claim once while the original contact still owns the reports. Persist outside the lock. */
-    private Runnable completeLocked(Settings snapshot) {
-        Contact done = contact;
-        QsoExchange exchange = done.exchange;
-        if (done.logged || done.isCq() || !exchange.exchanged()) return null;
-        candidates.remove(done.station.callsign);
-        done.logged = true;
-        if (done.started == 0) done.started = UtcTimer.getSystemTime();
-        String station = done.station.callsign;
+    /** Copy a completed contact under the lock; the returned task saves it outside. */
+    private Runnable logLocked(QsoStation done, Settings snapshot) {
+        String station = done.callsign;
         String me = snapshot.myCallsign;
         String grid = snapshot.grid4();
-        String mode = exchange.ft4 ? "FT4" : "FT8";
-        long start = done.started, end = UtcTimer.getSystemTime(), band = exchange.band;
-        int tx = exchange.sentReport();
-        int rx = exchange.receivedReport();
-        int tone = Math.round(currentTxFrequency);
+        String mode = bookFt4 ? "FT4" : "FT8";
+        long start = done.started, end = UtcTimer.getSystemTime(), band = bookBand;
+        int tx = done.ourReport, rx = done.theirReport, tone = done.toneHz;
         Long rf = done.rfHz;
         return () -> {
             GeneralVariables.qsoCnt++;
@@ -572,70 +468,15 @@ public class FT8TransmitSignal {
         };
     }
 
+    /** The operator picks the message to send to the station shown. */
     public void selectMessage(int order) {
         synchronized (qsoLock) {
-            selection++;
-            forceOnce = true;
-            contact.noReply = 0;
-            setOrderLocked(order);
+            QsoStation station = pick.station;
+            if (station == null || order == 6) book.callCq(true);
+            else book.chooseStep(station, order);
+            chooseLocked(true);
         }
         prestage();
-    }
-
-    private void setOrderLocked(int order) {
-        contact.order = order;
-        for (FunctionOfTransmit function : functionList) function.setCurrentOrder(order);
-        mutableFunctionsWriter.postValue(functionList);
-    }
-
-    /**
-     * Find the number of the other station's reply in this message list; -1 if none
-     *
-     * @param messages message list
-     * @return message number
-     */
-    private int checkFunctionOrdFromMessages(ArrayList<Ft8Message> messages, String me) {
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            Ft8Message msg = messages.get(i);
-            if (!matches(contact, msg)) continue;
-            if (SignalReportSelection.observeReply(contact.station, msg.getCallsignFrom(),
-                    GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), me),
-                    msg.getSequence(), sequential, msg.snr)) {
-                contact.exchange.heard(msg.extraInfo);
-                contact.calledUs = true;
-                return GeneralVariables.checkFunOrder(msg);
-            }
-        }
-        return -1;
-    }
-
-    /**
-     * Whether a station is partway through a contact with someone else; null when it was not heard
-     * or that is unclear. One working several at once takes callers at any time.
-     */
-    private static Boolean busyWithAnother(List<Ft8Message> messages, Contact with, String me) {
-        String partner = null;
-        Boolean busy = null;
-        for (Ft8Message msg : messages) {
-            if (!with.station.callsign.equalsIgnoreCase(msg.getCallsignFrom()) || !matches(with, msg)) continue;
-            if (msg.freq_hz > 0) with.station.frequency = msg.freq_hz;
-            if (msg.checkIsCQ() || QsoSequencer.isFinal(msg.extraInfo)) return false;
-            if (!QsoSequencer.worksAnother(msg, me)) continue;
-            if (partner != null && !partner.equalsIgnoreCase(msg.getCallsignTo())) return false;
-            partner = msg.getCallsignTo();
-            busy = true;
-        }
-        return busy;
-    }
-
-    /** The station we are sending a report called us, and is now calling CQ or someone else. */
-    private boolean movedOnLocked(List<Ft8Message> messages, String me) {
-        if (contact.order != 2 || !contact.calledUs) return false;
-        for (Ft8Message msg : messages) {
-            if (contact.station.callsign.equalsIgnoreCase(msg.getCallsignFrom()) && matches(contact, msg)
-                    && (msg.checkIsCQ() || QsoSequencer.worksAnother(msg, me))) return true;
-        }
-        return false;
     }
 
 	private final Map<String, CqDirected.Place> places = new java.util.HashMap<>();
@@ -653,31 +494,18 @@ public class FT8TransmitSignal {
 		return place;
 	}
 
-    public void parseMessages(ArrayList<Ft8Message> input) {
-        parseMessages(input, preferences());
-    }
-
-    public void parseMessages(ArrayList<Ft8Message> input, Settings slotSettings) {
-        parseMessages(input, slotSettings, RadioState.current());
-    }
-
-    public void parseMessages(ArrayList<Ft8Message> input, Settings slotSettings, RadioState state) {
+    /**
+     * Take in the decode of the slot that began at {@code slotUtc}, also an empty one, and choose what
+     * to send next. The choice is made again when our slot starts, so a late decode still counts.
+     */
+    public void parseMessages(long slotUtc, List<Ft8Message> input, Settings slotSettings, RadioState state) {
         if (!session.sameSession(state) || !state.isCurrent() || state.phoneMode) return;
         String me = slotSettings.myCallsign;
         if (me == null || me.length() < 3) return;
-        long revision;
-        int slot;
-        synchronized (qsoLock) {
-            leaveOldChannelLocked();
-            revision = selection;
-            slot = sequential;
-        }
-
-        ArrayList<Ft8Message> messages = new ArrayList<>(input);
-        boolean receiving = !messages.isEmpty() && messages.get(0).getSequence() != slot;
+        List<Ft8Message> messages = new ArrayList<>(input);
         // Grid and prefix lookups can block. Missing entries are directed CQs for someone else.
         Map<Ft8Message, String> grids = new java.util.IdentityHashMap<>();
-        if (receiving) {
+        if (slotSettings.autoFollowCQ) {
             for (Ft8Message msg : messages) {
                 if (msg.checkIsCQ() && !CqDirected.mayAnswer(msg.callsignTo,
                         placeOf(me), placeOf(msg.getCallsignFrom()), this::placeOf)) continue;
@@ -686,171 +514,75 @@ public class FT8TransmitSignal {
         }
 
         List<String> waiting, ignored;
-        Runnable completed;
+        List<Runnable> completed = new ArrayList<>();
         synchronized (qsoLock) {
-            if (!state.isCurrent() || revision != selection || slot != sequential) return;
-            long now = UtcTimer.getSystemTime();
-            rememberLocked(messages, me, now);
-            candidates.dropExpired(now);
-            for (Ft8Message msg : messages) {
-                String to = msg.getCallsignTo();
-                candidates.dropMovedOn(msg.getCallsignFrom(), to,
-                        to != null && GeneralVariables.checkIsMyCallsign(to, me));
-            }
-            if (!receiving) return;
-            if (!forceOnce) leaveFinishedLocked(); // its repeat was never sent; this decode decides anew
-            int reply = checkFunctionOrdFromMessages(messages, me);
-            Contact askedAgain = askedAgainLocked(messages, slotSettings, now);
-            Ft8Message best = chooseLocked(messages, grids, slotSettings, now);
-            calling.update(station -> busyWithAnother(messages, station, me), now);
-            if (reply == -1 && !forceOnce && !contact.isCq() && contact.order == 1
-                    && Boolean.TRUE.equals(busyWithAnother(messages, contact, me))) {
-                LogExt.d(TAG, contact.station.callsign + " is working another station, calling it later");
-                ToastMessage.show(contact.station.callsign + " is working another station. FT8YL calls it again when it is free.");
-                contact.noReply = 0;
-                calling.add(contact, true, now);
-                resetCqLocked();
-            }
-            boolean movedOn = reply == -1 && movedOnLocked(messages, me);
-            completed = advanceLocked(reply, movedOn, askedAgain, best, slotSettings, now);
-            waiting = candidates.messages();
-            ignored = new ArrayList<>(failed);
+            if (!state.isCurrent()) return;
+            useChannelLocked();
+            boolean ourTurnNext = UtcTimer.sequential(slotUtc, state.isFT4) != sequential;
+            QsoStation calling = book.target();
+            hearLocked(onChannelLocked(messages, me), ourTurnNext, slotSettings, completed);
+            if (ourTurnNext && slotSettings.autoFollowCQ) book.offer(bestCqLocked(messages, grids, slotSettings));
+            chooseLocked(true);
+            if (calling != null && calling.busy && pick.station != calling)
+                ToastMessage.show(calling.callsign + " is working another station. FT8YL calls it again when it is free.");
+            waiting = book.waiting(this::blocked, UtcTimer.getSystemTime());
+            ignored = book.gaveUp();
         }
-        if (completed != null) completed.run();
+        decoded(slotUtc);
+        completed.forEach(Runnable::run);
         prestage();
         GeneralVariables.SendtoSSE_field("callmelist", "");
-        for (String text : waiting) GeneralVariables.SendtoSSE_field("callmelist", text);
+        for (String station : waiting) GeneralVariables.SendtoSSE_field("callmelist", station);
         GeneralVariables.SendtoSSE_field("ignorelist", "");
         for (String station : ignored) GeneralVariables.SendtoSSE_field("ignorelist", station);
         GeneralVariables.SendtoSSE_field("cqcnt", String.valueOf(noReplyCount()));
         GeneralVariables.SendtoSSE_field("maxretry", String.valueOf(slotSettings.noReplyLimit));
     }
 
-    private Ft8Message chooseLocked(List<Ft8Message> messages, Map<Ft8Message, String> grids,
-                                    Settings slotSettings, long now) {
-        String me = slotSettings.myCallsign;
-        String myGrid = slotSettings.grid4();
-        sequencer.setScoreWeight(slotSettings.autoFollowCQOrder);
-        TransmitCallsign station = contact.station;
-        String target = station.callsign;
-        for (int pass = 0; pass <= 10; pass++) {
-            Ft8Message best = null;
-            double highest = 0;
-            for (int i = messages.size() - 1; i >= 0; i--) {
-                Ft8Message msg = messages.get(i);
-                String from = msg.getCallsignFrom();
-                if (followsStation(station, slotSettings) && from.equals(target) && msg.freq_hz > 0
-                        && Math.abs(currentTxFrequency - msg.freq_hz) > 1) {
-                    useTxFrequency(msg.freq_hz);
-                    station.frequency = msg.freq_hz;
-                }
-                if (!grids.containsKey(msg) || QsoSequencer.ignores(msg, target, failed.contains(from), slotSettings)) continue;
-                Contact known = finished.get(from);
-                if (known != null && matches(known, msg)) continue; // askedAgainLocked answers these
-                int order = QsoSequencer.heardOrder(msg);
-                if (QsoSequencer.callsMe(msg, me)) {
-                    candidates.offer(new CandidateQueue.Caller(from, order, msg.freq_hz, msg.getSequence(),
-                            msg.snr, msg.extraInfo, msg.getMessageText(), now));
-                    failed.remove(from);
-                }
-                if (order == 4 && "RR73".equalsIgnoreCase(msg.extraInfo.trim())
-                        && GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), me)) continue;
-                if (QsoSequencer.worksAnother(msg, me)) continue; // a followed station waits until it is free
-                double score = sequencer.score(msg, order, msg.snr, grids.get(msg), myGrid, me);
-                if (slotSettings.autoFollowCQ && score > highest) {
-                    highest = score;
-                    best = msg;
-                }
+    /** The station Auto would call: the best CQ, or a followed station whose contact is ending. */
+    private Heard bestCqLocked(List<Ft8Message> messages, Map<Ft8Message, String> grids, Settings slotSettings) {
+        cqScore.setPriority(slotSettings.autoFollowCQOrder);
+        long now = UtcTimer.getSystemTime();
+        Heard best = null;
+        double highest = Double.NEGATIVE_INFINITY;
+        for (Ft8Message msg : messages) {
+            Heard heard = Heard.of(msg, slotSettings.myCallsign);
+            if (heard == null || !grids.containsKey(msg) || heard.sequence == sequential
+                    || (heard.kind != Heard.Kind.CQ && heard.kind != Heard.Kind.ENDING)
+                    || blocked(heard.from) || !book.mayCall(heard.from, now)) continue;
+            double score = cqScore.of(msg, grids.get(msg), slotSettings.grid4());
+            if (score > highest) {
+                highest = score;
+                best = heard;
             }
-            if (best != null || failed.isEmpty() || !slotSettings.autoFollowCQ) return best;
-            failed.remove(0);
         }
-        return null;
+        return best;
     }
 
-    private Runnable advanceLocked(int reply, boolean movedOn, Contact askedAgain, Ft8Message best,
-                                   Settings slotSettings, long now) {
-        if (forceOnce) {
-            forceOnce = false;
-            return null;
-        }
-        boolean gaveUp = false, called = !contact.interrupted;
-        contact.interrupted = false;
-        if (reply == -1 && !contact.isCq()) {
-            if (called) contact.noReply++;
-            gaveUp = movedOn || QsoSequencer.givesUp(contact.noReply, slotSettings.noReplyLimit);
-        }
-        if (gaveUp) {
-            String station = contact.station.callsign;
-            if (!movedOn && !failed.contains(station)) failed.add(station);
-            candidates.remove(station);
-            resetCqLocked();
-        }
-        // A station that did not answer can wait one slot for a finished contact's repeat.
-        if (askedAgain != null && reply == -1) {
-            interrupted = contact.isCq() ? null : contact;
-            if (interrupted != null) interrupted.interrupted = true;
-            switchToLocked(askedAgain);
-            LogExt.d(TAG, askedAgain.station.callsign + " asked again, answering with order " + askedAgain.order);
-            return null;
-        }
-        // Back to a station we were calling: any that is free when idle, or one that just became free.
-        if (reply == -1 && candidates.size() == 0 && (contact.isCq() || contact.order == 1)) {
-            Contact back = calling.poll(!contact.isCq());
-            if (back != null && back.exchange.sameChannel(newExchange())) {
-                if (!contact.isCq()) calling.add(contact, false, now);
-                interrupted = null;
-                switchToLocked(back);
-                LogExt.d(TAG, "Calling " + back.station.callsign + " again");
-                return null;
-            }
-        }
-        if (gaveUp && best == null && candidates.size() == 0) return null;
+    /** The slot that began at {@code slotUtc} is captured and is now being decoded. */
+    public void decoding(long slotUtc) {
+        synchronized (qsoLock) { decodingSlot = slotUtc; }
+    }
 
-        Runnable completed = null;
-        QsoSequencer.Step step;
-        int bestOrder = best == null ? 0 : QsoSequencer.orderWithUs(best, QsoSequencer.heardOrder(best), slotSettings.myCallsign);
-        if (contact.isCq()) {
-            step = QsoSequencer.whileCallingCq(best != null, candidates.size() == 0);
-        } else if (reply != -1) {
-            contact.order = reply + 1;
-            if (QsoSequencer.logsQso(reply, contact.logged)) completed = completeLocked(slotSettings);
-            step = QsoSequencer.afterReply(reply, candidates.size() == 0);
-        } else {
-            step = QsoSequencer.withoutReply(contact.order, candidates.size() == 0);
+    /** Its decode is done, or was dropped. */
+    public void decoded(long slotUtc) {
+        synchronized (qsoLock) {
+            if (decodingSlot != slotUtc) return;
+            decodingSlot = -1;
+            qsoLock.notifyAll();
         }
-        switch (step) {
-            case CALL_QUEUED:
-                CandidateQueue.Caller caller = candidates.poll();
-                if (!contact.isCq() && contact.order == 1) calling.add(contact, false, now);
-                selectLocked(new TransmitCallsign(0, 0, caller.station, caller.frequency,
-                        caller.sequence, caller.snr), caller.order + 1, caller.extraInfo);
-                contact.exchange.heard(caller.extraInfo);
-                contact.calledUs = true;
-                break;
-            case CALL_BEST:
-                selectLocked(new TransmitCallsign(0, 0, best.getCallsignFrom(), best.freq_hz,
-                        best.getSequence(), best.snr), QsoSequencer.callOrder(bestOrder), best.extraInfo);
-                if (bestOrder > 0) {
-                    contact.exchange.heard(best.extraInfo);
-                    contact.calledUs = true;
-                }
-                break;
-            case ADVANCE:
-                contact.noReply = 0;
-                setOrderLocked(contact.order);
-                mutableFunctionOrderWriter.postValue(contact.order);
-                break;
-            case KEEP_CALLING:
-                generateFun();
-                mutableToCallsignWriter.postValue(contact.station);
-                mutableFunctionOrderWriter.postValue(contact.order);
-                break;
-            case RETURN_TO_CQ:
-                resetCqLocked();
-                break;
+    }
+
+    /** Our slot starts while the one before it is still being decoded: its answer is worth a short wait. */
+    private void awaitDecodeLocked(boolean ft4) throws InterruptedException {
+        long now = UtcTimer.getSystemTime(), slotMs = slotMs(ft4);
+        long start = Math.floorDiv(now + slotMs / 2, slotMs) * slotMs;
+        long deadline = System.nanoTime() + (start + DECODE_WAIT_MS - now) * 1_000_000L;
+        while (decodingSlot >= 0 && Math.abs(decodingSlot - (start - slotMs)) < slotMs / 2) {
+            long left = deadline - System.nanoTime();
+            if (left <= 0) return;
+            java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(qsoLock, left);
         }
-        return completed;
     }
 
     public boolean isSynFrequency() {
@@ -865,16 +597,14 @@ public class FT8TransmitSignal {
         if (activated && RadioState.current().phoneMode) return;
         if (activated && !this.activated) GeneralVariables.resetLaunchSupervision();
         synchronized (qsoLock) {
-            if (this.activated != activated) {
-                selection++;
-                contact.noReply = 0;
-            }
+            if (this.activated && !activated) book.stop();
+            boolean changed = this.activated != activated;
             this.activated = activated;
+            if (changed) chooseLocked(false);
         }
         if (activated) prestage();
         if (!this.activated) {//force transmit off
             setTransmitting(false);
-            forgetFinished();
         }
         mutableIsActivatedWriter.postValue(activated);
     }
@@ -926,39 +656,30 @@ public class FT8TransmitSignal {
 
     /** Stations heard so far transmit in the slot we change to, so we would not hear them again. */
     private void useSlotLocked(int slot) {
-        if (sequential != slot) forgetStationsLocked();
         sequential = slot;
+        book.useSlot(slot);
     }
 
     public void selectSlot(int slot) {
         synchronized (qsoLock) {
             useSlotLocked(slot & 1);
-            resetCqLocked();
+            book.callCq(false);
+            chooseLocked(true);
         }
         prestage();
     }
 
-    public void resetToCQ() {
+    public void resetToCQ() { callCq(false); }
+
+    public void selectCQ() { callCq(true); }
+
+    private void callCq(boolean once) {
         synchronized (qsoLock) {
-            calling.clear();
-            resetCqLocked();
+            useChannelLocked();
+            book.callCq(once);
+            chooseLocked(true);
         }
         prestage();
-    }
-
-    public void selectCQ() {
-        synchronized (qsoLock) {
-            calling.clear();
-            resetCqLocked();
-            forceOnce = true;
-        }
-        prestage();
-    }
-
-    private void resetCqLocked() {
-        String me = preferences().myCallsign;
-        int i3 = me == null || me.length() < 3 ? 1 : GenerateFT8.checkI3ByCallsign(me);
-        selectLocked(new TransmitCallsign(i3, 0, "CQ", sequential), 6, "");
     }
 
     public void callToCallSign(String station, int otherSlot, boolean next, int snr, float frequency) {
@@ -968,6 +689,7 @@ public class FT8TransmitSignal {
         }
         synchronized (qsoLock) {
             if (next) useSlotLocked((otherSlot + 1) % 2);
+            useChannelLocked();
             callLocked(station, snr, frequency);
         }
         prestage();
@@ -979,8 +701,8 @@ public class FT8TransmitSignal {
             return;
         }
         synchronized (qsoLock) {
-            callLocked(station, -31, GeneralVariables.getBaseFrequency());
-            forceOnce = true;
+            useChannelLocked();
+            callLocked(station, -31, 0);
         }
         prestage();
     }
@@ -988,23 +710,21 @@ public class FT8TransmitSignal {
     public void resumeCalling() {
         if (preferences().myCallsign.length() < 3) return;
         synchronized (qsoLock) {
-            leaveOldChannelLocked();
-            if (contact.isCq()) return;
-            boolean forced = forceOnce;
-            callLocked(contact.station.callsign, contact.station.snr, GeneralVariables.getBaseFrequency());
-            forceOnce = forced;
+            useChannelLocked();
+            if (pick.isCq()) return;
+            callLocked(pick.callsign(), pick.station.snr, 0);
         }
         prestage();
     }
 
+    /** Call a station by hand, going on from what it last sent us. */
     private void callLocked(String station, int snr, float frequency) {
-        int i3 = GenerateFT8.checkI3ByCallsign(preferences().myCallsign);
-        float tone = preferences().synFrequency && frequency > 0 ? frequency : GeneralVariables.getBaseFrequency();
-        continueLocked(new TransmitCallsign(i3, 0, station, tone, sequential, snr));
+        book.call(station, frequency, snr, 1 - sequential, UtcTimer.getSystemTime());
+        chooseLocked(true);
     }
 
     public boolean isCallingCQ() {
-        synchronized (qsoLock) { return contact.isCq(); }
+        return pick.isCq();
     }
 
     public boolean isTransmitFreeText() {
@@ -1016,18 +736,7 @@ public class FT8TransmitSignal {
         prestage();
     }
 
-    /** No more repeats for finished contacts, including one waiting to be sent. */
-    private void forgetFinished() {
-        synchronized (qsoLock) {
-            leaveFinishedLocked();
-            finished.clear();
-            calling.clear();
-        }
-    }
-
     public void setTransmitFreeText(boolean transmitFreeText) {
-        if (transmitFreeText) forgetFinished();
-        
 		this.transmitFreeText = transmitFreeText;
         prestage();
         if (transmitFreeText) {
@@ -1043,7 +752,7 @@ public class FT8TransmitSignal {
             msg = new Ft8Message("CQ", settings.myCallsign, freeText);
             msg.i3 = msg.n3 = 0;
         } else {
-            msg = getFunctionCommand(contact.order, settings);
+            msg = getFunctionCommand(pick.step, settings);
         }
         msg.modifier = settings.toModifier;
         msg.freq_hz = currentTxFrequency;
@@ -1096,16 +805,21 @@ public class FT8TransmitSignal {
         Ft8Message msg;
         int order, attempt;
         boolean free;
-        long revision;
+        long since, began;
+        QsoBook.Pick sending;
         synchronized (qsoLock) {
             if (!state.isCurrent() || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
-            leaveOldChannelLocked();
-            revision = selection;
-            Contact sending = contact;
-            order = sending.order;
+            try { awaitDecodeLocked(state.isFT4); }
+            catch (InterruptedException stopped) { return TransmitLink.Outcome.CANCELLED; }
+            if (!state.isCurrent() || !activated || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
+            useChannelLocked();
+            chooseLocked(false);
+            sending = pick;
+            since = book.event();
+            began = UtcTimer.getSystemTime();
+            order = sending.step;
             free = transmitFreeText;
-            attempt = (sending.finished() ? sending.finals : sending.noReply) + 1;
-            if (order == 1 || order == 2 || sending.started == 0) sending.started = UtcTimer.getSystemTime();
+            attempt = sending.isCq() ? 1 : sending.station.noReply + 1;
             currentMessage = msg = prepareMessage(state, settings);
         }
         TransmitLink.Result result = link.send(new TransmitLink.Job(msg, settings, order), new TransmitLink.Events() {
@@ -1134,7 +848,7 @@ public class FT8TransmitSignal {
             }
         });
         if (result.outcome == TransmitLink.Outcome.SENT) {
-            sentSuccessfully(msg, order, free, revision, settings, playback, result.rfHz);
+            if (!free) sentSuccessfully(msg, sending, since, began, settings, playback, result.rfHz);
         } else if (result.stopReason != null && playback == playbackId.get() && state.isCurrent()) {
             setActivated(false);
             ToastMessage.show(result.stopReason);
@@ -1196,7 +910,10 @@ public class FT8TransmitSignal {
 			if (transmitSlotTimer != null) {
 				transmitSlotTimer.stop();
 			}
-			sequential = (UtcTimer.sequential(UtcTimer.getSystemTime(), ft4) + 1) % 2;
+			synchronized (qsoLock) {
+				useSlotLocked((UtcTimer.sequential(UtcTimer.getSystemTime(), ft4) + 1) % 2);
+				chooseLocked(false);
+			}
 			mutableSequentialWriter.setValue(sequential);
 			timerSlotLen = slotLen;
 
@@ -1235,9 +952,8 @@ public class FT8TransmitSignal {
 
 	// depending on the current call state, check whether the audio frequency needs adjusting
 	private void updateTxFrequencyForCurrentState() {
-		TransmitCallsign station = contact.station;
-		useTxFrequency(!contact.isCq() && followsStation(station, preferences())
-				? station.frequency : GeneralVariables.getBaseFrequency());
+		useTxFrequency(followsStation(pick.station, preferences())
+				? pick.station.frequency : GeneralVariables.getBaseFrequency());
 
 		LogExt.d(TAG, "🎯 updateTxFrequency → " + currentTxFrequency + " Hz");
 		

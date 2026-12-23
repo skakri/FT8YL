@@ -475,11 +475,7 @@ t71	telemetry, up to 18 hex digits
         if (callsignTo == null) {
             return "";
         }
-        if (callsignTo.length() < 2) {
-            return "";
-        }
-        if (callsignTo.substring(0, 2).equals("CQ") || callsignTo.substring(0, 2).equals("DE")
-                || callsignTo.substring(0, 3).equals("QRZ")) {
+        if (callsignTo.length() < 2 || checkIsCQ()) { // CQ7ABC is a callsign, "CQ DX" is not
             return "";
         }
         return callsignTo.replace("<", "").replace(">", "");

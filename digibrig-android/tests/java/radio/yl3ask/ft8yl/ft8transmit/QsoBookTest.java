@@ -1,0 +1,377 @@
+package radio.yl3ask.ft8yl.ft8transmit;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/** The QSO book by itself: what it logs and sends, in chosen situations and in random ones on the air. */
+public final class QsoBookTest {
+    private static final long CYCLE = 30_000;
+    private static final int SLOT = 1;
+    private static QsoBook book;
+    private static List<String> logged;
+    private static long now;
+
+    public static void main(String[] args) {
+        finalsCountWhoeverIsWorked();
+        reportSentBeforeAChangeCounts();
+        newsDuringASendIsAnswered();
+        answerRightAfterAManualChoiceCounts();
+        operatorsStepIsKept();
+        repeatsShareTheTurns();
+        longestWaiterGoesFirst();
+        silentStationRests();
+        waitingLongKeepsTheReports();
+        onAir();
+        System.out.println("QSO book tests passed");
+    }
+
+    private static void fresh() {
+        book = new QsoBook();
+        book.useSlot(SLOT);
+        logged = new ArrayList<>();
+        now = 1_000_000;
+    }
+
+    private static Heard us(String from, String text) {
+        int step = text.equals("73") ? 5 : text.startsWith("RR") ? 4 : text.matches("R[+-]..") ? 3 : text.matches("[+-]..") ? 2 : 1;
+        return new Heard(from, "ME", Heard.Kind.US, step, text, -10, 1500, 1 - SLOT);
+    }
+
+    private static Heard cq(String from) { return new Heard(from, "", Heard.Kind.CQ, 6, "JO62", -10, 1500, 1 - SLOT); }
+
+    private static void hear(Heard... decode) {
+        now += CYCLE / 2;
+        for (QsoStation done : book.heard(Arrays.asList(decode), true, 4, now)) logged.add(done.callsign);
+    }
+
+    private static QsoBook.Pick pick() { return book.choose(call -> false, now); }
+
+    private static String text(QsoBook.Pick pick) {
+        switch (pick.step) {
+            case 2: return String.format("%+03d", pick.station.reportToSend());
+            case 3: return "R" + String.format("%+03d", pick.station.reportToSend());
+            case 4: return "RR73";
+            case 5: return "73";
+            default: return "KO26";
+        }
+    }
+
+    private static void send() { send(pick(), book.event()); }
+
+    private static void send(QsoBook.Pick pick, long since) {
+        long began = now;
+        now += CYCLE / 2;
+        if (book.sent(pick, text(pick), since, began, now, null, 1500)) logged.add(pick.callsign());
+    }
+
+    private static void expect(String station, int step) {
+        QsoBook.Pick pick = pick();
+        check(pick.callsign().equals(station) && pick.step == step,
+                "expected " + station + " " + step + ", got " + pick.callsign() + " " + pick.step);
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    /** We called DX, it gave a report and we sent ours: only its RR73 is missing. */
+    private static void awaitingFinal() {
+        fresh();
+        book.call("DX", 1500, -10, 0, now);
+        send();
+        hear(us("DX", "-05"));
+        expect("DX", 3);
+        send();
+    }
+
+    private static void finalsCountWhoeverIsWorked() {
+        for (String text : new String[]{"RR73", "RRR", "73"}) {
+            for (String change : new String[]{"none", "gave up", "another", "cq", "stop", "slot"}) {
+                awaitingFinal();
+                if (change.equals("gave up")) {
+                    for (int i = 0; i < 4; i++) { hear(); if (i < 3) send(); }
+                    expect("CQ", 6);
+                }
+                if (change.equals("another")) { book.call("OTHER", 1500, -10, 0, now); send(); }
+                if (change.equals("cq")) { book.callCq(true); send(); }
+                if (change.equals("stop")) book.stop();
+                if (change.equals("slot")) { book.useSlot(1 - SLOT); book.useSlot(SLOT); }
+                hear(us("DX", text));
+                check(logged.equals(Arrays.asList("DX")), text + " after " + change + " logged " + logged);
+                if (!text.equals("73")) {
+                    expect("DX", 5);
+                    send();
+                }
+                check(!pick().callsign().equals("DX"), "still sending after " + text + " and " + change);
+                hear(us("DX", text));
+                check(logged.size() == 1, "logged twice");
+            }
+        }
+    }
+
+    private static void reportSentBeforeAChangeCounts() {
+        for (String change : new String[]{"tap", "another", "cq", "decode"}) {
+            fresh();
+            book.call("DX", 1500, -10, 0, now);
+            send();
+            hear(us("DX", "-05"));
+            QsoBook.Pick onAir = pick();
+            long since = book.event();
+            if (change.equals("tap")) book.call("DX", 1500, -10, 0, now);
+            if (change.equals("another")) book.call("OTHER", 1500, -10, 0, now);
+            if (change.equals("cq")) book.callCq(true);
+            if (change.equals("decode")) book.heard(Arrays.asList(us("DX", "-06")), true, 4, now);
+            send(onAir, since);
+            if (change.equals("decode")) expect("DX", 3); // it was sent too late for the newer report
+            hear(us("DX", "RR73"));
+            check(logged.equals(Arrays.asList("DX")), change + " during the report: logged " + logged);
+        }
+    }
+
+    /** The final arrives while we repeat our report: it is logged at once and still gets its 73. */
+    private static void newsDuringASendIsAnswered() {
+        awaitingFinal();
+        hear();
+        QsoBook.Pick onAir = pick();
+        long since = book.event();
+        for (QsoStation done : book.heard(Arrays.asList(us("DX", "RR73")), true, 4, now)) logged.add(done.callsign);
+        send(onAir, since);
+        check(logged.size() == 1, "logged " + logged);
+        expect("DX", 5);
+    }
+
+    private static void answerRightAfterAManualChoiceCounts() {
+        awaitingFinal();
+        book.chooseStep(book.target(), 3);
+        hear(us("DX", "RR73"));
+        expect("DX", 5);
+        check(logged.size() == 1, "answer after a manual choice not logged");
+
+        fresh();
+        book.callCq(true);
+        expect("CQ", 6);
+        hear(us("DX", "JO62"));
+        expect("DX", 2);
+    }
+
+    /** The operator heard what we did not decode: the chosen step repeats until the station answers. */
+    private static void operatorsStepIsKept() {
+        fresh();
+        book.call("DX", 1500, -10, 0, now);
+        send();
+        book.chooseStep(book.target(), 3);
+        for (int i = 0; i < 3; i++) {
+            expect("DX", 3);
+            send();
+            hear();
+        }
+        // A station that is busy, chosen or not, is left alone.
+        fresh();
+        book.call("DX", 1500, -10, 0, now);
+        hear(new Heard("DX", "OTHER", Heard.Kind.OTHER, 2, "-10", -10, 1500, 0));
+        expect("CQ", 6);
+    }
+
+    /** A finished station that never hears our 73 does not keep others from being answered. */
+    private static void repeatsShareTheTurns() {
+        awaitingFinal();
+        int finals = 0, reports = 0;
+        for (int i = 0; i < 8; i++) {
+            hear(us("DX", "RR73"), us("NEW", "KO00"));
+            QsoBook.Pick next = pick();
+            if (next.callsign().equals("DX")) finals++;
+            if (next.callsign().equals("NEW")) reports++;
+            send();
+        }
+        check(finals >= 2 && reports >= 4, finals + " finals and " + reports + " reports");
+        // Alone, it is answered every time.
+        for (int i = 0; i < 4; i++) {
+            awaitingFinal();
+            for (int j = 0; j <= i; j++) { hear(us("DX", "RR73")); expect("DX", 5); send(); }
+        }
+    }
+
+    private static void longestWaiterGoesFirst() {
+        awaitingFinal();
+        hear(us("SECOND", "KO00"));
+        send();
+        hear(us("THIRD", "R-10"), us("SECOND", "KO00"));
+        send();
+        hear(us("DX", "73"), us("THIRD", "R-10"), us("SECOND", "KO00"));
+        expect("SECOND", 2);
+        send();
+        // It called once and went quiet: its turn has passed.
+        awaitingFinal();
+        hear(us("SECOND", "KO00"));
+        for (int i = 0; i < 2; i++) { send(); hear(); }
+        send();
+        hear(us("DX", "73"));
+        expect("CQ", 6);
+    }
+
+    private static void silentStationRests() {
+        fresh();
+        book.call("DX", 1500, -10, 0, now);
+        for (int i = 0; i < 4; i++) { expect("DX", 1); send(); hear(cq("DX")); }
+        expect("CQ", 6);
+        check(!book.mayCall("DX", now), "Auto may call a station that just did not answer");
+        check(book.mayCall("DX", now + QsoBook.FORGET_MS), "Auto may never call it again");
+        hear(us("DX", "-05")); // but its answer still counts
+        expect("DX", 3);
+    }
+
+    private static void waitingLongKeepsTheReports() {
+        fresh();
+        hear(us("DX", "JO62"));
+        send();
+        book.call("OTHER", 1500, -10, 0, now);
+        for (int i = 0; i < 10; i++) { hear(us("OTHER", "-05"), us("DX", "R-11")); send(); }
+        hear(us("OTHER", "73"), us("DX", "R-11"));
+        expect("DX", 4);
+        send();
+        check(logged.contains("DX"), "a caller that waited for minutes was not logged");
+    }
+
+    // ---- random contacts ----
+
+    /** A partner that follows the usual sequence, and what was really exchanged with it. */
+    private static final class Partner {
+        final String call;
+        final boolean callsUs;
+        int step, tries, finals;
+        boolean quit;
+        // The truth, as far as we could know it.
+        boolean sentReport, heardReport, heardRReport, complete;
+        long last;
+
+        Partner(String call, boolean callsUs) {
+            this.call = call;
+            this.callsUs = callsUs;
+            step = callsUs ? 1 : 0;
+        }
+
+        void hear(String text) {
+            if (text == null) {
+                if (step > 0 && ++tries > 6) quit = true;
+                return;
+            }
+            tries = 0;
+            if (text.equals("73")) quit = true;
+            else if (text.equals("RR73")) step = 5;
+            else if (text.startsWith("R")) step = 4;
+            else if (text.matches("[+-]..")) step = 3;
+            else step = 2;
+        }
+
+        Heard say() {
+            if (quit) return null;
+            switch (step) {
+                case 0: return cq(call);
+                case 1: return us(call, "JO62");
+                case 2: return us(call, "-11");
+                case 3: return us(call, "R-11");
+                case 4: if (++finals > 1) quit = true; return us(call, "RR73");
+                default: quit = true; return us(call, "73");
+            }
+        }
+
+        /** After a long pause, a message from them or our grid starts a new contact. */
+        private void touch(boolean mayRestart) {
+            if (mayRestart && last > 0 && now - last > QsoBook.CONTACT_MS) sentReport = heardReport = heardRReport = false;
+            last = now;
+        }
+
+        void weHeard(Heard h) {
+            if (h.kind != Heard.Kind.US) return;
+            touch(true);
+            if (h.step == 2 || h.step == 3) { heardReport = true; heardRReport = h.step == 3; }
+            if (h.step >= 4 && sentReport && heardReport) complete = true;
+        }
+
+        void weSent(String text) {
+            touch(text.equals("KO26"));
+            if (Heard.report(text) != null) sentReport = true;
+            if (text.equals("RR73") && sentReport && heardRReport) complete = true;
+        }
+    }
+
+    /**
+     * Lost messages in both directions, decodes that end after our slot began, slots we could not
+     * send in, and an operator who keeps tapping. Every contact that was completed is logged once,
+     * nothing else is, and the book always comes back to CQ.
+     */
+    private static void onAir() {
+        int completed = 0;
+        for (int seed = 0; seed < 60_000; seed++) {
+            Random random = new Random(seed);
+            fresh();
+            double loss = random.nextInt(5) / 10.0, late = random.nextInt(3) / 10.0;
+            boolean operator = random.nextInt(3) == 0;
+            int limit = 1 + random.nextInt(5);
+            List<Partner> partners = new ArrayList<>();
+            for (String call : new String[]{"DL1ABC", "K1ABC", "OH2XYZ", "SP5AAA"})
+                if (partners.isEmpty() || random.nextBoolean()) partners.add(new Partner(call, random.nextBoolean()));
+            Map<String, Integer> rows = new HashMap<>();
+            QsoBook.Pick last = null;
+            for (int cycle = 0; cycle < 60; cycle++) {
+                boolean quiet = cycle >= 45;
+                List<Heard> decode = new ArrayList<>();
+                for (Partner partner : partners) {
+                    Heard said = quiet ? null : partner.say();
+                    if (said != null && random.nextDouble() >= loss) decode.add(said);
+                }
+                now = 1_000_000 + cycle * CYCLE + 14_600;
+                boolean isLate = random.nextDouble() < late;
+                if (!isLate) take(decode, partners, limit, rows);
+                if (operator && !quiet && random.nextInt(5) == 0) tap(random, partners);
+                now += 400;
+                last = pick();
+                check(last.isCq() || last.step >= 1 && last.step <= 5, "step " + last.step + ", seed " + seed);
+                QsoBook.Pick again = pick();
+                check(again.station == last.station && again.step == last.step, "choice changed by itself, seed " + seed);
+                long since = book.event();
+                String text = text(last);
+                if (isLate) take(decode, partners, limit, rows);
+                if (operator && !quiet && random.nextInt(12) == 0) tap(random, partners);
+                now += 13_000;
+                boolean sent = random.nextInt(12) != 0;
+                if (sent) {
+                    for (Partner partner : partners) if (partner.call.equals(last.callsign())) partner.weSent(text);
+                    if (book.sent(last, text, since, now - 13_000, now, null, 1500)) rows.merge(last.callsign(), 1, Integer::sum);
+                }
+                for (Partner partner : partners)
+                    partner.hear(sent && partner.call.equals(last.callsign()) && random.nextDouble() >= loss ? text : null);
+            }
+            check(last.isCq(), "still calling " + last.callsign() + " in an empty band, seed " + seed);
+            for (Partner partner : partners) {
+                int count = rows.getOrDefault(partner.call, 0);
+                check(count == (partner.complete ? 1 : 0), partner.call + (partner.complete ? " completed" : " not completed")
+                        + " but logged " + count + " times, seed " + seed);
+                if (partner.complete) completed++;
+            }
+        }
+        check(completed > 50_000, "the simulation completed only " + completed + " contacts");
+        System.out.println(completed + " simulated contacts logged once each");
+    }
+
+    private static void take(List<Heard> decode, List<Partner> partners, int limit, Map<String, Integer> rows) {
+        for (Heard h : decode) for (Partner partner : partners) if (partner.call.equals(h.from)) partner.weHeard(h);
+        for (QsoStation done : book.heard(decode, true, limit, now)) rows.merge(done.callsign, 1, Integer::sum);
+        Set<String> mayCall = new HashSet<>();
+        for (Heard h : decode) if (h.kind == Heard.Kind.CQ && book.mayCall(h.from, now) && mayCall.add(h.from)) book.offer(h);
+    }
+
+    private static void tap(Random random, List<Partner> partners) {
+        switch (random.nextInt(4)) {
+            case 0: book.callCq(true); break;
+            case 1: book.stop(); break;
+            default: book.call(partners.get(random.nextInt(partners.size())).call, 1500, -10, 0, now);
+        }
+    }
+}

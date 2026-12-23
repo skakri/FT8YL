@@ -648,6 +648,14 @@ public class MainViewModel extends AndroidViewModel {
                 publishDecodes();
             }
 
+            /** The transmitter hears every decode: an empty one is a call without an answer. */
+            private void sequence(long utc, List<Ft8Message> messages, Settings slotSettings, RadioState radio) {
+                FT8TransmitSignal transmit = ft8TransmitSignal;
+                if (transmit == null || radio.phoneMode) return;
+                if (transmit.isActivated()) transmit.parseMessages(utc, messages, slotSettings, radio);
+                else transmit.remember(messages);
+            }
+
 			// after decoding
             @Override
             public void afterDecode(long utc, float offsetSeconds, RadioState radio, long durationMs,
@@ -659,6 +667,7 @@ public class MainViewModel extends AndroidViewModel {
                 if (radio.phoneMode) mapDecodes.postValue(new ArrayList<>());
                 else if (!wasMapTransmitSlot(utc)) mapDecodes.postValue(new ArrayList<>(messages));
                 if (radio.phoneMode || messages.isEmpty()) {
+                    sequence(utc, messages, slotSettings, radio);
                     onEarlyDecode(new ArrayList<>());
                     return;
                 }
@@ -693,15 +702,7 @@ public class MainViewModel extends AndroidViewModel {
 
                 if (spectrumListener != null) spectrumListener.addMessages(currentMessages);
 
-                if (ft8TransmitSignal != null) ft8TransmitSignal.remember(messages);
-                if (ft8TransmitSignal != null && ft8TransmitSignal.isActivated()) {
-                    int pttDelayMs = slotSettings.pttDelay;
-                    if (OnFt8Listen.canReply(ft4, durationMs, pttDelayMs)) {
-                        ft8TransmitSignal.parseMessages(messages, slotSettings, radio);
-                    } else {
-                        LogExt.e(TAG, "Too late: " + (durationMs + pttDelayMs));
-                    }
-                }
+                sequence(utc, messages, slotSettings, radio);
 
                 if (!radio.isCurrent()) return;
                 if (isDeep) {

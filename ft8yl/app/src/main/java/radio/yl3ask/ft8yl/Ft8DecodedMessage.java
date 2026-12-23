@@ -92,6 +92,8 @@ public class Ft8DecodedMessage {
 	public static int packFreeTextTo77(String text, byte[] out) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.packFreeTextTo77(text, out); }	
 
 	// native method wrappers
+    /** Let the decoder resolve this callsign when a message carries only its hash. */
+    public static void saveCallsign(String callsign) { com.bg7yoz.ft8cn.Ft8DecodedMessage.saveCallsign(callsign); }
     public static int[] computeHashes(String callsign) { return com.bg7yoz.ft8cn.Ft8DecodedMessage.computeHashes(callsign); }	
 	
 	// Spectrum

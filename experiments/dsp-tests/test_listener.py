@@ -23,7 +23,7 @@ public class SystemClock {
     "radio/yl3ask/ft8yl/LogExt.java": 'package radio.yl3ask.ft8yl; public class LogExt { public static void d(String a,String b){} public static void i(String a,String b){} }',
     "radio/yl3ask/ft8yl/FT8Common.java": "package radio.yl3ask.ft8yl; public class FT8Common { public static final int FT4_SLOT_TIME_MILLISECOND=7500,FT8_SLOT_TIME_MILLISECOND=15000,FT8_MODE=8,FT4_MODE=4; }",
     "radio/yl3ask/ft8yl/Ft8Message.java": """package radio.yl3ask.ft8yl; public class Ft8Message { public long utcTime,band; public int signalFormat,snr,i3,n3; public float time_sec,freq_hz; public boolean isValid; public String callsignFrom="",callsignTo="",maidenGrid="",extraInfo=""; public Ft8Message(int mode){} public Ft8Message(Ft8Message x){utcTime=x.utcTime;band=x.band;} public String getMessageText(){return callsignFrom+callsignTo+extraInfo;} }""",
-    "radio/yl3ask/ft8yl/ft8transmit/FT8TransmitSignal.java": """package radio.yl3ask.ft8yl.ft8transmit; import androidx.lifecycle.MutableLiveData; public class FT8TransmitSignal { public int sequential; public boolean isTransmitting(){return false;} public MutableLiveData<Integer> mutableSequential=new MutableLiveData<>(); public void announceSlot(){ mutableSequential.postValue(sequential); } }""",
+    "radio/yl3ask/ft8yl/ft8transmit/FT8TransmitSignal.java": """package radio.yl3ask.ft8yl.ft8transmit; import androidx.lifecycle.MutableLiveData; public class FT8TransmitSignal { public int sequential; public boolean isTransmitting(){return false;} public MutableLiveData<Integer> mutableSequential=new MutableLiveData<>(); public void announceSlot(){ mutableSequential.postValue(sequential); } public volatile long decodingSlot=-1; public void decoding(long slot){decodingSlot=slot;} public void decoded(long slot){if(slot==decodingSlot)decodingSlot=-1;} }""",
     "radio/yl3ask/ft8yl/settings/Settings.java": """package radio.yl3ask.ft8yl.settings;
         public class Settings { public int deepDecodeMode=1; public String myCallsign="MYCALL"; }""",
     "radio/yl3ask/ft8yl/AppContext.java": """package radio.yl3ask.ft8yl;
@@ -31,7 +31,7 @@ public class SystemClock {
             public static volatile radio.yl3ask.ft8yl.settings.Settings current = new radio.yl3ask.ft8yl.settings.Settings();
             public static radio.yl3ask.ft8yl.settings.Settings preferences() { return current; }
         }""",
-    "radio/yl3ask/ft8yl/Ft8DecodedMessage.java": """package radio.yl3ask.ft8yl; import java.nio.*; import java.util.concurrent.*; public class Ft8DecodedMessage { public int i3,n3,snr; public float time_sec,freq_hz; public String callsignFrom=\"K1ABC\",callsignTo=\"CQ\",maidenGrid=\"AA00\"; public static volatile CountDownLatch entered,release; public static volatile String thread; public static volatile int first,bufferId; public static volatile long slot; public static volatile boolean early; public static Ft8DecodedMessage[] decodeFromVoice(ByteBuffer b,int max,int mode,boolean ft4,long s,boolean e0){thread=Thread.currentThread().getName();slot=s;early=e0;first=(int)b.asFloatBuffer().get(0);bufferId=System.identityHashCode(b); CountDownLatch e=entered,r=release;if(e!=null)e.countDown();if(r!=null)try{r.await();}catch(InterruptedException x){Thread.currentThread().interrupt();} return new Ft8DecodedMessage[]{new Ft8DecodedMessage()};} }""",
+    "radio/yl3ask/ft8yl/Ft8DecodedMessage.java": """package radio.yl3ask.ft8yl; import java.nio.*; import java.util.concurrent.*; public class Ft8DecodedMessage { public int i3,n3,snr; public float time_sec,freq_hz; public String callsignFrom=\"K1ABC\",callsignTo=\"CQ\",maidenGrid=\"AA00\"; public static volatile CountDownLatch entered,release; public static volatile String thread; public static volatile int first,bufferId; public static volatile long slot; public static volatile boolean early; public static volatile String own; public static void saveCallsign(String c){own=c;} public static Ft8DecodedMessage[] decodeFromVoice(ByteBuffer b,int max,int mode,boolean ft4,long s,boolean e0){thread=Thread.currentThread().getName();slot=s;early=e0;first=(int)b.asFloatBuffer().get(0);bufferId=System.identityHashCode(b); CountDownLatch e=entered,r=release;if(e!=null)e.countDown();if(r!=null)try{r.await();}catch(InterruptedException x){Thread.currentThread().interrupt();} return new Ft8DecodedMessage[]{new Ft8DecodedMessage()};} }""",
     "radio/yl3ask/ft8yl/database/DatabaseOpr.java": "package radio.yl3ask.ft8yl.database; public class DatabaseOpr {}",
     "radio/yl3ask/ft8yl/ft8signal/FT8Package.java": "package radio.yl3ask.ft8yl.ft8signal; public class FT8Package {}",
     "radio/yl3ask/ft8yl/ft8listener/A91List.java": "package radio.yl3ask.ft8yl.ft8listener; public class A91List { public void clear(){} }",
@@ -47,7 +47,7 @@ public class ListenerTest {
   volatile radio.yl3ask.ft8yl.settings.Settings received;
   volatile CountDownLatch early=new CountDownLatch(1);
   long simulatedMs, receivedMs;
-  boolean receivedFt4, reply;
+  boolean receivedFt4;
   public void onEarlyDecode(ArrayList<Ft8Message> m){if(!m.isEmpty())early.countDown();}
   public void beforeListen(long t){android.os.SystemClock.now += simulatedMs;}
   public void afterDecode(long t,float d,RadioState state,long durationMs,ArrayList<Ft8Message> m,boolean deep,radio.yl3ask.ft8yl.settings.Settings settings){
@@ -55,18 +55,17 @@ public class ListenerTest {
    receivedMs = durationMs;
    boolean ft4=state.isFT4;
    receivedFt4 = ft4;
-   reply = OnFt8Listen.canReply(ft4, durationMs, 100);
    count++;
    done.countDown();
   }
  }
- static void checkReply(FT8SignalListener listener, Observer o, boolean ft4, long ms, boolean expected)throws Exception {
+ static void checkDecode(FT8SignalListener listener, Observer o, boolean ft4, long ms)throws Exception {
   writer.mode(false,ft4);
   o.simulatedMs = ms;
   o.done = new CountDownLatch(1);
   listener.decodeFt8(100, new float[]{7});
   waitFor(o.done);
-  if(o.receivedMs != ms || o.receivedFt4 != ft4 || o.reply != expected)
+  if(o.receivedMs != ms || o.receivedFt4 != ft4)
    throw new AssertionError("wrong reply decision for ft4=" + ft4 + " duration=" + ms);
  }
  static void block(){Ft8DecodedMessage.entered=new CountDownLatch(1);Ft8DecodedMessage.release=new CountDownLatch(1);} static void unblock(){Ft8DecodedMessage.release.countDown();Ft8DecodedMessage.entered=null;Ft8DecodedMessage.release=null;}
@@ -122,6 +121,7 @@ public class ListenerTest {
   o.done=new CountDownLatch(1);
   var original = AppContext.current;
   block(); listener.decodeFt8(0,new float[]{1}); waitFor(Ft8DecodedMessage.entered);
+  if(tx.decodingSlot!=0)throw new AssertionError("a running decode was not announced");
   AppContext.current = new radio.yl3ask.ft8yl.settings.Settings();
   AppContext.current.myCallsign = "NEWCALL";
   unblock(); waitFor(o.done);
@@ -141,13 +141,10 @@ public class ListenerTest {
   block(); listener.decodeFt8(9,new float[]{9}); waitFor(Ft8DecodedMessage.entered);
   writer.disconnect();
   unblock(); Thread.sleep(150); if(o.count!=count)throw new AssertionError("disconnect published stale DSP");
-  // No UI delivery. Alternate across each inclusive deadline with 100 ms of PTT delay.
-  for(boolean ft4 : new boolean[]{false, true}) {
-   long limit = ft4 ? 1400 : 2300;
-   checkReply(listener, o, ft4, limit + 1, false);
-   checkReply(listener, o, ft4, limit, true);
-   checkReply(listener, o, ft4, limit + 1, false);
-  }
+  // The transmitter waits for a decode only while one runs, also when its result is thrown away.
+  if(tx.decodingSlot!=-1)throw new AssertionError("a dropped decode still holds the slot: "+tx.decodingSlot);
+  if(!"MYCALL".equals(Ft8DecodedMessage.own)&&!"NEWCALL".equals(Ft8DecodedMessage.own))throw new AssertionError("own callsign not given to the decoder");
+  for(boolean ft4 : new boolean[]{false, true}) checkDecode(listener, o, ft4, ft4 ? 1400 : 2300);
   count=o.count;
   block(); listener.decodeFt8(10,new float[]{10}); waitFor(Ft8DecodedMessage.entered);
   RadioState.Writer next=RadioState.openSession();

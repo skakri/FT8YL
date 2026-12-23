@@ -33,13 +33,14 @@ The easiest first contact is answering a CQ:
 3. If the station stops answering, the app gives up after the **No response** count
    and returns to CQ.
 
+FT8YL chooses each message when your slot starts, from everything heard so far. If
+the last decode is still running it waits for it up to 0.8 seconds.
+
 FT8YL sends its final RR73 or 73 once, then moves on to the next caller or CQ. If
 the other station missed it and repeats RRR, RR73 or a report within three minutes
-on the same band and mode, FT8YL answers again. When it is already calling someone
-else who has not answered, it uses one slot for the repeat and then goes back to
-calling them. It answers for as long as the station keeps asking. Repeats end when
-the station sends 73, calls CQ or works someone else, and when you stop
-transmitting. The contact is logged once.
+on the same band and mode, FT8YL answers again, for as long as the station keeps
+asking. While others wait, repeats take at most every other turn. The contact is
+logged once.
 
 FT8YL keeps two short waiting lists, and the station that has waited longest goes
 first:
@@ -51,12 +52,16 @@ first:
   CQ, FT8YL calls it again. It is forgotten after five minutes without hearing it,
   or when you choose CQ or stop transmitting.
 
-If you call a station from the menu or with a swipe and it has already answered
-you in the last three minutes, FT8YL continues that contact with the next message
-instead of starting over with your grid.
+A station you pick yourself is called at least once before a waiting caller is
+answered. If it has already answered you in the last three minutes, FT8YL continues
+that contact with the next message instead of starting over with your grid.
 
-Changing the band, mode or transmit slot clears both lists and the current target,
-and FT8YL goes back to CQ.
+The **No response** count includes only calls that were really sent. **Auto response
+CQ** leaves a station that did not answer alone for five minutes.
+
+Changing the band or mode clears both lists and the current target, and FT8YL goes
+back to CQ. Changing the transmit slot does the same, but a contact you started can
+still be continued by calling the station again.
 
 To call CQ yourself, start transmitting from **Calling** with no target selected.
 **Auto response CQ** answers CQs automatically; **CQ method** picks which station to

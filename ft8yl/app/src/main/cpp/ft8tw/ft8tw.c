@@ -622,6 +622,15 @@ JNIEXPORT jint JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_packFreeTextTo77(
     return rc;
 }
 
+JNIEXPORT void JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_saveCallsign(
+    JNIEnv* env, jclass cls, jstring jcallsign) {
+    (void)cls;
+    const char* callsign = (*env)->GetStringUTFChars(env, jcallsign, NULL);
+    if (callsign == NULL) return;
+    if (is_callsign(callsign)) ftx_callsign_save(&hash_if, callsign);
+    (*env)->ReleaseStringUTFChars(env, jcallsign, callsign);
+}
+
 JNIEXPORT jintArray JNICALL Java_com_bg7yoz_ft8cn_Ft8DecodedMessage_computeHashes(
     JNIEnv* env, jclass cls, jstring jcallsign) {
     (void)cls;

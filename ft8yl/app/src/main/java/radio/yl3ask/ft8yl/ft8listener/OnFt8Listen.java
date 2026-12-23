@@ -26,9 +26,4 @@ public interface OnFt8Listen {
     /** Final decode with the mode and elapsed time of this same slot. */
     void afterDecode(long utc, float offsetSeconds, RadioState radio, long durationMs,
                      ArrayList<Ft8Message> messages, boolean isDeep, Settings slotSettings);
-
-    static boolean canReply(boolean ft4, long durationMs, int pttDelayMs) {
-        // Leave 6 s for FT4 or 12.6 s for FT8 within the next slot.
-        return durationMs + pttDelayMs <= (ft4 ? 1500 : 2400);
-    }
 }

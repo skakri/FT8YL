@@ -367,7 +367,7 @@ public class CallingListFragment extends Fragment {
      */
     //@RequiresApi(api = Build.VERSION_CODES.N)
     private boolean doCallNow(Ft8Message message) {
-        mainViewModel.calls.callNow(message);
+        mainViewModel.calls.callSender(message);
         navigateToMyCallFragment();//go to the transmit screen
         return true;
     }

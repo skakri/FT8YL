@@ -5,8 +5,8 @@ filters, and lets you edit and delete entries.
 
 ## When a contact is logged
 
-FT8YL needs both a signal report received from the selected station and a
-report sent to it during this contact. Opening a message preview or selecting
+FT8YL needs both a signal report received from a station and a report sent to
+it during this contact. Opening a message preview or selecting
 73 by hand cannot supply a missing report.
 
 | What happens after the reports | What FT8YL does |
@@ -15,7 +15,9 @@ report sent to it during this contact. Opening a message preview or selecting
 | You receive an R-report and successfully send RR73 | Logs once without waiting for another 73. A repeated R-report can prompt another RR73. |
 | You send plain RRR | Waits for the station's acknowledgment, normally 73. |
 | A slot is missed, a send is cancelled, or playback fails | Leaves the send unconfirmed. Check the exchange before adding a contact manually. |
-| You select another contact | Ignores late results from the previous one, even if you pick the same callsign again. |
+| You move to another station, call CQ or stop transmitting first | Still logs once when the station's RRR, RR73 or 73 arrives. With transmit on, RRR and RR73 also get their 73. |
+| Three minutes pass without a message between you | The next message starts a new contact with new reports. |
+| You change band or mode | Forgets the contact. |
 
 For USB and Bluetooth, success requires a full audio write and the playback
 end marker. Digibrig must finish the send without error. Network audio

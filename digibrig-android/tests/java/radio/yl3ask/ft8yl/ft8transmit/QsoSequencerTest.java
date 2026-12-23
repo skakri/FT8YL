@@ -25,8 +25,7 @@ import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.log.QSLRecord;
 
 /**
- * Characterization tests for the auto-sequencer in FT8TransmitSignal.parseMessages. They pin
- * down current behaviour, quirks included, so the sequencing logic can be moved safely.
+ * Tests of the auto-sequencer: FT8TransmitSignal with the real QsoBook behind it.
  * Messages are decoded in slot 0 (utcTime 0); the transmitter uses slot 1.
  */
 public final class QsoSequencerTest {
@@ -71,12 +70,17 @@ public final class QsoSequencerTest {
         repeatsOfAFinishedContact();
         rr73IsSentOnce();
         repeatInterruptsAnUnansweredCallOnly();
-        ownSlotAndForcedSlotAreIgnored();
+        ownSlotIsIgnoredAndAnswersNeverAre();
         hiddenCallerIsNotQueued();
         followedStationEndingAnotherQsoGetsAFreshCall();
         priorityChangedAfterStartTakesEffect();
         localKeyIsCheckedAgainstItsSlot();
         draggedToneWinsUntilTheNextStation();
+        slotWaitsForItsDecode();
+        reportOnAirSurvivesATap();
+        silenceCountsWithNothingDecoded();
+        unusualMessages();
+        nearFirstReachesFarStations();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -256,6 +260,8 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, "OH2XYZ", "KP20", -15));
+        expect(1, DX, "DL1ABC YL3ASK KO26"); // the operator's choice is called at least once
+        sent(1);
         expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
     }
 
@@ -283,10 +289,10 @@ public final class QsoSequencerTest {
         expect(2, DX, "DL1ABC YL3ASK -05");
 
         // A hidden address may still be us.
-        parse(rx("<...>", DX, "JO62", 0));
+        parse(rx("<...>", DX, "JO62", -5));
         expect(2, DX, "DL1ABC YL3ASK -05");
         // Ending an earlier contact is not moving on.
-        parse(rx("9K2HN", DX, "73", 0));
+        parse(rx("9K2HN", DX, "73", -5));
         expect(2, DX, "DL1ABC YL3ASK -05");
     }
 
@@ -329,6 +335,7 @@ public final class QsoSequencerTest {
         // Callers go first, and the station we were calling is picked up after them.
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
+        sent(1);
         parse(rx(ME, "OH2XYZ", "KP20", -15));
         expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
         parse(rx("CQ", "OH2XYZ", "KP20", -15));
@@ -348,7 +355,7 @@ public final class QsoSequencerTest {
             if ("cq".equals(change)) signal.resetToCQ();
             if ("stop".equals(change)) signal.setActivated(false);
             if ("hide".equals(change)) signal.hideCallsign(DX);
-            if ("expired".equals(change)) UtcTimer.now = CalledStations.MEMORY_MS + 1;
+            if ("expired".equals(change)) UtcTimer.now = QsoBook.FORGET_MS + 1;
             parse(rx("CQ", DX, "JO62", 0));
             expect(6, "CQ", "CQ YL3ASK KO26");
             signal.setActivated(false);
@@ -401,7 +408,7 @@ public final class QsoSequencerTest {
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15));
         signal.selectSlot(signal.sequential);
-        check(signal.waitingCount() == 1, "same slot dropped a caller");
+        expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
     }
 
     /** Calling a station by hand goes on from what it last sent us, with the reports kept for the log. */
@@ -425,7 +432,7 @@ public final class QsoSequencerTest {
         signal.setActivated(true);
         signal.selectStation("K1ABC");
         parse(rx(ME, DX, "R-09", -11));
-        signal.setTransmit(new TransmitCallsign(1, 0, DX, 1200, 0, -11), 1, "");
+        signal.callToCallSign(DX, 0, true, -11, 1200);
         expect(4, DX, "DL1ABC YL3ASK RR73");
         sent(4);
         check(logged.size() == 1 && logged.get(0).getSendReport() == -12
@@ -437,14 +444,14 @@ public final class QsoSequencerTest {
         // A wrong slot does not lose it. CQ, another contact, another band or time does.
         for (String change : new String[]{"slot", "cq", "other", "band", "late"}) {
             fresh();
-            UtcTimer.now = 0;
+            UtcTimer.now = 1;
             long dial = RadioState.current().band;
             parse(rx(ME, DX, "-10", -7));
             if ("slot".equals(change)) signal.selectSlot(1 - signal.sequential);
             if ("cq".equals(change)) parse(rx("CQ", DX, "JO62", -7));
             if ("other".equals(change)) parse(rx("9K2HN", DX, "-10", -7));
             if ("band".equals(change)) writer.tune(dial + 3_000_000);
-            if ("late".equals(change)) UtcTimer.now = RecentStations.MEMORY_MS + 1;
+            if ("late".equals(change)) UtcTimer.now = QsoBook.CONTACT_MS + 2;
             signal.callToCallSign(DX, 0, true, -7, 1200);
             if ("slot".equals(change)) expect(3, DX, "DL1ABC YL3ASK R-07");
             else expect(1, DX, "DL1ABC YL3ASK KO26");
@@ -452,6 +459,126 @@ public final class QsoSequencerTest {
             UtcTimer.now = 0;
         }
         signal.setActivated(false);
+    }
+
+    /** Our slot starts before the decode is done: the answer in it is what goes out, in every link. */
+    private static void slotWaitsForItsDecode() throws Exception {
+        int initial = preferences().connectMode;
+        for (int link : new int[]{ConnectMode.USB_CABLE, ConnectMode.DIGIBRIG}) {
+            preferences().connectMode = link;
+            fresh();
+            signal.setActivated(true);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            sent(1);
+            scenario = TransmitLink.Outcome.SENT;
+            UtcTimer.now = 15_000 - 40;
+            signal.decoding(0);
+            FutureTask<TransmitLink.Outcome> slot = new FutureTask<>(() -> signal.runSlot(RadioState.current()));
+            new Thread(slot).start();
+            Thread.sleep(100);
+            check(!slot.isDone(), "the slot did not wait for its decode");
+            parse(rx(ME, DX, "-10", -7));
+            if (link != ConnectMode.DIGIBRIG) finishAudio(slot);
+            check(slot.get(5, TimeUnit.SECONDS) == TransmitLink.Outcome.SENT, "late answer not sent");
+            check(signal.getCurrentMessage().getMessageText().equals("DL1ABC YL3ASK R-07"),
+                    "sent " + signal.getCurrentMessage().getMessageText());
+
+            // A decode that never ends costs no more than the wait; stopping ends it at once.
+            signal.decoding(0);
+            long started = System.nanoTime();
+            slot = new FutureTask<>(() -> signal.runSlot(RadioState.current()));
+            new Thread(slot).start();
+            Thread.sleep(100);
+            signal.setActivated(false);
+            check(slot.get(5, TimeUnit.SECONDS) == TransmitLink.Outcome.CANCELLED
+                    && System.nanoTime() - started < 700_000_000L, "stop waited for the decode");
+            signal.setActivated(true);
+            started = System.nanoTime();
+            slot = new FutureTask<>(() -> signal.runSlot(RadioState.current()));
+            new Thread(slot).start();
+            if (link != ConnectMode.DIGIBRIG) finishAudio(slot);
+            check(slot.get(5, TimeUnit.SECONDS) == TransmitLink.Outcome.SENT, "missing decode stopped the slot");
+            check(System.nanoTime() - started >= 700_000_000L, "the slot did not wait");
+            signal.setActivated(false);
+            scenario = null;
+            UtcTimer.now = 0;
+        }
+        preferences().connectMode = initial;
+    }
+
+    private static void finishAudio(FutureTask<?> slot) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+        AudioTrack.latest = null;
+        while (!slot.isDone() && System.nanoTime() < deadline) {
+            AudioTrack track = AudioTrack.latest;
+            if (track != null) track.finish();
+            Thread.sleep(5);
+        }
+    }
+
+    /** The operator taps the station again while our report is on air: RR73 still completes the contact. */
+    private static void reportOnAirSurvivesATap() throws Exception {
+        fresh();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        sent(1);
+        parse(rx(ME, DX, "-10", -7));
+        Ft8Message report = command(3);
+        QsoBook.Pick onAir = pick();
+        long since = book().event();
+        signal.callToCallSign("OH2XYZ", 0, true, -5, 1200);
+        delivered(report, onAir, since);
+        expect(1, "OH2XYZ", "OH2XYZ YL3ASK KO26");
+        signal.setActivated(true);
+        signal.setActivated(false);
+        signal.remember(Arrays.asList(rx(ME, DX, "RR73", -7))); // also with TX off
+        check(logged.size() == 1 && logged.get(0).getSendReport() == -7, "RR73 after a tap not logged");
+    }
+
+    private static void silenceCountsWithNothingDecoded() throws Exception {
+        fresh();
+        preferences().noReplyLimit = 2;
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        for (int i = 0; i < 2; i++) {
+            sent(1);
+            parse();
+        }
+        expect(6, "CQ", "CQ YL3ASK KO26");
+    }
+
+    private static void unusualMessages() throws Exception {
+        fresh();
+        preferences().autoFollowCQ = true;
+        signal.resetToCQ();
+        // A callsign that starts with CQ is a station, and its contact is not a call for anyone.
+        parse(rx("CQ7ABC", DX, "-10", 5), rx(ME, "<...>", "-10", 5), rx(ME, "K1ABC", "R JO62", 5));
+        expect(6, "CQ", "CQ YL3ASK KO26");
+        signal.callToCallSign("CQ7ABC", 0, true, -5, 1200);
+        sent(1);
+        parse(rx(ME, "CQ7ABC", "-10", -7));
+        sent(3);
+        parse(rx(ME, "CQ7ABC", "RR73", -7));
+        check(logged.size() == 1, "CQ7ABC not logged");
+        check(command(5).getCallsignTo().equals("CQ7ABC"), "addressee " + command(5).getCallsignTo());
+        // A hashed compound call is worked under its plain name.
+        fresh();
+        parse(rx(ME, "<PJ4/K1ABC>", "-10", -7));
+        expect(3, "PJ4/K1ABC", "PJ4/K1ABC YL3ASK R-07");
+        Ft8Message picked = rx(ME, DX, "-10", -7); // an answer picked from the list, TX off when it came
+        signal.replyTo(picked);
+        expect(3, DX, "DL1ABC YL3ASK R-07");
+    }
+
+    private static void nearFirstReachesFarStations() throws Exception {
+        fresh();
+        preferences().autoFollowCQ = true;
+        preferences().autoFollowCQOrder = 2;
+        try {
+            signal.resetToCQ();
+            parse(rx("CQ", "W1AW", "FN31", 5), rx("CQ", "EA7XYZ", "IM76", -15));
+            expect(1, "EA7XYZ", "EA7XYZ YL3ASK KO26");
+        } finally {
+            preferences().autoFollowCQOrder = 0;
+        }
     }
 
     private static void finishTo(String station, int order) throws Exception {
@@ -483,11 +610,16 @@ public final class QsoSequencerTest {
         preferences().noReplyLimit = 3;
         signal.callToCallSign(DX, 0, true, -5, 1200);
         Ft8Message other = rx("CQ", "OH2XYZ", "KP20", -20);
+        sent(1);
         parse(other);
         expect(1, DX, "DL1ABC YL3ASK KO26");
+        sent(1);
         parse(other);
         expect(1, DX, "DL1ABC YL3ASK KO26");
         check(signal.noReplyCount() == 2, "no-reply count " + signal.noReplyCount());
+        parse(other); // nothing went out in the slot before this one
+        check(signal.noReplyCount() == 2, "a slot without a call counted");
+        sent(1);
         parse(other);
         expect(6, "CQ", "CQ YL3ASK KO26");
         check(signal.hasFailed(DX), "silent station not in fail list");
@@ -509,6 +641,7 @@ public final class QsoSequencerTest {
         preferences().autoFollowCQ = true;
         preferences().noReplyLimit = 1;
         signal.callToCallSign(DX, 0, true, -5, 1200);
+        sent(1);
         parse(rx("CQ", DX, "JO62", 10), rx("CQ", "OH2XYZ", "KP20", -20));
         // DL1ABC sent CQ instead of answering: that is no reply, and the limit is 1.
         check(signal.hasFailed(DX), "silent station not in fail list");
@@ -542,7 +675,10 @@ public final class QsoSequencerTest {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7));
-        for (int i = 0; i < 10; i++) parse(rx("CQ", "OH2XYZ", "KP20", -20));
+        for (int i = 0; i < 10; i++) {
+            sent(3);
+            parse(rx("CQ", "OH2XYZ", "KP20", -20));
+        }
         expect(3, DX, "DL1ABC YL3ASK R-07");
         check(signal.noReplyCount() == 10, "no-reply count " + signal.noReplyCount());
         check(logged.isEmpty(), "QSO logged without RR73");
@@ -559,15 +695,10 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "RR73", -7));
         expect(5, DX, "DL1ABC YL3ASK 73");
         check(logged.size() == 1, "repeated RR73 logged " + logged.size() + " times");
-
-        // Quirk: the "empty decode after 73/RR73 goes to CQ" branch is unreachable, because an
-        // empty list keeps the parser's slot equal to ours and returns first.
-        parse();
-        expect(5, DX, "DL1ABC YL3ASK 73");
     }
 
-    /** Decodes from our own transmit slot, and the slot after a manual pick, change nothing. */
-    private static void ownSlotAndForcedSlotAreIgnored() throws Exception {
+    /** Decodes from our own transmit slot change nothing; an answer counts even right after a manual pick. */
+    private static void ownSlotIsIgnoredAndAnswersNeverAre() throws Exception {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         Ft8Message ownSlot = rx(ME, DX, "-10", -7);
@@ -576,10 +707,6 @@ public final class QsoSequencerTest {
         expect(1, DX, "DL1ABC YL3ASK KO26");
 
         signal.selectMessage(1);
-        parse(rx(ME, DX, "-10", -7));
-        expect(1, DX, "DL1ABC YL3ASK KO26");
-        check(signal.noReplyCount() == 0, "forced slot counted as no reply");
-
         parse(rx(ME, DX, "-10", -7));
         expect(3, DX, "DL1ABC YL3ASK R-07");
     }
@@ -639,34 +766,23 @@ public final class QsoSequencerTest {
     }
 
     private static void finish73(long slot) throws Exception {
-        Ft8Message sent = signal.getFunctionCommand(5);
-        sent.transmitState = RadioState.current();
-        sent.band = sent.transmitState.band;
-        sent.utcTime = slot - 90; // realistic early TX callback, before the slot boundary
-        deliverFinal(sent, (long) field("selection"));
+        UtcTimer.now = Math.max(UtcTimer.now, slot + 13_000);
+        sent(5);
         expect(6, "CQ", "CQ YL3ASK KO26");
     }
 
-    private static void deliverFinal(Ft8Message sent, long revision) throws Exception {
-        var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
-                int.class, boolean.class, long.class, radio.yl3ask.ft8yl.settings.Settings.class, int.class, Long.class);
-        method.setAccessible(true);
-        method.invoke(signal, sent, 5, false, revision, preferences(),
-                ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get(), null);
-    }
-
+    /** A 73 for an earlier choice does not use up the one made while it was on air. */
     private static void staleFinalAfterReselection() throws Exception {
         fresh();
         signal.callToCallSign(DX, 0, true, -5, 1200);
         signal.selectMessage(5);
-        Ft8Message sent = signal.getFunctionCommand(5);
-        sent.transmitState = RadioState.current();
-        sent.band = sent.transmitState.band;
-        long old = (long) field("selection");
+        Ft8Message sent = command(5);
+        QsoBook.Pick old = pick();
+        long since = book().event();
         signal.resetToCQ();
         signal.callToCallSign(DX, 0, true, -8, 1200);
         signal.selectMessage(5);
-        deliverFinal(sent, old);
+        delivered(sent, old, since);
         expect(5, DX, "DL1ABC YL3ASK 73");
     }
 
@@ -693,7 +809,7 @@ public final class QsoSequencerTest {
                 if (attempt < attempts) {
                     parse(other, repeated, repeated);
                     expect(5, DX, "DL1ABC YL3ASK 73");
-                    check(contact().logged, "retry must not log again");
+                    check(pick().station.logged, "retry must not log again");
                     parse(repeated);
                     expect(5, DX, "DL1ABC YL3ASK 73");
                 } else {
@@ -746,7 +862,7 @@ public final class QsoSequencerTest {
         // They missed our R-report and send theirs again: the same R-report, then 73, one log row.
         finished("RR73", false);
         hear(30000, rx(ME, DX, "-10", -3));
-        expect(3, DX, "DL1ABC YL3ASK R-08");
+        expect(3, DX, "DL1ABC YL3ASK R-07"); // the report in the log
         sent(3);
         expect(6, "CQ", "CQ YL3ASK KO26");
         hear(60000, rx(ME, DX, "RR73", -8));
@@ -764,11 +880,12 @@ public final class QsoSequencerTest {
         expect(5, DX, "DL1ABC YL3ASK 73");
         check(logged.isEmpty(), "contact without reports logged");
 
-        // Heard working someone else, or swiped away: no more repeats.
+        // Asking again counts whatever it did in between; swiped away, it does not.
         finished("RRR", false);
         hear(30000, rx("K1ABC", DX, "-12", -8));
-        hear(60000, rx(ME, DX, "RRR", -8));
         expect(6, "CQ", "CQ YL3ASK KO26");
+        hear(60000, rx(ME, DX, "RRR", -8));
+        expect(5, DX, "DL1ABC YL3ASK 73");
         finished("RRR", false);
         signal.hideCallsign(DX);
         hear(30000, rx(ME, DX, "RRR", -8));
@@ -794,6 +911,7 @@ public final class QsoSequencerTest {
             expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
             check(!signal.hasFailed(DX), "worked station marked as failed");
             // They did not get the RR73, and OH2XYZ was silent: one RR73, then back to OH2XYZ.
+            sent(2);
             hear(60000, rx(ME, DX, "R-09", -11));
             expect(4, DX, "DL1ABC YL3ASK RR73");
             sent(4);
@@ -807,7 +925,7 @@ public final class QsoSequencerTest {
         // Auto moved on to K1ABC, which has not answered: one slot for the 73, then K1ABC again.
         finished("RRR", true);
         hear(30000, rx("CQ", "K1ABC", "FN31", -3));
-        expect(1, "K1ABC", "K1ABC YL3ASK KO26");
+        sent(1);
         hear(60000, rx(ME, DX, "RRR", -8));
         expect(5, DX, "DL1ABC YL3ASK 73");
         sent(5);
@@ -815,29 +933,31 @@ public final class QsoSequencerTest {
         check(signal.noReplyCount() == 1, "no-reply count " + signal.noReplyCount());
         hear(90000, rx("CQ", "W1AW", "FN31", -3)); // K1ABC was not called in the slot before this
         check(signal.noReplyCount() == 1, "the 73 counted as a call to K1ABC");
+        sent(1);
         hear(120000, rx("CQ", "W1AW", "FN31", -3));
         check(signal.noReplyCount() == 2, "calls to K1ABC are no longer counted");
 
         // K1ABC answered in the same slot: that contact goes first, and DX can still ask again.
         finished("RRR", true);
         hear(30000, rx("CQ", "K1ABC", "FN31", -3));
+        sent(1);
         hear(60000, rx(ME, DX, "RRR", -8), rx(ME, "K1ABC", "-04", -3));
         expect(3, "K1ABC", "K1ABC YL3ASK R-03");
+        sent(3);
         hear(90000, rx(ME, DX, "RRR", -8));
         expect(5, DX, "DL1ABC YL3ASK 73");
 
-        // Stopping during the 73 goes back to the interrupted station and forgets the finished one.
+        // Stopping during the 73 goes back to the interrupted station.
         signal.setActivated(false);
         expect(3, "K1ABC", "K1ABC YL3ASK R-03");
         signal.setActivated(true);
-        hear(120000, rx(ME, DX, "RRR", -8));
         expect(3, "K1ABC", "K1ABC YL3ASK R-03");
         signal.setActivated(false);
         UtcTimer.now = 0;
     }
 
     private static void finalRetryExpires() throws Exception {
-        for (String change : new String[]{"expired", "band", "stop", "other", "73", "missed"}) {
+        for (String change : new String[]{"expired", "band", "other", "73"}) {
             fresh();
             signal.setActivated(true);
             signal.callToCallSign(DX, 0, true, -5, 1200);
@@ -850,16 +970,7 @@ public final class QsoSequencerTest {
             UtcTimer.now = repeated.utcTime + 14500;
             if ("band".equals(change)) repeated.band++;
             if ("other".equals(change)) repeated.callsignTo = "K1ABC";
-            if ("stop".equals(change)) {
-                signal.setActivated(false);
-                signal.setActivated(true);
-            }
             parse(repeated);
-            if ("missed".equals(change)) {
-                expect(5, DX, "DL1ABC YL3ASK 73");
-                UtcTimer.now = 75000;
-                signal.doTransmit();
-            }
             expect(6, "CQ", "CQ YL3ASK KO26");
             check(logged.size() == 1, change + " changed log count");
             signal.setActivated(false);
@@ -869,6 +980,7 @@ public final class QsoSequencerTest {
 
     private static void selectionDuringDecode() throws Exception {
         fresh();
+        preferences().autoFollowCQ = true; // only Auto looks up grids
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7));
         sent(3);
@@ -905,6 +1017,7 @@ public final class QsoSequencerTest {
         fresh();
         preferences().noReplyLimit = 1;
         signal.callToCallSign(DX, 0, true, -5, 1200);
+        sent(1);
         parse(rx("CQ", "K1ABC", "FN31", -10));
         signal.selectStation("RM8CZ");
         signal.resumeCalling();
@@ -922,15 +1035,34 @@ public final class QsoSequencerTest {
         expect(2, DX, "DL1ABC YL3ASK -12");
     }
 
+    /** The message chosen now, which must be {@code order}, goes out in full. */
     private static void sent(int order) throws Exception {
-        Ft8Message sent = signal.getFunctionCommand(order);
-        sent.transmitState = RadioState.current();
-        sent.band = sent.transmitState.band;
-        var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
-                int.class, boolean.class, long.class, radio.yl3ask.ft8yl.settings.Settings.class, int.class, Long.class);
+        check(pick().step == order, "about to send " + order + " but chose " + pick().step + " " + pick().callsign());
+        delivered(command(order), pick(), book().event());
+    }
+
+    private static Ft8Message command(int order) {
+        Ft8Message message = signal.getFunctionCommand(order);
+        message.transmitState = RadioState.current();
+        message.band = message.transmitState.band;
+        return message;
+    }
+
+    private static QsoBook book() throws Exception { return (QsoBook) field("book"); }
+
+    private static void delivered(Ft8Message message, QsoBook.Pick pick, long since) throws Exception {
+        delivered(message, pick, since, playback());
+    }
+
+    private static int playback() throws Exception {
+        return ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get();
+    }
+
+    private static void delivered(Ft8Message message, QsoBook.Pick pick, long since, int playback) throws Exception {
+        var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class, QsoBook.Pick.class,
+                long.class, long.class, radio.yl3ask.ft8yl.settings.Settings.class, int.class, Long.class);
         method.setAccessible(true);
-        method.invoke(signal, sent, order, false, field("selection"), preferences(),
-                ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get(), null);
+        method.invoke(signal, message, pick, since, UtcTimer.now, preferences(), playback, null);
     }
 
     private static TransmitLink.Outcome scenario;
@@ -946,7 +1078,7 @@ public final class QsoSequencerTest {
     private static void play(int order, TransmitLink.Outcome outcome) throws Exception {
         scenario = outcome;
         releases = 0;
-        check(contact().order == order, "unexpected order before slot " + order);
+        check(pick().step == order, "unexpected order before slot " + order);
         Ft8Message msg = signal.getFunctionCommand(order);
         msg.transmitState = RadioState.current();
         msg.band = msg.transmitState.band;
@@ -1021,6 +1153,7 @@ public final class QsoSequencerTest {
             check(logged.size() == 1 && GeneralVariables.qsoCnt == before + 1, "sent RR73 missing " + link);
             check(logged.get(0).getSendReport() == -12 && logged.get(0).getReceivedReport() == -9,
                     "reports must come from the exchange");
+            play(2, TransmitLink.Outcome.SENT); // the next caller's turn
             parse(rx(ME, DX, "R-09", -10));
             play(4, TransmitLink.Outcome.SENT);
             parse(rx(ME, DX, "73", -10));
@@ -1136,7 +1269,7 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "-10", -7), rx(ME, "OH2XYZ", "KP20", -15), rx(ME, "K1ABC", "FN31", -8));
         check(signal.waitingCount() == 2, "missing queued callers");
         signal.callToCallSign("OH2XYZ", 0, true, -15, 1200);
-        check(signal.waitingCount() == 1, "selection should remove only its own candidate");
+        check(signal.waitingCount() == 2, "the station left and the other caller still wait");
         parse(rx(ME, "OH2XYZ", "-05", -7));
         sent(3);
         long dial = RadioState.current().band;
@@ -1157,32 +1290,29 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "JO62", -12));
         sent(2);
         parse(rx(ME, DX, "R-09", -11));
-        Ft8Message finalMessage = signal.getFunctionCommand(4);
-        finalMessage.transmitState = RadioState.current();
-        finalMessage.band = finalMessage.transmitState.band;
-        long revision = (long) field("selection");
-        int playback = ((java.util.concurrent.atomic.AtomicInteger) field("playbackId")).get();
-        var method = FT8TransmitSignal.class.getDeclaredMethod("sentSuccessfully", Ft8Message.class,
-                int.class, boolean.class, long.class, radio.yl3ask.ft8yl.settings.Settings.class, int.class, Long.class);
-        method.setAccessible(true);
+        Ft8Message finalMessage = command(4);
+        QsoBook.Pick chosen = pick();
+        long since = book().event();
+        int playback = playback();
         signal.setTransmitting(false);
-        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback, null);
+        delivered(finalMessage, chosen, since, playback);
         check(logged.isEmpty(), "cancelled playback logged");
         writer.tune(finalMessage.band + 1000);
         writer.tune(finalMessage.band);
-        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback + 1, null);
+        delivered(finalMessage, chosen, since);
         check(logged.isEmpty(), "obsolete playback logged after a dial round trip");
         finalMessage.transmitState = RadioState.current();
         finalMessage.extraInfo = "RRR";
-        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback + 1, null);
+        delivered(finalMessage, chosen, since);
         parse(rx("OH2XYZ", DX, "73", -8));
         check(logged.isEmpty(), "plain RRR or unrelated acknowledgment logged");
         parse(rx(ME, DX, "73", -8));
         check(logged.size() == 1, "directed acknowledgment after plain RRR ignored");
         signal.callToCallSign("OH2XYZ", 0, true, -5, 1200);
         finalMessage.extraInfo = "RR73";
-        method.invoke(signal, finalMessage, 4, false, revision, preferences(), playback + 1, null);
-        check(logged.size() == 1, "late callback changed a replacement contact");
+        delivered(finalMessage, chosen, since);
+        check(logged.size() == 1, "late callback logged the contact again");
+        expect(1, "OH2XYZ", "OH2XYZ YL3ASK KO26");
     }
 
     private static void networkDelivery() throws Exception {
@@ -1213,6 +1343,7 @@ public final class QsoSequencerTest {
     }
 
     private static void fresh() {
+        UtcTimer.now = 0;
         preferences().myCallsign = ME;
         preferences().myMaidenheadGrid = "KO26";
         preferences().autoFollowCQ = false;
@@ -1267,16 +1398,17 @@ public final class QsoSequencerTest {
     }
 
     private static void parse(Ft8Message... messages) {
-        signal.parseMessages(new ArrayList<>(Arrays.asList(messages)));
+        signal.parseMessages(messages.length == 0 ? 0 : messages[0].utcTime, Arrays.asList(messages), preferences(),
+                RadioState.current());
     }
 
     private static void expect(int order, String target, String text) throws Exception {
-        int actualOrder = contact().order;
-        TransmitCallsign actualTarget = contact().station;
+        int actualOrder = pick().step;
+        String actualTarget = pick().callsign();
         String actualText = signal.getFunctionCommand(actualOrder).getMessageText();
-        if (actualOrder != order || !target.equals(actualTarget.callsign) || !text.equals(actualText)) {
+        if (actualOrder != order || !target.equals(actualTarget) || !text.equals(actualText)) {
             throw new AssertionError("expected " + order + " " + target + " [" + text + "], got "
-                    + actualOrder + " " + actualTarget.callsign + " [" + actualText + "]");
+                    + actualOrder + " " + actualTarget + " [" + actualText + "]");
         }
     }
 
@@ -1286,8 +1418,8 @@ public final class QsoSequencerTest {
         return field.get(signal);
     }
 
-    private static Contact contact() throws Exception {
-        return (Contact) field("contact");
+    private static QsoBook.Pick pick() throws Exception {
+        return (QsoBook.Pick) field("pick");
     }
 
     private static void check(boolean condition, String message) {

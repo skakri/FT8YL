@@ -96,13 +96,18 @@ final class TransmitLink {
     }
 
     void prestage(Ft8Message message) {
-        float tone = message.freq_hz;
-        int audioHz = Math.round(tone);
+        int audioHz = Math.round(message.freq_hz);
         if (audioHz < 200 || audioHz > 3000) return;
+        prepareWaveform(message);
+        if (message.transmitState.isCurrent()) radio.onPrestageDigibrig(message.band, audioHz);
+    }
+
+    /** Does nothing when this audio is ready or being encoded. */
+    private void prepareWaveform(Ft8Message message) {
+        float tone = message.freq_hz;
         boolean ft4 = message.transmitState.isFT4;
         preparedWaveforms.prepare(waveformKey(message, tone, ft4), tone, ft4,
                 (frequency, mode) -> Ft8DecodedMessage.generateFt8(message, frequency, 48000, mode));
-        if (message.transmitState.isCurrent()) radio.onPrestageDigibrig(message.band, audioHz);
     }
 
     private static Object waveformKey(Ft8Message m, float tone, boolean ft4) {
@@ -187,7 +192,8 @@ final class TransmitLink {
         float txTone = plan.audioHz + (audioOffset - Math.round(audioOffset));
         if (txTone < 200 || txTone > 3000)
             throw new IOException("Split offset puts the FT8 tone outside 200–3000 Hz");
-        // A decode that ends right before the slot leaves the audio still encoding. Keying rechecks the slot.
+        // The message may have been chosen just now, or its audio still be encoding. Keying rechecks the slot.
+        prepareWaveform(msg);
         float[] samples = preparedWaveforms.await(waveformKey(msg, audioOffset, isFT4), txTone, WAVEFORM_WAIT_MS);
         if (samples == null) {
             Log.i(TAG, "Skipped Digibrig TX slot while preparing the current waveform");

@@ -27,7 +27,7 @@ public final class CallingCommands {
 
     /** Telemetry, free text, unresolved hashes and our own messages have no one to call. */
     public static boolean callable(Ft8Message message) {
-        return message != null && !"<...>".equals(message.getCallsignFrom())
+        return message != null && !message.getCallsignFrom().contains("...")
                 && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
                 && !(message.i3 == 0 && (message.n3 == 0 || message.n3 == 5));
     }
@@ -44,15 +44,7 @@ public final class CallingCommands {
         return tx;
     }
 
-    /** Call the sender at once, keeping our slot (call buttons and menus). */
-    public void callNow(Ft8Message message) {
-        FT8TransmitSignal tx = arm(message);
-        if (tx == null) return;
-        tx.setTransmit(message.getFromCallTransmitCallsign(), 1, message.extraInfo);
-        tx.transmitNow();
-    }
-
-    /** Call the sender in the slot opposite theirs, on their tone if synced (swipe to call). */
+    /** Call the sender in the slot opposite theirs, on their tone if synced (swipe, buttons and menus). */
     public void callSender(Ft8Message message) {
         if (!callable(message)) return;
         FT8TransmitSignal tx = arm(message);

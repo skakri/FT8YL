@@ -192,7 +192,10 @@ public class FT8SignalListener {
 		LogExt.d(TAG , instanceId+" decodeFt8" + UtcTimer.getTimeStr(UtcTimer.getSystemTime()) );
         final boolean ft4 = radio.isFT4;
         final long band = radio.band;
+        final radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal transmit = transmitter.get();
+        if (transmit != null) transmit.decoding(utc); // our next slot may wait a moment for it
         dspWorker.submit(ticket -> {
+            try {
             if (!dspWorker.isCurrent(ticket) || !valid.getAsBoolean()) return;
                 long startedMs = SystemClock.elapsedRealtime();
                 if (onFt8Listen != null) {
@@ -222,6 +225,9 @@ public class FT8SignalListener {
                     onFt8Listen.afterDecode(utc, averageOffset(allMsg), radio, durationMs, msgs, false, slotSettings);
                 }
                 Log.d(TAG, "Decode took " + durationMs + " ms");
+            } finally {
+                if (transmit != null) transmit.decoded(utc);
+            }
         }, true);
     }
 
@@ -244,6 +250,8 @@ public class FT8SignalListener {
 		Ft8DecodedMessage[] messages;
         Trace.beginSection("FT8YL native decode");
         try {
+            // Compound callsigns address us by hash only: keep ours in the decoder's table.
+            if (myCallsign != null) Ft8DecodedMessage.saveCallsign(myCallsign.trim().toUpperCase());
             messages = Ft8DecodedMessage.decodeFromVoice(buf, 256, decodeMode, ft4, utc, early);
         } finally {
             Trace.endSection();
