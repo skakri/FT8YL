@@ -178,7 +178,7 @@ class TxEditorTest {
     }
 
     private fun waitFor(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 10_000
+        val deadline = SystemClock.uptimeMillis() + 15_000
         var done = false
         while (!done && SystemClock.uptimeMillis() < deadline) {
             runner.runOnMainSync { done = condition() }
@@ -342,6 +342,8 @@ class TxEditorTest {
     fun aTransmitNoticeSlidesOnceThroughTheOpenButton() {
         val text = "DB100FT is busy, will call it later"
         fun notice() = all(shelf.panel).filterIsInstance<TextView>().firstOrNull { it.text == text && it.isShown }
+        fun topOf(view: View) = IntArray(2).also { view.getLocationInWindow(it) }[1]
+        fun bottomOf(view: View) = topOf(view) + view.height
         fun toast() =
             all(activity.window.decorView as ViewGroup).any { it is TextView && it.text == text && notice() != it }
         openTx(enable = true)
@@ -359,11 +361,14 @@ class TxEditorTest {
         runner.runOnMainSync {
             val moved = before - notice()!!.translationX
             assertTrue("the redraw stopped the notice: $moved", moved > 0)
+            val label = textView(activity.getString(R.string.calling_stop_tx))
+            assertTrue("the notice runs into the label", bottomOf(label) <= topOf(notice()!!))
             stop = textView(activity.getString(R.string.calling_stop_tx)).parent as View
         }
         tap(stop)
         assertTrue("the notice took the touch from Stop", !activity.radioModel().ft8TransmitSignal.isActivated)
         waitFor("the notice stayed") { notice() == null }
+        waitFor("the label stayed up") { textView(activity.getString(R.string.calling_enable_tx)).translationY == 0f }
         runner.runOnMainSync { shelf.close() }
         SystemClock.sleep(500)
         ToastMessage.showTx(text)

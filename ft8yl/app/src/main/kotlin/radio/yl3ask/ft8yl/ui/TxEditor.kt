@@ -66,7 +66,7 @@ class TxEditor(
     /** One notice slides through the big button at a time; it goes on when the shelf is redrawn. */
     private val notice =
         TextView(panel.context).apply {
-            textSize = 10f
+            textSize = 12f
             isSingleLine = true
             includeFontPadding = false
             visibility = View.GONE
@@ -260,6 +260,9 @@ class TxEditor(
         expiredView = expired
         watchdogView = countdown
         watchdogFill = countdownFill
+        if (notice.visibility == View.VISIBLE) {
+            for (text in listOf(label, expired)) text.translationY = -dp(NOTICE_LIFT_DP).toFloat()
+        }
         updateToggle()
         val row = LinearLayout(panel.context)
         val button = FrameLayout(panel.context)
@@ -288,6 +291,10 @@ class TxEditor(
         updateWatchdog()
     }
 
+    private fun liftToggleText(y: Float) {
+        for (text in listOfNotNull(toggleLabel, expiredView)) text.animate().translationY(y).setDuration(200)
+    }
+
     /** Slides [message] once along the bottom of the big button. False when it cannot be shown there. */
     fun slideNotice(message: String): Boolean {
         val button = notice.parent as? View
@@ -299,12 +306,16 @@ class TxEditor(
         notice.layoutParams =
             FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.LEFT).apply { bottomMargin = dp(2) }
         notice.visibility = View.VISIBLE
+        liftToggleText(-dp(NOTICE_LIFT_DP).toFloat())
         slide =
             ObjectAnimator.ofFloat(notice, View.TRANSLATION_X, button.width.toFloat(), -width.toFloat()).apply {
                 interpolator = LinearInterpolator()
                 // At reading speed, also when the phone's animations are set faster or slower.
                 duration = ((button.width + width) / (NOTICE_DP_PER_S * density) * 1000 / scale).toLong()
-                doOnEnd { notice.visibility = View.GONE }
+                doOnEnd {
+                    notice.visibility = View.GONE
+                    liftToggleText(0f)
+                }
                 start()
             }
         return true
@@ -742,7 +753,10 @@ class TxEditor(
     }
 
     private companion object {
-        const val NOTICE_DP_PER_S = 60
+        const val NOTICE_DP_PER_S = 45
+
+        /** How far the button's text moves up to make room for a notice. */
+        const val NOTICE_LIFT_DP = 7
 
         /** A ClipDrawable's level when nothing is clipped. */
         const val MAX_LEVEL = 10_000L
