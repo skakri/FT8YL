@@ -6,6 +6,8 @@ Transmitting stops when you have done nothing deliberate for the time set here. 
 
 The time starts again when you enable TX, call or answer a station, choose CQ, change the slot, the message or the transmit tone, or tap the countdown beside Stop TX. Scrolling, switching tabs and contacts worked automatically do not count. A longer time set here applies from your next action.
 
+A locked phone or a dark screen leaves at most one minute. Unlock the phone within it and the time goes on as before.
+
 When the time is up, FT8YL goes on receiving. Enable TX to transmit again.
 
 This is a safeguard to help you supervise your station. It does not make unattended transmission permitted, and it does not ensure that you meet the rules of your licence.

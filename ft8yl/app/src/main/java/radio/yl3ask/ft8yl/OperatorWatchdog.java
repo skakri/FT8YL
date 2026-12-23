@@ -14,6 +14,8 @@ import java.util.function.LongSupplier;
 public final class OperatorWatchdog {
     private static final int MINUTE = 60_000;
     public static final int DEFAULT_MS = 3 * MINUTE;
+    /** A phone locked for longer than this is unattended. */
+    static final int LOCK_MS = MINUTE;
     private static final int[] CHOICES_MS = {MINUTE, 2 * MINUTE, DEFAULT_MS, 5 * MINUTE, 10 * MINUTE, 15 * MINUTE};
 
     private final LongSupplier clock;
@@ -23,6 +25,8 @@ public final class OperatorWatchdog {
     private long renewedAt;
     /** The limit when last renewed: a longer one set since applies from the next renewal. */
     private int grantedMs;
+    /** When the phone was locked; -1 while it is not. */
+    private long lockedAt = -1;
 
     public OperatorWatchdog(LongSupplier clock, IntSupplier limitMs) {
         this.clock = clock;
@@ -62,13 +66,28 @@ public final class OperatorWatchdog {
 
     private void grant() {
         renewedAt = clock.getAsLong();
+        if (lockedAt >= 0) lockedAt = renewedAt;
         grantedMs = validLimit(limitMs.getAsInt());
     }
 
     public synchronized boolean authorized() {
-        if (armed && !expired && clock.getAsLong() - renewedAt >= allowedMs()) expired = true;
+        if (armed && !expired && clock.getAsLong() >= end()) expired = true;
         return armed && !expired;
     }
+
+    private long end() {
+        long end = renewedAt + allowedMs();
+        return lockedAt < 0 ? end : Math.min(end, lockedAt + LOCK_MS);
+    }
+
+    /** A lock leaves at most {@link #LOCK_MS}; unlocking within it gives back the rest of the time. */
+    public synchronized void setLocked(boolean locked) {
+        if (locked == isLocked()) return;
+        authorized(); // time that ran out while locked stays out
+        lockedAt = locked ? clock.getAsLong() : -1;
+    }
+
+    public synchronized boolean isLocked() { return lockedAt >= 0; }
 
     /** True once for each expiration, for the one who then stops the transmitter. */
     public synchronized boolean expire() {
@@ -84,9 +103,9 @@ public final class OperatorWatchdog {
     public synchronized int allowedMs() { return Math.min(grantedMs, validLimit(limitMs.getAsInt())); }
 
     /** When the authorization ends, on this watchdog's clock; 0 without one. */
-    public synchronized long deadline() { return authorized() ? renewedAt + allowedMs() : 0; }
+    public synchronized long deadline() { return authorized() ? end() : 0; }
 
     public synchronized long remainingMs() {
-        return authorized() ? Math.max(0, renewedAt + allowedMs() - clock.getAsLong()) : 0;
+        return authorized() ? Math.max(0, end() - clock.getAsLong()) : 0;
     }
 }

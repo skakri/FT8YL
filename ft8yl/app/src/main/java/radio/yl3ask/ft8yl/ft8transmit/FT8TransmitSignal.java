@@ -615,7 +615,8 @@ public class FT8TransmitSignal {
             if (!watchdog.expire()) return;
             setActivated(false);
         }
-        GeneralVariables.log(TAG, "TX stopped: the operator watchdog expired");
+        GeneralVariables.log(TAG, watchdog.isLocked() ? "TX stopped: the phone stayed locked"
+                : "TX stopped: the operator watchdog expired");
         ToastMessage.show(GeneralVariables.getStringFromResource(R.string.watchdog_expired));
     }
 

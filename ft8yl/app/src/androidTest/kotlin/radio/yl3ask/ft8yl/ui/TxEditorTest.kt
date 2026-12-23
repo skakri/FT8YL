@@ -303,19 +303,35 @@ class TxEditorTest {
     }
 
     @Test
-    fun lockingThePhoneStopsTxAndKeepsReceiving() {
+    fun aShortLockKeepsTxAndAnUnattendedPhoneStopsIt() {
         openTx(enable = true)
         val model = activity.radioModel()
-        assertTrue(model.ft8TransmitSignal.isActivated && model.hamRecorder.isRunning)
+        val tx = model.ft8TransmitSignal
+        val deadline = tx.watchdog.deadline()
+        assertTrue(tx.isActivated && model.hamRecorder.isRunning)
         shell("input keyevent KEYCODE_SLEEP")
-        waitFor("TX went on with the phone locked") { !model.ft8TransmitSignal.isActivated }
+        waitFor("the lock went unnoticed") { tx.watchdog.isLocked }
         SystemClock.sleep(1500)
-        assertTrue("receiving stopped with the phone locked", model.hamRecorder.isRunning)
-        assertTrue("taken for an expiration", !model.ft8TransmitSignal.watchdog.hasExpired())
+        assertTrue("a short lock stopped TX", tx.isActivated)
+        assertTrue("a locked phone kept all its time", tx.watchdog.remainingMs() < 60_000)
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
+        waitFor("the unlock went unnoticed") { !tx.watchdog.isLocked }
+        assertEquals("a short lock moved the deadline", deadline, tx.watchdog.deadline())
+
+        shell("input keyevent KEYCODE_SLEEP")
+        waitFor("the lock went unnoticed") { tx.watchdog.isLocked }
+        // As if it had been locked a minute ago.
+        OperatorWatchdog::class.java.getDeclaredField("lockedAt").apply { isAccessible = true }
+            .setLong(tx.watchdog, SystemClock.elapsedRealtime() - 60_000L)
+        waitFor("TX went on with the phone unattended") { !tx.isActivated }
         SystemClock.sleep(1500)
-        assertTrue("unlocking turned TX on", !model.ft8TransmitSignal.isActivated)
+        assertTrue("receiving stopped with the phone locked", model.hamRecorder.isRunning)
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        waitFor("the unlock went unnoticed") { !tx.watchdog.isLocked }
+        assertTrue("unlocking turned TX on", !tx.isActivated)
+        assertTrue("nothing says why TX is off", tx.watchdog.hasExpired())
     }
 
     @Test

@@ -72,7 +72,9 @@ Safety limits:
 - **TX watchdog** checks that you are still there. It stops transmitting, also in the
   middle of a message, when you have done nothing deliberate for the set time: 1, 2, 3,
   5, 10 or 15 minutes, 3 by default. It cannot be turned off. See below.
-- **Locking the phone** or turning its screen off stops transmitting. Receiving goes on.
+- **Locking the phone** or turning its screen off leaves at most one minute of transmitting.
+  Unlock it within that minute and FT8YL goes on as before; after it the phone counts as
+  unattended, and only receiving goes on.
 - **Losing or changing the radio connection** stops transmitting. FT8YL does not turn it
   on again by itself after reconnecting or restarting.
 - **Stop TX** on the Calling tab ends the current transmission at once.

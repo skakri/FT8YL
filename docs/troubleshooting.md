@@ -29,8 +29,8 @@
   cannot be read, or if the transmit frequency would fall in the WSPR segment.
 - If transmission stops after some minutes, the **TX watchdog** ended it: tap the countdown
   beside **Stop TX** now and then to show you are there.
-- Transmission also stops when the phone is locked or the radio connection is lost. Turn it
-  on again with **Enable TX**.
+- Transmission also stops when the phone stays locked for a minute or the radio connection
+  is lost. Turn it on again with **Enable TX**.
 
 ## Reporting a problem
 

@@ -26,6 +26,7 @@ public final class OperatorWatchdogTest {
         expiresAtTheLimit();
         onlyTheOperatorStartsIt();
         changingTheLimitRenewsNothing();
+        aShortLockIsNotAnUnattendedPhone();
         renewalAndExpirationNeverBothWin();
         System.out.println("Operator watchdog tests passed");
     }
@@ -85,6 +86,34 @@ public final class OperatorWatchdogTest {
         limit = 0;
         watchdog.arm();
         check(watchdog.remainingMs() == 180_000, "0 turned the watchdog off");
+    }
+
+    private static void aShortLockIsNotAnUnattendedPhone() {
+        OperatorWatchdog watchdog = armed();
+        long start = clock.get();
+        watchdog.setLocked(true);
+        check(watchdog.remainingMs() == 60_000, "a lock leaves " + watchdog.remainingMs());
+        clock.addAndGet(40_000);
+        watchdog.setLocked(true); // still the same lock
+        check(watchdog.remainingMs() == 20_000, "the lock started over");
+        watchdog.setLocked(false);
+        check(watchdog.deadline() == start + 180_000, "a short lock changed the deadline");
+
+        clock.addAndGet(110_000);
+        watchdog.setLocked(true);
+        check(watchdog.remainingMs() == 30_000, "a lock extended the time");
+        watchdog.setLocked(false);
+
+        watchdog.renew();
+        watchdog.setLocked(true);
+        clock.addAndGet(60_000);
+        watchdog.setLocked(false); // unlocked before the timer looked
+        check(!watchdog.authorized() && watchdog.expire() && watchdog.hasExpired(), "an unattended phone went on");
+
+        watchdog.setLocked(true);
+        clock.addAndGet(300_000);
+        watchdog.arm(); // the operator is back before the unlock was noticed
+        check(watchdog.authorized(), "enabling TX was undone by the old lock");
     }
 
     /** At the deadline either the renewal counts and TX goes on, or TX stops once and stays off. */

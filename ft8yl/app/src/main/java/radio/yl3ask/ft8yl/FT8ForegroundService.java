@@ -39,7 +39,10 @@ public class FT8ForegroundService extends LifecycleService {
         }
     };
     private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(android.content.Context context, Intent intent) { stopTransmitIfLocked(); }
+        @Override public void onReceive(android.content.Context context, Intent intent) {
+            watchLock();
+            updateNotification();
+        }
     };
     private static volatile FT8ForegroundService instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -91,7 +94,7 @@ public class FT8ForegroundService extends LifecycleService {
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             if (session == null) return;
-            stopTransmitIfLocked();
+            watchLock();
             if (checkTimeout()) return;
             updateNotification();
             handler.postDelayed(this, 1000);
@@ -105,17 +108,14 @@ public class FT8ForegroundService extends LifecycleService {
     }
 
     /**
-     * Nobody watches a locked phone or a dark screen, so transmitting stops at once and receiving
-     * goes on. This asks the device, not the activity, which also stops on rotation and app switches.
+     * Tells the watchdog about a locked phone or a dark screen, which nobody watches. This asks the
+     * device, not the activity, which also stops on rotation and app switches.
      */
-    private void stopTransmitIfLocked() {
+    private void watchLock() {
         FT8TransmitSignal tx = session == null ? null : session.model.ft8TransmitSignal;
-        if (tx == null || !tx.isActivated()) return;
-        if (getSystemService(android.os.PowerManager.class).isInteractive()
-                && !getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) return;
-        GeneralVariables.log("FT8ForegroundService", "TX stopped: the phone is locked");
-        tx.setActivated(false);
-        updateNotification();
+        if (tx == null) return;
+        tx.watchdog.setLocked(!getSystemService(android.os.PowerManager.class).isInteractive()
+                || getSystemService(android.app.KeyguardManager.class).isKeyguardLocked());
     }
 
     private boolean checkTimeout() {
