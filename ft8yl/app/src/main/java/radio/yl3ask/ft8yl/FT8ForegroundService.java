@@ -137,7 +137,7 @@ public class FT8ForegroundService extends LifecycleService {
         if (next == ListeningTimeout.State.NONE) return false;
         boolean low = next == ListeningTimeout.State.LOW;
         Notification.Builder prompt = new Notification.Builder(this, WARNING_CHANNEL)
-                .setSmallIcon(R.drawable.lucide_radio_tower)
+                .setSmallIcon(R.drawable.ft8yl_small)
                 .setContentTitle(getString(low ? R.string.listen_low : R.string.listen_ask))
                 .setContentText(getString(low ? R.string.listen_charge : R.string.listen_timeout))
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
@@ -276,7 +276,7 @@ public class FT8ForegroundService extends LifecycleService {
         Intent stop = new Intent(this, FT8ForegroundService.class).setAction(STOP_TX);
         PendingIntent stopIntent = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.lucide_radio_tower)
+                .setSmallIcon(R.drawable.ft8yl_small)
                 .setContentTitle(status.title).setContentText(firstLine(status.body))
                 .setContentIntent(openIntent).setOngoing(true).setOnlyAlertOnce(true);
         if (status.canStop) builder.addAction(new Notification.Action.Builder(null,
