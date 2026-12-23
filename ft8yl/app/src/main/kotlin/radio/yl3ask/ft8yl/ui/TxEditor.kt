@@ -96,7 +96,18 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
             updateToggle()
             return
         }
-        render()
+        redrawSoon()
+    }
+
+    private val redraw = Runnable { render() }
+
+    /**
+     * Redraw once, after the current event. A control reports its change from inside its own touch,
+     * and removing it there reports again: a redraw within a redraw crashes.
+     */
+    private fun redrawSoon() {
+        panel.removeCallbacks(redraw)
+        panel.post(redraw)
     }
 
     fun show() {
@@ -126,6 +137,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
     private fun freeText() = model.transitIsFreeText
 
     private fun render() {
+        panel.removeCallbacks(redraw)
         if (!isShown) return
         // Rebuilding would take the keyboard away from text being typed in the shelf; the big
         // button still follows TX, in place.
@@ -587,7 +599,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
                         }
                     }
                 )
-                setOnFocusChangeListener { _, focused -> if (!focused) render() }
+                setOnFocusChangeListener { _, focused -> if (!focused) redrawSoon() }
             }
         freeTextField = field
         return box
@@ -602,7 +614,7 @@ class TxEditor(private val model: MainViewModel, private val panel: LinearLayout
     /** A control in a section was used: leave any field being typed in, and show the result. */
     private fun release() {
         releaseFocus()
-        render()
+        redrawSoon()
     }
 
     private fun updateWatchdog() {
