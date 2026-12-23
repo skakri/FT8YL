@@ -360,14 +360,14 @@ class TxEditor(
     private fun addChips() {
         val row = LinearLayout(panel.context).apply { setPaddingRelative(dp(12), 0, dp(12), dp(8)) }
         val order = tx().mutableFunctionOrder.value ?: 1
-        row.addView(sectionChip(TxShelfText.sequenceLabel(order, freeText()) + " ▾", Section.SEQUENCE))
-        row.addView(sectionChip("Slot ${tx().sequential} ▾", Section.SLOT))
         row.addView(
             ShelfChip.make(panel.context, colors, "CQ", true, false) {
                 model.calls.callCQ()
                 release()
-            }
+            }.apply { setTextColor(colors.accent) }
         )
+        row.addView(sectionChip(TxShelfText.sequenceLabel(order, freeText()) + " ▾", Section.SEQUENCE))
+        row.addView(sectionChip("Slot ${tx().sequential} ▾", Section.SLOT))
         row.addView(sectionChip(TxShelfText.autoLabel(AppContext.preferences().autoFollowCQ) + " ▾", Section.AUTO))
         row.addView(sectionChip(TxShelfText.audioLabel(GeneralVariables.getBaseFrequency()) + " ▾", Section.AUDIO))
         row.addView(sectionChip("Timing ▾", Section.TIMING))
