@@ -446,6 +446,8 @@ public class FloatView extends ConstraintLayout {
 			case MotionEvent.ACTION_CANCEL:
 				// drag ended: snap animation, reset state, etc.
 				isDragging = false;
+				raised = 0; // dropped here: this is their place now
+				keepAbove(floor);
 				snapToEdge(); //snap to edge
 				return true;
 		}
@@ -574,6 +576,18 @@ public class FloatView extends ConstraintLayout {
         this.floatBoard = float_board;
     }
 	
+	private float floor = Float.MAX_VALUE;
+	private float raised = 0;
+
+	/** Keeps the buttons above [floor] in the parent, and puts them back once it allows. */
+	public void keepAbove(float floor) {
+		this.floor = floor;
+		float home = getY() + raised;
+		float y = Math.min(home, Math.max(0, floor - getHeight()));
+		raised = home - y;
+		setY(y);
+	}
+
 	private void snapToEdge() {
 		View parent = (View) getParent();
 		if (parent == null) return;

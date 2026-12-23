@@ -651,13 +651,23 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		boolean room = binding.vfoShelf.getPinned() && binding.vfoShelf.isOpen()
 				&& getResources().getConfiguration().orientation
 						!= android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-		int bottom = room ? binding.vfoShelf.getPanel().getHeight() : 0;
+		// The lifted bar has given up its bottom padding, so the screens reach down by as much.
+		int bottom = room ? binding.vfoShelf.getPanel().getHeight() - binding.navView.getPaddingBottom() : 0;
 		android.view.ViewGroup.MarginLayoutParams params =
 				(android.view.ViewGroup.MarginLayoutParams) binding.fragmentContainerView.getLayoutParams();
 		if (params.bottomMargin == bottom) return;
 		params.bottomMargin = bottom;
 		binding.fragmentContainerView.setLayoutParams(params);
 	};
+
+	/** In portrait the open shelf and the bar on it push the floating buttons up; in landscape they fit beside it. */
+	private void keepFloatViewAboveShelf() {
+		if (floatView == null) return;
+		boolean push = binding.navView.getTranslationY() < 0
+				&& getResources().getConfiguration().orientation
+						!= android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+		floatView.keepAbove(push ? binding.navView.getVisibleTop() : Float.MAX_VALUE);
+	}
 
 	/** Opens the shelf under the tab bar with the VFO controls in it. */
 	public void openVfo() {
@@ -714,6 +724,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getSettings(), saved -> mode.onChanged(null));
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
 		binding.vfoShelf.setBar(binding.navView);
+		binding.vfoShelf.setOnMoved(() -> {
+			keepFloatViewAboveShelf();
+			return kotlin.Unit.INSTANCE;
+		});
 		// Wait for a section to finish unfolding rather than resize the screens on every frame.
 		binding.vfoShelf.getPanel().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
 			if (b - t == ob - ot) return;
@@ -837,6 +851,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		
 		// 2. add to the container (ConstraintLayout)
 		binding.container.addView(floatView);
+		floatView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepFloatViewAboveShelf());
 		
 		floatView.setFloatBoard(FloatView.FLOAT_BOARD.RIGHT);
 		

@@ -315,8 +315,23 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     internal fun slotCenter(index: Int) = expandedCentre - expandedWidth / 2 + sidePadding + slot * (index + 0.5f)
 
-    private val top get() = height - paddingBottom - barHeight
-    private val wingTop get() = height - paddingBottom - wingHeight
+    /**
+     * How far an open shelf has lifted the bar, 0 to 1. The shelf leaves its own room for the navigation
+     * bar, so the lifted bar gives up its bottom padding and stands right on the shelf.
+     */
+    internal var lift = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private val base get() = height - paddingBottom * (1 - lift)
+    private val top get() = base - barHeight
+    private val wingTop get() = base - wingHeight
+
+    /** The highest drawn edge of the bar, in its parent's coordinates. */
+    val visibleTop get() = y + minOf(top, wingTop)
     private val shapeWidth get() = collapsedWidth + (expandedWidth - collapsedWidth) * progress
     private val shapeCentre get() = anchorX + (expandedCentre - anchorX) * progress.coerceIn(0f, 1f)
     private val shapeLeft get() = shapeCentre - shapeWidth / 2
@@ -333,7 +348,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     internal val dropRightEdge get() = shapeRight
 
     private fun zoneAt(x: Float, y: Float): Zone {
-        val bottom = height.toFloat()
+        val bottom = base
         if (txWingShown) {
             // The whole drawn wing, feet included: an emergency tap on what the user sees must count.
             if (y >= wingTop && x in (txLeft - fillet)..(txRight + fillet)) return Zone.TX
@@ -357,9 +372,9 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
-    /** A rounded body standing on the bottom edge, its feet flaring into the edge. All go clockwise. */
+    /** A rounded body standing on [base], its feet flaring into the edge. All go clockwise. */
     private fun addBody(path: Path, left: Float, right: Float, top: Float, radius: Float) {
-        val bottom = height.toFloat()
+        val bottom = base
         val r = minOf(radius, (right - left) / 2)
         path.moveTo(left - fillet, bottom)
         path.quadTo(left, bottom, left, bottom - fillet)
@@ -374,7 +389,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     /** A pinched band joining a wing to the drop: its top dips like a stretched liquid neck. */
     private fun addNeck(path: Path, from: Float, to: Float) {
-        val bottom = height.toFloat()
+        val bottom = base
         val rise = bottom - neckHeight
         path.moveTo(from, bottom)
         path.lineTo(from, rise)
@@ -386,14 +401,20 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     override fun onDraw(canvas: Canvas) {
         if (tabs.isEmpty()) return
         outline.reset()
-        addBody(outline, shapeLeft, shapeRight, top.toFloat(), barHeight / 2)
+        addBody(outline, shapeLeft, shapeRight, top, barHeight / 2)
         if (rxWingShown) {
-            addBody(outline, rxLeft, rxRight, wingTop.toFloat(), wingRadius)
+            addBody(outline, rxLeft, rxRight, wingTop, wingRadius)
             if (collapsible) addNeck(outline, rxRight - fillet, shapeLeft + fillet)
         }
         if (txWingShown) {
-            addBody(outline, txLeft, txRight, wingTop.toFloat(), wingRadius)
+            addBody(outline, txLeft, txRight, wingTop, wingRadius)
             if (collapsible) addNeck(outline, shapeRight - fillet, txLeft + fillet)
+        }
+        // The tabs stand on a solid strip over the navigation bar's area, as they do on the open shelf.
+        if (base < height) {
+            outline.computeBounds(corner, true)
+            if (!collapsible) corner.set(0f, 0f, width.toFloat(), 0f)
+            outline.addRect(corner.left, base, corner.right, height.toFloat(), Path.Direction.CW)
         }
         canvas.drawPath(outline, shape)
         if (rxWingShown) drawRx(canvas)
@@ -430,7 +451,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         when (txStatus) {
             TxStatus.TRANSMITTING -> {
                 txOutline.reset()
-                addBody(txOutline, txLeft, txRight, wingTop.toFloat(), wingRadius)
+                addBody(txOutline, txLeft, txRight, wingTop, wingRadius)
                 canvas.drawPath(txOutline, transmitting)
                 txText.color = 0xFFFFFFFF.toInt()
                 canvas.drawText(TX, x, baseline, txText)

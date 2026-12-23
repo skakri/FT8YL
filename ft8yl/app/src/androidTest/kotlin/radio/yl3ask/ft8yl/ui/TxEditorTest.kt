@@ -249,11 +249,12 @@ class TxEditorTest {
         tap(activity.findViewById(R.id.fragmentContainerView))
         assertTrue("a touch outside closed the pinned shelf", shelf.isOpen)
         val screens = activity.findViewById<View>(R.id.fragmentContainerView)
-        val params = screens.layoutParams as ViewGroup.MarginLayoutParams
-        waitFor("the pinned shelf covers the list") { params.bottomMargin == shelf.panel.height }
+        val bar = activity.findViewById<LiquidTabBar>(R.id.nav_view)
+        // Only the bar's shadow separates them.
+        val gap = 10 * screens.resources.displayMetrics.density
+        waitFor("the list does not end at the lifted bar") { bar.visibleTop - screens.bottom in 0f..gap }
 
         // The VFO controls show in its place, and it comes back when they close.
-        val bar = activity.findViewById<LiquidTabBar>(R.id.nav_view)
         runner.runOnMainSync { bar.onRxTap?.invoke() }
         SystemClock.sleep(400)
         assertTrue("the VFO controls were pinned", !shelf.pinned)

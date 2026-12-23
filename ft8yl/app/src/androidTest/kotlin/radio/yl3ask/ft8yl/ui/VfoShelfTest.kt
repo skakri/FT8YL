@@ -104,6 +104,18 @@ class VfoShelfTest {
     }
 
     @Test
+    fun theLiftedBarGivesUpItsNavigationBarPadding() {
+        runner.runOnMainSync { bar.setPadding(0, 0, 0, 40) }
+        relayout()
+        val closed = bar.visibleTop
+        open()
+        assertEquals(closed - shelf.panel.height + 40, bar.visibleTop, 1f)
+        runner.runOnMainSync { shelf.close() }
+        settle()
+        assertEquals(closed, bar.visibleTop, 1f)
+    }
+
+    @Test
     fun closeDropsBarAndReports() {
         open()
         runner.runOnMainSync { shelf.close() }
