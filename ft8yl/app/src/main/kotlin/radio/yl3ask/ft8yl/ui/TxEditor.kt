@@ -221,7 +221,7 @@ class TxEditor(
             TextView(panel.context).apply {
                 textSize = 12f
                 setText(R.string.watchdog_expired_short)
-                setTextColor(colors.danger)
+                setTextColor(colors.alert)
             }
         toggle.addView(expired)
         val countdownFill = GradientDrawable().apply { cornerRadius = 8 * density }

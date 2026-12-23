@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.color.MaterialColors
 import kotlin.math.max
@@ -75,8 +76,10 @@ class ThemeColorsTest {
         for (night in listOf(false, true)) {
             val context = themed(night)
             val colors = ShelfColors(View(context))
-            assertEquals("night=$night", color(context, R.color.m3_error), colors.danger)
-            assertEquals("night=$night", color(context, R.color.m3_on_error), colors.onDanger)
+            assertEquals("night=$night", color(context, R.color.m3_error), colors.alert)
+            // A solid red button glares on the light theme: both themes use a tint with dark text.
+            val fill = ColorUtils.calculateLuminance(colors.danger)
+            assertTrue("night=$night $fill", fill > 0.4)
             readable("Stop TX night=$night", colors.onDanger, colors.danger)
         }
     }
