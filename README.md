@@ -1,4 +1,11 @@
-# FT8YL
+<p align="center"><img src="docs/logo.svg" width="128" height="128" alt="FT8YL logo"></p>
+<h1 align="center">FT8YL</h1>
+<p align="center">FT8 and FT4 on Android, for portable operation</p>
+<p align="center">
+  <a href="https://github.com/skakri/propotrack">Propotrack</a> ·
+  <b>FT8YL</b> ·
+  <a href="https://github.com/skakri/digibrig">Digibrig</a>
+</p>
 
 FT8YL is an Android app for FT8 and FT4 on the air, built for portable and
 SOTA/POTA operation: a phone, a radio and as few cables as possible.
@@ -68,6 +75,11 @@ You need the Android SDK (platform 37.2), NDK r30 (`ft8yl/ndk-version.txt`), a J
 
 See [Android build instructions](ANDROID-BUILD.md) for native build prerequisites,
 source provenance and verification steps.
+
+## Related projects
+
+- **[Propotrack](https://github.com/skakri/propotrack)** is an HF propagation map in the browser: where a band may be open, now or up to a day away.
+- **[Digibrig](https://github.com/skakri/digibrig)** is a router that connects the radio to FT8YL or a computer over the network.
 
 ## Licence
 
