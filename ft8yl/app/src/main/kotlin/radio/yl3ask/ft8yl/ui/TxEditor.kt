@@ -81,7 +81,6 @@ class TxEditor(
     private var dragging = false
     private var sectionView: View? = null
     private var unfold = false
-    private var chipScroll: HorizontalScrollView? = null
     private var chipScrollX = 0
 
     var isShown = false
@@ -165,7 +164,6 @@ class TxEditor(
         toggleFill = null
         toggleProgress = null
         freeTextField = null
-        chipScroll = null
         chipScrollX = 0
         panel.removeAllViews()
     }
@@ -185,7 +183,6 @@ class TxEditor(
             updateToggle()
             return
         }
-        chipScroll?.let { chipScrollX = it.scrollX }
         shown = shownState()
         panel.removeAllViews()
         freeTextField = null
@@ -437,7 +434,8 @@ class TxEditor(
                 addView(row)
             }
         panel.addView(scrolling)
-        chipScroll = scrolling
+        // Kept as it moves: a row replaced before its first frame has not been scrolled yet.
+        scrolling.setOnScrollChangeListener { _, x, _, _, _ -> chipScrollX = x }
         val restore = chipScrollX
         if (restore > 0) scrolling.post { scrolling.scrollTo(restore, 0) }
     }

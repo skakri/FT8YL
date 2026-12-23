@@ -55,6 +55,9 @@ public final class RadioPanelControllerTest {
     static final class Host implements RadioPanelController.Host {
         volatile Link link;
         volatile long connection = 1;
+        volatile boolean transmitting;
+        volatile RadioPanelController.ReceiveControls controls;
+        volatile int controlReads;
         final List<RadioPanelController.RadioPanelState> panels = new ArrayList<>();
         final List<String> errors = new ArrayList<>();
         int prestaged;
@@ -62,7 +65,7 @@ public final class RadioPanelControllerTest {
         @Override public RadioPanelController.Link link() { return link; }
         @Override public long connection() { return connection; }
         @Override public boolean closed() { return false; }
-        @Override public boolean transmitting() { return false; }
+        @Override public boolean transmitting() { return transmitting; }
         @Override public boolean dialBusy() { return false; }
         @Override public void confirmReceive(RadioPanelController.Link owner, long hz,
                 radio.yl3ask.ft8yl.spectrum.ReceiveSpectrum spectrum, boolean changed) {
@@ -74,7 +77,10 @@ public final class RadioPanelControllerTest {
         @Override public void post(Runnable task) { task.run(); }
         @Override public synchronized void prestage() { prestaged++; }
         @Override public synchronized void publish(RadioPanelController.RadioPanelState panel) { panels.add(panel); }
-        @Override public void publishControls(RadioPanelController.ReceiveControls controls) { }
+        @Override public void publishControls(RadioPanelController.ReceiveControls controls) {
+            this.controls = controls;
+            if (controls != null) controlReads++;
+        }
         @Override public SharedPreferences preferences(String name) {
             return preferences.computeIfAbsent(name, n -> new Preferences());
         }
@@ -161,6 +167,33 @@ public final class RadioPanelControllerTest {
             rig.getFrequency();
             rig.getFrequency();
             check(readCount() - fresh == 2, "a read outside a preparation was answered from memory");
+
+            // Mode, AGC and RF gain: opened during a transmission they are read once it is over.
+            host.transmitting = true;
+            panel.refreshReceiveControls();
+            settle(panel);
+            check(host.controls == null, "CAT was read during a transmission");
+            host.transmitting = false;
+            panel.retryReceiveControls();
+            settle(panel);
+            check(host.controls != null, "a read dropped by a transmission was never made up for");
+            int controlReads = host.controlReads;
+            panel.retryReceiveControls();
+            settle(panel);
+            check(host.controlReads == controlReads, "controls that are known were read again");
+            // Asking again keeps what is known while the radio transmits.
+            host.transmitting = true;
+            panel.refreshReceiveControls();
+            settle(panel);
+            check(host.controls != null, "opening the controls during a transmission lost them");
+            host.transmitting = false;
+            panel.connectionLost();
+            check(host.controls == null, "a lost radio kept its controls");
+            panel.retryReceiveControls();
+            settle(panel);
+            check(host.controls != null, "a returning radio did not get its controls back");
+            panel.reapplySettings(() -> true);
+            settle(panel);
 
             // A failed read keeps the last panel; the session is still there.
             RadioPanelController.RadioPanelState shown = host.last();

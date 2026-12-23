@@ -46,7 +46,10 @@ public final class VfoEditor {
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             if (!shown) return;
-            if (!touching && !editing) model.refreshRadioPanel();
+            if (!touching && !editing) {
+                model.refreshRadioPanel();
+                model.retryReceiveControls();
+            }
             handler.postDelayed(this, 2000);
         }
     };
@@ -55,7 +58,6 @@ public final class VfoEditor {
     /** Which settings section is unfolded above the chips: none, split or the transmit dial. */
     private static final int NO_SECTION = 0, SPLIT_SECTION = 1, TRANSMIT_SECTION = 2, MODE_SECTION = 3,
             BAND_SECTION = 4, RX_MODE_SECTION = 5, AGC_SECTION = 6, GAIN_SECTION = 7, TX_LEVEL_SECTION = 8, DECODE_SECTION = 9;
-    private android.widget.HorizontalScrollView chipScroll;
     private int chipScrollX;
     private int section = NO_SECTION;
     private View sectionView;
@@ -116,7 +118,6 @@ public final class VfoEditor {
         }
         section = NO_SECTION;
         sectionView = null;
-        chipScroll = null;
         chipScrollX = 0;
         panel.removeAllViews();
         rxDial = txDial = null;
@@ -171,7 +172,6 @@ public final class VfoEditor {
         lastControls = controls;
         lastPanel = snapshot;
         lastState = state;
-        if (chipScroll != null) chipScrollX = chipScroll.getScrollX();
         panel.removeAllViews();
         boolean connected = snapshot != null && snapshot.hasRadio();
         boolean idle = !model.isTransmitAudioActive() && connected;
@@ -507,7 +507,8 @@ public final class VfoEditor {
         scrolling.setHorizontalScrollBarEnabled(false);
         scrolling.addView(row);
         panel.addView(scrolling);
-        chipScroll = scrolling;
+        // Kept as it moves: a row replaced before its first frame has not been scrolled yet.
+        scrolling.setOnScrollChangeListener((v, x, y, oldX, oldY) -> chipScrollX = x);
         int restore = chipScrollX;
         if (restore > 0) scrolling.post(() -> scrolling.scrollTo(restore, 0));
     }

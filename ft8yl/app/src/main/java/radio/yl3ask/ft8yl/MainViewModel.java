@@ -1135,6 +1135,7 @@ public class MainViewModel extends AndroidViewModel {
     public void onG90CompatibilityChanged() { panel.onG90CompatibilityChanged(); }
     public void requestReapplySettings() { panel.reapplySettings(() -> true); }
     public void refreshReceiveControls() { panel.refreshReceiveControls(); }
+    public void retryReceiveControls() { panel.retryReceiveControls(); }
     public void requestReceiveLevel(boolean gain, double value) { panel.requestReceiveLevel(gain, value); }
 
     // Preserve the dial and frequency. Publishing zero for every TX gesture would

@@ -5,11 +5,13 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -68,6 +70,30 @@ class VfoEditorTest {
             assertTrue(shelf.panel.childCount > 0)
             assertFalse(texts(shelf.panel).contains("VFO"))
         }
+    }
+
+    private fun chips(view: View): HorizontalScrollView? = when (view) {
+        is HorizontalScrollView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { chips(view.getChildAt(it)) }
+        else -> null
+    }
+
+    @Test
+    fun theChipRowKeepsItsPlaceWhenStatesChangeTogether() {
+        runner.runOnMainSync { activity.openVfo() }
+        SystemClock.sleep(500)
+        var before = 0
+        runner.runOnMainSync {
+            val row = chips(shelf.panel)!!
+            row.scrollTo(100_000, 0)
+            before = row.scrollX
+            assertTrue("the row fits and cannot show this", before > 0)
+            // Two changes before the next frame, as at the start of a transmission.
+            activity.vfo().setWaterfallVisible(true)
+            activity.vfo().setWaterfallVisible(false)
+        }
+        SystemClock.sleep(500)
+        runner.runOnMainSync { assertEquals(before, chips(shelf.panel)!!.scrollX) }
     }
 
     @Test

@@ -141,6 +141,8 @@ public final class RadioPanelController {
     private volatile SplitProfile splitProfile;
     private volatile HamlibRig validatedRadio;
     private volatile String mappedPhoneMode;
+    /** The receive controls have not been read since they were last asked for or lost. */
+    private volatile boolean controlsDue = true;
     private Object observedBackend;
     private Link observedRadioOwner; // the command thread only
     private RadioController.State observedRadio;
@@ -422,22 +424,29 @@ public final class RadioPanelController {
     }
 
     public void clearPanel() {
+        controlsDue = true;
         host.publishControls(null);
         host.publish(null);
     }
 
-    public void refreshReceiveControls() {
-        host.publishControls(null);
-        readReceiveControls();
-    }
+    /** Read them again; what is known stays until then, or until the radio is lost. */
+    public void refreshReceiveControls() { readReceiveControls(); }
+
+    /** A transmission or a lost connection drops a read: make up for it. */
+    public void retryReceiveControls() { if (controlsDue) readReceiveControls(); }
 
     private void readReceiveControls() {
+        controlsDue = false;
+        boolean[] read = {false};
         queue(rig -> {
             ReceiveControls controls = new ReceiveControls(rig.receiveModes(), rig.agcOptions(),
                     rig.receiveLevel(true), rig.receiveLevel(false), rig.canSetReceiveLevel(true));
             Link owner = host.link();
-            if (owner != null && owner.hamlib() == rig) host.publishControls(controls);
-        }, true);
+            if (owner != null && owner.hamlib() == rig) {
+                host.publishControls(controls);
+                read[0] = true;
+            }
+        }, true, false, () -> { if (!read[0]) controlsDue = true; });
     }
 
     public void requestReceiveLevel(boolean gain, double value) {
