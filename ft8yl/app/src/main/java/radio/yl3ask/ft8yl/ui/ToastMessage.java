@@ -9,6 +9,7 @@ import com.google.android.material.snackbar.Snackbar;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
+import java.util.function.Predicate;
 
 /** Displays one app notice at a time in the active screen. */
 public final class ToastMessage {
@@ -25,13 +26,18 @@ public final class ToastMessage {
     private static String visibleMessage;
     private static boolean visibleFrequency;
     private static boolean dismissing;
+    private static Predicate<String> txStrip;
 
     private ToastMessage() { }
 
-    public static void attach(View root, View bottomNavigation) {
+    public static void attach(View root, View bottomNavigation) { attach(root, bottomNavigation, null); }
+
+    /** {@code strip} shows a transmit notice in the open transmit controls, or returns false. */
+    public static void attach(View root, View bottomNavigation, Predicate<String> strip) {
         onMain(() -> {
             if (host.get() == root) return;
             reset();
+            txStrip = strip;
             host = new WeakReference<>(root);
             anchor = new WeakReference<>(bottomNavigation);
             root.post(() -> {
@@ -44,8 +50,16 @@ public final class ToastMessage {
         onMain(() -> {
             if (host.get() != root) return;
             reset();
+            txStrip = null;
             host.clear();
             anchor.clear();
+        });
+    }
+
+    /** A notice about calling: inside the transmit controls while they are open, else like any other. */
+    public static void showTx(String message) {
+        onMain(() -> {
+            if (txStrip == null || !txStrip.test(message)) show(message);
         });
     }
 

@@ -266,6 +266,11 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 				WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
 			window.setAttributes(lp);
 		}
+
+		// Left to itself, an adaptive screen switches rates as the clock ticks and the waterfall judders.
+		WindowManager.LayoutParams steady = window.getAttributes();
+		steady.preferredRefreshRate = 60;
+		window.setAttributes(steady);
 		
 		
 		// 1. container keeps only the top inset
@@ -1186,7 +1191,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		// In landscape the drop is small and movable: notices sit on the bottom edge as if there were no bar.
 		if (binding != null) ToastMessage.attach(binding.getRoot(),
 				getResources().getConfiguration().orientation
-						== android.content.res.Configuration.ORIENTATION_LANDSCAPE ? null : binding.navView);
+						== android.content.res.Configuration.ORIENTATION_LANDSCAPE ? null : binding.navView,
+				message -> tx != null && tx.slideNotice(message));
 		
 		if (audioPermissionGranted && !mainProgramStarted) {
 			LogExt.d("BOOT", "onResume() → startMainProgram()");

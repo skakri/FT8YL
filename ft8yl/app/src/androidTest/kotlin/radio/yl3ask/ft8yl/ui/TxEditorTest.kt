@@ -337,4 +337,36 @@ class TxEditorTest {
         runner.runOnMainSync { model.calls.toggleTransmit() }
         waitFor("enabling TX kept the old status") { model.txStatus.value == radio.yl3ask.ft8yl.TxStatus.ENABLED }
     }
+
+    @Test
+    fun aTransmitNoticeSlidesOnceThroughTheOpenButton() {
+        val text = "DB100FT is busy, will call it later"
+        fun notice() = all(shelf.panel).filterIsInstance<TextView>().firstOrNull { it.text == text && it.isShown }
+        fun toast() =
+            all(activity.window.decorView as ViewGroup).any { it is TextView && it.text == text && notice() != it }
+        openTx(enable = true)
+        ToastMessage.showTx(text)
+        waitFor("no notice in the button") { notice() != null }
+        var before = 0f
+        lateinit var stop: View
+        runner.runOnMainSync {
+            assertTrue("shown as a toast as well", !toast())
+            before = notice()!!.translationX
+            // The target changes right after the notice, and that redraws the shelf.
+            activity.radioModel().calls.switchSlot()
+        }
+        SystemClock.sleep(500)
+        runner.runOnMainSync {
+            val moved = before - notice()!!.translationX
+            assertTrue("the redraw stopped the notice: $moved", moved > 0)
+            stop = textView(activity.getString(R.string.calling_stop_tx)).parent as View
+        }
+        tap(stop)
+        assertTrue("the notice took the touch from Stop", !activity.radioModel().ft8TransmitSignal.isActivated)
+        waitFor("the notice stayed") { notice() == null }
+        runner.runOnMainSync { shelf.close() }
+        SystemClock.sleep(500)
+        ToastMessage.showTx(text)
+        waitFor("no toast with the shelf closed") { toast() }
+    }
 }

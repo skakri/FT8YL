@@ -539,7 +539,7 @@ public class FT8TransmitSignal {
             if (ourTurnNext && slotSettings.autoFollowCQ) book.offer(bestCqLocked(messages, grids, slotSettings));
             chooseLocked(true);
             if (calling != null && calling.busy && pick.station != calling)
-                ToastMessage.show(calling.callsign + " is working another station. FT8YL calls it again when it is free.");
+                ToastMessage.showTx(calling.callsign + " is busy, will call it later");
             waiting = book.waiting(this::blocked, UtcTimer.getSystemTime());
             ignored = book.gaveUp();
         }

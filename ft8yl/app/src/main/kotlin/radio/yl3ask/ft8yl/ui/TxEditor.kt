@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl.ui
 
+import android.animation.ObjectAnimator
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
@@ -7,21 +8,27 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.provider.Settings
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.animation.doOnEnd
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import radio.yl3ask.ft8yl.AppContext
 import radio.yl3ask.ft8yl.GeneralVariables
@@ -55,6 +62,17 @@ class TxEditor(
     private var toggleFill: GradientDrawable? = null
     private var toggleProgress: Drawable? = null
     private var shownArmed = false
+
+    /** One notice slides through the big button at a time; it goes on when the shelf is redrawn. */
+    private val notice =
+        TextView(panel.context).apply {
+            textSize = 10f
+            isSingleLine = true
+            includeFontPadding = false
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+    private var slide: ObjectAnimator? = null
     private var stoppedAt = 0L
     private var freeTextField: EditText? = null
     private var section = Section.NONE
@@ -137,6 +155,7 @@ class TxEditor(
         if (!isShown) return
         releaseFocus()
         isShown = false
+        slide?.end()
         section = Section.NONE
         sectionView = null
         watchdogView = null
@@ -243,7 +262,11 @@ class TxEditor(
         watchdogFill = countdownFill
         updateToggle()
         val row = LinearLayout(panel.context)
-        row.addView(toggle, LinearLayout.LayoutParams(0, -2, 1f))
+        val button = FrameLayout(panel.context)
+        button.addView(toggle, FrameLayout.LayoutParams(-1, -2))
+        (notice.parent as? ViewGroup)?.removeView(notice)
+        button.addView(notice)
+        row.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(countdown, LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(6) })
         row.addView(pinButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) })
         panel.addView(
@@ -261,7 +284,30 @@ class TxEditor(
         toggleFill?.setColor(if (shownArmed) colors.dangerSpent else colors.action)
         label.setText(TxShelfText.toggleLabel(shownArmed))
         label.setTextColor(if (shownArmed) colors.onDanger else colors.text)
+        notice.setTextColor(label.currentTextColor)
         updateWatchdog()
+    }
+
+    /** Slides [message] once along the bottom of the big button. False when it cannot be shown there. */
+    fun slideNotice(message: String): Boolean {
+        val button = notice.parent as? View
+        val scale = Settings.Global.getFloat(panel.context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        if (!isShown || button == null || button.width == 0 || scale == 0f) return false
+        slide?.end()
+        val width = ceil(notice.paint.measureText(message)).toInt()
+        notice.text = message
+        notice.layoutParams =
+            FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.LEFT).apply { bottomMargin = dp(2) }
+        notice.visibility = View.VISIBLE
+        slide =
+            ObjectAnimator.ofFloat(notice, View.TRANSLATION_X, button.width.toFloat(), -width.toFloat()).apply {
+                interpolator = LinearInterpolator()
+                // At reading speed, also when the phone's animations are set faster or slower.
+                duration = ((button.width + width) / (NOTICE_DP_PER_S * density) * 1000 / scale).toLong()
+                doOnEnd { notice.visibility = View.GONE }
+                start()
+            }
+        return true
     }
 
     /** The big button acts on the label shown, never the other way: a shown Stop only stops. */
@@ -694,6 +740,8 @@ class TxEditor(
     }
 
     private companion object {
+        const val NOTICE_DP_PER_S = 60
+
         /** A ClipDrawable's level when nothing is clipped. */
         const val MAX_LEVEL = 10_000L
 
