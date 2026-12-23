@@ -451,7 +451,6 @@ public class FT8TransmitSignal {
             } else if (heard == 5) {
                 finished.forget(known.station.callsign);
             } else if (asking == null && heard >= 1 && heard <= 4
-                    && !QsoSequencer.givesUp(known.finals, slotSettings.noReplyLimit)
                     && !GeneralVariables.checkIsExcludeCallsign(known.station.callsign)) {
                 known.exchange.heard(msg.extraInfo);
                 known.order = heard + 1;
@@ -524,10 +523,24 @@ public class FT8TransmitSignal {
                     GeneralVariables.checkIsMyCallsign(msg.getCallsignTo(), me),
                     msg.getSequence(), sequential, msg.snr)) {
                 contact.exchange.heard(msg.extraInfo);
+                contact.calledUs = true;
                 return GeneralVariables.checkFunOrder(msg);
             }
         }
         return -1;
+    }
+
+    /** The station we are sending a report called us, and is now calling CQ or someone else. */
+    private boolean movedOnLocked(List<Ft8Message> messages, String me) {
+        if (contact.isCq() || contact.order != 2 || !contact.calledUs) return false;
+        for (Ft8Message msg : messages) {
+            if (!contact.station.callsign.equalsIgnoreCase(msg.getCallsignFrom()) || !matches(contact, msg)) continue;
+            String to = msg.getCallsignTo();
+            // A hashed address could still be us.
+            if (msg.checkIsCQ() || (to != null && !to.isEmpty() && !to.contains("...")
+                    && !GeneralVariables.checkIsMyCallsign(to, me))) return true;
+        }
+        return false;
     }
 
 	private final Map<String, CqDirected.Place> places = new java.util.HashMap<>();
@@ -592,7 +605,8 @@ public class FT8TransmitSignal {
             int reply = checkFunctionOrdFromMessages(messages, me);
             Contact askedAgain = askedAgainLocked(messages, slotSettings, now);
             Ft8Message best = chooseLocked(messages, grids, slotSettings, now);
-            completed = advanceLocked(reply, askedAgain, best, slotSettings);
+            boolean movedOn = reply == -1 && movedOnLocked(messages, me);
+            completed = advanceLocked(reply, movedOn, askedAgain, best, slotSettings);
             waiting = candidates.messages();
             ignored = new ArrayList<>(failed);
         }
@@ -647,7 +661,7 @@ public class FT8TransmitSignal {
         return null;
     }
 
-    private Runnable advanceLocked(int reply, Contact askedAgain, Ft8Message best, Settings slotSettings) {
+    private Runnable advanceLocked(int reply, boolean movedOn, Contact askedAgain, Ft8Message best, Settings slotSettings) {
         if (forceOnce) {
             forceOnce = false;
             return null;
@@ -656,11 +670,11 @@ public class FT8TransmitSignal {
         contact.interrupted = false;
         if (reply == -1 && !contact.isCq()) {
             if (called) contact.noReply++;
-            gaveUp = QsoSequencer.givesUp(contact.noReply, slotSettings.noReplyLimit);
+            gaveUp = movedOn || QsoSequencer.givesUp(contact.noReply, slotSettings.noReplyLimit);
         }
         if (gaveUp) {
             String station = contact.station.callsign;
-            if (!failed.contains(station)) failed.add(station);
+            if (!movedOn && !failed.contains(station)) failed.add(station);
             candidates.remove(station);
             resetCqLocked();
         }
@@ -692,11 +706,15 @@ public class FT8TransmitSignal {
                 selectLocked(new TransmitCallsign(0, 0, caller.station, caller.frequency,
                         caller.sequence, caller.snr), caller.order + 1, caller.extraInfo);
                 contact.exchange.heard(caller.extraInfo);
+                contact.calledUs = true;
                 break;
             case CALL_BEST:
                 selectLocked(new TransmitCallsign(0, 0, best.getCallsignFrom(), best.freq_hz,
                         best.getSequence(), best.snr), QsoSequencer.callOrder(bestOrder), best.extraInfo);
-                if (bestOrder > 0) contact.exchange.heard(best.extraInfo);
+                if (bestOrder > 0) {
+                    contact.exchange.heard(best.extraInfo);
+                    contact.calledUs = true;
+                }
                 break;
             case ADVANCE:
                 contact.noReply = 0;

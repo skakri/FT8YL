@@ -30,6 +30,7 @@ import radio.yl3ask.ft8yl.timer.UtcTimer;
 /** Runs one prepared transmission on the slot worker. Only the sequencer advances the QSO. */
 final class TransmitLink {
     private static final String TAG = "TransmitLink";
+    private static final long WAVEFORM_WAIT_MS = 500;
     private final OnDoTransmitted radio;
     private final PreparedWaveforms preparedWaveforms = new PreparedWaveforms();
     private volatile AudioTrack audioTrack;
@@ -172,7 +173,7 @@ final class TransmitLink {
     }
 
     // Digibrig owns its own PTT guard and reports progress after the first audio send.
-    private Result digibrig(Job job, Events events) throws IOException {
+    private Result digibrig(Job job, Events events) throws IOException, InterruptedException {
         if (radio == null) throw new IOException("Digibrig connection unavailable");
         if (!events.started()) return Result.CANCELLED;
         Ft8Message msg = job.message;
@@ -186,7 +187,8 @@ final class TransmitLink {
         float txTone = plan.audioHz + (audioOffset - Math.round(audioOffset));
         if (txTone < 200 || txTone > 3000)
             throw new IOException("Split offset puts the FT8 tone outside 200–3000 Hz");
-        float[] samples = preparedWaveforms.get(waveformKey(msg, audioOffset, isFT4), txTone);
+        // A decode that ends right before the slot leaves the audio still encoding. Keying rechecks the slot.
+        float[] samples = preparedWaveforms.await(waveformKey(msg, audioOffset, isFT4), txTone, WAVEFORM_WAIT_MS);
         if (samples == null) {
             Log.i(TAG, "Skipped Digibrig TX slot while preparing the current waveform");
             return Result.MISSED;

@@ -16,6 +16,7 @@ import android.os.SystemClock;
 import radio.yl3ask.ft8yl.connector.AudioDelivery;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.radio.RadioController;
+import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.RadioState;
@@ -55,6 +56,8 @@ public final class QsoSequencerTest {
         callerInQueueIsAnsweredAfterQso();
         autoFollowPicksAStrongerCq();
         callerReplacesUnansweredTarget();
+        callerThatMovedOnIsLeft();
+        lateDecodeStillGetsItsSlot();
         silentStationIsDroppedAfterTheLimit();
         failListWithAutoFollow();
         twoCallersAnswerOurCq();
@@ -251,6 +254,55 @@ public final class QsoSequencerTest {
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, "OH2XYZ", "KP20", -15));
         expect(2, "OH2XYZ", "OH2XYZ YL3ASK -15");
+    }
+
+    /** We are sending a caller its report when it calls someone else or CQ: take the next caller. */
+    private static void callerThatMovedOnIsLeft() throws Exception {
+        for (Ft8Message moved : new Ft8Message[]{rx("9K2HN", DX, "JO62", 0), rx("CQ", DX, "JO62", 0)}) {
+            fresh();
+            preferences().noReplyLimit = 4;
+            signal.resetToCQ();
+            parse(rx(ME, DX, "JO62", -8));
+            sent(2);
+            parse(rx(ME, DX, "JO62", 0), rx(ME, "OH2XYZ", "KP20", -16));
+            expect(2, DX, "DL1ABC YL3ASK +00");
+            parse(moved, rx(ME, "OH2XYZ", "KP20", -13));
+            expect(2, "OH2XYZ", "OH2XYZ YL3ASK -16");
+            check(!signal.hasFailed(DX), "station that moved on marked as failed");
+        }
+        // Nobody waiting: back to CQ. If it calls us again it is answered.
+        fresh();
+        signal.resetToCQ();
+        parse(rx(ME, DX, "JO62", -8));
+        parse(rx("9K2HN", DX, "JO62", 0));
+        expect(6, "CQ", "CQ YL3ASK KO26");
+        parse(rx(ME, DX, "JO62", -5));
+        expect(2, DX, "DL1ABC YL3ASK -05");
+
+        // A hidden address may still be us, and a station we called may work others first.
+        parse(rx("<...>", DX, "JO62", 0));
+        expect(2, DX, "DL1ABC YL3ASK -05");
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx("9K2HN", DX, "-10", 0));
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+    }
+
+    /** The decode ends just before our slot, so the slot starts while the audio is being encoded. */
+    private static void lateDecodeStillGetsItsSlot() throws Exception {
+        int initial = preferences().connectMode;
+        preferences().connectMode = ConnectMode.DIGIBRIG;
+        fresh();
+        signal.setActivated(true);
+        signal.resetToCQ();
+        Ft8DecodedMessage.encodeMillis = 100;
+        try {
+            parse(rx(ME, DX, "JO62", -12));
+            play(2, TransmitLink.Outcome.SENT);
+        } finally {
+            Ft8DecodedMessage.encodeMillis = 0;
+            signal.setActivated(false);
+            preferences().connectMode = initial;
+        }
     }
 
     /** No reply: after noReplyLimit tries the target goes to the fail list and we call CQ. */
@@ -457,20 +509,23 @@ public final class QsoSequencerTest {
             parse(rx(ME, DX, "-10", -7));
             sent(3);
             parse(rx(ME, DX, "RR73", -8));
-            for (int attempt = 1; attempt <= 4; attempt++) {
+            // Past the no-reply limit: a station that keeps asking is replying.
+            int attempts = 6;
+            for (int attempt = 1; attempt <= attempts; attempt++) {
                 long tx = (2L * attempt - 1) * slot;
                 finish73(tx);
                 UtcTimer.now = tx + 2 * slot - 500;
                 Ft8Message repeated = rx(ME, DX, "RR73", -8);
                 Ft8Message other = rx("CQ", "RM8CZ", "KO85", -3);
                 repeated.utcTime = other.utcTime = tx + slot;
-                parse(other, repeated, repeated);
-                if (attempt < 4) {
+                if (attempt < attempts) {
+                    parse(other, repeated, repeated);
                     expect(5, DX, "DL1ABC YL3ASK 73");
                     check(contact().logged, "retry must not log again");
                     parse(repeated);
                     expect(5, DX, "DL1ABC YL3ASK 73");
                 } else {
+                    parse(other);
                     expect(1, "RM8CZ", "RM8CZ YL3ASK KO26");
                 }
             }
@@ -734,7 +789,7 @@ public final class QsoSequencerTest {
             key.setAccessible(true);
             Object expected = key.invoke(null, msg, msg.freq_hz, RadioState.current().isFT4);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-            while (waveforms.get(expected, msg.freq_hz) == null) {
+            while (Ft8DecodedMessage.encodeMillis == 0 && waveforms.get(expected, msg.freq_hz) == null) {
                 check(System.nanoTime() < deadline, "waveform unavailable");
                 Thread.sleep(1);
             }

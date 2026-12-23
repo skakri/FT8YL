@@ -11,6 +11,8 @@ final class Contact {
     volatile int order;
     /** Calls in a row without an answer. */
     int noReply;
+    /** The station has called or answered us. */
+    boolean calledUs;
     boolean logged;
     long started;
     Long rfHz;

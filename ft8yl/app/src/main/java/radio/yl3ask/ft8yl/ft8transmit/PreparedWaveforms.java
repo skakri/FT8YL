@@ -35,14 +35,32 @@ final class PreparedWaveforms {
                 synchronized (this) {
                     if (request != generation) return;
                     normal = first;
+                    notifyAll();
                 }
                 float[] second = splitFrequency == audioTone ? first
                         : requireAudio(generator.generate(splitFrequency, ft4));
-                synchronized (this) { if (request == generation) split = second; }
+                synchronized (this) {
+                    if (request == generation) split = second;
+                    notifyAll();
+                }
             } catch (RuntimeException error) {
-                synchronized (this) { if (request == generation) preparationFailure = error; }
+                synchronized (this) {
+                    if (request == generation) preparationFailure = error;
+                    notifyAll();
+                }
             }
         });
+    }
+
+    /** Like get, but gives audio still being encoded (or about to be) up to {@code millis} to appear. */
+    synchronized float[] await(Object expectedKey, float actualTone, long millis) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
+        while (true) {
+            float[] audio = get(expectedKey, actualTone);
+            long left = deadline - System.nanoTime();
+            if (audio != null || left <= 0) return audio;
+            TimeUnit.NANOSECONDS.timedWait(this, left);
+        }
     }
 
     synchronized float[] get(Object expectedKey, float actualTone) {
