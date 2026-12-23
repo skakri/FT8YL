@@ -306,7 +306,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Log in to the Icom radio</string>
     <string name="loging_failed">Login failed, invalid user name or password.</string>
-    <string name="logo_image">FT8YL</string>
     <string name="lotw_confirmation">LoTW confirmed</string>
     <string name="maidenhead_help">maidenhead_en.txt</string>
     <string name="manual_confirmation">Manually confirmed</string>
@@ -464,8 +463,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="using_network_time_sync">Using network time for synchronization.</string>
     <string name="utc_time_sync_delay_faster">Synced. Local clock is %d milliseconds ahead</string>
     <string name="utc_time_sync_delay_slow">Synced. Local clock is %d milliseconds behind</string>
-    <string name="version_info">"FT8YL Ver %1$s
-%2$s"</string>
     <string name="view_style">View mode</string>
     <string name="write_file_error">Error occurred while writing file: %s</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>

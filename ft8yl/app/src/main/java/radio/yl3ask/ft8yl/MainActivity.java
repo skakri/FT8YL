@@ -17,9 +17,6 @@ import static radio.yl3ask.ft8yl.AppContext.settings;
  */
 
 
-import android.animation.Animator;
-import android.animation.AnimatorSet;
-import android.animation.ObjectAnimator;
 
 
 import android.bluetooth.BluetoothAdapter;
@@ -125,7 +122,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     private static final String TAG = "MainActivity";
     private MainViewModel mainViewModel;
     private NavController navController;
-    private static boolean animatorRunned = false;
 
     private MainActivityBinding binding;
     private FloatView floatView;
@@ -414,8 +410,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		LogExt.d("BOOT", "6) initDataLoading");
 		mainViewModel.startAfterPermission();
 		
-		LogExt.d("BOOT", "7) initUiBehaviors");
-		initUiBehaviors();     // FloatView / Animation / Insets (leftovers)
 		
 		LogExt.d("BOOT", "8) initTimeSync");
 		initTimeSync();        // GPS / NTP
@@ -450,7 +444,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             //mainViewModel.setBlueToothOn(); // BV6LC: this reconnects Bluetooth on screen rotation and causes errors
         }
 
-		initWelcomeUi();
         
 		initFloatingUi();
 
@@ -830,12 +823,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	}
 	
 	
-	private void initWelcomeUi(){
-		//FT8CN Ver %s\nBG7YOZ\n%s
-			binding.welcomTextView.setText(String.format(getString(R.string.version_info)
-					, GeneralVariables.VERSION, GeneralVariables.BUILD_DATE));
-	}
-	
 	private void initFloatingUi(){
 		
 		if (floatView != null) return; // prevent recreation
@@ -916,19 +903,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     private radio.yl3ask.ft8yl.ui.LogViewModel logModel() {
         return new androidx.lifecycle.ViewModelProvider(this).get(radio.yl3ask.ft8yl.ui.LogViewModel.class);
     }
-	
-	private void initUiBehaviors(){  // FloatView / Animation / Insets (leftovers)
-		binding.initDataLayout.setVisibility(View.VISIBLE);//show the log page
-		
-		if (!animatorRunned) {
-            animationImage();
-            animatorRunned = true;
-        } else {
-            binding.initDataLayout.setVisibility(View.GONE);
-
-        }
-		
-	}
 	
 	private void initTimeSync(){	// GPS / NTP
 	}
@@ -1055,46 +1029,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             binding.selectSerialPortLayout.setVisibility(View.GONE);
         }
     }
-
-    private void animationImage() {
-
-        ObjectAnimator navigationAnimator = ObjectAnimator.ofFloat(binding.navView, "translationY", 200);
-        navigationAnimator.setDuration(3000);
-        navigationAnimator.setFloatValues(200, 200, 200, 0);
-
-
-        ObjectAnimator hideLogoAnimator = ObjectAnimator.ofFloat(binding.initDataLayout, "alpha", 1f, 1f, 1f, 0);
-        hideLogoAnimator.setDuration(3000);
-
-        AnimatorSet animatorSet = new AnimatorSet();
-        animatorSet.playTogether(navigationAnimator, hideLogoAnimator);
-        animatorSet.addListener(new Animator.AnimatorListener() {
-            @Override
-            public void onAnimationStart(Animator animator) {
-
-            }
-
-            @Override
-            public void onAnimationEnd(Animator animator) {
-                binding.initDataLayout.setVisibility(View.GONE);
-                binding.utcProgressBar.setVisibility(View.VISIBLE);
-                //InitFloatView();//show the float window
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animator) {
-
-            }
-
-            @Override
-            public void onAnimationRepeat(Animator animator) {
-
-            }
-        });
-
-        animatorSet.start();
-    }
-
 
     //only called with android:launchMode="singleTask"
     @Override

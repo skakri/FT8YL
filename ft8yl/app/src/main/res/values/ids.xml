@@ -200,7 +200,6 @@
     <id name="grid_tracker_config" />
     <id name="grid_tracker_trans" />
     <id name="guideline10" />
-    <id name="guideline11" />
     <id name="guideline12" />
     <id name="guideline13" />
     <id name="guideline14" />
@@ -240,7 +239,6 @@
     <id name="icomUserNameText" />
     <id name="image" />
     <id name="imageView2" />
-    <id name="initDataLayout" />
     <id name="inputAntennaEdit" />
     <id name="inputFlexAddressEdit" />
     <id name="inputFreqEditor" />
@@ -288,7 +286,6 @@
     <id name="logRecyclerView" />
     <id name="logViewStyleimageButton" />
     <id name="log_fragment_bar" />
-    <id name="logoIimageView" />
     <id name="maidenGridImageButton" />
     <id name="maidenheadTextView" />
     <id name="main_navigation" />
@@ -452,6 +449,5 @@
     <id name="utcDelayText" />
     <id name="utcProgressBar" />
     <id name="waterfallView" />
-    <id name="welcomTextView" />
     <id name="callingAutoFollowToggle" />
 </resources>
