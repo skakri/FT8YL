@@ -42,14 +42,12 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.LifecycleOwner;
-import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.RadioSession;
 
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -65,7 +63,6 @@ import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.database.OnAfterQueryConfig;
 import radio.yl3ask.ft8yl.databinding.ActivityGridTrackerMainBinding;
-import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 import radio.yl3ask.ft8yl.ui.CallingListActions;
 import radio.yl3ask.ft8yl.ui.CallingListAdapter;
@@ -216,37 +213,6 @@ public class GridTrackerFragment extends Fragment {
         });
 
 
-        //Transmit message box animation
-        binding.transmittingMessageTextView.setAnimation(AnimationUtils.loadAnimation(context
-                , R.anim.view_blink));
-        //Observe transmit state; bind late via coreInitialized in case ft8TransmitSignal is not initialized yet
-        mainViewModel.coreInitialized.observe(owner, ready -> {
-            if (Boolean.TRUE.equals(ready) && mainViewModel.ft8TransmitSignal != null) {
-                mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(owner,
-                        new Observer<Boolean>() {
-                            @Override
-                            public void onChanged(Boolean aBoolean) {
-                                if (aBoolean) {
-                                    binding.transmittingLayout.setVisibility(View.VISIBLE);
-                                } else {
-                                    binding.transmittingLayout.setVisibility(View.GONE);
-                                }
-                            }
-                        });
-
-                //Observe changes to the transmit message
-                mainViewModel.ft8TransmitSignal.mutableTransmittingMessage.observe(owner,
-                        new Observer<String>() {
-                            @Override
-                            public void onChanged(String s) {
-                                binding.transmittingMessageTextView.setText(s);
-                            }
-                        });
-            }
-        });
-
-
-        observeTarget();
 
         //Extract the grids from the callsign-to-grid map
         for (Map.Entry<String, String> entry : GeneralVariables.callsignAndGrids.entrySet()) {
@@ -286,8 +252,7 @@ public class GridTrackerFragment extends Fragment {
                     banner.give(0, end, 0);
                     notice.give(start, end, bottom);
                 },
-                java.util.Arrays.asList(binding.trackerSampleLayout, binding.trackerTargetTextView,
-                        binding.gridMessageLayout, binding.transmittingLayout),
+                java.util.Collections.singletonList(binding.trackerSampleLayout),
                 0f, false);
         doAfterCreate();
     }
@@ -342,7 +307,6 @@ public class GridTrackerFragment extends Fragment {
         main.removeCallbacks(expirePeriod);
         displayedPeriod = null;
         trackerMap.clearDecodes();
-        binding.gridMessageTextView.setText(getString(R.string.tracker_decoded_new, 0));
     }
 
     // Recheck at expiry because TX can start after the previous receive batch was drawn.
@@ -375,10 +339,6 @@ public class GridTrackerFragment extends Fragment {
         long remaining = remainingPeriodMs(first);
         if (remaining <= 0) return;
         displayedPeriod = first;
-        Long duration = mainViewModel.getDecodeDurationMs().getValue();
-        String count = getString(R.string.tracker_decoded_new, messages.size());
-        binding.gridMessageTextView.setText(duration == null ? count
-                : count + "\n" + getString(R.string.decoding_takes_milliseconds, duration));
         for (Ft8Message message : messages) trackerMap.addMessage(message, mainViewModel.databaseOpr);
         trackerMap.showPopups();
         main.postDelayed(expirePeriod, remaining);
@@ -463,20 +423,6 @@ public class GridTrackerFragment extends Fragment {
         int visibility = panel.noTips.isChecked() ? View.GONE : View.VISIBLE;
         panel.cqTips.setVisibility(visibility);
         panel.pathTips.setVisibility(visibility);
-    }
-
-    /** Show the current target callsign while transmitting is enabled; bind late via coreInitialized. */
-    private void observeTarget() {
-        LifecycleOwner owner = getViewLifecycleOwner();
-        mainViewModel.coreInitialized.observe(owner, ready -> {
-            if (!Boolean.TRUE.equals(ready) || mainViewModel.ft8TransmitSignal == null) return;
-            mainViewModel.ft8TransmitSignal.mutableToCallsign.observe(owner, (Observer<TransmitCallsign>) to ->
-                    binding.trackerTargetTextView.setText(String.format(
-                            GeneralVariables.getStringFromResource(R.string.target_callsign), to.callsign)));
-            mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(owner, (Observer<Boolean>) activated ->
-                    binding.trackerTargetTextView.setVisibility(
-                            Boolean.TRUE.equals(activated) ? View.VISIBLE : View.GONE));
-        });
     }
 
     private void initAzimuthalMap() {

@@ -190,8 +190,6 @@
     <id name="functionOrderSpinner" />
     <id name="getNewVersionButton" />
     <id name="gridConstraintLayout3" />
-    <id name="gridMessageLayout" />
-    <id name="gridMessageTextView" />
     <id name="grid_tracker_config" />
     <id name="guideline10" />
     <id name="guideline12" />
@@ -232,7 +230,6 @@
     <id name="icomUserNameConstraintLayout" />
     <id name="icomUserNameText" />
     <id name="image" />
-    <id name="imageView2" />
     <id name="inputAntennaEdit" />
     <id name="inputFlexAddressEdit" />
     <id name="inputFreqEditor" />
@@ -412,7 +409,6 @@
     <id name="trackerGridRecInfoConstraintLayout" />
     <id name="trackerMarkerConstraintLayout" />
     <id name="trackerSampleLayout" />
-    <id name="trackerTargetTextView" />
     <id name="tracker_info_bubble_description" />
     <id name="tracker_info_bubble_subdescription" />
     <id name="tracker_info_bubble_title" />
@@ -426,8 +422,6 @@
     <id name="transDelayLayout2" />
     <id name="transDelayText" />
     <id name="transFreeTextEdit" />
-    <id name="transmittingLayout" />
-    <id name="transmittingMessageTextView" />
     <id name="tunePowerProgress" />
     <id name="tunePowerSeekBar" />
     <id name="tunePowerTextView" />

@@ -18,6 +18,6 @@
             <LinearLayout android:orientation="vertical" android:id="@id/selectSerialPortLinearLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="32.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/selectTitleLayout" />
         </ScrollView>
     </androidx.constraintlayout.widget.ConstraintLayout>
-    <ProgressBar android:id="@id/utcProgressBar" android:background="@color/button_start_color" android:visibility="visible" android:layout_width="0.0dp" android:layout_height="2.0dp" android:max="14" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" style="?android:progressBarStyleHorizontal" />
+    <ProgressBar android:id="@id/utcProgressBar" android:background="@color/progresss_bar_back_color" android:visibility="visible" android:layout_width="0.0dp" android:layout_height="2.0dp" android:max="14" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" style="?android:progressBarStyleHorizontal" />
     <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@id/guideline26" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.5" />
 </androidx.constraintlayout.widget.ConstraintLayout>

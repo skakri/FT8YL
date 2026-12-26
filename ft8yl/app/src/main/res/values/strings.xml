@@ -411,7 +411,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="swlMode_help">swlMode_en.txt</string>
     <string name="swr_high_alert">Warning! SWR is too high %1$.2f/%2$.2f.</string>
     <string name="synFrequency">Lockd TX=RX</string>
-    <string name="target_callsign">Target: %s</string>
     <string name="tcp_connect_closed">The network connection has been disconnected.</string>
     <string name="telemetry">Telemetry</string>
     <string name="test">Test</string>
@@ -426,7 +425,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tracker_call_this">Call this callsign</string>
     <string name="tracker_close_messages">Close messages</string>
     <string name="tracker_cq_text">CQ</string>
-    <string name="tracker_decoded_new">%d messages</string>
     <string name="tracker_open_messages">Open messages</string>
     <string name="show_waterfall">Show waterfall</string>
     <string name="tabbar_rx">RX %1$s MHz, %2$s</string>
