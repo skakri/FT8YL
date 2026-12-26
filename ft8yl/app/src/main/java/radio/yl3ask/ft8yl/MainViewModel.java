@@ -254,19 +254,14 @@ public class MainViewModel extends AndroidViewModel {
             new DecodeRows(Collections.emptyList(), Collections.emptyList()));
     /** The Decode list: a new unmodifiable copy after every change, including early decodes and locations. */
     public final StateFlow<DecodeRows> decodeRows = FlowKt.asStateFlow(decodeUpdates);
-    /** The Calling list: messages that involve us or a followed station. */
-    private final MessageHistory calling = new MessageHistory(GeneralVariables.MESSAGE_COUNT);
-    private final MutableStateFlow<List<Ft8Message>> callingUpdates = StateFlowKt.MutableStateFlow(Collections.emptyList());
-    /** The Calling list, oldest first: a new unmodifiable copy after every change. */
-    public final StateFlow<List<Ft8Message>> callingRows = FlowKt.asStateFlow(callingUpdates);
     /** Calling, reply and TX enable commands for every screen. */
     public final CallingCommands calls = new CallingCommands(
-            () -> this.cleared ? null : this.ft8TransmitSignal, calling, this::addToCalling);
+            () -> this.cleared ? null : this.ft8TransmitSignal);
     private ArrayList<Ft8Message> earlyFt8Messages = new ArrayList<>();
 
     /**
-     * Our transmission while on air, shown as the last row of the Decode and Calling lists.
-     * When it ends it moves into both lists as a "Sent" row. Null when not transmitting.
+     * Our transmission while on air, shown as the last row of the Decode list.
+     * When it ends it moves into the list as a "Sent" row. Null when not transmitting.
      */
     private final MutableLiveData<Ft8Message> transmitRowWriter = new MutableLiveData<>();
     public final LiveData<Ft8Message> transmitRow = transmitRowWriter;
@@ -302,16 +297,14 @@ public class MainViewModel extends AndroidViewModel {
         handler.postDelayed(() -> { if (transmitRow.getValue() == row) finishTransmitRow(); }, slotMs + 2000);
     }
 
-    /** The transmission ended: keep it in its slot in both lists as a sent record. */
+    /** The transmission ended: keep it in its slot as a sent record. */
     private void finishTransmitRow() {
         Ft8Message row = transmitRow.getValue();
         if (row == null || row.transmitDoneAt != 0) return;
         row.transmitDoneAt = android.os.SystemClock.elapsedRealtime();
         decodes.add(row);
-        calling.add(row);
         transmitRowWriter.setValue(null);
         publishDecodes();
-        publishCalling();
     }
 
     /** Take this row, not an equal one, off the Decode list (swipe). */
@@ -684,7 +677,7 @@ public class MainViewModel extends AndroidViewModel {
                 mutableTimerOffsetWriter.postValue(offsetSeconds);//time offset of this decode
 
 				if (ft8TransmitSignal != null) { // skip if null
-					findIncludedCallsigns(messages);//add matching messages to the call list
+					markWorkedAndFollowed(messages);
 				}
 				
 				// 
@@ -818,71 +811,19 @@ public class MainViewModel extends AndroidViewModel {
     }
 
 
-    /**
-     * Add matching messages to the call list
-     *
-     * @param messages messages
-     */
-    private synchronized void findIncludedCallsigns(ArrayList<Ft8Message> messages) {
-        LogExt.d(TAG, "findIncludedCallsigns: looking up followed callsigns");
-		
-		if (ft8TransmitSignal == null) return; // avoid a crash
-		
-		/*
-        if (ft8TransmitSignal.isActivated() && ft8TransmitSignal.sequential != UtcTimer.getNowSequential()) {
-            return;
-        }*/
-		
-        ArrayList<Ft8Message> included = new ArrayList<>();
+    /** Flag worked and followed senders, which colours their rows and waterfall labels. */
+    private synchronized void markWorkedAndFollowed(ArrayList<Ft8Message> messages) {
+        if (ft8TransmitSignal == null) return; // avoid a crash
         for (Ft8Message msg : messages) {
-            //involves my callsign or a followed callsign
-            //if (msg.getCallsignFrom().equals(preferences().myCallsign)
-            if (GeneralVariables.checkIsMyCallsign(msg.getCallsignFrom()) 			//sent by me
-                    //|| msg.getCallsignTo().equals(preferences().myCallsign)
-                    || GeneralVariables.checkIsMyCallsign(msg.getCallsignTo()) 		//addressed to me
-                    || GeneralVariables.callsignInFollow(msg.getCallsignFrom())		// sender is a followed callsign
-                    || (GeneralVariables.callsignInFollow(msg.getCallsignTo()) && (msg.getCallsignTo() != null))
-                    //|| (preferences().autoFollowCQ && msg.checkIsCQ())) 			{//is CQ and following CQ is allowed
-					||  msg.checkIsCQ()) 											{//is CQ
-                //check whether the callsign was already worked
-                msg.isQSL_Callsign = GeneralVariables.checkQSLCallsign(msg.getCallsignFrom());
-				msg.isFollow_Callsign = GeneralVariables.callsignInFollow(msg.getCallsignFrom());
-				
-                if (!GeneralVariables.checkIsExcludeCallsign(msg.callsignFrom)) {//add only if not an excluded prefix
-                    included.add(msg);
-                }
+            String from = msg.getCallsignFrom(), to = msg.getCallsignTo();
+            if (GeneralVariables.checkIsMyCallsign(from) || GeneralVariables.checkIsMyCallsign(to)
+                    || GeneralVariables.callsignInFollow(from) || GeneralVariables.callsignInFollow(to)
+                    || msg.checkIsCQ()) {
+                msg.isQSL_Callsign = GeneralVariables.checkQSLCallsign(from);
+                msg.isFollow_Callsign = GeneralVariables.callsignInFollow(from);
             }
         }
-        calling.addAll(MessageHistory.slotRows(included));
-        publishCalling();
     }
-
-    /** Put a message the user acted on into the Calling list. */
-    public void addToCalling(Ft8Message message) {
-        calling.add(message);
-        publishCalling();
-    }
-
-    /** Take this row, not an equal one, off the Calling list (swipe). */
-    public void removeFromCalling(Ft8Message message) {
-        if (calling.remove(message)) publishCalling();
-    }
-
-    /** Snapshot and publish under the history lock, so a slower writer cannot publish older rows last. */
-    private void publishCalling() {
-        synchronized (calling) {
-            callingUpdates.setValue(Collections.unmodifiableList(calling.snapshot()));
-        }
-    }
-
-    /**
-     * Clear the transmit message list
-     */
-    public void clearTransmittingMessage() {
-        calling.clear();
-        publishCalling();
-    }
-
 
     /**
      * Extract callsign-to-grid mappings from messages

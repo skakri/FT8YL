@@ -29,7 +29,6 @@ import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.RadioSession;
 
 
-import radio.yl3ask.ft8yl.MainActivity;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -44,7 +43,6 @@ import radio.yl3ask.ft8yl.CallingCommands;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.FragmentCallingListBinding;
-import radio.yl3ask.ft8yl.timer.UtcTimer;
 
 import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.ControlMode;
@@ -145,13 +143,7 @@ public class CallingListFragment extends Fragment {
                 callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
         });
 
-        // Follow the UTC clock
-        mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
-            @Override
-            public void onChanged(Long aLong) {
-				binding.callingListToolsBar.timerTextView.setText(  UtcTimer.getTimeStr(aLong));
-            }
-        });
+        GeneralVariables.mutableSwr.observe(getViewLifecycleOwner(), swr -> renderQsoSwr());
 
         //Observe the time offset
         mainViewModel.mutableTimerOffset.observe(getViewLifecycleOwner(), new Observer<Float>() {
@@ -305,7 +297,7 @@ public class CallingListFragment extends Fragment {
 	public void onResume() {
 		super.onResume();
 		startSpectrumIfReady();
-
+		renderQsoSwr();
 	}
 	
 	@Override
@@ -335,6 +327,14 @@ public class CallingListFragment extends Fragment {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
     }
 
+    /** The QSO count, and the SWR when the radio reports one. */
+    private void renderQsoSwr() {
+        String text = getString(R.string.qso_count, GeneralVariables.qsoCnt);
+        Float swr = GeneralVariables.mutableSwr.getValue();
+        if (swr != null && Float.isFinite(swr) && swr >= 1f) text += ", " + getString(R.string.calling_swr_reading, swr);
+        binding.callingListToolsBar.qsoSwrTextView.setText(text);
+    }
+
     /** Only the labels change with new decodes: rebuilding the buttons could lose a tap. */
     private void renderDecodeCount() {
         ((TextView) listFilter.getChildAt(0)).setText(getString(R.string.list_all,
@@ -343,6 +343,7 @@ public class CallingListFragment extends Fragment {
 
     private void renderDecodeRows(DecodeRows decodes) {
         renderDecodeCount();
+        renderQsoSwr();
         List<Ft8Message> callable = decodes.callable();
         ((TextView) listFilter.getChildAt(1)).setText(getString(R.string.list_callable, callable.size()));
         List<Ft8Message> rows = AppContext.layout().getCallableOnly() ? callable : decodes.shown();
@@ -371,12 +372,8 @@ public class CallingListFragment extends Fragment {
                 }
                 if (direction == ItemTouchHelper.START) {//call
                     Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
-                    if (CallingCommands.callable(message)) {
-                        mainViewModel.calls.callSender(message);
-                        navigateToMyCallFragment();//go to the transmit screen
-                    } else {
-                        callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
-                    }
+                    if (CallingCommands.callable(message)) mainViewModel.calls.callSender(message);
+                    callingListAdapter.notifyItemChanged(viewHolder.getBindingAdapterPosition()); // slide the row back
                 }
                 if (direction == ItemTouchHelper.END) { // hide: off the list, and out of auto-calling for a while
                     mainViewModel.calls.hide(row);
@@ -387,25 +384,6 @@ public class CallingListFragment extends Fragment {
             }
         });
 		itemTouchHelper.attachToRecyclerView(binding.callingListRecyclerView);
-    }
-
-    /**
-     * Call the sender immediately
-     *
-     * @param message message
-     */
-    //@RequiresApi(api = Build.VERSION_CODES.N)
-    private boolean doCallNow(Ft8Message message) {
-        mainViewModel.calls.callSender(message);
-        navigateToMyCallFragment();//go to the transmit screen
-        return true;
-    }
-
-    /**
-     * Go to the transmit screen
-     */
-    private void navigateToMyCallFragment() {
-        ((MainActivity) requireActivity()).openTab(R.id.menu_nav_mycalling);//go to the transmit screen
     }
 
     /**
@@ -424,22 +402,20 @@ public class CallingListFragment extends Fragment {
         switch (item.getItemId()) {
             case 0: //follow
                 Log.d(TAG, "Follow: " + ft8Message.getCallsignTo());
-                CallingListActions.follow(mainViewModel, ft8Message, ft8Message.getCallsignTo());
+                mainViewModel.addFollowCallsign(ft8Message.getCallsignTo());
                 break;
             case 1://time slot opposite to the sender!
                 Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
                 mainViewModel.calls.callTarget(ft8Message);
 
-                navigateToMyCallFragment();//go to the transmit screen
                 break;
             case 2:
                 Log.d(TAG, "Follow: " + ft8Message.getCallsignFrom());
-                CallingListActions.follow(mainViewModel, ft8Message, ft8Message.getCallsignFrom());
+                mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
                 break;
             case 3:
                 Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
                 mainViewModel.calls.callSender(ft8Message);
-				navigateToMyCallFragment();//go to the transmit screen
                 break;
 
             case 4://reply
@@ -447,7 +423,6 @@ public class CallingListFragment extends Fragment {
 				//if(GeneralVariables.autoAddFollow){ //auto-save requested
 				//} BV6LC changed approach
                 mainViewModel.calls.reply(ft8Message);
-                navigateToMyCallFragment();//go to the transmit screen
                 break;
             default:
                 CallingListActions.onLookupItemSelected(this, mainViewModel, item.getItemId(), ft8Message);
@@ -482,7 +457,6 @@ public class CallingListFragment extends Fragment {
 		
 		// Remove all LiveData observers
 		mainViewModel.mutable_Decoded_Counter.removeObservers(getViewLifecycleOwner());
-		mainViewModel.timerSec.removeObservers(getViewLifecycleOwner());
 		mainViewModel.mutableTimerOffset.removeObservers(getViewLifecycleOwner());
 		mainViewModel.mutableIsRecording.removeObservers(getViewLifecycleOwner());
 		mainViewModel.mutableIsDecoding.removeObservers(getViewLifecycleOwner());

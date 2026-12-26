@@ -1,6 +1,5 @@
 package radio.yl3ask.ft8yl;
 
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 import radio.yl3ask.ft8yl.ft8transmit.Heard;
@@ -8,21 +7,12 @@ import radio.yl3ask.ft8yl.ft8transmit.Heard;
 /**
  * What the operator can ask of the transmitter, from any screen. Only these renew the operator
  * watchdog: automatic sequencing must never go through here. Each user action
- * changes the target once. An action that turns TX on also records its message in the Calling
- * list, unless the message is already there. None of them changes Auto (autoFollowCQ).
+ * changes the target once. None of them changes Auto (autoFollowCQ).
  */
 public final class CallingCommands {
     private final Supplier<FT8TransmitSignal> transmitter;
-    private final MessageHistory calling;
-    private final Consumer<Ft8Message> addToCalling;
 
-    /** {@code addToCalling} adds a row to {@code calling} and shows it. */
-    public CallingCommands(Supplier<FT8TransmitSignal> transmitter, MessageHistory calling,
-                           Consumer<Ft8Message> addToCalling) {
-        this.transmitter = transmitter;
-        this.calling = calling;
-        this.addToCalling = addToCalling;
-    }
+    public CallingCommands(Supplier<FT8TransmitSignal> transmitter) { this.transmitter = transmitter; }
 
     /** Null before the session has built its transmitter, and after it closed. */
     private FT8TransmitSignal transmitter() { return transmitter.get(); }
@@ -49,21 +39,18 @@ public final class CallingCommands {
                 && !GeneralVariables.checkIsExcludeCallsign(from);
     }
 
-    /** A user call: TX on, recording the message if it was off. */
-    private FT8TransmitSignal arm(Ft8Message message) {
+    /** A user call: TX on, with the watchdog restarted. */
+    private FT8TransmitSignal arm() {
         FT8TransmitSignal tx = transmitter();
         if (tx == null) return null;
-        if (!tx.watchdog.renew()) {
-            tx.setActivated(true);
-            if (message != null && !calling.contains(message)) addToCalling.accept(message);
-        }
+        if (!tx.watchdog.renew()) tx.setActivated(true);
         return tx;
     }
 
     /** Call the sender in the slot opposite theirs, on their tone if synced (swipe, buttons and menus). */
     public void callSender(Ft8Message message) {
         if (!callable(message)) return;
-        FT8TransmitSignal tx = arm(message);
+        FT8TransmitSignal tx = arm();
         if (tx == null) return;
         tx.callToCallSign(message.getCallsignFrom(), message.getSequence() % 2, true, message.snr, message.freq_hz);
         tx.transmitNow();
@@ -71,7 +58,7 @@ public final class CallingCommands {
 
     /** Call the station the message was addressed to, in the slot opposite to it. */
     public void callTarget(Ft8Message message) {
-        FT8TransmitSignal tx = arm(message);
+        FT8TransmitSignal tx = arm();
         if (tx == null) return;
         tx.callToCallSign(message.getCallsignTo(), (message.getSequence() + 1) % 2, true, message.snr, message.freq_hz);
         tx.transmitNow();
@@ -79,7 +66,7 @@ public final class CallingCommands {
 
     /** Answer the message from the step it asks for. */
     public void reply(Ft8Message message) {
-        FT8TransmitSignal tx = arm(message);
+        FT8TransmitSignal tx = arm();
         if (tx == null) return;
         tx.replyTo(message);
         tx.transmitNow();
@@ -87,7 +74,7 @@ public final class CallingCommands {
 
     /** Call a typed callsign: a manual override with no message behind it. */
     public void callStation(String callsign) {
-        FT8TransmitSignal tx = arm(null);
+        FT8TransmitSignal tx = arm();
         if (tx == null) return;
         tx.selectStation(callsign.toUpperCase());
         tx.transmitNow();

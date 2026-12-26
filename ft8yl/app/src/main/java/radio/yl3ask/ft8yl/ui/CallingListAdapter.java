@@ -62,7 +62,7 @@ import android.graphics.drawable.ColorDrawable;
 
 
 public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.CallingListItemHolder> {
-    public enum ShowMode{CALLING_LIST,MY_CALLING,TRACKER}
+    public enum ShowMode{CALLING_LIST,TRACKER}
     private static final String TAG = "CallingListAdapter";
     
     /** Snapshot shown on screen; the decode thread keeps changing {@link #source}. */

@@ -83,7 +83,7 @@ class LiquidTabBarTest {
     fun tapDropExpandsThenPickCollapsesAndReports() {
         assertFalse(bar.isExpanded)
         expand()
-        tap(bar.slotCenter(2))
+        tap(bar.slotCenter(1))
         settle()
         assertEquals(listOf(R.id.menu_nav_spectrum), picks)
         assertFalse(bar.isExpanded)
@@ -289,7 +289,7 @@ class LiquidTabBarTest {
         runner.runOnMainSync {
             val bar = newBar()
             bar.collapsible = false
-            val width = (300 * bar.resources.displayMetrics.density).toInt()
+            val width = (280 * bar.resources.displayMetrics.density).toInt()
             val frame = FrameLayout(bar.context)
             frame.addView(bar, FrameLayout.LayoutParams(width, 200))
             frame.measure(

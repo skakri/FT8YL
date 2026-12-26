@@ -22,12 +22,6 @@ import radio.yl3ask.ft8yl.R;
 final class CallingListActions {
     private CallingListActions() {}
 
-    /** Follow a callsign and add the message to the followed (transmit) list. */
-    static void follow(MainViewModel mainViewModel, Ft8Message message, String callsign) {
-        mainViewModel.addFollowCallsign(callsign);
-        mainViewModel.addToCalling(message);
-    }
-
     /**
      * Handle the QRZ (5, 6) and log (7, 8) lookup items of the calling list context menu,
      * for the message's target (to) and sender (from). Other item ids are ignored.

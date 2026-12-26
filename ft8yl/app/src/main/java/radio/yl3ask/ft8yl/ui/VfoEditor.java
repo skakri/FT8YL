@@ -610,7 +610,7 @@ public final class VfoEditor {
                 return sections.slider("RF gain", (int) Math.round(100 * controls.gain), idle && controls.setGain, false,
                         this::holdSlider, percent -> model.requestReceiveLevel(true, percent / 100.0));
             case DECODE_SECTION: {
-                // How hard to decode, and how the Calling list shows messages.
+                // How hard to decode, and how the Decode list shows messages.
                 IntChoiceAdapter depth = IntChoiceAdapter.resource(panel.getContext(), R.array.decode_mode_str_array);
                 java.util.List<String> depths = new java.util.ArrayList<>();
                 for (int i = 0; i < depth.getCount(); i++) depths.add(depth.label(i));

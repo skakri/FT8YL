@@ -312,7 +312,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="map_location_image">Locate in map</string>
     <string name="markMessage">Show Msg</string>
     <string name="message">Message</string>
-    <string name="message_count">%1$d QSO, %2$d Msg</string>
+    <string name="qso_count">%1$d QSO</string>
     <string name="list_all">All %1$d/%2$d</string>
     <string name="list_callable">Callable %1$d</string>
     <string name="message_list_simple_mode">Simple List Mode</string>
@@ -326,7 +326,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="nav_menu_title_config">Settings</string>
     <string name="nav_menu_title_decode_list">Decode</string>
     <string name="nav_menu_title_history">QSO Logs</string>
-    <string name="nav_menu_title_my_calling">Calling</string>
     <string name="network_connect">Network</string>
     <string name="network_exception">%1$s: Network transmission exception: %2$s</string>
     <string name="no_response_help">no_response_help_en.txt</string>
@@ -399,7 +398,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="show_password">Password is visibility</string>
     <string name="signal_strength">Signal output strength</string>
     <string name="sota_mat_help">sota_mat_help.txt</string>
-    <string name="sound_frequency_is">Freq: %.0f Hz</string>
     <string name="sound_frequency_is_set_to">The sound frequency is %d Hz</string>
     <string name="sound_source_switched">The sound source has been switched.</string>
     <string name="spectrum">Spectrum</string>
@@ -452,7 +450,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="transDelay_help">transDelay_en.txt</string>
     <string name="trans_free_text_mode">Free text mode</string>
     <string name="trans_standard_messge_mode">Standard Message Mode</string>
-    <string name="transmission_sequence">Seq: %1$d/%2$d</string>
     <string name="transmit_freeText">Please enter free text</string>
     <string name="tx_skip_not_activated">TX Skip: Not activated (activated=false)</string>
     <string name="tx_skip_slot_timeout">TX Skip: Slot elapsed %1$dms (>2500ms)</string>
@@ -474,7 +471,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="watchdog_confirm">Confirm you are present, %1$s</string>
     <string name="shelf_pin">Keep the transmit controls open</string>
     <string name="shelf_unpin">Stop keeping the transmit controls open</string>
-    <string name="calling_clear_messages">Clear calling messages</string>
     <string name="calling_edit_target">Edit target callsign</string>
     <string name="calling_slot_header">%1$s UTC, Slot %2$d</string>
     <string name="calling_slot_frequency">%1$s, %2$s</string>

@@ -2,10 +2,11 @@
 
 ## The screens
 
-- **Decode**: every decoded message, grouped by slot, with SNR, time offset,
-  audio frequency and the sender's country and distance. Tap a station to call it.
-- **Calling**: your QSO in progress, the messages you send, and the controls
-  for auto CQ, pause and stop.
+- **Decode**: decoded messages and your own transmissions, grouped by slot, with SNR,
+  time offset, audio frequency and the sender's country and distance. **All** shows every
+  message. **Callable** shows stations you could call now, which are calling CQ or ending a
+  contact with RR73 or 73, and everything to or from you and the stations you track.
+  Swipe a station left to call it, or right to hide it; press and hold for more.
 - **Spectrum**: spectrum and waterfall with decoded messages drawn on the traces.
   Tap or drag to tune; the mode button switches between *MGM FT8*, *MGM FT4* and
   *Phone*.
@@ -27,7 +28,7 @@ ends. For good reception:
 
 The easiest first contact is answering a CQ:
 
-1. On **Decode**, tap a station calling CQ.
+1. On **Decode**, swipe left on a station calling CQ.
 2. The app runs the standard exchange (grid, report, RR73 or 73) in the following
    slots and logs the QSO when it completes.
 3. If the station stops answering, the app gives up after the **No response** count
@@ -63,9 +64,9 @@ Changing the band or mode clears both lists and the current target, and FT8YL go
 back to CQ. Changing the transmit slot does the same, but a contact you started can
 still be continued by calling the station again.
 
-To call CQ yourself, start transmitting from **Calling** with no target selected.
-**Auto response CQ** answers CQs automatically; **CQ method** picks which station to
-prefer, and the exclude settings skip stations worked recently.
+To call CQ yourself, tap **TX** beside the tabs and enable transmitting with no target
+selected. **Auto response CQ** answers CQs automatically; **CQ method** picks which
+station to prefer, and the exclude settings skip stations worked recently.
 
 Safety limits:
 
@@ -77,7 +78,7 @@ Safety limits:
   unattended, and only receiving goes on.
 - **Losing or changing the radio connection** stops transmitting. FT8YL does not turn it
   on again by itself after reconnecting or restarting.
-- **Stop TX** on the Calling tab ends the current transmission at once.
+- **Stop TX**, under **TX** beside the tabs, ends the current transmission at once.
 - Do not leave the radio unattended. If the phone fails while transmitting, only a
   Digibrig router can release PTT on its own.
 

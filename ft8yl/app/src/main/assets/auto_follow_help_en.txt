@@ -1,17 +1,17 @@
 About Auto Track CQ
 
-Auto track CQ means that when an FT8YL decoded message contains a CQ message, the FT8YL will push the decoded message to the message list on "Calling" interface, so that to respond to the CQ message on "Calling" interface. Auto track CQ callsign will not be stored in the callsign database for a long time.
+Auto track CQ means that when an FT8YL decoded message contains a CQ message, FT8YL can answer it automatically. CQ messages are listed under "Callable" on the Decode screen, where you can also answer them yourself. Auto track CQ callsign will not be stored in the callsign database for a long time.
 
 About Auto Call Tracked
 
 After the target callsign is set to track, FT8YL will automatically call the callsign when the target callsign has CQ behavior.
-FT8YL will preserve the tracking callsigns for a long time. Every time you use FT8YL, FT8YL will push the new message of the tracking callsigns to the list of the "Calling" interface. If you want to unfollow a callsign, you can delete the callsign through background operations (accessing FT8YL with a browser on the lan).
+FT8YL will preserve the tracking callsigns for a long time. Every time you use FT8YL, new messages of the tracked callsigns are listed under "Callable" on the Decode screen. If you want to unfollow a callsign, you can delete the callsign through background operations (accessing FT8YL with a browser on the lan).
 
 
 Auto-response to CQ<BR>
 When a decoded message contains a CQ call, <BR>
-the program will push this message into the message list in the "Calling" interface,<BR>
-making it convenient to respond to CQ messages directly from there.<BR>
+it is listed under "Callable" on the Decode screen,<BR>
+where you can swipe it left to respond.<BR>
 <br>
 When Auto-Follow is enabled, the program will enter an optimized response scheduling mode.<BR>
 <br>
