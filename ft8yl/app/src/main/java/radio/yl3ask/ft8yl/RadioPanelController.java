@@ -386,7 +386,8 @@ public final class RadioPanelController {
             catch (IOException error) { host.notice("Could not match the TX VFO mode: " + error.getMessage()); }
         }
         if (rig.takeAdjusted()) {
-            host.notice("Radio settings restored");
+            // Setting up a new connection is expected; a change made on the radio since is not.
+            if (validatedRadio == rig) host.notice("Radio settings restored");
             host.invalidateDsp();
         }
         return policy;

@@ -59,7 +59,7 @@ public final class RadioPanelControllerTest {
         volatile RadioPanelController.ReceiveControls controls;
         volatile int controlReads;
         final List<RadioPanelController.RadioPanelState> panels = new ArrayList<>();
-        final List<String> errors = new ArrayList<>();
+        final List<String> errors = new ArrayList<>(), notices = new ArrayList<>();
         int prestaged;
         final Map<String, Preferences> preferences = new HashMap<>();
         @Override public RadioPanelController.Link link() { return link; }
@@ -73,7 +73,7 @@ public final class RadioPanelControllerTest {
         }
         @Override public void invalidateDsp() { }
         @Override public synchronized void reportError(String message) { errors.add(message); }
-        @Override public void notice(String message) { }
+        @Override public synchronized void notice(String message) { notices.add(message); }
         @Override public void post(Runnable task) { task.run(); }
         @Override public synchronized void prestage() { prestaged++; }
         @Override public synchronized void publish(RadioPanelController.RadioPanelState panel) { panels.add(panel); }
@@ -107,8 +107,11 @@ public final class RadioPanelControllerTest {
             // Reapply on connect confirms the route, which transmitting requires.
             try { panel.requireValidated(link); throw new AssertionError("transmit allowed before the route was confirmed"); }
             catch (IOException expected) { }
+            setMode("CW");
             panel.reapplySettings(() -> true);
             settle(panel);
+            check(!rig.read(false).rxMode.equals("CW"), "connecting did not set the mode");
+            check(host.notices.isEmpty(), "setting up a new connection is not news: " + host.notices);
             panel.requireValidated(link);
             check(host.prestaged == 1, "confirming the route did not prestage the transmission");
             check(host.last() != null && host.last().hasRadio(), "reapply did not publish the panel");
@@ -126,6 +129,12 @@ public final class RadioPanelControllerTest {
             check(link.invalidations == invalidations + 1, "the prepared transmission was not invalidated");
             try { rig.controller().begin(plan); throw new AssertionError("a plan from before reapply keyed"); }
             catch (IOException expected) { }
+
+            // Someone turned the mode on the radio itself: putting it back is worth telling.
+            setMode("CW");
+            panel.reapplySettings(() -> true);
+            settle(panel);
+            check(host.notices.equals(List.of("Radio settings restored")), "changed settings: " + host.notices);
 
             // The check before a prestaged transmission applies the same saved settings.
             check(panel.settingsCheck(() -> true).apply(rig) == RadioController.Policy.FIXED_DIAL,
@@ -276,6 +285,12 @@ public final class RadioPanelControllerTest {
         java.lang.reflect.Field field = Class.forName("radio.yl3ask.ft8yl.hamlib.HamlibNative").getDeclaredField("split");
         field.setAccessible(true);
         field.setBoolean(null, on);
+    }
+
+    private static void setMode(String mode) throws Exception {
+        java.lang.reflect.Field field = Class.forName("radio.yl3ask.ft8yl.hamlib.HamlibNative").getDeclaredField("mode");
+        field.setAccessible(true);
+        field.set(null, mode);
     }
 
     private static void setFail(boolean fail) throws Exception {
