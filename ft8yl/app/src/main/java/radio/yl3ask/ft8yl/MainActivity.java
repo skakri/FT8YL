@@ -259,19 +259,19 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		window.setAttributes(steady);
 		
 		
-		// 1. container keeps only the top inset
+		// The window's top and sides are cleared here, once for everything in it. The bottom belongs to
+		// the bar and the shelf, which draw down to the edge.
 		ViewCompat.setOnApplyWindowInsetsListener(binding.container, (v, insets) -> {
-			// SDK35+ must include displayCutout, otherwise the top inset misses the notch height
-			int mask = WindowInsetsCompat.Type.statusBars();
-			if (Build.VERSION.SDK_INT >= 35) {
-				mask |= WindowInsetsCompat.Type.displayCutout();
-			}
-			Insets topInset = insets.getInsets(mask);
-			v.setPadding(topInset.left, topInset.top, topInset.right, 0);
+			Insets edges = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+					| WindowInsetsCompat.Type.displayCutout());
+			v.setPadding(edges.left, edges.top, edges.right, 0);
+			binding.navView.setPadding(0, 0, 0, edges.bottom);
+			// The shelf rises above the keyboard too, for the free text typed in it.
+			int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+			binding.vfoShelf.getPanel().setPadding(0, 0, 0, Math.max(edges.bottom, ime));
 			return insets;
-		});	
-		
-		
+		});
+
 		// keep the status bar visible
 		WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(window, binding.getRoot());
 		ic.show(WindowInsetsCompat.Type.statusBars());
@@ -390,10 +390,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		mainViewModel.startAfterPermission();
 		
 		
-		LogExt.d("BOOT", "9) initUiInsetsForContent");
-		initUiInsetsForContent();
-		
-		
 		LogExt.d("BOOT", ">>> startMainProgram() DONE <<<");
         androidx.core.content.ContextCompat.startForegroundService(this,
                 new android.content.Intent(this, FT8ForegroundService.class));
@@ -403,18 +399,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 802);
         }
 					
-		// 3. BottomNavigationView gets its own listener to apply the bottom inset
-		ViewCompat.setOnApplyWindowInsetsListener(binding.navView, (v, insets) -> {
-			// Sides too: in landscape a navigation bar or cutout can sit on the left or right edge.
-			Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()
-					| WindowInsetsCompat.Type.displayCutout());
-			v.setPadding(nav.left, 0, nav.right, nav.bottom);
-			// The shelf rises above the keyboard too, for the free text typed in it.
-			int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
-			binding.vfoShelf.getPanel().setPadding(0, 0, 0, Math.max(nav.bottom, ime));
-			return insets;
-		});
-
         //close button of the serial device list
         binding.closeSelectSerialPortImageView.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -712,18 +696,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
 	}
 
-	private void initUiInsetsForContent(){
-		// 2. fragmentContainerView keeps only the nav bar insets (left, right, bottom)
-	    ViewCompat.setOnApplyWindowInsetsListener(binding.fragmentContainerView, (v, insets) -> {
-		   Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
-		   // nav.left/nav.right - nav bar on the right in landscape (left on some devices)
-		   // nav.bottom - bottom nav bar in portrait
-		   v.setPadding(nav.left, 0, nav.right, 0);
-		   return insets;
-	    });
-	}
-	
-	
 	/**
      * Receive a shared file
      * @param intent intent

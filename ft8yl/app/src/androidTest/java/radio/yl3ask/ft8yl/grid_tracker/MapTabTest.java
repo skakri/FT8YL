@@ -643,6 +643,31 @@ public class MapTabTest {
         }
     }
 
+    @Test public void sideInsetsAreTakenOnce() {
+        androidx.core.view.WindowInsetsCompat insets = new androidx.core.view.WindowInsetsCompat.Builder()
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+                        androidx.core.graphics.Insets.of(40, 0, 0, 0))
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars(),
+                        androidx.core.graphics.Insets.of(0, 0, 48, 24))
+                .build();
+        View window = activity.findViewById(R.id.container);
+        View screens = activity.findViewById(R.id.fragmentContainerView);
+        View shelf = activity.findViewById(R.id.vfoShelf);
+        runner.runOnMainSync(() -> {
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(window, insets);
+            try {
+                for (View inside : new View[]{bar(), screens, shelf}) {
+                    assertEquals("left of " + inside, 40, window.getPaddingLeft() + inside.getPaddingLeft());
+                    assertEquals("right of " + inside, 48, window.getPaddingRight() + inside.getPaddingRight());
+                }
+                assertEquals(0, window.getPaddingBottom());
+                assertEquals(24, bar().getPaddingBottom());
+            } finally {
+                window.requestApplyInsets();
+            }
+        });
+    }
+
     @Test public void aCollapsedWaterfallIsReadyToOpen() throws Exception {
         java.lang.reflect.Field source = radio.yl3ask.ft8yl.ui.WaterfallView.class.getDeclaredField("spectrum");
         source.setAccessible(true);
