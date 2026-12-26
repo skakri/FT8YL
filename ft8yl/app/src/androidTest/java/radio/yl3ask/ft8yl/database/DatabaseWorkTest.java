@@ -191,4 +191,21 @@ public class DatabaseWorkTest {
             assertEquals(size, (long) result.get());
         }
     }
+
+    @Test public void theLogCountsFollowTheSearchAndFilter() {
+        try (SQLiteDatabase db = SQLiteDatabase.create(null)) {
+            db.execSQL("create table QSLTable(id integer primary key, call text, gridsquare text, freq text, band text,"
+                    + " mode text, qso_date text, time_on text, isQSL int, isLotW_QSL int)");
+            String row = "insert into QSLTable(call,gridsquare,freq,band,mode,qso_date,time_on,isQSL,isLotW_QSL) values";
+            db.execSQL(row + "('YL3XYZ','KO26','7.074','40M','FT8','20261218','081500',1,0)");
+            db.execSQL(row + "('YL3XYZ','KO26','14.074','20M','FT8','20261219','091500',1,0)");
+            db.execSQL(row + "('DL1ABC','JO62','7.074','40M','FT8','20261218','101500',0,1)");
+            db.execSQL(row + "('OK1NEW','JN79','7.074','40M','FT8','20261218','111500',0,0)");
+            // All contacts, then the contacts and different stations that match.
+            assertArrayEquals(new int[]{4, 4, 3}, DatabaseOpr.countLog(db, "", 0, null));
+            assertArrayEquals(new int[]{4, 3, 2}, DatabaseOpr.countLog(db, "", 1, null));
+            assertArrayEquals(new int[]{4, 1, 1}, DatabaseOpr.countLog(db, "", 2, null));
+            assertArrayEquals(new int[]{4, 2, 1}, DatabaseOpr.countLog(db, "xyz", 0, null));
+        }
+    }
 }

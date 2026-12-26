@@ -790,23 +790,12 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             OnQueryQSLRecordCallsign callback, Consumer<RuntimeException> failure) {
         return ORDERED.query(signal -> {
             ArrayList<QSLRecordStr> records = new ArrayList<>();
-            String filterStr;
-            switch (filter) {
-                case 1:
-                    filterStr = "and((isQSL =1)or(isLotW_QSL =1))\n";
-                    break;
-                case 2:
-                    filterStr = "and((isQSL =0)and(isLotW_QSL =0))\n";
-                    break;
-                default:
-                    filterStr = "";
-            }
             String limitStr="";
             if (!showAll){
                 limitStr="limit 100 offset "+offset;
             }
-            String querySQL = "select * from QSLTable where ([call] like ?) \n" +
-                    filterStr +
+            String querySQL = "select * from QSLTable q where (q.[call] like ?) \n" +
+                    logFilter(filter) +
                     " ORDER BY qso_date DESC, time_off DESC, id DESC\n"+
                     //" order by ID desc\n"+
                     limitStr;
@@ -841,22 +830,38 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }, callback::afterQuery, failure);
     }
 
+    /** The confirmed (1) or unconfirmed (2) contacts of QSLTable q, or all of them. */
+    private static String logFilter(int filter) {
+        if (filter == 1) return "and((q.isQSL =1)or(q.isLotW_QSL =1))\n";
+        if (filter == 2) return "and((q.isQSL =0)and(q.isLotW_QSL =0))\n";
+        return "";
+    }
+
+    /** The size of the whole log, then the contacts and the different callsigns that match. */
+    public DatabaseWork.Request countLog(String callsign, int filter, Consumer<int[]> callback,
+            Consumer<RuntimeException> failure) {
+        return ORDERED.query(signal -> countLog(db, callsign, filter, signal), callback, failure);
+    }
+
+    static int[] countLog(SQLiteDatabase db, String callsign, int filter, android.os.CancellationSignal signal) {
+        String[] like = {"%" + callsign + "%"};
+        return new int[]{
+                count(db, "select count(*) from QSLTable", null, signal),
+                count(db, "select count(*) from QSLTable q where (q.[call] like ?)\n" + logFilter(filter), like, signal),
+                count(db, "select count(distinct q.[call]) from QSLTable q where (q.[call] like ?)\n" + logFilter(filter), like, signal)};
+    }
+
+    private static int count(SQLiteDatabase db, String sql, String[] args, android.os.CancellationSignal signal) {
+        try (Cursor cursor = db.rawQuery(sql, args, signal)) {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        }
+    }
+
     @SuppressLint({"Range", "DefaultLocale"})
     public DatabaseWork.Request getQSLCallsignsByCallsign(boolean showAll, int offset, String callsign, int filter,
             OnQueryQSLCallsign callback, Consumer<RuntimeException> failure) {
         return ORDERED.query(signal -> {
             ArrayList<QSLCallsignRecord> records = new ArrayList<>();
-            String filterStr;
-            switch (filter) {
-                case 1:
-                    filterStr = "and((q.isQSL =1)or(q.isLotW_QSL =1))\n";
-                    break;
-                case 2:
-                    filterStr = "and((q.isQSL =0)and(q.isLotW_QSL =0))\n";
-                    break;
-                default:
-                    filterStr = "";
-            }
             String limitStr="";
             if (!showAll){
                 limitStr="limit 100 offset "+offset;
@@ -866,7 +871,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     ",q.qso_date||'-'||max(q.time_on) as last_time ,q.mode ,q.isQSL,q.isLotW_QSL\n" +
                     "from QSLTable q inner join QSLTable q2 ON q.id =q2.id \n" +
                     "where (q.[call] like ?)\n" +
-                    filterStr +
+                    logFilter(filter) +
                     "group by q.[call] ,q.gridsquare,q.freq ,q.qso_date,q.band\n" +
                     ",q.mode,q.isQSL,q.isLotW_QSL\n" +
                     "HAVING q.qso_date =MAX(q2.qso_date) \n" +

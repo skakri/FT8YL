@@ -1,7 +1,14 @@
 # Logging
 
-Completed QSOs are logged automatically. The **QSO Logs** tab lists them with
-filters, and lets you edit and delete entries.
+Completed QSOs are logged automatically. The **QSO Logs** tab lists them by day,
+with the reports, band and distance. **QSOs** and **Callsigns** above the list switch
+between every contact and the stations you worked, and show how many match.
+
+- The magnifier searches callsigns. **✕** closes the search and clears it.
+- The filter shows all, confirmed or unconfirmed contacts. It is coloured while active.
+- The pin draws the listed contacts on the map.
+- **⋮** has statistics, sharing and export.
+- Swipe a contact left to confirm it by hand or undo that, right to delete it.
 
 ## When a contact is logged
 
@@ -31,15 +38,16 @@ and the [FT8 Operating Guide, section 9.16](https://k0pir.us/wp-content/uploads/
 
 ## Export and import
 
-Export and import go through the app's built-in web page. Open the log export in the
-QSO Logs tab; the app shows a local address (port 7050). Open it in a browser on a
+Export and import go through the app's built-in web page. Tap **⋮**, then **Export** in
+the QSO Logs tab; the app shows a local address (port 7050). Open it in a browser on a
 device on the same Wi-Fi.
 
 - **Export** to ADIF, or to SOTA CSV for a summit reference you enter.
 - **Import** ADIF from other software (WSJT-X, JTDX, LoTW and others) to merge your
   history, so already-worked stations are recognised.
 
-You can also share the log as an ADIF file through Android's share menu.
+You can also share the log as an ADIF file through Android's share menu:
+tap **⋮**, then **Share logs**.
 
 ## Online services
 

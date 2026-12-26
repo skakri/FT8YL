@@ -7,28 +7,24 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
  * @date 2023-03-20
  */
 
-import radio.yl3ask.ft8yl.database.DatabaseWork;
-
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.ContextMenu;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
+import radio.yl3ask.ft8yl.ui.GroupedRows;
 
 import java.util.ArrayList;
 
-public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.LogCallsignItemHolder> {
+public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.LogCallsignItemHolder> implements GroupedRows {
     //private ArrayList<QSLCallsignRecord> callsignRecords=new ArrayList<>();
     private final MainViewModel mainViewModel;
     private final Context context;
@@ -41,13 +37,18 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
     @NonNull
     @Override
     public LogCallsignItemHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        LayoutInflater layoutInflater = LayoutInflater.from(parent.getContext());
-        View view = layoutInflater.inflate(R.layout.log_row, parent, false);
-        return new LogCallsignItemHolder(view);
+        return new LogCallsignItemHolder(parent);
     }
 
+    @Override public boolean startsGroup(int position) {
+        return LogText.startsDay(getRecord(position).getLastTime(),
+                position == 0 ? null : getRecord(position - 1).getLastTime());
+    }
 
-
+    @Override public String groupLabel(Context context, int position) {
+        String day = LogText.day(getRecord(position).getLastTime(), LogText.thisYear());
+        return day.isEmpty() ? "" : context.getString(R.string.log_last_time, day);
+    }
 
     /**
      * Get a record
@@ -77,48 +78,26 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
 
     @Override
     public void onBindViewHolder(@NonNull LogCallsignItemHolder holder, int position) {
-        if (holder.lookup != null) holder.lookup.cancel();
-        holder.record = mainViewModel.callsignRecords.get(position);
-        QSLCallsignRecord record = holder.record;
-
-        holder.call.setText(record.getCallsign());
-        holder.bandMode.setText(LogText.join(LogText.band(record.getBand()), record.getMode()));
-
-        int status;
-        if (record.isLotW_QSL) status = R.string.lotw_confirmation;
-        else if (record.isQSL) status = R.string.manual_confirmation;
-        else status = R.string.unconfirmed;
-        holder.status.setText(status);
-        holder.status.setTextColor(ContextCompat.getColor(context, status == R.string.unconfirmed
-                ? R.color.is_not_qsl_text_color : R.color.is_qsl_text_color));
-
-        holder.comment.setVisibility(View.GONE);
-        show(holder);
+        QSLCallsignRecord record = holder.record = getRecord(position);
+        holder.show(startsGroup(position) ? groupLabel(context, position) : null,
+                record.getLastTime(), record.getBand(), record.getMode(), record.isQSL, record.isLotW_QSL);
+        holder.call.setText(LogText.join(record.getCallsign(), record.getGrid()));
+        holder.distance.setText(MaidenheadGrid.getDistStr(preferences().myMaidenheadGrid, record.getGrid()));
+        holder.where.setText(LogText.join(record.where, record.dxccStr));
         if (record.where == null) {
             holder.lookup = GeneralVariables.callsignDatabase.getCallsignInformation(
                     record.getCallsign(), info -> {
                         if (holder.getAdapterPosition() == RecyclerView.NO_POSITION) return;
                         record.where = info.CountryNameEn;
                         record.dxccStr = context.getString(R.string.log_zones, info.CQZone, info.ITUZone);
-                        show(holder);
+                        holder.where.setText(LogText.join(record.where, record.dxccStr));
                     });
         }
     }
 
-    /** The lines that fill in once the callsign's country is looked up. */
-    private void show(LogCallsignItemHolder holder) {
-        QSLCallsignRecord record = holder.record;
-        holder.where.setText(LogText.join(record.where, record.getGrid(),
-                MaidenheadGrid.getDistStr(preferences().myMaidenheadGrid, record.getGrid())));
-        holder.detail.setText(LogText.join(
-                context.getString(R.string.log_last_time, LogText.when(record.getLastTime(), LogText.thisYear())),
-                record.dxccStr));
-    }
-
     @Override
     public void onViewRecycled(@NonNull LogCallsignItemHolder holder) {
-        if (holder.lookup != null) holder.lookup.cancel();
-        holder.lookup = null;
+        holder.recycled();
     }
 
     @Override
@@ -126,21 +105,12 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
         return mainViewModel.callsignRecords.size();
     }
 
-    static class LogCallsignItemHolder extends RecyclerView.ViewHolder {
-        DatabaseWork.Request lookup;
+    static class LogCallsignItemHolder extends LogRow {
         QSLCallsignRecord record;
-        final TextView call, bandMode, where, status, detail, comment;
 
-        public LogCallsignItemHolder(@NonNull View itemView) {
-            super(itemView);
-            call = itemView.findViewById(R.id.logCall);
-            bandMode = itemView.findViewById(R.id.logBandMode);
-            where = itemView.findViewById(R.id.logWhere);
-            status = itemView.findViewById(R.id.logStatus);
-            detail = itemView.findViewById(R.id.logDetail);
-            comment = itemView.findViewById(R.id.logComment);
-
-            itemView.setOnCreateContextMenuListener(new View.OnCreateContextMenuListener() {
+        LogCallsignItemHolder(@NonNull ViewGroup parent) {
+            super(parent);
+            card.setOnCreateContextMenuListener(new View.OnCreateContextMenuListener() {
                 @Override
                 public void onCreateContextMenu(ContextMenu contextMenu, View view
                         , ContextMenu.ContextMenuInfo contextMenuInfo) {

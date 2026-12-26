@@ -1,16 +1,138 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout android:id="@id/logFrameLayout" android:tag="layout/fragment_log_0" android:layout_width="match_parent" android:layout_height="match_parent"
-  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <androidx.constraintlayout.widget.ConstraintLayout android:id="@id/log_fragment_bar" android:background="@color/ui_panel" android:layout_width="0.0dp" android:layout_height="wrap_content" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent">
-        <ImageButton android:id="@id/exportImageButton" android:background="@drawable/imagebutton_style" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/export" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_download" />
-        <ImageButton android:id="@id/shareLogImageButton" android:background="@drawable/imagebutton_style" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/share_logs" android:layout_marginStart="8.0dp" app:layout_constraintStart_toEndOf="@id/exportImageButton" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_share_2" />
-        <ImageButton android:id="@id/locationInMapImageButton" android:background="@drawable/imagebutton_style" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/map_location_image" android:layout_marginStart="8.0dp" app:layout_constraintStart_toEndOf="@id/shareLogImageButton" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_map_pin" />
-        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputMycallEditField" style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense" android:layout_width="0.0dp" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:layout_marginBottom="8.0dp" android:layout_marginStart="8.0dp" android:layout_marginEnd="8.0dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/exportImageButton">
-            <com.google.android.material.textfield.TextInputEditText android:id="@id/inputMycallEdit" android:hint="@string/pl_mycall" android:inputType="textPersonName|textCapCharacters" android:autofillHints="" android:imeOptions="actionSearch" android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<!-- Laid out like the decoded list: a toolbar, a header with the list's columns and choice, dense rows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@id/logFrameLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@id/log_fragment_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/ui_panel"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/logSearchButton"
+            style="@style/ToolbarIcon"
+            android:contentDescription="@string/log_search"
+            android:src="@drawable/lucide_search" />
+
+        <LinearLayout
+            android:id="@+id/logSummary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingVertical="4dp">
+
+            <TextView
+                android:id="@+id/logTotal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ui_text"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/logFilterText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ui_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/logSearchField"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:visibility="gone"
+            app:boxBackgroundMode="none"
+            app:hintEnabled="false">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/logSearchEdit"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:autofillHints=""
+                android:background="@null"
+                android:hint="@string/pl_mycall"
+                android:imeOptions="actionSearch"
+                android:inputType="textCapCharacters|textNoSuggestions"
+                android:maxLines="1"
+                android:padding="0dp"
+                android:textColor="@color/ui_text"
+                android:textSize="16sp" />
         </com.google.android.material.textfield.TextInputLayout>
-        <ImageButton android:id="@id/logViewStyleimageButton" android:background="@drawable/imagebutton_style" android:visibility="visible" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/view_style" android:layout_marginEnd="8.0dp" app:layout_constraintEnd_toStartOf="@id/filterImageButton" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_clipboard_pen" />
-        <ImageButton android:id="@id/filterImageButton" android:background="@drawable/imagebutton_style" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/filter" android:layout_marginEnd="8.0dp" app:layout_constraintEnd_toStartOf="@id/countImageButton" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_list" />
-        <ImageButton android:id="@id/countImageButton" android:background="@drawable/imagebutton_style" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/statistical" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:srcCompat="@drawable/lucide_chart_no_axes_column" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
-    <androidx.recyclerview.widget.RecyclerView android:id="@id/logRecyclerView" android:layout_width="0.0dp" android:layout_height="0.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/log_fragment_bar" />
-</androidx.constraintlayout.widget.ConstraintLayout>
+
+        <ImageButton
+            android:id="@id/filterImageButton"
+            style="@style/ToolbarIcon"
+            android:contentDescription="@string/filter"
+            android:src="@drawable/lucide_list_filter" />
+
+        <ImageButton
+            android:id="@id/locationInMapImageButton"
+            style="@style/ToolbarIcon"
+            android:contentDescription="@string/map_location_image"
+            android:src="@drawable/lucide_map_pin" />
+
+        <ImageButton
+            android:id="@+id/logMoreButton"
+            style="@style/ToolbarIcon"
+            android:contentDescription="@string/log_more"
+            android:src="@drawable/lucide_ellipsis_vertical" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/ui_panel"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingEnd="4dp"
+        android:paddingStart="0dp">
+
+        <LinearLayout
+            android:layout_width="105dp"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/logSentHeader"
+                style="@style/LogColumn"
+                android:text="@string/log_sent" />
+
+            <TextView
+                android:id="@+id/logRcvdHeader"
+                style="@style/LogColumn"
+                android:text="@string/log_rcvd" />
+
+            <TextView
+                style="@style/LogColumn"
+                android:text="@string/log_band" />
+        </LinearLayout>
+
+        <!-- Holds the QSOs and Callsigns segments. -->
+        <FrameLayout
+            android:id="@+id/listFilter"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/dist"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@id/logRecyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

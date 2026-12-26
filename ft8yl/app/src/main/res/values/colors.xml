@@ -14,7 +14,6 @@
     <color name="flex_meter_ruler_start_color">#ff000000</color>
     <color name="follow_callsign">#ffff33</color>
     <color name="fromcall_is_qso_text_color">#0e4eef</color>
-    <color name="is_not_qsl_text_color">#ff3a3a</color>
     <color name="is_qsl_text_color">#106800</color>
     <color name="message_in_my_call_text_color">#ff3a3a</color>
     <color name="message_text_color">#3a3a3a</color>

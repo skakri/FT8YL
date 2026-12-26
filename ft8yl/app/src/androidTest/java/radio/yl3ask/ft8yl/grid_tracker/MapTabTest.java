@@ -612,6 +612,80 @@ public class MapTabTest {
         });
     }
 
+    private static radio.yl3ask.ft8yl.log.QSLRecordStr logged(int id, String call, String time) {
+        radio.yl3ask.ft8yl.log.QSLRecordStr record = logged(id, call);
+        record.setTime_on(time);
+        return record;
+    }
+
+    private static String heading(View row) {
+        android.widget.TextView day = row.findViewById(R.id.calling_slot_header);
+        return day.getVisibility() == View.VISIBLE ? day.getText().toString() : null;
+    }
+
+    @Test public void theLogPutsContactsUnderTheirDay() {
+        androidx.recyclerview.widget.RecyclerView list = openLog(logged(-1, "YL3XYZ", "20201218-081500"),
+                logged(-2, "DL1ABC", "20201218-080000"), logged(-3, "OK1NEW", "20201217-235900"));
+        runner.runOnMainSync(() -> {
+            assertEquals("18 Dec 2020", heading(list.getChildAt(0)));
+            assertNull(heading(list.getChildAt(1)));
+            assertEquals("17 Dec 2020", heading(list.getChildAt(2)));
+            assertEquals("08:15", ((android.widget.TextView) list.getChildAt(0).findViewById(R.id.logTime)).getText().toString());
+            // Without the day's first contact, the next one takes over the heading.
+            radio.yl3ask.ft8yl.log.LogQSLAdapter adapter = (radio.yl3ask.ft8yl.log.LogQSLAdapter) list.getAdapter();
+            adapter.delete(adapter.getRecord(0));
+        });
+        await("The heading went with the deleted contact",
+                () -> list.getChildCount() == 2 && "18 Dec 2020".equals(heading(list.getChildAt(0))));
+    }
+
+    @Test public void theLogSearchTakesTheSummarysPlaceUntilClosed() {
+        openTab(R.id.menu_nav_history);
+        radio.yl3ask.ft8yl.ui.LogViewModel[] logs = new radio.yl3ask.ft8yl.ui.LogViewModel[1];
+        runner.runOnMainSync(() -> {
+            logs[0] = new androidx.lifecycle.ViewModelProvider(activity).get(radio.yl3ask.ft8yl.ui.LogViewModel.class);
+            android.widget.EditText field = activity.findViewById(R.id.logSearchEdit);
+            View summary = activity.findViewById(R.id.logSummary), button = activity.findViewById(R.id.logSearchButton);
+            assertFalse(field.isShown());
+            button.performClick();
+            assertTrue(field.isShown());
+            assertFalse(summary.isShown());
+            field.setText("YL3");
+            assertEquals("YL3", logs[0].getCurrent().key);
+        });
+        openTab(R.id.menu_nav_calling_list);
+        openTab(R.id.menu_nav_history);
+        runner.runOnMainSync(() -> {
+            android.widget.EditText field = activity.findViewById(R.id.logSearchEdit);
+            assertTrue("a running search must stay in sight", field.isShown());
+            assertEquals("YL3", field.getText().toString());
+            activity.findViewById(R.id.logSearchButton).performClick();
+            assertEquals("", logs[0].getCurrent().key);
+            assertTrue(activity.findViewById(R.id.logSummary).isShown());
+        });
+    }
+
+    @Test public void theLogHeaderSwitchesBetweenContactsAndCallsigns() {
+        openTab(R.id.menu_nav_history);
+        runner.runOnMainSync(() -> {
+            ViewGroup choices = (ViewGroup) ((ViewGroup) activity.findViewById(R.id.listFilter)).getChildAt(0);
+            View reports = activity.findViewById(R.id.logSentHeader), pin = activity.findViewById(R.id.locationInMapImageButton);
+            assertTrue(reports.isShown() && pin.isShown());
+            choices.getChildAt(1).performClick();
+        });
+        try {
+            await("The callsigns did not show", () -> ((androidx.recyclerview.widget.RecyclerView) activity
+                    .findViewById(R.id.logRecyclerView)).getAdapter() instanceof radio.yl3ask.ft8yl.log.LogCallsignAdapter);
+            runner.runOnMainSync(() -> {
+                assertFalse("callsigns have no reports", activity.findViewById(R.id.logSentHeader).isShown());
+                assertFalse(activity.findViewById(R.id.locationInMapImageButton).isShown());
+            });
+        } finally {
+            runner.runOnMainSync(() -> new androidx.lifecycle.ViewModelProvider(activity)
+                    .get(radio.yl3ask.ft8yl.ui.LogViewModel.class).setShowCallsigns(false));
+        }
+    }
+
     // ---- the screen rebuilt ----
 
     private void recreate() {

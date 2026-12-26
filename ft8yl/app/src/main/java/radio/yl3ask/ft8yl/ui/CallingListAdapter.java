@@ -61,7 +61,7 @@ import android.widget.PopupWindow;
 import android.graphics.drawable.ColorDrawable;
 
 
-public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.CallingListItemHolder> {
+public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.CallingListItemHolder> implements GroupedRows {
     public enum ShowMode{CALLING_LIST,TRACKER}
     private static final String TAG = "CallingListAdapter";
     
@@ -232,7 +232,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
     }
 
     /** True if the row at this position opens a new slot (time, mode or band changed). */
-    boolean startsSlot(int position) {
+    @Override public boolean startsGroup(int position) {
         Ft8Message message = getMessageByPosition(position);
         if (message == null) return false;
         Ft8Message previous = getMessageByPosition(position - 1);
@@ -240,8 +240,13 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
                 || previous.signalFormat != message.signalFormat || previous.band != message.band;
     }
 
+    @Override public String groupLabel(Context context, int position) {
+        Ft8Message message = getMessageByPosition(position);
+        return message == null ? "" : slotLabel(context, message);
+    }
+
     /** The slot header text: UTC start, sequence and dial frequency. */
-    static String slotLabel(Context context, Ft8Message message) {
+    private static String slotLabel(Context context, Ft8Message message) {
         long slotStart = message.getSlotStartUtc();
         String utc = UtcTimer.getTimeHHMMSS(slotStart);
         String time = utc.substring(0, 2) + ":" + utc.substring(2, 4) + ":" + utc.substring(4);
@@ -274,7 +279,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         cardView.setOnClickListener(message.isEarlyDecode ? null : onItemClickListener);
         cardView.setClickable(!message.isEarlyDecode && onItemClickListener != null);
         cardView.setAlpha(message.isEarlyDecode ? 0.8f : 1f);
-        boolean startsSlot = startsSlot(position);
+        boolean startsSlot = startsGroup(position);
         holder.slotHeader.setVisibility(startsSlot ? View.VISIBLE : View.GONE);
         if (startsSlot) holder.slotHeader.setText(slotLabel(rowContext, message));
         holder.isWeakSignalImageView.setVisibility(message.isWeakSignal ? View.VISIBLE : View.INVISIBLE);

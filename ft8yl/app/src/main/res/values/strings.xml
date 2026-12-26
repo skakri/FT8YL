@@ -140,9 +140,9 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="fail">Failed!</string>
     <string name="field_day">Field Day</string>
     <string name="filter">Filter</string>
-    <string name="filter_all">Show all</string>
-    <string name="filter_is_qsl">Show confirmed</string>
-    <string name="filter_none_qsl">Show unconfirmed</string>
+    <string name="filter_all">All contacts</string>
+    <string name="filter_is_qsl">Confirmed only</string>
+    <string name="filter_none_qsl">Unconfirmed only</string>
     <string name="flex_atu_tune_off">TUNE OFF</string>
     <string name="flex_atu_tune_on">TUNE ON</string>
     <string name="flex_connect_failed">FlexRadio %s connect failed!</string>
@@ -297,7 +297,16 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="log_import_finished_html">Finished!</string>
     <string name="log_importing_html">Importing...</string>
     <string name="log_last_time">Last QSO %s</string>
-    <string name="log_reports">"sent %1$s  rcvd %2$s"</string>
+    <string name="log_search">Search callsigns</string>
+    <string name="log_search_close">Close search</string>
+    <string name="log_more">More</string>
+    <string name="log_sent">Sent</string>
+    <string name="log_rcvd">Rcvd</string>
+    <string name="log_confirmed">Confirmed</string>
+    <string name="log_lotw">LoTW</string>
+    <string name="log_band">Band</string>
+    <string name="log_contacts">QSOs %1$d</string>
+    <string name="log_callsigns">Callsigns %1$d</string>
     <string name="log_station">as %s</string>
     <string name="log_zones">"CQ %1$d  ITU %2$d"</string>
     <string name="log_menu_location">Location</string>
@@ -305,9 +314,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="log_statistics_swl_qso">Total number of QSO decoded</string>
     <string name="login_icom_help">Log in to the Icom radio</string>
     <string name="loging_failed">Login failed, invalid user name or password.</string>
-    <string name="lotw_confirmation">LoTW confirmed</string>
     <string name="maidenhead_help">maidenhead_en.txt</string>
-    <string name="manual_confirmation">Manually confirmed</string>
     <string name="map_location_image">Locate in map</string>
     <string name="markMessage">Show Msg</string>
     <string name="message">Message</string>
@@ -338,7 +345,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="login_xiegu_help">Log in to WFSERVER on the radio.</string>
     <string name="pass">Success!</string>
     <string name="pl_civ_address">CI-V address of the rig</string>
-    <string name="pl_filter">Please select filter</string>
     <string name="pl_grid">Please enter Maidenhead grid</string>
     <string name="pl_icom_password">Please enter password</string>
     <string name="pl_icom_user">Please enter user name</string>
@@ -360,8 +366,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="qsl_cancel_confirmation">Cancel confirmation (%s)</string>
     <string name="qsl_end_time">End time: %s</string>
     <string name="qsl_freq">Freq: %s</string>
-    <string name="qsl_lotw_confirmation">LoTW confirmed</string>
-    <string name="qsl_manual_confirmation">Manually confirmed</string>
     <string name="qsl_manual_confirmation_s">Manual confirmation (%s)</string>
     <string name="qsl_mode">Mode: %s</string>
     <string name="qsl_qrz_confirmation_s">QRZ (%s)</string>
@@ -370,7 +374,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="qsl_rst_rcvd">RST received: %s</string>
     <string name="qsl_rst_sent">RST sent: %s</string>
     <string name="qsl_start_time">Start time: %s</string>
-    <string name="qsl_unconfirmed">Unconfirmed</string>
     <string name="radio_communication_error">Communication error with rig: %s</string>
     <string name="recorder_cannot_record">Cannot record. Please check permissions or hardware support. %s</string>
     <string name="recorder_stop_record_error">Stop record error! %s</string>
@@ -405,7 +408,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="sse_read_freq">Read Frequency</string>
     <string name="sse_received_data">Radio response</string>
     <string name="sse_setTimeToRig">Set Time To Rig</string>
-    <string name="statistical">Statistical</string>
+    <string name="statistical">Statistics</string>
     <string name="std_msg">Std Msg</string>
     <string name="swlMode_help">swlMode_en.txt</string>
     <string name="swr_high_alert">Warning! SWR is too high %1$.2f/%2$.2f.</string>
@@ -450,9 +453,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tx_skip_slot_timeout">TX Skip: Slot elapsed %1$dms (>2500ms)</string>
     <string name="tx_skip_wrong_sequence">TX Skip: Wrong sequence (current=%1$d, expected=%2$d)</string>
     <string name="unMarkMessage">Hide Msg</string>
-    <string name="unconfirmed">Unconfirmed</string>
     <string name="use_wspr2_error">The currently used frequency %s is the frequency used by wspr-2. It is prohibited to transmit FT8 signals!</string>
-    <string name="view_style">View mode</string>
     <string name="write_file_error">Error occurred while writing file: %s</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
     <string name="calling_enable_tx">Enable TX</string>

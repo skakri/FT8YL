@@ -86,7 +86,7 @@ public class CallingListFragment extends Fragment {
 
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);
-        callListRecyclerView.addItemDecoration(new SlotHeaderDecoration(callingListAdapter));
+        callListRecyclerView.addItemDecoration(new GroupHeaderDecoration());
         EmptyLogo.behind(callListRecyclerView, () -> true);
 		callListRecyclerView.setSaveEnabled(false); // BV6LC do not persist RecyclerView state:
 		// The list comes first: the waterfall is the pane that collapses, left in landscape, below in portrait.
@@ -287,9 +287,7 @@ public class CallingListFragment extends Fragment {
                     callingListAdapter.refresh(visibleRows());
                     callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
                 });
-        // Tighter than the shelf's segments, so long counts fit the header beside a landscape waterfall.
-        int side = Math.round(7 * getResources().getDisplayMetrics().density);
-        for (int i = 0; i < listFilter.getChildCount(); i++) listFilter.getChildAt(i).setPaddingRelative(side, 0, side, 0);
+        ShelfSegments.tighten(listFilter);
         binding.listFilter.addView(listFilter, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
     }

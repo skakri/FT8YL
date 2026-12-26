@@ -156,4 +156,19 @@
         <item name="backgroundTint">@color/shelf_segment_background</item>
         <item name="android:textColor">@color/shelf_segment_text</item>
     </style>
+    <!-- One of the three columns in front of a log row, and its header. -->
+    <style name="LogColumn">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="ToolbarIcon">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+    </style>
 </resources>

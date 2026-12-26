@@ -41,7 +41,7 @@ class LogViewModel(application: Application) : AndroidViewModel(application) {
 
     fun search(key: String) = query.update { it.copy(key = key) }
     fun setFilter(filter: Int) = query.update { it.copy(filter = filter) }
-    fun toggleListStyle() = query.update { it.copy(showCallsigns = !it.showCallsigns) }
+    fun setShowCallsigns(on: Boolean) = query.update { it.copy(showCallsigns = on) }
 
     private fun database() = DatabaseOpr.getInstance(getApplication(), "data.db")
 

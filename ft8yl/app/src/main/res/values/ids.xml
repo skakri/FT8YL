@@ -87,7 +87,6 @@
     <id name="controlWaterfallView" />
     <id name="copyButton" />
     <id name="countFragment" />
-    <id name="countImageButton" />
     <id name="cqFromImageView" />
     <id name="cqToImageView" />
     <id name="ctrCATradioButton" />
@@ -109,14 +108,8 @@
     <id name="errorTextView" />
     <id name="errorTitle" />
     <id name="exitButton" />
-    <id name="exportImageButton" />
     <id name="faqButton" />
-    <id name="filterAllRadioButton" />
     <id name="filterImageButton" />
-    <id name="filterIsQSLRadioButton" />
-    <id name="filterNoneQSLRadioButton" />
-    <id name="filterRadioGroup" />
-    <id name="filterTextView" />
     <id name="flexConfigLayout" />
     <id name="flexImageView" />
     <id name="flexInfoTextView" />
@@ -190,7 +183,6 @@
     <id name="locationTextView" />
     <id name="logFrameLayout" />
     <id name="logRecyclerView" />
-    <id name="logViewStyleimageButton" />
     <id name="log_fragment_bar" />
     <id name="maidenGridImageButton" />
     <id name="maidenheadTextView" />
@@ -260,7 +252,6 @@
     <id name="shareDataInfoTextView" />
     <id name="shareDialogLogImageView" />
     <id name="shareFileDataProgressBar" />
-    <id name="shareLogImageButton" />
     <id name="shareProgressTextView" />
     <id name="showMessageSwitch" />
     <id name="showPassImageButton" />

@@ -22,6 +22,9 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.PopupMenu;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -42,6 +45,7 @@ import radio.yl3ask.ft8yl.databinding.FragmentLogBinding;
 import radio.yl3ask.ft8yl.html.LogHttpServer;
 import radio.yl3ask.ft8yl.log.LogCallsignAdapter;
 import radio.yl3ask.ft8yl.log.LogQSLAdapter;
+import radio.yl3ask.ft8yl.log.LogRow;
 import radio.yl3ask.ft8yl.log.QSLCallsignRecord;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 
@@ -131,18 +135,15 @@ public class LogFragment extends Fragment {
         initRecyclerViewAction();//set list swipe actions
 
 
-        //Statistics page button
-        binding.countImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                showCountFragment();
-            }
-        });
-
-        binding.inputMycallEdit.setText(logModel.getCurrent().key);
+        binding.logRecyclerView.addItemDecoration(new GroupHeaderDecoration());
+        buildListChoice();
+        binding.logSearchEdit.setText(logModel.getCurrent().key);
+        showSearch(!logModel.getCurrent().key.isEmpty());
         // Any change of key, filter or list style runs a fresh query.
         StateFlows.observe(getViewLifecycleOwner(), logModel.getQueries(), query -> {
             setShowStyle();
+            renderFilter(query.filter);
+            count();
             queryByCallsign(query.key, 0);
         });
         StateFlows.observe(getViewLifecycleOwner(), logModel.getExported(), file -> {
@@ -152,7 +153,7 @@ public class LogFragment extends Fragment {
         });
 
         //Filter input listener
-        binding.inputMycallEdit.addTextChangedListener(new TextWatcher() {
+        binding.logSearchEdit.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
 
@@ -169,57 +170,20 @@ public class LogFragment extends Fragment {
             }
         });
 
-        //Filter button
-        binding.filterImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                new FilterDialog(requireContext(), logModel).show();
+        binding.logSearchButton.setOnClickListener(view -> {
+            boolean open = binding.logSearchField.getVisibility() != View.VISIBLE;
+            showSearch(open);
+            InputMethodManager keyboard = requireContext().getSystemService(InputMethodManager.class);
+            if (open) {
+                binding.logSearchEdit.requestFocus();
+                keyboard.showSoftInput(binding.logSearchEdit, 0);
+            } else {
+                binding.logSearchEdit.setText("");
+                keyboard.hideSoftInputFromWindow(binding.logSearchEdit.getWindowToken(), 0);
             }
         });
-
-        //Export button
-        binding.exportImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-				/*
-                new HelpDialog(requireContext(), requireActivity()
-                            , String.format(GeneralVariables.getStringFromResource(R.string.export_info)
-                            , getLocalIpAddress(), LogHttpServer.DEFAULT_PORT)
-                            , false).show();
-				*/
-				//BV6LC
-                String pin = String.format(GeneralVariables.getStringFromResource(R.string.export_pin), GeneralVariables.webPin);
-                if (getLocalIp()==null) {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , String.format(GeneralVariables.getStringFromResource(R.string.export_null)
-							, getLocalIpAddress(), LogHttpServer.DEFAULT_PORT) + pin
-                            ,false).show();
-                }else {
-                    new HelpDialog(requireContext(), requireActivity()
-                            , String.format(GeneralVariables.getStringFromResource(R.string.export_info)
-                            , getLocalIp(), LogHttpServer.DEFAULT_PORT) + pin
-                            , false).show();
-                }
-
-            }
-        });
-		
-		
-		//Share log button
-        binding.shareLogImageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                buildShareLogs();
-            }
-        });
-		
-
-        binding.logViewStyleimageButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                logModel.toggleListStyle();
-            }
-        });
+        binding.filterImageButton.setOnClickListener(this::showFilterMenu);
+        binding.logMoreButton.setOnClickListener(this::showMoreMenu);
 
         //Locate button action
         binding.locationInMapImageButton.setOnClickListener(new View.OnClickListener() {
@@ -237,6 +201,83 @@ public class LogFragment extends Fragment {
         return binding.getRoot();
     }
 
+
+    /** The search field takes the summary's place while it is open. */
+    private void showSearch(boolean open) {
+        binding.logSearchField.setVisibility(open ? View.VISIBLE : View.GONE);
+        binding.logSummary.setVisibility(open ? View.GONE : View.VISIBLE);
+        binding.logSearchButton.setImageResource(open ? R.drawable.lucide_x : R.drawable.lucide_search);
+        binding.logSearchButton.setContentDescription(getString(open ? R.string.log_search_close : R.string.log_search));
+    }
+
+    private static final int[] FILTERS = {R.string.filter_all, R.string.filter_is_qsl, R.string.filter_none_qsl};
+
+    /** The icon's colour shows an active filter even while the search covers its name. */
+    private void renderFilter(int filter) {
+        binding.logFilterText.setText(FILTERS[filter]);
+        binding.filterImageButton.setImageTintList(filter == 0 ? null
+                : android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.ui_accent)));
+    }
+
+    private void showFilterMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(requireContext(), anchor);
+        for (int i = 0; i < FILTERS.length; i++) menu.getMenu().add(0, i, i, FILTERS[i]);
+        menu.getMenu().setGroupCheckable(0, true, true);
+        menu.getMenu().getItem(logModel.getCurrent().filter).setChecked(true);
+        menu.setOnMenuItemClickListener(item -> {
+            logModel.setFilter(item.getItemId());
+            return true;
+        });
+        menu.show();
+    }
+
+    private void showMoreMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(requireContext(), anchor);
+        menu.getMenu().add(R.string.statistical).setOnMenuItemClickListener(item -> {
+            showCountFragment();
+            return true;
+        });
+        menu.getMenu().add(R.string.share_logs).setOnMenuItemClickListener(item -> {
+            buildShareLogs();
+            return true;
+        });
+        menu.getMenu().add(R.string.export).setOnMenuItemClickListener(item -> {
+            showExportHelp();
+            return true;
+        });
+        menu.show();
+    }
+
+    /** Where a browser finds the log, to export or import it. */
+    private void showExportHelp() {
+        String address = getLocalIp();
+        String text = address == null
+                ? String.format(getString(R.string.export_null), getLocalIpAddress(), LogHttpServer.DEFAULT_PORT)
+                : String.format(getString(R.string.export_info), address, LogHttpServer.DEFAULT_PORT);
+        new HelpDialog(requireContext(), requireActivity(),
+                text + String.format(getString(R.string.export_pin), GeneralVariables.webPin), false).show();
+    }
+
+    private void buildListChoice() {
+        listChoice = ShelfSegments.make(requireContext(), java.util.Arrays.asList(
+                getString(R.string.log_contacts, 0), getString(R.string.log_callsigns, 0)),
+                logModel.getCurrent().showCallsigns ? 1 : 0, java.util.Arrays.asList(true, true),
+                choice -> logModel.setShowCallsigns(choice == 1));
+        ShelfSegments.tighten(listChoice);
+        binding.listFilter.addView(listChoice, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+    }
+
+    /** Only the labels change with new counts: rebuilding the buttons could lose a tap. */
+    private void count() {
+        if (counting != null) counting.cancel();
+        LogViewModel.Query query = logModel.getCurrent();
+        counting = mainViewModel.databaseOpr.countLog(query.key, query.filter, counts -> {
+            binding.logTotal.setText(getString(R.string.qso_count, counts[0]));
+            ((TextView) listChoice.getChildAt(0)).setText(getString(R.string.log_contacts, counts[1]));
+            ((TextView) listChoice.getChildAt(1)).setText(getString(R.string.log_callsigns, counts[2]));
+        }, DatabaseWork::report);
+    }
 
     /** Show the export's progress; it keeps running if the screen goes away. */
     private void showShareDialog() {
@@ -268,9 +309,11 @@ public class LogFragment extends Fragment {
             switch (item.getItemId()) {
                 case 0:
                     logQSLAdapter.setConfirmed(record, false);
+                    count();
                     break;
                 case 1:
                     logQSLAdapter.setConfirmed(record, true);
+                    count();
                     break;
                 case 2:
                     showQrzFragment(record.getCall());
@@ -359,12 +402,16 @@ public class LogFragment extends Fragment {
                 QSLRecordStr record = logQSLAdapter.getRecord(position);
                 if (direction == ItemTouchHelper.START) {
                     logQSLAdapter.setConfirmed(record, !record.isQSL);
+                    count();
                     return;
                 }
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.delete_confirmation)
                         .setMessage(R.string.are_you_sure_delete)
-                        .setPositiveButton(R.string.ok_confirmed, (question, which) -> logQSLAdapter.delete(record))
+                        .setPositiveButton(R.string.ok_confirmed, (question, which) -> {
+                            logQSLAdapter.delete(record);
+                            count();
+                        })
                         .setNegativeButton(R.string.cancel, (question, which) -> logQSLAdapter.notifyDataSetChanged())
                         .setOnCancelListener(question -> logQSLAdapter.notifyDataSetChanged())
                         .show();
@@ -389,7 +436,7 @@ public class LogFragment extends Fragment {
                     , int actionState, boolean isCurrentlyActive) {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
                 (dX > 0 ? SwipeActionRenderer.DELETE : SwipeActionRenderer.CONFIRM)
-                        .draw(c, recyclerView.getContext(), viewHolder.itemView, viewHolder.itemView, dX);
+                        .draw(c, recyclerView.getContext(), viewHolder.itemView, ((LogRow) viewHolder).card, dX);
             }
         }).attachToRecyclerView(binding.logRecyclerView);
     }
@@ -401,18 +448,14 @@ public class LogFragment extends Fragment {
     @SuppressLint("NotifyDataSetChanged")
     private void setShowStyle() {
 
-        if (logModel.getCurrent().showCallsigns) {
-            binding.logViewStyleimageButton.setImageResource(R.drawable.lucide_clipboard_pen);
-            binding.logRecyclerView.setAdapter(logCallsignAdapter);
-            logCallsignAdapter.notifyDataSetChanged();
-            binding.locationInMapImageButton.setVisibility(View.GONE);//hide locate button
-        } else {
-            binding.logViewStyleimageButton.setImageResource(R.drawable.lucide_clipboard_list);
-            binding.logRecyclerView.setAdapter(logQSLAdapter);
-            logQSLAdapter.notifyDataSetChanged();
-            binding.locationInMapImageButton.setVisibility(View.VISIBLE);//show locate button
-        }
-
+        boolean callsigns = logModel.getCurrent().showCallsigns;
+        RecyclerView.Adapter<?> shown = callsigns ? logCallsignAdapter : logQSLAdapter;
+        binding.logRecyclerView.setAdapter(shown);
+        shown.notifyDataSetChanged();
+        // Only contacts have reports and a place on the map.
+        binding.logSentHeader.setVisibility(callsigns ? View.INVISIBLE : View.VISIBLE);
+        binding.logRcvdHeader.setVisibility(callsigns ? View.INVISIBLE : View.VISIBLE);
+        binding.locationInMapImageButton.setVisibility(callsigns ? View.GONE : View.VISIBLE);
     }
 
     /**
@@ -441,7 +484,8 @@ public class LogFragment extends Fragment {
         }
     }
 
-    private DatabaseWork.Request page;
+    private DatabaseWork.Request page, counting;
+    private com.google.android.material.button.MaterialButtonToggleGroup listChoice;
 
     private void queryFailed(RuntimeException error) {
         loading = false;
@@ -497,7 +541,9 @@ public class LogFragment extends Fragment {
 	@Override // release resources
 	public void onDestroyView() {
         if (page != null) page.cancel();
-        page = null;
+        if (counting != null) counting.cancel();
+        page = counting = null;
+        listChoice = null;
         loading = false;
 		// Close any open dialog
 		if (dialog != null && dialog.isShowing()) {

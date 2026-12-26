@@ -1,32 +1,28 @@
 package radio.yl3ask.ft8yl.log;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.*;
 
 import org.junit.Test;
 
 public class LogTextTest {
-    @Test public void timeShowsDayMonthAndMinutes() {
-        assertEquals("18 Dec 08:15", LogText.when("20261218-081530", 2026));
+    @Test public void daysNameTheYearOnlyWhenItIsAnother() {
+        assertEquals("18 Dec", LogText.day("20261218-081530", 2026));
+        assertEquals("18 Dec 2025", LogText.day("20251218-081530", 2026));
+        assertEquals("", LogText.day("garbage", 2026));
+        assertEquals("", LogText.day(null, 2026));
     }
 
-    @Test public void otherYearsShowTheYear() {
-        assertEquals("18 Dec 2025 08:15", LogText.when("20251218-081530", 2026));
-        assertEquals("3 Jan 2025", LogText.when("20250103", 2026));
+    @Test public void timeShowsHoursAndMinutes() {
+        assertEquals("08:15", LogText.time("20261218-081530"));
+        assertEquals("", LogText.time("20261218"));
+        assertEquals("", LogText.time(null));
     }
 
-    @Test public void unparsableTimeIsShownAsStored() {
-        assertEquals("", LogText.when(null, 2026));
-        assertEquals("garbage", LogText.when("garbage", 2026));
-    }
-
-    @Test public void sameDayQsoShowsTheEndTimeOnly() {
-        assertEquals("18 Dec 08:15–08:16",
-                LogText.span("20261218-081530", "20261218-081645", 2026));
-    }
-
-    @Test public void qsoOverMidnightShowsBothDates() {
-        assertEquals("18 Dec 23:59–19 Dec 00:01",
-                LogText.span("20261218-235930", "20261219-000110", 2026));
+    @Test public void aDayStartsWhereTheDateChanges() {
+        assertTrue(LogText.startsDay("20261218-081530", null));
+        assertTrue(LogText.startsDay("20261218-081530", "20261219-000100"));
+        assertFalse(LogText.startsDay("20261218-081530", "20261218-235900"));
+        assertFalse("no heading without a date", LogText.startsDay("", "20261218-235900"));
     }
 
     @Test public void missingReportsAreBlank() {

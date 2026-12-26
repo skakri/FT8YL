@@ -8,35 +8,29 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.R;
 
 /**
- * Keeps the slot header of the topmost visible row pinned to the top of a calling list while
- * scrolling. The next slot's header pushes it up as it arrives, so it never covers another header.
+ * Keeps the heading of the topmost visible row pinned to the top of a list while scrolling. The
+ * next group's heading pushes it up as it arrives, so it never covers another one.
  */
-final class SlotHeaderDecoration extends RecyclerView.ItemDecoration {
-    private final CallingListAdapter adapter;
+final class GroupHeaderDecoration extends RecyclerView.ItemDecoration {
     private TextView header;
     private String shownLabel;
 
-    SlotHeaderDecoration(CallingListAdapter adapter) {
-        this.adapter = adapter;
-    }
-
     @Override
     public void onDrawOver(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
-        if (parent.getChildCount() == 0) return;
+        if (parent.getChildCount() == 0 || !(parent.getAdapter() instanceof GroupedRows)) return;
+        GroupedRows rows = (GroupedRows) parent.getAdapter();
         View first = parent.getChildAt(0);
         int position = parent.getChildAdapterPosition(first);
         if (position == RecyclerView.NO_POSITION) return;
         // The row's own header is fully on screen: nothing to pin.
-        if (first.getTop() >= 0 && adapter.startsSlot(position)) return;
-        Ft8Message message = adapter.getMessageByPosition(position);
-        if (message == null) return;
+        if (first.getTop() >= 0 && rows.startsGroup(position)) return;
+        String label = rows.groupLabel(parent.getContext(), position);
+        if (label.isEmpty()) return;
 
         TextView view = header(parent);
-        String label = CallingListAdapter.slotLabel(parent.getContext(), message);
         if (!label.equals(shownLabel) || view.getWidth() != parent.getWidth()) {
             shownLabel = label;
             view.setText(label);
@@ -49,7 +43,7 @@ final class SlotHeaderDecoration extends RecyclerView.ItemDecoration {
         for (int i = 1; i < parent.getChildCount(); i++) {
             View child = parent.getChildAt(i);
             int childPosition = parent.getChildAdapterPosition(child);
-            if (childPosition == RecyclerView.NO_POSITION || !adapter.startsSlot(childPosition)) continue;
+            if (childPosition == RecyclerView.NO_POSITION || !rows.startsGroup(childPosition)) continue;
             if (child.getTop() < view.getHeight()) offset = child.getTop() - view.getHeight();
             break;
         }

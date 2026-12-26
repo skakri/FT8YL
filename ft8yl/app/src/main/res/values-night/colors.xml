@@ -3,7 +3,6 @@
     <color name="bar_text_view_color">#b1b1b1</color>
     <color name="calling_list0_start_color">#00c9e5fc</color>
     <color name="fromcall_is_qso_text_color">#a3bcfb</color>
-    <color name="is_not_qsl_text_color">#d60000</color>
     <color name="is_qsl_text_color">#1dbd00</color>
     <color name="message_in_my_call_text_color">#fa9e9e</color>
     <color name="message_text_color">#faf6d2</color>

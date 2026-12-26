@@ -35,4 +35,11 @@ object ShelfSegments {
         }
         return group
     }
+
+    /** Less room at the sides than on the shelf, so long counts fit a list's header. */
+    @JvmStatic
+    fun tighten(group: MaterialButtonToggleGroup) {
+        val side = Math.round(7 * group.resources.displayMetrics.density)
+        for (i in 0 until group.childCount) group.getChildAt(i).setPaddingRelative(side, 0, side, 0)
+    }
 }
