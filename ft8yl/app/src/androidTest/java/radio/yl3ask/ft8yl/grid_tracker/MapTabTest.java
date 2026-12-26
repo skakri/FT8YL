@@ -640,4 +640,52 @@ public class MapTabTest {
             recreate();
         }
     }
+
+    @SuppressWarnings("unchecked")
+    @Test public void rotationWithACableRadioConnectedDoesNotAskForThePort() throws Exception {
+        java.lang.reflect.Field field =
+                radio.yl3ask.ft8yl.MainViewModel.class.getDeclaredField("mutableSerialPortsWriter");
+        field.setAccessible(true);
+        radio.yl3ask.ft8yl.MainViewModel model = activity.radioModel();
+        androidx.lifecycle.MutableLiveData<ArrayList<radio.yl3ask.ft8yl.connector.CableSerialPort.SerialPort>> ports =
+                (androidx.lifecycle.MutableLiveData<ArrayList<radio.yl3ask.ft8yl.connector.CableSerialPort.SerialPort>>)
+                        field.get(model);
+        radio.yl3ask.ft8yl.settings.SettingsRepository settings = radio.yl3ask.ft8yl.AppContext.settings();
+        int control = radio.yl3ask.ft8yl.AppContext.preferences().controlMode;
+        int connect = radio.yl3ask.ft8yl.AppContext.preferences().connectMode;
+        radio.yl3ask.ft8yl.rigs.BaseRig before = model.baseRig;
+        java.util.function.Supplier<View> picker = () -> activity.findViewById(R.id.selectSerialPortLayout);
+        try {
+            runner.runOnMainSync(() -> {
+                settings.setControlMode(radio.yl3ask.ft8yl.database.ControlMode.CAT);
+                settings.setConnectMode(radio.yl3ask.ft8yl.connector.ConnectMode.USB_CABLE);
+                ports.setValue(new ArrayList<>(Arrays.asList(
+                        new radio.yl3ask.ft8yl.connector.CableSerialPort.SerialPort(1, 2, 3, 0, null))));
+                assertTrue("no port to choose from", picker.get().isShown());
+                model.baseRig = new ConnectedRig();
+            });
+            recreate();
+            SystemClock.sleep(500);
+            runner.runOnMainSync(() -> {
+                assertFalse("asked again", picker.get().isShown());
+                // Asked for in Settings, it still comes up.
+                ports.setValue(new ArrayList<>(ports.getValue()));
+                assertTrue(picker.get().isShown());
+            });
+        } finally {
+            runner.runOnMainSync(() -> {
+                model.baseRig = before;
+                ports.setValue(new ArrayList<>());
+                settings.setControlMode(control);
+                settings.setConnectMode(connect);
+            });
+        }
+    }
+
+    private static class ConnectedRig extends radio.yl3ask.ft8yl.rigs.BaseRig {
+        @Override public boolean isConnected() { return true; }
+        @Override public void onReceiveData(byte[] data) {}
+        @Override public void readFreqFromRig() {}
+        @Override public String getName() { return "Test"; }
+    }
 }

@@ -430,30 +430,15 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             }
         });
 
-        //observe serial device list changes
-        mainViewModel.mutableSerialPorts.observe(this, new Observer<ArrayList<CableSerialPort.SerialPort>>() {
-            @Override
-            public void onChanged(ArrayList<CableSerialPort.SerialPort> serialPorts) {
-				// only let the user choose in CAT + USB_CABLE mode
-				if ( preferences().controlMode == ControlMode.CAT &&
-						preferences().connectMode == ConnectMode.USB_CABLE) {
-					Log.d(TAG, "setSelectUsbDevice------A !!!! "+GeneralVariables.btListen);	
-					// reset the dialog flag when the USB device list changes
-					if(!GeneralVariables.btListen)
-						{
-						setSelectUsbDevice();						
-						}
-					
-						
-				} else {
-					Log.d(TAG, "ConnectMode != USB_CABLE, not updating the device list");
-				}
-            }
+        // A recreated activity is given the last list again: no reason to ask while a radio is connected.
+        ArrayList<CableSerialPort.SerialPort> known = mainViewModel.mutableSerialPorts.getValue();
+        mainViewModel.mutableSerialPorts.observe(this, serialPorts -> {
+            if (serialPorts == known && mainViewModel.isRigConnected()) return;
+            if (preferences().controlMode == ControlMode.CAT && preferences().connectMode == ConnectMode.USB_CABLE)
+                setSelectUsbDevice();
         });
-		
-				
-        //list USB devices
-        mainViewModel.getUsbDevice();
+        // A connected radio already has its port.
+        if (!mainViewModel.isRigConnected()) mainViewModel.getUsbDevice();
 
 		//if the shared-log import thread is still running, show the dialog
         if (logModel().getImport().getProgress().getValue().running) {
