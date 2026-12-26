@@ -1,6 +1,7 @@
 package radio.yl3ask.ft8yl.ft8transmit;
 
 import radio.yl3ask.ft8yl.RadioState;
+import radio.yl3ask.ft8yl.SessionStatus;
 
 import radio.yl3ask.ft8yl.settings.Settings;
 
@@ -15,6 +16,7 @@ import static radio.yl3ask.ft8yl.AppContext.preferences;
  * @author BV6LC
   */
 
+import android.os.SystemClock;
 import android.annotation.SuppressLint;
 
 import radio.yl3ask.ft8yl.LogExt;
@@ -277,7 +279,7 @@ public class FT8TransmitSignal {
                 state.band + Math.round(GeneralVariables.getBaseFrequency()))) {
             ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.use_wspr2_error)
                     , BaseRigOperation.getFrequencyAllInfo(state.band)));
-            setActivated(false);
+            stopFor(SessionStatus.Stop.ERROR, "This frequency is reserved for WSPR-2");
             return;
         }
         
@@ -609,11 +611,38 @@ public class FT8TransmitSignal {
         return activated && watchdog.authorized();
     }
 
+    /** Why the app turned TX off, kept until TX is enabled; guarded by qsoLock for writing. */
+    private volatile SessionStatus.Stop stopped = SessionStatus.Stop.NONE;
+    private volatile String stopDetail;
+    private long stoppedAt;
+
+    public SessionStatus.Stop stopped() { return stopped; }
+
+    /** What went wrong, in words for the operator, or null. */
+    public String stopDetail() { return stopDetail; }
+
+    /**
+     * The app turns TX off, not the operator. Sending often fails shortly before the link is known
+     * to be lost: then the link is the reason.
+     */
+    public void stopFor(SessionStatus.Stop why, String detail) {
+        synchronized (qsoLock) {
+            long now = SystemClock.elapsedRealtime();
+            boolean explains = why == SessionStatus.Stop.LINK && stopped == SessionStatus.Stop.ERROR
+                    && now - stoppedAt < 15_000;
+            if (!activated && !explains) return;
+            stopDetail = detail;
+            stopped = why;
+            stoppedAt = now;
+            setActivated(false);
+        }
+    }
+
     /** Stop once when the operator's time is up. Enabling TX meanwhile waits, so it is not undone. */
     void checkWatchdog() {
         synchronized (qsoLock) {
             if (!watchdog.expire()) return;
-            setActivated(false);
+            stopFor(watchdog.isLocked() ? SessionStatus.Stop.LOCKED : SessionStatus.Stop.TIME, null);
         }
         GeneralVariables.log(TAG, watchdog.isLocked() ? "TX stopped: the phone stayed locked"
                 : "TX stopped: the operator watchdog expired");
@@ -647,6 +676,7 @@ public class FT8TransmitSignal {
         synchronized (qsoLock) {
             if (!activated) watchdog.disarm();
             else if (!isActivated()) watchdog.arm();
+            if (activated) stopped = SessionStatus.Stop.NONE;
             if (this.activated && !activated) book.stop();
             boolean changed = this.activated != activated;
             this.activated = activated;
@@ -901,7 +931,7 @@ public class FT8TransmitSignal {
         if (result.outcome == TransmitLink.Outcome.SENT) {
             if (!free) sentSuccessfully(msg, sending, since, began, settings, playback, result.rfHz);
         } else if (result.stopReason != null && playback == playbackId.get() && state.isCurrent()) {
-            setActivated(false);
+            stopFor(SessionStatus.Stop.ERROR, result.stopReason);
             ToastMessage.show(result.stopReason);
         }
         return result.outcome;

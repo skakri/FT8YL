@@ -56,6 +56,9 @@ public final class ToastMessage {
         });
     }
 
+    /** Whether a notice would be seen now. Main thread. */
+    public static boolean onScreen() { return host.get() != null; }
+
     /** A notice about calling: inside the transmit controls while they are open, else like any other. */
     public static void showTx(String message) {
         onMain(() -> {

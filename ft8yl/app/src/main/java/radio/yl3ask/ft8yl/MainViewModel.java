@@ -374,6 +374,29 @@ public class MainViewModel extends AndroidViewModel {
 	
 	// decode duration (ms)
     private volatile long lastDecodeAt;
+    /** Messages in the last slot we listened to. */
+    private volatile int heardLast;
+    /** When the radio link was lost, on the elapsed clock; 0 while there is one, or none is wanted. */
+    volatile long linkLostAt;
+    volatile boolean linkReconnecting;
+
+    /** Messages in the last slot we listened to, or 0 when decoding has stopped. */
+    int heard() {
+        return android.os.SystemClock.elapsedRealtime() - lastDecodeAt < 60_000 ? heardLast : 0;
+    }
+
+    /** The radio went away by itself. Nothing turns TX on again but the operator. */
+    private void linkLost(boolean reconnecting) {
+        FT8TransmitSignal tx = ft8TransmitSignal;
+        boolean known = tx == null || tx.stopped() == SessionStatus.Stop.LINK;
+        if (tx != null) tx.stopFor(SessionStatus.Stop.LINK, null);
+        stopTransmit();
+        linkReconnecting = reconnecting;
+        if (linkLostAt == 0) linkLostAt = android.os.SystemClock.elapsedRealtime();
+        FT8ForegroundService.update();
+        if (reconnecting && !known && tx.stopped() == SessionStatus.Stop.LINK)
+            handler.post(() -> showRigNotice("Radio disconnected, reconnecting. TX is off"));
+    }
     public boolean hasRecentDecode() {
         long at = lastDecodeAt;
         return at != 0 && android.os.SystemClock.elapsedRealtime() - at < (RadioState.current().isFT4 ? 22500 : 45000);
@@ -473,7 +496,7 @@ public class MainViewModel extends AndroidViewModel {
             }
             BaseRig rig = current();
             if (rig == null) return;
-            stopTransmit();
+            linkLost(rig.digibrig() != null);
             radioState.disconnect();
             invalidateDecode();
             stopListening();
@@ -489,6 +512,8 @@ public class MainViewModel extends AndroidViewModel {
         @Override public void onConnected() {
             BaseRig connectedRig = current();
             if (connectedRig == null) return;
+            linkLostAt = 0;
+            FT8ForegroundService.update();
             invalidateRadioContext();
             DigibrigLink router = connectedRig.digibrig();
             transmit.forgetNetworkSimplex();
@@ -539,7 +564,11 @@ public class MainViewModel extends AndroidViewModel {
             // this generation before another channel can report the same loss.
             handler.post(() -> {
                 if (current() == null) return;
-                if (network) disconnectRig();
+                if (network) {
+                    linkLost(false);
+                    disconnectRig();
+                    linkLost(false); // disconnecting forgot it
+                }
                 reportRigError(message);
             });
         }
@@ -674,6 +703,7 @@ public class MainViewModel extends AndroidViewModel {
                 decodeDurationMs.postValue(durationMs);
                 if (radio.phoneMode) mapDecodes.postValue(new ArrayList<>());
                 else if (!wasMapTransmitSlot(utc)) mapDecodes.postValue(new ArrayList<>(messages));
+                if (!wasMapTransmitSlot(utc)) heardLast = isDeep ? heardLast + messages.size() : messages.size();
                 if (radio.phoneMode || messages.isEmpty()) {
                     sequence(utc, messages, slotSettings, radio);
                     onEarlyDecode(new ArrayList<>());
@@ -1041,6 +1071,7 @@ public class MainViewModel extends AndroidViewModel {
         @Override public void stopTransmitting() {
             FT8TransmitSignal tx = ft8TransmitSignal;
             if (tx != null) tx.setActivated(false);
+            FT8ForegroundService.pttStuck();
         }
         @Override public void requireValidated(BaseRig rig) throws java.io.IOException {
             panel.requireValidated(rig);
@@ -1360,7 +1391,7 @@ public class MainViewModel extends AndroidViewModel {
                 lost -> connectionJobs.start(() -> {
                     if (cleared || baseRig != lost || lost.isConnected()) return;
                     connectionJobs.disconnect();
-                    if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
+                    linkLost(false);
                 }));
         panel.connected(profile, model);
         baseRig = rig;
@@ -1396,6 +1427,7 @@ public class MainViewModel extends AndroidViewModel {
         // Detach first so late callbacks see no rig, then close the transport even if the rig fails.
         BaseRig old = baseRig;
         baseRig = null;
+        linkLostAt = 0;
         try {
             if (old != null) {
                 LogExt.d(TAG, "# disconnecting " + old.getClass().getSimpleName());
@@ -1509,10 +1541,10 @@ public class MainViewModel extends AndroidViewModel {
                             }
                         }, () -> {
                             if (cleared || generation != connectionGeneration.get()) return;
+                            linkLost(true);
                             RadioLinkLocks.release();
                             lastDecodeAt = 0;
                             invalidateRadioContext();
-                            if (ft8TransmitSignal != null) ft8TransmitSignal.setActivated(false);
                         }, transmitter);
         connector.setReceiveRate(RadioState.current().phoneMode ? 48000 : digitalReceiveRate());
         baseRig.setControlMode(ControlMode.CAT);

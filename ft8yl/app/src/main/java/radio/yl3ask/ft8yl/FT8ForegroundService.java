@@ -2,7 +2,10 @@ package radio.yl3ask.ft8yl;
 
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 
+import radio.yl3ask.ft8yl.connector.ConnectMode;
+import radio.yl3ask.ft8yl.rigs.BaseRig;
 import radio.yl3ask.ft8yl.rigs.BaseRigOperation;
+import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -15,7 +18,6 @@ import android.os.Handler;
 
 import android.os.Looper;
 import android.os.SystemClock;
-import java.util.Objects;
 import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
 import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 
@@ -24,7 +26,8 @@ public class FT8ForegroundService extends LifecycleService {
     private RadioSession session;
     private static final String CHANNEL = "radio_session";
     private static final String STOP_TX = BuildConfig.APPLICATION_ID + ".STOP_TX";
-    private static final int ID = 802, WARNING_ID = 803;
+    private static final int ID = 802, WARNING_ID = 803, STOP_ALERT = 804, CALL_ALERT = 805, PTT_ALERT = 806;
+    private static final String ALERT_CHANNEL = "radio_alerts";
     private static final String WARNING_CHANNEL = "listening_timeout";
     private static final String CONTINUE = BuildConfig.APPLICATION_ID + ".CONTINUE_LISTENING";
     private static final String OVERNIGHT = BuildConfig.APPLICATION_ID + ".LISTEN_OVERNIGHT";
@@ -46,49 +49,100 @@ public class FT8ForegroundService extends LifecycleService {
     };
     private static volatile FT8ForegroundService instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Status incoming;
-    private long incomingUntil;
-    /** Last decoded message addressed to us, shown as the RX line. */
-    private String lastReceived;
+    /** Who called us while TX was off, shown until callerUntil. */
+    private String caller;
+    private long callerUntil;
     private String lastVibrated;
-    private Status lastStatus;
+    private SessionStatus lastStatus;
+    private SessionStatus.Stop lastStop = SessionStatus.Stop.NONE;
+    /** Stations we alerted about; each calls once until TX is enabled. */
+    private final java.util.Set<String> alerted = new java.util.HashSet<>();
+    private boolean alerting;
+    private FT8TransmitSignal observed;
 
-    private static final class Status {
-        final String title;
-        final String body;
-        final String chip;
-        final int percent;
-        final boolean canStop;
-        /** When the operator watchdog ends TX, on the elapsed clock; 0 with TX off. */
-        long deadline;
+    private FT8TransmitSignal transmitter() { return session == null ? null : session.model.ft8TransmitSignal; }
 
-        Status(String title, String body, String chip, int percent, boolean canStop) {
-            this.title = title;
-            this.body = body;
-            this.chip = chip;
-            this.percent = percent;
-            this.canStop = canStop;
-        }
-
-        boolean matches(Status other) {
-            return other != null && percent == other.percent && canStop == other.canStop && deadline == other.deadline
-                    && title.equals(other.title) && Objects.equals(body, other.body)
-                    && Objects.equals(chip, other.chip);
-        }
-    }
-
-    private Status status() {
-        Status current = describe();
-        FT8TransmitSignal tx = session == null ? null : session.model.ft8TransmitSignal;
-        if (tx != null) current.deadline = tx.watchdog.deadline();
-        return current;
+    private SessionStatus status() {
+        SessionStatus.Input in = new SessionStatus.Input();
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null) return SessionStatus.of(in);
+        MainViewModel vm = session.model;
+        long now = SystemClock.elapsedRealtime();
+        in.lostAt = vm.linkLostAt;
+        in.reconnecting = vm.linkReconnecting;
+        BaseRig rig = vm.baseRig;
+        int mode = preferences().connectMode;
+        in.link = in.lostAt != 0 ? SessionStatus.Link.LOST
+                : rig == null || (mode != ConnectMode.DIGIBRIG && mode != ConnectMode.NETWORK) ? SessionStatus.Link.NONE
+                : rig.isConnected() ? SessionStatus.Link.UP : SessionStatus.Link.CONNECTING;
+        in.receiving = vm.hamRecorder != null && vm.hamRecorder.isRunning();
+        in.frequency = BaseRigOperation.getFrequencyStr(RadioState.current().band);
+        in.heard = vm.heard();
+        in.txEnabled = tx.isActivated();
+        in.onAir = tx.isTransmitting();
+        in.freeText = tx.isTransmitFreeText();
+        TransmitCallsign target = tx.mutableToCallsign.getValue();
+        in.station = target == null || in.freeText || "CQ".equals(target.callsign) ? null : target.callsign;
+        Integer step = tx.mutableFunctionOrder.getValue();
+        in.step = step == null ? 0 : step;
+        in.attempts = preferences().noReplyLimit;
+        in.attempt = tx.noReplyCount() + 1;
+        if (in.attempts > 0) in.attempt = Math.min(in.attempt, in.attempts);
+        in.deadline = tx.watchdog.deadline();
+        in.stop = tx.stopped();
+        if (now < callerUntil) in.caller = caller;
+        return SessionStatus.of(in);
     }
 
     private void updateNotification() {
-        Status current = status();
-        if (current.matches(lastStatus)) return;
+        updateAlerts();
+        SessionStatus current = status();
+        if (current.equals(lastStatus)) return;
         getSystemService(NotificationManager.class).notify(ID, notification(current));
         lastStatus = current;
+    }
+
+    /** One alert for each time TX stops by itself. They end when the operator is back. */
+    private void updateAlerts() {
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null) return;
+        boolean enabled = tx.isActivated();
+        if (enabled) alerted.clear();
+        if (alerting && (enabled || ToastMessage.onScreen())) {
+            for (int id : new int[]{STOP_ALERT, CALL_ALERT, PTT_ALERT})
+                getSystemService(NotificationManager.class).cancel(id);
+            alerting = false;
+        }
+        SessionStatus.Stop stop = tx.stopped();
+        if (stop == lastStop) return;
+        lastStop = stop;
+        String[] text = SessionStatus.alert(stop, tx.stopDetail(), session.model.linkReconnecting);
+        if (text != null) alert(STOP_ALERT, text[0], text[1]);
+    }
+
+    /** Nothing while the app is on screen, where notices say the same. */
+    private void alert(int id, String title, String text) {
+        if (ToastMessage.onScreen()) return;
+        alerting = true;
+        getSystemService(NotificationManager.class).notify(id, new Notification.Builder(this, ALERT_CHANNEL)
+                .setSmallIcon(R.drawable.ft8yl_small).setContentTitle(title).setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(openApp()).setAutoCancel(true).setOnlyAlertOnce(true).build());
+    }
+
+    private PendingIntent openApp() {
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Changes show at once; the refresh each second is for what has no event. */
+    private void observeTransmitter() {
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null || tx == observed) return;
+        observed = tx;
+        tx.mutableIsActivated.observe(this, on -> updateNotification());
+        tx.mutableIsTransmitting.observe(this, on -> updateNotification());
     }
 
     private final Runnable refresh = new Runnable() {
@@ -96,6 +150,7 @@ public class FT8ForegroundService extends LifecycleService {
             if (session == null) return;
             watchLock();
             if (checkTimeout()) return;
+            observeTransmitter();
             updateNotification();
             handler.postDelayed(this, 1000);
         }
@@ -159,6 +214,10 @@ public class FT8ForegroundService extends LifecycleService {
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(WARNING_CHANNEL, getString(R.string.listen_channel),
                         NotificationManager.IMPORTANCE_DEFAULT));
+        NotificationChannel alerts = new NotificationChannel(ALERT_CHANNEL, getString(R.string.alert_channel),
+                NotificationManager.IMPORTANCE_HIGH);
+        alerts.setDescription(getString(R.string.alert_channel_help));
+        getSystemService(NotificationManager.class).createNotificationChannel(alerts);
         registerReceiver(battery, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         registerReceiver(screenOff, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
         session = ((AppContext) getApplication()).session;
@@ -196,6 +255,18 @@ public class FT8ForegroundService extends LifecycleService {
         });
     }
 
+    /** Something the notification shows has changed. Any thread. */
+    static void update() {
+        FT8ForegroundService service = instance;
+        if (service != null) service.handler.post(service::updateNotification);
+    }
+
+    static void pttStuck() {
+        FT8ForegroundService service = instance;
+        if (service != null) service.handler.post(() ->
+                service.alert(PTT_ALERT, "Radio may still be transmitting", "Check the radio now"));
+    }
+
     /** Called for new decoded messages only, not for historical list updates. */
     public static void incomingCall(Ft8Message message) {
         FT8ForegroundService service = instance;
@@ -205,13 +276,19 @@ public class FT8ForegroundService extends LifecycleService {
         if (from == null || from.isEmpty()) return;
         String decoded = message.getMessageText().trim();
         service.handler.post(() -> {
-            service.incoming = new Status(service.getString(R.string.session_called_by, from),
-                    decoded, from, -1, false);
-            service.incomingUntil = SystemClock.elapsedRealtime() + 30000;
-            service.lastReceived = decoded;
             service.vibrateOn73(from, decoded, message.getSlotStartUtc());
-            service.updateNotification();
+            service.called(from, decoded);
         });
+    }
+
+    /** With TX on the app answers by itself, and a 73 needs no answer. */
+    private void called(String from, String decoded) {
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null || tx.isActivated() || decoded.endsWith("73") || decoded.endsWith("RRR")) return;
+        caller = from;
+        callerUntil = SystemClock.elapsedRealtime() + 30_000;
+        if (alerted.add(from)) alert(CALL_ALERT, from + " is calling you", "TX is off, open to answer");
+        updateNotification();
     }
 
     /** A short buzz when a station sends us RR73 or 73, once per message. */
@@ -228,82 +305,52 @@ public class FT8ForegroundService extends LifecycleService {
             vibrator.vibrate(android.os.VibrationEffect.createOneShot(80, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
     }
 
-    /** "TX: queued message" while transmit is enabled, then "RX: last message to us". */
-    private String sessionLines(FT8TransmitSignal tx) {
-        StringBuilder lines = new StringBuilder();
-        Ft8Message queued = tx.isActivated() ? tx.getCurrentMessage() : null;
-        if (queued != null) lines.append("TX: ").append(queued.getMessageText().trim());
-        else if (tx.watchdog.hasExpired()) lines.append(getString(R.string.session_watchdog_expired));
-        if (lastReceived != null) {
-            if (lines.length() > 0) lines.append('\n');
-            lines.append("RX: ").append(lastReceived);
-        }
-        return lines.length() == 0 ? null : lines.toString();
-    }
-
-    private Status describe() {
-        MainViewModel vm = session == null ? null : session.model;
-        if (vm == null || vm.ft8TransmitSignal == null)
-            return new Status(getString(R.string.session_starting), null, null, -1, false);
-        FT8TransmitSignal tx = vm.ft8TransmitSignal;
-        boolean canStop = tx.isActivated();
-        if (tx.isTransmitting()) {
-            Ft8Message message = tx.getCurrentMessage();
-            String to = message == null ? null : message.callsignTo;
-            boolean directed = to != null && !to.isEmpty() && !"CQ".equalsIgnoreCase(to);
-            return new Status(directed ? getString(R.string.session_transmitting_to, to)
-                    : getString(R.string.session_transmitting), message == null ? null : message.getMessageText().trim(),
-                    directed ? to : "TX", tx.getTransmitPercent(), canStop);
-        }
-        if (incoming != null && SystemClock.elapsedRealtime() < incomingUntil)
-            return new Status(incoming.title, sessionLines(tx), incoming.chip, -1, canStop);
-        if (canStop) {
-            TransmitCallsign target = tx.mutableToCallsign.getValue();
-            String call = target == null || target.callsign == null ? "CQ" : target.callsign;
-            String lines = sessionLines(tx);
-            return new Status(getString(R.string.session_calling, call),
-                    lines != null ? lines : getString(R.string.session_tx_enabled), call, -1, true);
-        }
-        boolean receiving = vm.hamRecorder != null && vm.hamRecorder.isRunning();
-        if (!receiving) return new Status(getString(R.string.spectrum_paused), null, null, -1, false);
-        return new Status(getString(R.string.session_receiving_on, BaseRigOperation.getFrequencyStr(RadioState.current().band)),
-                sessionLines(tx), "RX", -1, false);
-    }
-
-    private Notification notification(Status status) {
-        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent openIntent = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    private Notification notification(SessionStatus status) {
         Intent stop = new Intent(this, FT8ForegroundService.class).setAction(STOP_TX);
         PendingIntent stopIntent = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ft8yl_small)
-                .setContentTitle(status.title).setContentText(firstLine(status.body))
-                .setContentIntent(openIntent).setOngoing(true).setOnlyAlertOnce(true);
+                .setSmallIcon(status.onAir ? R.drawable.lucide_radio_tower : R.drawable.ft8yl_small)
+                .setContentTitle(status.title).setContentText(status.text)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true);
         if (status.canStop) builder.addAction(new Notification.Action.Builder(null,
                 getString(R.string.session_stop_transmit), stopIntent).build());
-        // The system counts this down by itself; it is posted again only when the deadline moves.
-        if (status.deadline != 0) builder.setSubText(getString(R.string.session_watchdog))
-                .setWhen(System.currentTimeMillis() + status.deadline - SystemClock.elapsedRealtime())
-                .setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
-        if (Build.VERSION.SDK_INT >= 36 && status.chip != null) {
-            builder.setRequestPromotedOngoing(true);
+        if (Build.VERSION.SDK_INT >= 36) {
+            // The builder's own method came with 36.1.
+            android.os.Bundle live = new android.os.Bundle();
+            live.putBoolean("android.requestPromotedOngoing", true);
+            builder.addExtras(live);
             builder.setShortCriticalText(status.chip);
         }
-        if (status.percent < 0 && status.body != null && status.body.indexOf('\n') >= 0)
-            builder.setStyle(new Notification.BigTextStyle().bigText(status.body));
-        if (status.percent >= 0) {
-            if (Build.VERSION.SDK_INT >= 36)
-                builder.setStyle(new Notification.ProgressStyle().setProgressSegments(java.util.Collections.singletonList(
-                        new Notification.ProgressStyle.Segment(100))).setProgress(status.percent));
-            else builder.setProgress(100, status.percent, false);
-        }
+        if (Build.VERSION.SDK_INT >= 37) builder.setStyle(metrics(status));
+        // The system counts this down by itself; it is posted again only when the deadline moves.
+        else if (status.deadline != 0) builder.setSubText(getString(R.string.session_tx_stops))
+                .setWhen(System.currentTimeMillis() + status.deadline - SystemClock.elapsedRealtime())
+                .setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
         return builder.build();
     }
 
-    private static String firstLine(String text) {
-        if (text == null) return null;
-        int end = text.indexOf('\n');
-        return end < 0 ? text : text.substring(0, end);
+    @androidx.annotation.RequiresApi(37)
+    private static Notification.Style metrics(SessionStatus status) {
+        Notification.MetricStyle style = new Notification.MetricStyle();
+        for (SessionStatus.Value value : status.values) {
+            int format = Notification.Metric.TimeDifference.FORMAT_CHRONOMETER;
+            Notification.Metric.MetricValue shown = value.text != null ? new Notification.Metric.FixedText(value.text)
+                    : value.countsUp ? Notification.Metric.TimeDifference.forStopwatch(value.at, format)
+                    : Notification.Metric.TimeDifference.forTimer(value.at, format);
+            style.addMetric(new Notification.Metric(shown, value.label, color(value.tone)));
+        }
+        return style;
+    }
+
+    @androidx.annotation.RequiresApi(37)
+    private static int color(SessionStatus.Tone tone) {
+        switch (tone) {
+            case GOOD: return Notification.SEMANTIC_STYLE_SAFE;
+            case CAUTION: return Notification.SEMANTIC_STYLE_CAUTION;
+            case ON_AIR: return Notification.SEMANTIC_STYLE_DANGER;
+            default: return Notification.SEMANTIC_STYLE_UNSPECIFIED;
+        }
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {
@@ -331,7 +378,8 @@ public class FT8ForegroundService extends LifecycleService {
         finishActivities();
         unregisterReceiver(battery);
         unregisterReceiver(screenOff);
-        getSystemService(NotificationManager.class).cancel(WARNING_ID);
+        for (int id : new int[]{WARNING_ID, STOP_ALERT, CALL_ALERT})
+            getSystemService(NotificationManager.class).cancel(id);
         handler.removeCallbacksAndMessages(null);
         if (instance == this) instance = null;
         if (session != null) session.close();

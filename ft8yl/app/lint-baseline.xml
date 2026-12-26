@@ -1059,17 +1059,6 @@
 
     <issue
         id="NewApi"
-        message="Call requires API level 36.1 (current min is 36): `android.app.Notification.Builder#setRequestPromotedOngoing`"
-        errorLine1="            builder.setRequestPromotedOngoing(true);"
-        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/FT8ForegroundService.java"
-            line="255"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="NewApi"
         message="Call requires API level 33, or core library desugaring (current min is 28): `java.net.URLEncoder#encode`"
         errorLine1="                                , java.net.URLEncoder.encode(cursor.getString(i).replace(&quot;/&quot;, &quot;_&quot;), java.nio.charset.StandardCharsets.UTF_8)"
         errorLine2="                                                      ~~~~~~">

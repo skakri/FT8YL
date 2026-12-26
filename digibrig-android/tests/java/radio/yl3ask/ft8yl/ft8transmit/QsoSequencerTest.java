@@ -20,6 +20,7 @@ import radio.yl3ask.ft8yl.Ft8DecodedMessage;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.RadioState;
+import radio.yl3ask.ft8yl.SessionStatus.Stop;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.log.QSLRecord;
@@ -83,6 +84,7 @@ public final class QsoSequencerTest {
         nearFirstReachesFarStations();
         automationNeverRenewsTheWatchdog();
         watchdogStopsATransmission();
+        stopReasonLastsUntilTxIsEnabled();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -670,6 +672,44 @@ public final class QsoSequencerTest {
             UtcTimer.now = 0;
         }
         preferences().connectMode = initial;
+    }
+
+    /** The app says why it turned TX off, until the operator turns it on. Their own Stop needs no reason. */
+    private static void stopReasonLastsUntilTxIsEnabled() throws Exception {
+        fresh();
+        signal.setActivated(true);
+        signal.setActivated(false);
+        check(signal.stopped() == Stop.NONE, "the operator's stop got a reason: " + signal.stopped());
+        signal.stopFor(Stop.LINK, null);
+        check(signal.stopped() == Stop.NONE, "a lost link stopped a transmitter that was off");
+
+        signal.setActivated(true);
+        SystemClock.now = signal.watchdog.deadline();
+        signal.checkWatchdog();
+        check(signal.stopped() == Stop.TIME && !signal.isActivated(), "watchdog: " + signal.stopped());
+        signal.setActivated(false);
+        check(signal.stopped() == Stop.TIME, "another stop erased the reason");
+        signal.setActivated(true);
+        check(signal.stopped() == Stop.NONE, "enabling TX kept the old reason");
+
+        signal.watchdog.setLocked(true);
+        SystemClock.now = signal.watchdog.deadline();
+        signal.checkWatchdog();
+        check(signal.stopped() == Stop.LOCKED, "locked: " + signal.stopped());
+        signal.watchdog.setLocked(false);
+
+        // Sending fails a moment before the link is known to be lost: the link is the reason.
+        signal.setActivated(true);
+        signal.stopFor(Stop.ERROR, "closed");
+        check(signal.stopped() == Stop.ERROR && "closed".equals(signal.stopDetail()) && !signal.isActivated(), "error");
+        signal.stopFor(Stop.LINK, null);
+        check(signal.stopped() == Stop.LINK, "the lost link is not the reason: " + signal.stopped());
+        signal.setActivated(true);
+        signal.stopFor(Stop.ERROR, "PTT refused");
+        SystemClock.now += 60_000;
+        signal.stopFor(Stop.LINK, null);
+        check(signal.stopped() == Stop.ERROR, "a later loss replaced the reason");
+        SystemClock.now = 0;
     }
 
     private static void finishTo(String station, int order) throws Exception {
