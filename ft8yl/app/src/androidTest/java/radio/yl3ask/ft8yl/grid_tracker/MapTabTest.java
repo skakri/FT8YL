@@ -246,4 +246,104 @@ public class MapTabTest {
             awaitActivity(null);
         }
     }
+
+    // ---- contacts from QSO Logs ----
+
+    private static final String LOGGED = "ZZ9TEST"; // no such prefix: only this test's rows match
+
+    private void logTwoContacts() {
+        android.database.sqlite.SQLiteDatabase db = activity.radioModel().databaseOpr.getDb();
+        for (String grid : new String[]{"JO62", "IO91"}) db.execSQL(
+                "INSERT INTO QSLTable(call, gridsquare, my_gridsquare, isQSL, qso_date, time_on) VALUES(?,?,?,1,?,?)",
+                new Object[]{LOGGED + grid, grid, "KO26", "20261226", "000000"});
+    }
+
+    private void showLogs(String key, int filter) {
+        runner.runOnMainSync(() -> activity.radioModel().mapFocus.showLogs(key, filter));
+    }
+
+    private int records() { return map().trackerMap.recordPaths.size(); }
+
+    @After public void backToLive() {
+        if (activity == null) return;
+        runner.runOnMainSync(() -> activity.radioModel().mapFocus.showLive());
+        activity.radioModel().databaseOpr.getDb()
+                .execSQL("DELETE FROM QSLTable WHERE call LIKE ?", new Object[]{LOGGED + "%"});
+    }
+
+    @Test public void logsShowABannerAndCloseReturnsToLive() {
+        logTwoContacts();
+        openMap();
+        runner.runOnMainSync(() -> assertEquals(View.GONE, map().binding.mapBanner.getVisibility()));
+        showLogs(LOGGED, 1);
+        await("Contacts were not drawn", () -> records() == 2);
+        runner.runOnMainSync(() -> {
+            assertTrue(map().binding.mapBanner.isShown());
+            assertEquals("Logs: \"" + LOGGED + "\", confirmed only", map().binding.mapBannerText.getText().toString());
+            map().binding.mapBannerClose.performClick();
+        });
+        await("The live map did not return", () -> records() == 0);
+        runner.runOnMainSync(() -> {
+            assertEquals(View.GONE, map().binding.mapBanner.getVisibility());
+            assertSame(radio.yl3ask.ft8yl.MapView.Live.INSTANCE, activity.radioModel().mapFocus.getState().getValue());
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void decodesWaitWhileLogsAreShown() throws Exception {
+        java.lang.reflect.Field field = radio.yl3ask.ft8yl.MainViewModel.class.getDeclaredField("mapDecodes");
+        field.setAccessible(true);
+        androidx.lifecycle.MutableLiveData<ArrayList<radio.yl3ask.ft8yl.Ft8Message>> decodes =
+                (androidx.lifecycle.MutableLiveData<ArrayList<radio.yl3ask.ft8yl.Ft8Message>>)
+                        field.get(activity.radioModel());
+        radio.yl3ask.ft8yl.Ft8Message heard = new radio.yl3ask.ft8yl.Ft8Message("CQ", "YL3XYZ", "KO26");
+        radio.yl3ask.ft8yl.RadioState state = radio.yl3ask.ft8yl.RadioState.current();
+        heard.band = state.band;
+        heard.signalFormat = state.isFT4 ? radio.yl3ask.ft8yl.FT8Common.FT4_MODE : radio.yl3ask.ft8yl.FT8Common.FT8_MODE;
+        heard.utcTime = radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime();
+        heard.utcTime -= heard.utcTime % 15000;
+        openMap();
+        showLogs(LOGGED, 0);
+        await("No banner", () -> map().binding.mapBanner.isShown());
+        runner.runOnMainSync(() -> {
+            decodes.setValue(new ArrayList<>(Arrays.asList(heard)));
+            assertEquals("a decode was drawn over the log view", 0, map().trackerMap.stations.size());
+            activity.radioModel().mapFocus.showLive();
+        });
+        await("The latest slot was not drawn", () -> map().trackerMap.stations.size() == 1);
+        runner.runOnMainSync(() -> decodes.setValue(new ArrayList<>()));
+    }
+
+    @Test public void lateResultsDoNotDrawOnTheLiveMap() {
+        logTwoContacts();
+        openMap();
+        showLogs(LOGGED, 0);
+        await("The query did not start", () -> map().binding.mapBanner.isShown());
+        runner.runOnMainSync(() -> activity.radioModel().mapFocus.showLive());
+        SystemClock.sleep(2000);
+        runner.runOnMainSync(() -> assertEquals(0, records()));
+    }
+
+    @Test public void rotationKeepsTheContactsOnce() {
+        logTwoContacts();
+        openMap();
+        showLogs(LOGGED, 0);
+        await("Contacts were not drawn", () -> records() == 2);
+        MainActivity before = activity;
+        runner.runOnMainSync(before::recreate);
+        awaitActivity(before);
+        await("Contacts did not come back", () -> current() instanceof GridTrackerFragment && records() == 2);
+        // Coming back from the home screen starts the map again without drawing them twice.
+        runner.runOnMainSync(() -> activity.moveTaskToBack(true));
+        await("Still in front", () -> !activity.getLifecycle().getCurrentState()
+                .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED));
+        Context context = runner.getTargetContext();
+        context.startActivity(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        awaitActivity(null);
+        SystemClock.sleep(1000);
+        runner.runOnMainSync(() -> {
+            assertTrue(map().binding.mapBanner.isShown());
+            assertEquals(2, records());
+        });
+    }
 }

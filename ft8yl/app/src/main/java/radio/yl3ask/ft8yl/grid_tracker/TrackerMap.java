@@ -112,8 +112,8 @@ final class TrackerMap implements MapOverlay {
     // Received calls to us in this period, separate from the current transmission.
     private final Map<String, PathLine> myPaths = new LinkedHashMap<>();
     private PathLine transmission;
-    private final List<PathLine> recordPaths = new ArrayList<>();
-    private final List<Station> stations = new ArrayList<>();
+    final List<PathLine> recordPaths = new ArrayList<>();
+    final List<Station> stations = new ArrayList<>();
     private boolean cqDots = true, qsoDots = true;
     boolean showCQ = true, showQSX;
     ShowTipsMode tipsMode = ShowTipsMode.NEW;

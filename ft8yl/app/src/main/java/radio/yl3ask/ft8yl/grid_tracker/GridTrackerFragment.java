@@ -57,6 +57,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.MapFocusKt;
 import radio.yl3ask.ft8yl.MapView;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
@@ -65,7 +66,6 @@ import radio.yl3ask.ft8yl.databinding.ActivityGridTrackerMainBinding;
 import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 import radio.yl3ask.ft8yl.ui.CallingListAdapter;
-import radio.yl3ask.ft8yl.ui.ToastMessage;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -116,20 +116,38 @@ public class GridTrackerFragment extends Fragment {
 
     private DatabaseWork.Request logQuery;
 
-    /** Draws the contacts QSO Logs asked for. */
+    private boolean isLive() {
+        return mainViewModel.mapFocus.getState().getValue() instanceof MapView.Live;
+    }
+
+    /**
+     * Live activity, or only the contacts QSO Logs asked for until the banner is closed. Runs at each
+     * start, so it always draws from a clean map.
+     */
     private void showFocus(MapView focus) {
+        if (logQuery != null) logQuery.cancel();
+        logQuery = null;
+        trackerMap.clearRecords();
+        String title = MapFocusKt.mapViewTitle(context, focus);
+        binding.mapBannerText.setText(title);
+        binding.mapBanner.setVisibility(title == null ? View.GONE : View.VISIBLE);
+        if (focus instanceof MapView.Live) {
+            showPeriod(mainViewModel.getMapDecodes().getValue());
+            trackerMap.setTransmission(mainViewModel.transmitRow.getValue(), mainViewModel.databaseOpr);
+            return;
+        }
+        clearPeriod();
+        trackerMap.setTransmission(null, mainViewModel.databaseOpr);
         if (focus instanceof MapView.Contact) {
             drawMessage(((MapView.Contact) focus).record);
         } else if (focus instanceof MapView.Logs) {
             MapView.Logs logs = (MapView.Logs) focus;
-            ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tracker_query_qso_info));
             logQuery = mainViewModel.databaseOpr.getQSLRecordByCallsign(true, 0, logs.key, logs.filter, records -> {
                 //todo very large data sets may hang or OOM
                 for (QSLRecordStr record : records) drawMessage(record);
             }, DatabaseWork::report);
         }
     }
-
 
     private SharedPreferences mapPreferences() {
         return requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -256,10 +274,13 @@ public class GridTrackerFragment extends Fragment {
         // The pane reports its size later, when the view may already be gone: no binding in there.
         AzimuthalMapView mapView = binding.azimuthalMap;
         SplitPane.Room notice = besideTabBar(MapNotice.bind(binding, mapPreferences()));
+        SplitPane.Room banner = SplitPane.margins(binding.mapBanner);
+        binding.mapBannerClose.setOnClickListener(v -> mainViewModel.mapFocus.showLive());
         messages = new SplitPane("tracker.messages", binding.callingListConstraintLayout,
                 R.string.tracker_open_messages, R.string.tracker_close_messages, false,
                 (start, end, bottom) -> {
                     mapView.setInsets(end, bottom);
+                    banner.give(0, end, 0);
                     notice.give(start, end, bottom);
                 },
                 java.util.Arrays.asList(binding.trackerSampleLayout, binding.trackerTargetTextView,
@@ -341,6 +362,7 @@ public class GridTrackerFragment extends Fragment {
     }
 
     private void showPeriod(ArrayList<Ft8Message> messages) {
+        if (!isLive()) return;
         clearPeriod();
         if (messages == null || messages.isEmpty()) return;
         Ft8Message first = messages.get(0);
@@ -460,7 +482,7 @@ public class GridTrackerFragment extends Fragment {
         radio.yl3ask.ft8yl.ui.StateFlows.observe(owner, settings().getMapSpots(), this::showSpots);
         // Our transmissions are never decoded by us: draw them from the transmit row.
         mainViewModel.transmitRow.observe(owner, row -> {
-            trackerMap.setTransmission(row, mainViewModel.databaseOpr);
+            if (isLive()) trackerMap.setTransmission(row, mainViewModel.databaseOpr);
         });
         // Only a dial the radio confirmed changes the band; replays and pending requests do not.
         long[] shownHz = {mainViewModel.bands.getCurrent().confirmedHz};

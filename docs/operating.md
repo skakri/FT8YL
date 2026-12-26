@@ -121,8 +121,11 @@ rim. Rings mark distance and spokes mark headings; night and twilight are shaded
 - Long-press anywhere for the heading, distance and grid of that point.
 - Tap a CQ station, a path or a grid square for its details; a CQ popup can call
   the station.
-- The gear button opens Map settings. It picks outlines (land and borders) or plain (rings only), and turns
-  day/night shading, MUF and Aurora on or off.
+- The gear button opens Map settings. It picks outlines (land and borders) or plain
+  (rings only), and turns day/night shading, MUF and Aurora on or off.
+- In QSO Logs, the pin button draws all the contacts of the current search on this map,
+  and a contact's long-press menu draws that one. A banner names what is shown, and new
+  decodes wait until you close it with ✕.
 
 Enable **Aurora** in Map settings for the [NOAA OVATION forecast](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast)
 in both hemispheres. Violet marks weaker activity and pink marks stronger activity.
