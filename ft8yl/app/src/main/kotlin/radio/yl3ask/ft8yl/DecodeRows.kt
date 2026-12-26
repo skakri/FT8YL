@@ -7,4 +7,7 @@ package radio.yl3ask.ft8yl
 class DecodeRows(@JvmField val committed: List<Ft8Message>, @JvmField val early: List<Ft8Message>) {
     /** Committed rows followed by early ones, as the Decode screen lists them. */
     fun shown(): List<Ft8Message> = committed + early
+
+    /** The rows of [shown] for stations we could call, and those that involve us or a followed station. */
+    fun callable(): List<Ft8Message> = shown().filter(CallingCommands::inCallableView)
 }

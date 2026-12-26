@@ -21,6 +21,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AnimationUtils;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -33,6 +34,9 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButtonToggleGroup;
+
+import radio.yl3ask.ft8yl.AppContext;
 import radio.yl3ask.ft8yl.DecodeRows;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
@@ -54,6 +58,8 @@ public class CallingListFragment extends Fragment {
 
     private FragmentCallingListBinding binding;
     private RecyclerView callListRecyclerView;
+    /** All and Callable, in the list header. */
+    private MaterialButtonToggleGroup listFilter;
     private CallingListAdapter callingListAdapter;
     private MainViewModel mainViewModel;
 	
@@ -129,6 +135,7 @@ public class CallingListFragment extends Fragment {
                 mainViewModel.clearFt8MessageList();
             }
         });
+        buildListFilter();
         //Observe the decode count
         mainViewModel.mutable_Decoded_Counter.observe(getViewLifecycleOwner(), count -> renderDecodeCount());
         StateFlows.observe(getViewLifecycleOwner(), mainViewModel.decodeRows, this::renderDecodeRows);
@@ -246,7 +253,7 @@ public class CallingListFragment extends Fragment {
             public void onClick(View view) {
                 settings().setSimpleCallItemMode(!preferences().simpleCallItemMode);
                 callListRecyclerView.setAdapter(callingListAdapter);
-                callingListAdapter.refresh(mainViewModel.decodeRows.getValue().shown());
+                callingListAdapter.refresh(visibleRows());
                 callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
                 if (preferences().simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));
@@ -308,16 +315,37 @@ public class CallingListFragment extends Fragment {
 		
 	}
 
-    @SuppressLint("DefaultLocale")
+    /** The rows of the chosen view: every message, or only stations we could call. */
+    private List<Ft8Message> visibleRows() {
+        DecodeRows decodes = mainViewModel.decodeRows.getValue();
+        return AppContext.layout().getCallableOnly() ? decodes.callable() : decodes.shown();
+    }
+
+    private void buildListFilter() {
+        listFilter = ShelfSegments.make(requireContext(), java.util.Arrays.asList("", ""),
+                AppContext.layout().getCallableOnly() ? 1 : 0, java.util.Arrays.asList(true, true), choice -> {
+                    AppContext.layout().setCallableOnly(choice == 1);
+                    callingListAdapter.refresh(visibleRows());
+                    callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
+                });
+        // Tighter than the shelf's segments, so long counts fit the header beside a landscape waterfall.
+        int side = Math.round(7 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < listFilter.getChildCount(); i++) listFilter.getChildAt(i).setPaddingRelative(side, 0, side, 0);
+        binding.listFilter.addView(listFilter, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+    }
+
+    /** Only the labels change with new decodes: rebuilding the buttons could lose a tap. */
     private void renderDecodeCount() {
-        binding.decoderCounterTextView.setText(
-                String.format(GeneralVariables.getStringFromResource(R.string.message_count_count)
-                        , mainViewModel.currentDecodeCount, mainViewModel.decodeRows.getValue().committed.size()));
+        ((TextView) listFilter.getChildAt(0)).setText(getString(R.string.list_all,
+                mainViewModel.currentDecodeCount, mainViewModel.decodeRows.getValue().committed.size()));
     }
 
     private void renderDecodeRows(DecodeRows decodes) {
         renderDecodeCount();
-        List<Ft8Message> rows = decodes.shown();
+        List<Ft8Message> callable = decodes.callable();
+        ((TextView) listFilter.getChildAt(1)).setText(getString(R.string.list_callable, callable.size()));
+        List<Ft8Message> rows = AppContext.layout().getCallableOnly() ? callable : decodes.shown();
         callingListAdapter.refresh(rows);
 
         if (!rows.isEmpty() && callListRecyclerView.computeVerticalScrollRange()

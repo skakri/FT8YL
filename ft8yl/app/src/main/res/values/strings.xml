@@ -313,7 +313,8 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="markMessage">Show Msg</string>
     <string name="message">Message</string>
     <string name="message_count">%1$d QSO, %2$d Msg</string>
-    <string name="message_count_count">Messages(%1$d/%2$d)</string>
+    <string name="list_all">All %1$d/%2$d</string>
+    <string name="list_callable">Callable %1$d</string>
     <string name="message_list_simple_mode">Simple List Mode</string>
     <string name="message_list_standard_mode">Standard List Mode</string>
     <string name="message_mode_help">messageMode_en.txt</string>

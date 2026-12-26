@@ -36,6 +36,11 @@ class LayoutState(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(SHELF_PINNED, false)
         set(pinned) = prefs.edit().putBoolean(SHELF_PINNED, pinned).apply()
 
+    /** The Decode list shows only stations we could call, not every message. */
+    var callableOnly: Boolean
+        get() = prefs.getBoolean(CALLABLE_ONLY, false)
+        set(on) = prefs.edit().putBoolean(CALLABLE_ONLY, on).apply()
+
     @Synchronized
     fun setOpen(key: String, open: Boolean) = save(key, (pane(key) ?: PaneLayout(open)).copy(open = open))
 
@@ -57,5 +62,6 @@ class LayoutState(private val prefs: SharedPreferences) {
         const val SIZE = ".size"
         const val TAB_DROP = "tabbar.drop"
         const val SHELF_PINNED = "shelf.pinned"
+        const val CALLABLE_ONLY = "decode.callable_only"
     }
 }
