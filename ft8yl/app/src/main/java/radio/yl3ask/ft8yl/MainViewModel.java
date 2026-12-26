@@ -241,6 +241,9 @@ public class MainViewModel extends AndroidViewModel {
     /** Spots of us and our area for the map, collected for as long as the session lasts. */
     public final radio.yl3ask.ft8yl.spots.SpotFeed spotFeed = new radio.yl3ask.ft8yl.spots.SpotFeed();
 
+    /** What the Map tab shows: live activity or contacts from the log. */
+    public final MapFocus mapFocus = new MapFocus();
+
     /** The one switch for PSK Reporter: the saved setting and this session's spotter change together. */
     public void setPskReporting(boolean enabled) {
         settings().setPskReporter(enabled);

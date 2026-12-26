@@ -52,6 +52,7 @@ final class TrackerMap implements MapOverlay {
         final String grid;
         GridMode mode;
         boolean drawn;
+        boolean logged; // the texts below come from a logged contact
         String title, snippet, subDescription;
 
         Square(String grid, GridMode mode) {
@@ -217,6 +218,8 @@ final class TrackerMap implements MapOverlay {
         String grid = msg.getMaidenheadGrid(db);
         Square square = squareFor(grid);
         if (square != null) {
+            if (square.logged) square.title = square.grid;
+            square.logged = false;
             square.snippet = msg.getMessageText();
             square.subDescription = String.format(java.util.Locale.US, "%d dBm , %.1f ms", msg.snr, msg.time_sec);
         }
@@ -261,12 +264,26 @@ final class TrackerMap implements MapOverlay {
         if (square != null) {
             square.mode = higher(square.mode, record.isQSL || record.isLotW_QSL ? GridMode.QSL : GridMode.QSO);
             String[] texts = TrackerPopups.recordTexts(record);
+            square.logged = true;
             square.title = texts[0];
             square.snippet = texts[1];
             square.subDescription = texts[2];
         }
         double[] from = latLon(record.getGridsquare()), to = latLon(record.getMy_gridsquare());
         if (from != null && to != null) recordPaths.add(new PathLine(from, to, null, record));
+        changed();
+    }
+
+    /** Drops the logged contacts; their grids keep the worked or confirmed colour. */
+    public synchronized void clearRecords() {
+        recordPaths.clear();
+        for (Square square : squares.values()) {
+            if (!square.logged) continue;
+            square.logged = false;
+            square.title = square.grid;
+            square.snippet = square.subDescription = null;
+        }
+        hidePopups();
         changed();
     }
 
