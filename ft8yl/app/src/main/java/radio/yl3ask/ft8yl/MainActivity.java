@@ -428,12 +428,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
 		if(!GeneralVariables.timeSynced){ // don't resync on every screen rotation
 			new Handler(Looper.getMainLooper()).postDelayed(() -> {
-				mainViewModel.syncTimeWithGpsOrNetwork(
-					this,      // context
-					this,      // activity
-					() -> LogExt.i("MainActivity", "✅ Time sync done"),
-					err -> LogExt.e("MainActivity", "❌ Time sync failed: " + err)
-				);
+				mainViewModel.syncTimeWithGpsOrNetwork(this, this, false);
 			}, 3000); // delay before running
 			GeneralVariables.timeSynced=true;
 		}

@@ -71,7 +71,6 @@ DXCC prefix: %9$s"</string>
     <string name="close">Close</string>
     <string name="config_Syn_time">Sync</string>
     <string name="config_clear_qso_cnt_cleared">QSO count has been cleared.</string>
-    <string name="config_clock_is_accurate">Local clock is exact!</string>
     <string name="config_enable_qrz">Auto-upload to QRZ.com</string>
     <string name="config_distance_unit">Distance</string>
     <string name="config_distance_km">Kilometres</string>
@@ -103,7 +102,6 @@ DXCC prefix: %9$s"</string>
     <string name="clear_hidden_stations">Clear hidden stations (%d)</string>
     <string name="cqOrderOpt">CQ method</string>
     <string name="cqzone">cq zone</string>
-    <string name="current_frequency">Frequency %s</string>
     <string name="dXpedition">DXpedition</string>
     <string name="dark_mode">Theme</string>
     <string name="dark_mode_0">Device</string>
@@ -417,8 +415,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="test">Test</string>
     <string name="testing">Testing...</string>
     <string name="timeOffset">Clock sync</string>
-    <string name="time_sync_fail_detail">Time sync failed: %1$s</string>
-    <string name="time_sync_ok">Time synced.</string>
     <string name="timeoffset_help">timeoffset_en.txt</string>
     <string name="times">%d calls</string>
     <string name="total_logs">There are a total of %d logs.</string>
@@ -456,10 +452,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="unMarkMessage">Hide Msg</string>
     <string name="unconfirmed">Unconfirmed</string>
     <string name="use_wspr2_error">The currently used frequency %s is the frequency used by wspr-2. It is prohibited to transmit FT8 signals!</string>
-    <string name="using_gps_time_sync">Using GPS for time synchronization.</string>
-    <string name="using_network_time_sync">Using network time for synchronization.</string>
-    <string name="utc_time_sync_delay_faster">Synced. Local clock is %d milliseconds ahead</string>
-    <string name="utc_time_sync_delay_slow">Synced. Local clock is %d milliseconds behind</string>
     <string name="view_style">View mode</string>
     <string name="write_file_error">Error occurred while writing file: %s</string>
     <string name="digibrig_audio_toggle">Pause or resume Digibrig decoding</string>
@@ -579,4 +571,9 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="stats_selected">%1$s: %2$s QSOs</string>
     <string name="stats_worked_only">Worked, not confirmed</string>
     <string name="stats_zone">Zone %s</string>
+    <string name="time_sync_started">Getting the time from GPS or the network…</string>
+    <string name="time_sync_done">Clock set from %1$s, corrected by %2$+d ms</string>
+    <string name="time_sync_network">network time</string>
+    <string name="time_sync_no_gps">No GPS time, clock set from network time</string>
+    <string name="time_sync_none">No GPS or network time, clock not corrected</string>
 </resources>

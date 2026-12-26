@@ -1301,17 +1301,8 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
 
         // Prefer GPS
-		binding.synTImeButton.setOnClickListener(
-			new View.OnClickListener()
-			{
-				@Override public void onClick(View view) {
-					
-					mainViewModel.syncTimeWithGpsOrNetwork(requireContext(), requireActivity() , 
-						() -> ToastMessage.show(GeneralVariables.getStringFromResource(R.string.time_sync_ok)),
-						errMsg -> ToastMessage.show(String.format(GeneralVariables.getStringFromResource(R.string.time_sync_fail_detail), errMsg))
-					);
-				}
-			});
+		binding.synTImeButton.setOnClickListener(view ->
+				mainViewModel.syncTimeWithGpsOrNetwork(requireContext(), requireActivity(), true));
 
 
 		}

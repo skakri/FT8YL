@@ -439,8 +439,15 @@ public class MainViewModel extends AndroidViewModel {
         private final long generation = connectionGeneration.get();
         private final boolean network;
 
+        /** Set until an expected connection is made: the one restored at start needs no notice. */
+        private volatile boolean expected;
+
         RigCallbacks() { this(false); }
-        RigCallbacks(boolean network) { this.network = network; }
+        RigCallbacks(boolean network) { this(network, false); }
+        RigCallbacks(boolean network, boolean expected) {
+            this.network = network;
+            this.expected = expected;
+        }
 
         private void notice(String message) {
             handler.post(() -> {
@@ -459,6 +466,7 @@ public class MainViewModel extends AndroidViewModel {
         }
 
         @Override public void onDisconnected() {
+            expected = false;
             if (network) {
                 onRunError(getStringFromResource(R.string.disconnect_rig));
                 return;
@@ -503,7 +511,8 @@ public class MainViewModel extends AndroidViewModel {
             connectedRig.SSE_connect(TAG);
             if (current() == null) return;
             if (preferences().connectMode != ConnectMode.DIGIBRIG) GeneralVariables.btListen = true;
-            notice(getStringFromResource(R.string.connected_rig));
+            if (!expected) notice(getStringFromResource(R.string.connected_rig));
+            expected = false;
         }
 
         @Override public void onPttChanged(boolean isOn) {
@@ -525,6 +534,7 @@ public class MainViewModel extends AndroidViewModel {
         }
 
         @Override public void onRunError(String message) {
+            expected = false;
             // Recheck ownership on the UI thread. A terminal network failure retires
             // this generation before another channel can report the same loss.
             handler.post(() -> {
@@ -798,7 +808,7 @@ public class MainViewModel extends AndroidViewModel {
                     saved -> {
                         if (cleared || preferences().connectMode != ConnectMode.DIGIBRIG || baseRig != null) return;
                         if (saved == null) ToastMessage.show("Select Digibrig and pair to reconnect");
-                        else connectDigibrig(saved.address, saved.material);
+                        else connectDigibrig(saved.address, saved.material, true);
                     }, error -> {
                         LogExt.e(TAG, "Could not restore Digibrig pairing", error);
                         ToastMessage.show("Could not restore Digibrig pairing; select it again");
@@ -1157,11 +1167,6 @@ public class MainViewModel extends AndroidViewModel {
 
     public void endSpectrumDialGesture() { dial.endGesture(); }
 
-    private void showFrequencyChange(long hz) {
-        ToastMessage.show(String.format(getStringFromResource(R.string.current_frequency),
-                BaseRigOperation.getFrequencyAllInfo(hz)));
-    }
-
     public void requestSpectrumDial(RadioPanelController.RadioPanelState panel, boolean tx, long hz) {
         if (cleared || hz <= 0 || panel == null || !panel.hasRadio() || (tx && panel.automaticDial())) return;
         dial.request(new DialRequest(panel, tx, hz), Looper.myLooper() == Looper.getMainLooper());
@@ -1242,7 +1247,6 @@ public class MainViewModel extends AndroidViewModel {
         bands.confirmed(hz);
         // During a drag the controller saves the dial once tuning settles.
         if (!dial.confirmed(hz, fromRadio)) {
-            if (fromRadio) showFrequencyChange(hz);
             if (changed) saveOperatingFrequency(hz);
         }
     }
@@ -1457,8 +1461,12 @@ public class MainViewModel extends AndroidViewModel {
     }
 
     /** Attach the selected radio's CAT rig to Digibrig. */
-    public synchronized boolean connectDigibrig(String address,
-            radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing) {
+    public boolean connectDigibrig(String address, radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing) {
+        return connectDigibrig(address, pairing, false);
+    }
+
+    private synchronized boolean connectDigibrig(String address,
+            radio.yl3ask.ft8yl.digibrig.PairingMaterial pairing, boolean restored) {
         if (cleared) return false;
         if (ft8TransmitSignal != null && ft8TransmitSignal.isTransmitting()) {
             ToastMessage.show("Wait for transmission to end before connecting Digibrig");
@@ -1508,7 +1516,7 @@ public class MainViewModel extends AndroidViewModel {
                         }, transmitter);
         connector.setReceiveRate(RadioState.current().phoneMode ? 48000 : digitalReceiveRate());
         baseRig.setControlMode(ControlMode.CAT);
-        baseRig.setOnRigStateChanged(new RigCallbacks());
+        baseRig.setOnRigStateChanged(new RigCallbacks(false, restored));
         baseRig.setConnector(connector);
         LogExt.i(TAG, "Starting Digibrig session");
         connectionJobs.start(connector::connect);
@@ -1773,9 +1781,8 @@ public class MainViewModel extends AndroidViewModel {
                 settings().setMyMaidenheadGrid(grid);
             });
 
-    public void syncTimeWithGpsOrNetwork(Context context, Activity activity,
-                                         Runnable onSuccess, Consumer<String> onError) {
-        if (!cleared) timeSync.start(context, activity, onSuccess, onError);
+    public void syncTimeWithGpsOrNetwork(Context context, Activity activity, boolean asked) {
+        if (!cleared) timeSync.start(context, activity, asked);
     }
 
 	public void restartAllTimersIfNeeded(int offsetMs) {

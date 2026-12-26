@@ -92,6 +92,42 @@ public class RigCallbackTest {
         });
     }
 
+    /** The reconnection at start is expected; one after a loss, or one the operator made, is news. */
+    @Test public void onlyTheConnectionRestoredAtStartIsSilent() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        Notices[] made = new Notices[1];
+        runner.runOnMainSync(() -> made[0] = new Notices(
+                (Application) runner.getTargetContext().getApplicationContext()));
+        Notices model = made[0];
+        String connected = model.getApplication().getString(R.string.connected_rig);
+        String lost = model.getApplication().getString(R.string.disconnect_rig);
+        boolean listening = GeneralVariables.btListen;
+        try {
+            runner.runOnMainSync(() -> {
+                Rig rig = new Rig();
+                model.baseRig = rig;
+                MainViewModel.RigCallbacks restored = model.new RigCallbacks(false, true);
+                rig.setOnRigStateChanged(restored);
+                restored.onConnected();
+            });
+            runner.waitForIdleSync();
+            assertEquals(java.util.List.of(), model.messages);
+            runner.runOnMainSync(() -> {
+                GeneralVariables.btListen = true;
+                model.baseRig.getOnRigStateChanged().onDisconnected();
+                model.baseRig.getOnRigStateChanged().onConnected();
+            });
+            runner.waitForIdleSync();
+            assertEquals(java.util.List.of(lost, connected), model.messages);
+            runner.runOnMainSync(() -> attach(model, new Rig()).onConnected());
+            runner.waitForIdleSync();
+            assertEquals(java.util.List.of(lost, connected, connected), model.messages);
+        } finally {
+            runner.runOnMainSync(model::onCleared);
+            GeneralVariables.btListen = listening;
+        }
+    }
+
     @Test public void networkFailureAndItsDisconnectProduceOneNotice() {
         var runner = InstrumentationRegistry.getInstrumentation();
         Notices[] model = new Notices[1];

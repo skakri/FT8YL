@@ -41,7 +41,8 @@ final class TimeSync implements AutoCloseable {
         this.saveGrid = saveGrid;
     }
 
-    void start(Context context, Activity activity, Runnable success, Consumer<String> error) {
+    /** {@code asked}: the operator pressed the button, so every outcome is reported. */
+    void start(Context context, Activity activity, boolean asked) {
         close();
         boolean allowed = ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
@@ -49,7 +50,7 @@ final class TimeSync implements AutoCloseable {
             ActivityCompat.requestPermissions(activity, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
         }
         LocationManager manager = context.getApplicationContext().getSystemService(LocationManager.class);
-        active = new Attempt(manager, success, error);
+        active = new Attempt(manager, asked);
         active.start(allowed && manager != null && manager.isProviderEnabled(LocationManager.GPS_PROVIDER));
     }
 
@@ -61,20 +62,18 @@ final class TimeSync implements AutoCloseable {
 
     private final class Attempt implements LocationListener {
         private final LocationManager manager;
-        private final Runnable success;
-        private final Consumer<String> error;
+        private final boolean asked;
         private final Runnable timeout = this::fallback;
         private boolean listening, ntp;
         private DatagramSocket socket;
 
-        Attempt(LocationManager manager, Runnable success, Consumer<String> error) {
+        Attempt(LocationManager manager, boolean asked) {
             this.manager = manager;
-            this.success = success;
-            this.error = error;
+            this.asked = asked;
         }
 
         void start(boolean phoneGps) {
-            ToastMessage.show(GeneralVariables.getStringFromResource(R.string.using_gps_time_sync));
+            if (asked) ToastMessage.show(GeneralVariables.getStringFromResource(R.string.time_sync_started));
             if (phoneGps) {
                 try {
                     manager.requestSingleUpdate(LocationManager.GPS_PROVIDER, this, Looper.getMainLooper());
@@ -119,22 +118,19 @@ final class TimeSync implements AutoCloseable {
         void acceptFix(long time, int delay, double lat, double lng, boolean phone) {
             if (active != this || ntp) return;
             close();
-            ToastMessage.show((phone ? "GPS time " : "GPRMC time ") + UtcTimer.formatUtcTime(time) + " UTC");
             if (phone) rigTime.accept(new SimpleDateFormat("HHmmss").format(new Date(time)));
             applyOffset(delay);
             if (lat != 0 || lng != 0) {
                 String grid = MaidenheadGrid.getGridSquare(new LatLng(lat, lng));
                 if (!grid.isEmpty()) saveGrid.accept(grid);
             }
-            reportOffset(delay);
-            success.run();
+            finished(phone ? Source.GPS : Source.GPRMC, delay);
         }
 
         void fallback() {
             if (active != this || ntp) return;
             ntp = true;
             stopGps();
-            ToastMessage.show(GeneralVariables.getStringFromResource(R.string.using_network_time_sync));
             int before = UtcTimer.total_delay;
             UtcTimer.fetchNetworkOffset(new UtcTimer.AfterSyncTime() {
                 @Override public void doAfterSyncTimer(int delay) {
@@ -143,21 +139,38 @@ final class TimeSync implements AutoCloseable {
                         active = null;
                         applyOffset(delay);
                         restartTimers.accept(delay - before);
-                        reportOffset(delay);
                         rigTime.accept(UtcTimer.getGPSTimeStr());
-                        success.run();
+                        finished(Source.NETWORK, delay);
                     });
                 }
                 @Override public void syncFailed(IOException failure) {
                     main.post(() -> {
                         if (active != Attempt.this) return;
                         active = null;
-                        ToastMessage.show(failure.getMessage());
-                        error.accept(failure.getMessage());
+                        LogExt.e("TimeSync", "No network time: " + failure.getMessage());
+                        finished(Source.NONE, 0);
                     });
                 }
             });
         }
+
+        private void finished(Source source, int offset) {
+            LogExt.i("TimeSync", source + ", offset " + offset + " ms");
+            ToastMessage.show(notice(source, offset, asked), asked);
+            if (Math.abs(offset) > 100) offsetChanged.accept(offset);
+        }
+    }
+
+    enum Source { GPS, GPRMC, NETWORK, NONE }
+
+    /** What to tell the operator, or null when a check nobody asked for went as it should. */
+    static String notice(Source source, int offset, boolean asked) {
+        if (source == Source.NONE) return GeneralVariables.getStringFromResource(R.string.time_sync_none);
+        if (!asked) return source == Source.NETWORK
+                ? GeneralVariables.getStringFromResource(R.string.time_sync_no_gps) : null;
+        String from = source == Source.NETWORK
+                ? GeneralVariables.getStringFromResource(R.string.time_sync_network) : source.name();
+        return String.format(GeneralVariables.getStringFromResource(R.string.time_sync_done), from, offset);
     }
 
     private static void applyOffset(int delay) {
@@ -167,15 +180,5 @@ final class TimeSync implements AutoCloseable {
     static long gpsUtcMillis(Location fix, long nowNanos) {
         if (fix == null || fix.getTime() <= 0) return -1;
         return fix.getTime() + (nowNanos - fix.getElapsedRealtimeNanos()) / 1_000_000L;
-    }
-
-    private void reportOffset(int offset) {
-        if (Math.abs(offset) <= 100) {
-            ToastMessage.show(GeneralVariables.getStringFromResource(R.string.config_clock_is_accurate));
-            return;
-        }
-        int message = offset > 0 ? R.string.utc_time_sync_delay_slow : R.string.utc_time_sync_delay_faster;
-        ToastMessage.show(String.format(GeneralVariables.getStringFromResource(message), Math.abs(offset)));
-        offsetChanged.accept(offset);
     }
 }
