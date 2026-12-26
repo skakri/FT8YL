@@ -28,6 +28,7 @@ import androidx.core.animation.doOnEnd
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.function.Consumer
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import radio.yl3ask.ft8yl.AppContext
@@ -38,18 +39,14 @@ import radio.yl3ask.ft8yl.R
 /**
  * The transmit controls in the tab bar's shelf, opened from the TX wing: Stop or Enable TX first,
  * then who is being called and how. It shares the shelf's panel with the VFO controls, one at a time.
+ * [pin] keeps them open until the operator unpins or closes them.
  */
 class TxEditor(
     private val model: MainViewModel,
     private val panel: LinearLayout,
     owner: LifecycleOwner,
-    private val pin: Pin,
+    private val pin: Consumer<Boolean>,
 ) {
-    /** Whether these controls stay open until the operator closes them. */
-    interface Pin {
-        var pinned: Boolean
-    }
-
     private enum class Section { NONE, SEQUENCE, SLOT, AUTO, AUDIO, TIMING, CALLSIGNS }
 
     private val colors = ShelfColors(panel)
@@ -236,7 +233,7 @@ class TxEditor(
                     updateWatchdog()
                 }
             }
-        val pinned = pin.pinned
+        val pinned = AppContext.layout().shelfPinned
         val pinButton =
             ImageButton(panel.context).apply {
                 setImageResource(R.drawable.lucide_pin)
@@ -247,7 +244,7 @@ class TxEditor(
                 isSelected = pinned
                 contentDescription = string(if (pinned) R.string.shelf_unpin else R.string.shelf_pin)
                 setOnClickListener {
-                    pin.pinned = !pinned
+                    pin.accept(!pinned)
                     release()
                 }
             }

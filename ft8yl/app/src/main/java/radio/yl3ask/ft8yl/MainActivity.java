@@ -507,11 +507,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
 	private radio.yl3ask.ft8yl.ui.VfoEditor vfo;
 
-	/** The VFO controls in the tab bar's shelf; its own timeout closing it closes the shelf. */
+	/** The VFO controls in the tab bar's shelf, which their timeout closes. */
 	public radio.yl3ask.ft8yl.ui.VfoEditor vfo() {
 		if (vfo == null) {
-			vfo = new radio.yl3ask.ft8yl.ui.VfoEditor(radioModel(), binding.vfoShelf.getPanel(), this,
-				shown -> { if (!shown && shelfContent == SHELF_RX) closeShelf(); });
+			vfo = new radio.yl3ask.ft8yl.ui.VfoEditor(radioModel(), binding.vfoShelf.getPanel(), this, this::closeShelf);
 			vfo.setWaterfallVisible(onSpectrum());
 		}
 		return vfo;
@@ -529,10 +528,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
 	private radio.yl3ask.ft8yl.ui.TxEditor tx() {
 		if (tx == null) tx = new radio.yl3ask.ft8yl.ui.TxEditor(radioModel(), binding.vfoShelf.getPanel(), this,
-				new radio.yl3ask.ft8yl.ui.TxEditor.Pin() {
-					@Override public boolean getPinned() { return AppContext.layout().getShelfPinned(); }
-					@Override public void setPinned(boolean on) { pinTxShelf(on); }
-				});
+				this::pinTxShelf);
 		return tx;
 	}
 
@@ -542,7 +538,11 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	 */
 	private void pinTxShelf(boolean on) {
 		AppContext.layout().setShelfPinned(on);
-		binding.vfoShelf.setPinned(on && shelfContent == SHELF_TX);
+		showPin();
+	}
+
+	private void showPin() {
+		binding.vfoShelf.setPinned(shelfContent == SHELF_TX && AppContext.layout().getShelfPinned());
 		makeRoomForShelf.run();
 	}
 
@@ -576,14 +576,11 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	 */
 	private void openShelf(int which) {
 		if (!Boolean.TRUE.equals(radioModel().coreInitialized.getValue())) return;
-		int previous = shelfContent;
-		shelfContent = which;
-		if (previous != which) hideShelfContent(previous);
+		setShelfContent(which);
 		if (which == SHELF_RX) vfo().show();
 		else tx().show();
-		binding.vfoShelf.setPinned(which == SHELF_TX && AppContext.layout().getShelfPinned());
 		binding.vfoShelf.open();
-		makeRoomForShelf.run();
+		showPin();
 	}
 
 	/** A wing tap: closes the shelf when it already shows that wing's controls, else shows them. */
@@ -602,9 +599,12 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		binding.vfoShelf.close();
 	}
 
-	private void hideShelfContent(int which) {
-		if (which == SHELF_RX && vfo != null) vfo.hide();
-		if (which == SHELF_TX && tx != null) tx.hide();
+	/** Empties the shelf unless it already shows [which]. */
+	private void setShelfContent(int which) {
+		if (shelfContent == which) return;
+		if (shelfContent == SHELF_RX) vfo().hide();
+		if (shelfContent == SHELF_TX) tx().hide();
+		shelfContent = which;
 	}
 
 	/** The tab bar's wings: the confirmed RX dial and mode, and the TX state; each opens its shelf. */
@@ -638,10 +638,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			return kotlin.Unit.INSTANCE;
 		});
 		binding.vfoShelf.setOnClosed(() -> {
-			int closed = shelfContent;
-			shelfContent = SHELF_NONE;
-			hideShelfContent(closed);
-			makeRoomForShelf.run();
+			setShelfContent(SHELF_NONE);
+			showPin();
 			return kotlin.Unit.INSTANCE;
 		});
 		binding.navView.setOnTxTap(() -> {
@@ -1001,9 +999,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     @Override protected void onStop() {
         // Hidden directly: a stopped window may never finish the closing slide. This ends the rig
         // polling and any dialog the panel opened.
-        int shown = shelfContent;
-        shelfContent = SHELF_NONE;
-        hideShelfContent(shown);
+        setShelfContent(SHELF_NONE);
         if (binding != null) binding.vfoShelf.close();
         if (mainViewModel != null && !isChangingConfigurations()) mainViewModel.stopListening();
         super.onStop();

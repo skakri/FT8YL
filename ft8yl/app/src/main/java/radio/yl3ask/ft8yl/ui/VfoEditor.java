@@ -35,14 +35,13 @@ import radio.yl3ask.ft8yl.radio.RadioController;
  * receive controls. Spectrum routes waterfall drags here while it is shown.
  */
 public final class VfoEditor {
-    private static final long TIMEOUT_MS = 30000;
+    long timeoutMs = 30_000; // shorter in tests
     /** Chips (mode, AGC, gain) sit lower than the 48dp dial rows, which are tuned with a finger. */
     private final MainViewModel model;
     private final ShelfColors colors;
     private final LinearLayout panel;
-    private final java.util.function.Consumer<Boolean> visibilityChanged;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable expire = this::hide;
+    private final Runnable expire;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             if (!shown) return;
@@ -74,12 +73,12 @@ public final class VfoEditor {
     private radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls lastControls;
     private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState lastPanel;
 
-    public VfoEditor(MainViewModel model, LinearLayout panel, LifecycleOwner owner,
-                     java.util.function.Consumer<Boolean> visibilityChanged) {
+    /** {@code expire} closes the shelf when the controls are left alone. */
+    public VfoEditor(MainViewModel model, LinearLayout panel, LifecycleOwner owner, Runnable expire) {
         this.model = model;
         this.panel = panel;
         this.colors = new ShelfColors(panel);
-        this.visibilityChanged = visibilityChanged;
+        this.expire = expire;
         StateFlows.observe(owner, model.radioPanel, state -> render(false));
         StateFlows.observe(owner, model.spectrumDialPreview, ignored -> render(false));
         StateFlows.observe(owner, model.receiveControls, state -> render(false));
@@ -95,9 +94,9 @@ public final class VfoEditor {
     }
 
     public void show() {
+        resetTimeout(); // also when reopened while sliding shut
         if (shown) return;
         shown = true;
-        visibilityChanged.accept(true);
         model.refreshRadioPanel();
         model.refreshReceiveControls();
         render(true);
@@ -121,7 +120,6 @@ public final class VfoEditor {
         chipScrollX = 0;
         panel.removeAllViews();
         rxDial = txDial = null;
-        visibilityChanged.accept(false);
     }
 
     public boolean isShown() { return shown; }
@@ -140,7 +138,7 @@ public final class VfoEditor {
 
     private void resetTimeout() {
         handler.removeCallbacks(expire);
-        if (shown && !touching && !editing) handler.postDelayed(expire, TIMEOUT_MS);
+        if (shown && !touching && !editing) handler.postDelayed(expire, timeoutMs);
     }
 
     private void render(boolean force) {

@@ -16,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import radio.yl3ask.ft8yl.AppContext
 import radio.yl3ask.ft8yl.MainActivity
 import radio.yl3ask.ft8yl.R
 
@@ -107,12 +108,76 @@ class VfoEditorTest {
         runner.runOnMainSync { assertFalse(activity.vfo().isShown) }
     }
 
+    /** Opens the VFO controls so that they time out after [ms]. */
+    private fun openBriefly(ms: Long) {
+        activity.vfo().timeoutMs = ms
+        activity.openVfo()
+    }
+
     @Test
-    fun editorHideClosesShelf() {
+    fun theTimeoutSlidesTheControlsAwayWhole() {
+        try {
+            runner.runOnMainSync { openBriefly(400) }
+            val deadline = SystemClock.uptimeMillis() + 5_000
+            var open = true
+            while (open && SystemClock.uptimeMillis() < deadline) {
+                runner.runOnMainSync {
+                    open = shelf.isOpen
+                    if (!open && shelf.isShown) assertTrue("emptied before it slid away", shelf.panel.childCount > 0)
+                }
+                SystemClock.sleep(5)
+            }
+            assertFalse("still open", open)
+            SystemClock.sleep(500)
+            runner.runOnMainSync { assertFalse(activity.vfo().isShown) }
+        } finally {
+            runner.runOnMainSync { activity.vfo().timeoutMs = 30_000 }
+        }
+    }
+
+    /** Runs [body] with the transmit controls pinned. */
+    private fun withPin(body: () -> Unit) {
+        val layout = AppContext.layout()
+        try {
+            runner.runOnMainSync { layout.shelfPinned = true }
+            body()
+        } finally {
+            runner.runOnMainSync {
+                activity.vfo().timeoutMs = 30_000
+                layout.shelfPinned = false
+                shelf.close()
+            }
+            SystemClock.sleep(500)
+        }
+    }
+
+    @Test
+    fun theTimeoutUncoversPinnedTransmitControls() = withPin {
+        runner.runOnMainSync { openBriefly(300) }
+        SystemClock.sleep(1_000)
         runner.runOnMainSync {
-            activity.openVfo()
-            activity.vfo().hide()
+            assertFalse(activity.vfo().isShown)
+            assertTrue(shelf.isOpen)
+            assertTrue(shelf.pinned)
+            assertTrue(shelf.panel.childCount > 0)
+        }
+    }
+
+    @Test
+    fun pinnedTransmitControlsComeBackWithTheApp() = withPin {
+        runner.runOnMainSync { activity.moveTaskToBack(true) }
+        SystemClock.sleep(1_500)
+        runner.runOnMainSync {
             assertFalse(shelf.isOpen)
+            assertEquals("still drawing in the background", 0, shelf.panel.childCount)
+        }
+        val context = runner.targetContext
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        SystemClock.sleep(2_000)
+        runner.runOnMainSync {
+            assertTrue(shelf.isOpen)
+            assertTrue(shelf.pinned)
+            assertTrue(shelf.panel.childCount > 0)
         }
     }
 
