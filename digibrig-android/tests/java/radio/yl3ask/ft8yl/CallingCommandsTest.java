@@ -115,9 +115,27 @@ public final class CallingCommandsTest {
         check(signal.isActivated() && DX.equals(target()) && targets() == before + 1, "enabling did not resume the station");
 
         check(preferences().autoFollowCQ, "a calling command changed Hunt");
+        callingLeavesFreeText();
         deliberateActionsRenewTheWatchdog();
         callableView();
         System.out.println("Calling command tests passed");
+    }
+
+    /** Whoever is called gets their message, not the free text that was selected before. */
+    private static void callingLeavesFreeText() {
+        java.util.Map<String, Runnable> calling = new java.util.LinkedHashMap<>();
+        calling.put("call sender", () -> calls.callSender(rx("CQ", DX, "KO26", 0)));
+        calling.put("call target", () -> calls.callTarget(rx("OH2XYZ", DX, "KP20", 0)));
+        calling.put("reply", () -> calls.reply(rx(ME, DX, "-10", 0)));
+        calling.put("call station", () -> calls.callStation(DX));
+        calling.put("CQ", () -> calls.callCQ());
+        calling.forEach((name, action) -> {
+            fresh();
+            calls.selectFreeText("TEST ABC");
+            check(signal.isTransmitFreeText(), "free text was not selected");
+            action.run();
+            check(!signal.isTransmitFreeText(), name + " would still send the free text");
+        });
     }
 
     /** Every operating command restarts the time left; nothing else does, and only some turn TX on. */

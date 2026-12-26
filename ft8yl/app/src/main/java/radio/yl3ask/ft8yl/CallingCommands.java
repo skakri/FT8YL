@@ -39,10 +39,16 @@ public final class CallingCommands {
                 && !GeneralVariables.checkIsExcludeCallsign(from);
     }
 
+    /** A call goes out as itself, not as the free text selected before. */
+    private static void leaveFreeText(FT8TransmitSignal tx) {
+        if (tx.isTransmitFreeText()) tx.setTransmitFreeText(false);
+    }
+
     /** A user call: TX on, with the watchdog restarted. */
     private FT8TransmitSignal arm() {
         FT8TransmitSignal tx = transmitter();
         if (tx == null) return null;
+        leaveFreeText(tx);
         if (!tx.watchdog.renew()) tx.setActivated(true);
         return tx;
     }
@@ -114,6 +120,7 @@ public final class CallingCommands {
     public void callCQ() {
         FT8TransmitSignal tx = transmitter();
         if (tx == null) return;
+        leaveFreeText(tx);
         tx.selectCQ();
         tx.watchdog.renew();
     }
