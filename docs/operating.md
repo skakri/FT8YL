@@ -110,7 +110,7 @@ Switching back to *MGM FT8* or *MGM FT4* resumes decoding.
 
 ## Grid tracker
 
-The map button opens the grid tracker: worked and heard grids, QSO paths and CQ
+The **Map** tab shows the grid tracker: worked and heard grids, QSO paths and CQ
 stations on a map centred on your grid. It is an azimuthal equidistant map: a
 straight line from the centre is the great-circle path, its direction the beam
 heading and its length the distance, with the far side of the world around the

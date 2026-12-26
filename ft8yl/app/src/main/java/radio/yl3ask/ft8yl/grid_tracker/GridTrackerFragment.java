@@ -1,5 +1,6 @@
 package radio.yl3ask.ft8yl.grid_tracker;
 
+import radio.yl3ask.ft8yl.AppContext;
 import radio.yl3ask.ft8yl.RadioState;
 
 import static radio.yl3ask.ft8yl.AppContext.preferences;
@@ -17,13 +18,16 @@ import radio.yl3ask.ft8yl.database.DatabaseWork;
 
 
 import android.annotation.SuppressLint;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import radio.yl3ask.ft8yl.ui.SettingsPanelDialog;
+import radio.yl3ask.ft8yl.ui.LiquidTabBar;
 import radio.yl3ask.ft8yl.ui.SplitPane;
 import radio.yl3ask.ft8yl.databinding.TrackerSettingsBinding;
+import radio.yl3ask.ft8yl.map.AzimuthalMapView;
 import radio.yl3ask.ft8yl.map.OutlineSource;
 import radio.yl3ask.ft8yl.map.PlainSource;
+import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import radio.yl3ask.ft8yl.ui.SwipeActionRenderer;
 import android.graphics.Color;
@@ -31,16 +35,18 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.ContextThemeWrapper;
+import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
-import android.view.WindowManager;
+import android.view.ViewGroup;
 import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AppCompatDelegate;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.lifecycle.MutableLiveData;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.Observer;
 import radio.yl3ask.ft8yl.RadioSession;
 
@@ -51,15 +57,13 @@ import androidx.recyclerview.widget.RecyclerView;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
+import radio.yl3ask.ft8yl.MapView;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.database.OnAfterQueryConfig;
 import radio.yl3ask.ft8yl.databinding.ActivityGridTrackerMainBinding;
-import radio.yl3ask.ft8yl.floatview.FloatView;
-import radio.yl3ask.ft8yl.floatview.FloatViewButton;
 import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
-import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.CallingListAdapter;
 import radio.yl3ask.ft8yl.ui.ToastMessage;
 
@@ -68,14 +72,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 
-public class GridTrackerMainActivity extends AppCompatActivity {
+public class GridTrackerFragment extends Fragment {
+    /** The map was once an activity: its private preferences file keeps the user's saved map. */
+    static final String PREFS = "grid_tracker.GridTrackerMainActivity";
     private final ArrayList<DatabaseWork.Request> queries = new ArrayList<>();
-    private static final String TAG = "GridTrackerMainActivity";
+    private static final String TAG = "GridTrackerFragment";
     private static final String DataConfigShowMode = "tracker_show_mode";
     private static final String DataConfigShowQsx = "tracker_show_qsx";
     private static final String DataConfigShowCQ = "tracker_show_cq";
@@ -88,19 +91,15 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private static final String AURORA = "tracker_map_aurora";
 
     private MainViewModel mainViewModel;
-    private ActivityGridTrackerMainBinding binding;
-    private FloatView floatView;
-    private FloatViewButton transButton;
-    private TrackerMap trackerMap;
+    private Context context; // the activity in dark mode, whatever the app's theme
+    ActivityGridTrackerMainBinding binding; // null without a view
+    TrackerMap trackerMap;
 
     private RecyclerView callMessagesRecyclerView;
     private CallingListAdapter callingListAdapter;
     private static final String INFER_REPLIES = "inferReplies";
     private SettingsPanelDialog settings;
     private SplitPane messages;
-    private QSLRecordStr qlsRecorder = null;//for showing log records
-    private MutableLiveData<ArrayList<QSLRecordStr>> qslRecordList = new MutableLiveData<>();
-    public static final int DRAW_LINE = 1;
 
 
     @SuppressLint("NotifyDataSetChanged")
@@ -111,66 +110,55 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
         readConfig();
 
-        //Read the intent extras; if present, draw the messages they carry
-        //Draw the message selected in the log screen
-        Intent intentGet = getIntent();
-        qlsRecorder = (QSLRecordStr) intentGet.getSerializableExtra("qslList");
-        if (qlsRecorder != null) {
-            drawMessage(qlsRecorder);
-        }
-        //Draw all messages returned by the log screen query
-        String queryKey = intentGet.getStringExtra("qslAll");
-        int queryFilter = intentGet.getIntExtra("queryFilter", 0);
-        if (queryKey != null) {
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(getViewLifecycleOwner(), mainViewModel.mapFocus.getState(),
+                this::showFocus);
+    }
+
+    private DatabaseWork.Request logQuery;
+
+    /** Draws the contacts QSO Logs asked for. */
+    private void showFocus(MapView focus) {
+        if (focus instanceof MapView.Contact) {
+            drawMessage(((MapView.Contact) focus).record);
+        } else if (focus instanceof MapView.Logs) {
+            MapView.Logs logs = (MapView.Logs) focus;
             ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tracker_query_qso_info));
-            queries.add(mainViewModel.databaseOpr.getQSLRecordByCallsign(true, 0, queryKey,
-                    queryFilter, qslRecordList::setValue, DatabaseWork::report));
+            logQuery = mainViewModel.databaseOpr.getQSLRecordByCallsign(true, 0, logs.key, logs.filter, records -> {
+                //todo very large data sets may hang or OOM
+                for (QSLRecordStr record : records) drawMessage(record);
+            }, DatabaseWork::report);
         }
     }
 
 
+    private SharedPreferences mapPreferences() {
+        return requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        mainViewModel = RadioSession.host(this);
+        // The map, its list and popups are drawn for a dark background.
+        ContextThemeWrapper dark = new ContextThemeWrapper(requireActivity(), R.style.Theme_FT8YL);
+        Configuration night = new Configuration();
+        night.uiMode = Configuration.UI_MODE_NIGHT_YES;
+        dark.applyOverrideConfiguration(night);
+        context = dark;
+        binding = ActivityGridTrackerMainBinding.inflate(LayoutInflater.from(context), container, false);
+        return binding.getRoot();
+    }
 
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        LifecycleOwner owner = getViewLifecycleOwner();
 
-        //Keep the screen on
-        radio.yl3ask.ft8yl.ui.ScreenAwake.apply(this);
-
-        //Dark mode
-        getDelegate().setLocalNightMode(AppCompatDelegate.MODE_NIGHT_YES);
-
-        
-		/*
-		//Full screen
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
-                , WindowManager.LayoutParams.FLAG_FULLSCREEN);
-		*/
-		
-		// Full screen (replaces FLAG_FULLSCREEN) 2025/11/08
-		WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-
-		WindowInsetsControllerCompat controller =
-				new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-
-		controller.hide(WindowInsetsCompat.Type.systemBars()); // hide status and navigation bars
-		controller.setSystemBarsBehavior(
-				WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-		);
-		
-
-
-        mainViewModel = RadioSession.model(this);
-
-        binding = ActivityGridTrackerMainBinding.inflate(getLayoutInflater());
-
-        trackerMap = new TrackerMap(this, binding.azimuthalMap, binding.pathFlow, binding.azimuthalPopups, mainViewModel);
+        trackerMap = new TrackerMap(context, binding.azimuthalMap, binding.pathFlow, binding.azimuthalPopups, mainViewModel);
 
 
         callMessagesRecyclerView = binding.callMessagesRecyclerView;
-        callingListAdapter = new CallingListAdapter(this, mainViewModel
+        callingListAdapter = new CallingListAdapter(context, mainViewModel
                 , mainViewModel::removeDecode, CallingListAdapter.ShowMode.TRACKER);
-        callMessagesRecyclerView.setLayoutManager(new LinearLayoutManager(this));
+        callMessagesRecyclerView.setLayoutManager(new LinearLayoutManager(context));
         callMessagesRecyclerView.setAdapter(callingListAdapter);
         radio.yl3ask.ft8yl.ui.EmptyLogo.behind(callMessagesRecyclerView, () -> true);
 
@@ -196,8 +184,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         //Message list swipe, for quick calling
         initRecyclerViewAction();
 
-        mainViewModel.getMapDecodes().observe(this, this::showPeriod);
-        radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.decodeRows, rows -> {
+        mainViewModel.getMapDecodes().observe(owner, this::showPeriod);
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(owner, mainViewModel.decodeRows, rows -> {
                 callingListAdapter.refresh(rows.committed);
                 if (callMessagesRecyclerView.computeVerticalScrollRange()
                         - callMessagesRecyclerView.computeVerticalScrollExtent()
@@ -208,12 +196,12 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
 
         //Transmit message box animation
-        binding.transmittingMessageTextView.setAnimation(AnimationUtils.loadAnimation(this
+        binding.transmittingMessageTextView.setAnimation(AnimationUtils.loadAnimation(context
                 , R.anim.view_blink));
         //Observe transmit state; bind late via coreInitialized in case ft8TransmitSignal is not initialized yet
-        mainViewModel.coreInitialized.observe(this, ready -> {
+        mainViewModel.coreInitialized.observe(owner, ready -> {
             if (Boolean.TRUE.equals(ready) && mainViewModel.ft8TransmitSignal != null) {
-                mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(this,
+                mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(owner,
                         new Observer<Boolean>() {
                             @Override
                             public void onChanged(Boolean aBoolean) {
@@ -226,7 +214,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                         });
 
                 //Observe changes to the transmit message
-                mainViewModel.ft8TransmitSignal.mutableTransmittingMessage.observe(this,
+                mainViewModel.ft8TransmitSignal.mutableTransmittingMessage.observe(owner,
                         new Observer<String>() {
                             @Override
                             public void onChanged(String s) {
@@ -237,26 +225,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         });
 
 
-        //Observe the clock to update the progress bar
-        mainViewModel.timerSec.observe(this, new Observer<Long>() {
-            @Override
-            public void onChanged(Long aLong) {
-                // ft8TransmitSignal may not be initialized yet
-                if (mainViewModel.ft8TransmitSignal != null
-                        && mainViewModel.ft8TransmitSignal.sequential == UtcTimer.getNowSequential()
-                        && mainViewModel.ft8TransmitSignal.isActivated()) {
-                    binding.utcProgressBar.setBackgroundColor(getColor(R.color.calling_list_isMyCall_color));
-                } else {
-                    binding.utcProgressBar.setBackgroundColor(getColor(R.color.progresss_bar_back_color));
-                }
-                binding.utcProgressBar.setProgress((int) ((aLong / 1000) % 15));
-            }
-        });
-
-        //Add floating buttons
-        InitFloatView();
-
-
+        observeTarget();
 
         //Extract the grids from the callsign-to-grid map
         for (Map.Entry<String, String> entry : GeneralVariables.callsignAndGrids.entrySet()) {
@@ -264,7 +233,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         }
 
         //Observe the callsign-to-grid map and add new entries
-        GeneralVariables.mutableNewGrid.observe(this, grid -> trackerMap.markGrid(grid, TrackerMap.GridMode.QSX));
+        GeneralVariables.mutableNewGrid.observe(owner, grid -> trackerMap.markGrid(grid, TrackerMap.GridMode.QSX));
 
         //Get grids worked before
         queries.add(mainViewModel.databaseOpr.getQsoGridQuery(new DatabaseOpr.OnGetQsoGrids() {
@@ -278,40 +247,56 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         }));
 
         trackerMap.initMap(preferences().myMaidenheadGrid);
-        binding.azimuthalMap.restoreViewport(getPreferences(MODE_PRIVATE));
+        binding.azimuthalMap.restoreViewport(mapPreferences());
         initAzimuthalMap();
         bindDots(binding.cqDots, "cqDots", true);
         bindDots(binding.qsoDots, "qsoDots", false);
         showMap(radio.yl3ask.ft8yl.map.OutlineSource.ID); // until the saved choice loads
 
-        qslRecordList.observe(this, new Observer<ArrayList<QSLRecordStr>>() {
-            @Override
-            public void onChanged(ArrayList<QSLRecordStr> qslRecordStrs) {
-                for (QSLRecordStr record : qslRecordStrs) {
-                    //todo very large data sets may hang or OOM
-                    drawMessage(record);//draw each message on the map
-                }
-                trackerMap.refresh();
-            }
-        });
-
-        SplitPane.Room notice = MapNotice.bind(binding, getPreferences(MODE_PRIVATE));
+        // The pane reports its size later, when the view may already be gone: no binding in there.
+        AzimuthalMapView mapView = binding.azimuthalMap;
+        SplitPane.Room notice = besideTabBar(MapNotice.bind(binding, mapPreferences()));
         messages = new SplitPane("tracker.messages", binding.callingListConstraintLayout,
                 R.string.tracker_open_messages, R.string.tracker_close_messages, false,
                 (start, end, bottom) -> {
-                    binding.azimuthalMap.setInsets(end, bottom);
+                    mapView.setInsets(end, bottom);
                     notice.give(start, end, bottom);
                 },
                 java.util.Arrays.asList(binding.trackerSampleLayout, binding.trackerTargetTextView,
                         binding.gridMessageLayout, binding.transmittingLayout),
                 0f, false);
-        setContentView(binding.getRoot());
         doAfterCreate();
     }
 
 
+    /**
+     * In landscape the tab bar rests over the map: the notice keeps to the left of it, or to its right
+     * when the operator has dragged the bar to the left. Portrait has the full width.
+     */
+    private SplitPane.Room besideTabBar(SplitPane.Room notice) {
+        if (getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE) return notice;
+        LiquidTabBar bar = requireActivity().findViewById(R.id.nav_view);
+        int widest = Math.round(320 * getResources().getDisplayMetrics().density);
+        int[] room = new int[3];
+        SplitPane.Room place = (start, end, bottom) -> {
+            room[0] = start;
+            room[1] = end;
+            room[2] = bottom;
+            kotlin.Pair<Float, Float> span = bar.restingSpan();
+            int left = Math.round(span.getFirst()), right = Math.round(span.getSecond());
+            boolean fits = left - start >= bar.getWidth() - end - right || left - start >= widest;
+            int from = fits ? start : right;
+            int to = Math.min(from + widest, fits ? left : bar.getWidth() - end);
+            notice.give(from, bar.getWidth() - to, bottom);
+        };
+        // The operator can drag the bar along the edge while the map is open.
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(getViewLifecycleOwner(), AppContext.layout().getTabDrop(),
+                dropped -> { if (bar.getWidth() > 0) place.give(room[0], room[1], room[2]); });
+        return place;
+    }
+
     private void bindDots(android.widget.CheckBox button, String key, boolean cq) {
-        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        android.content.SharedPreferences prefs = mapPreferences();
         boolean visible = prefs.getBoolean(key, true);
         button.setChecked(visible);
         button.setAlpha(visible ? 1f : 0.4f);
@@ -373,18 +358,19 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
     private void drawMessage(QSLRecordStr recordStr) {
         if (recordStr.getMy_gridsquare().equals("") || recordStr.getGridsquare().equals("")) return;
-        binding.getRoot().post(() -> trackerMap.addRecord(recordStr));
+        trackerMap.addRecord(recordStr);
     }
 
-    private void openSettings() {
-        if (settings != null) return;
-        SettingsPanelDialog dialog = new SettingsPanelDialog(this, R.string.tracker_map_settings);
+    public void openSettings() {
+        if (settings != null || binding == null) return;
+        // Not the dark context: an AppCompat dialog resets the one it is given to the app's theme.
+        SettingsPanelDialog dialog = new SettingsPanelDialog(requireActivity(), R.string.tracker_map_settings);
         settings = dialog;
-        TrackerSettingsBinding panel = TrackerSettingsBinding.inflate(getLayoutInflater());
+        TrackerSettingsBinding panel = TrackerSettingsBinding.inflate(LayoutInflater.from(requireActivity()));
         dialog.setBody(panel.getRoot());
         dialog.setOnDismissListener(ignored -> settings = null);
 
-        SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        SharedPreferences prefs = mapPreferences();
         panel.baseMap.check(PlainSource.ID.equals(binding.azimuthalMap.getSource().id())
                 ? R.id.plain : R.id.outlines);
         panel.dayNight.setChecked(binding.azimuthalMap.isDayNight());
@@ -451,103 +437,40 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         panel.pathTips.setVisibility(visibility);
     }
 
-    /**
-     * Add floating buttons
-     */
-
-    private void InitFloatView() {
-        floatView = new FloatView(this, 32);
-
-        binding.trackConstraint.addView(floatView);
-        floatView.setButtonMargin(0);
-        floatView.setFloatBoard(FloatView.FLOAT_BOARD.RIGHT);
-
-        floatView.setButtonBackgroundResourceId(R.drawable.float_button_style);
-
-        transButton = floatView.addButton(R.id.grid_tracker_trans, "grid_tracker_trans"
-                , R.drawable.lucide_circle_stop
-                , new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        mainViewModel.calls.toggleTransmit();
-                    }
-                });
-
-
-        //Buttons are added dynamically; prefer static IDs, defined in values/float_button_ids.xml
-
-
-        floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config", R.drawable.lucide_settings,
-                v -> openSettings()).setContentDescription(getString(R.string.tracker_map_settings));
-
-        //Observe the transmit state button; with null check
-        Observer<Boolean> transmittingObserver = new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                // ft8TransmitSignal may not be initialized yet
-                if (mainViewModel.ft8TransmitSignal == null) return;
-
-                if (mainViewModel.ft8TransmitSignal.isActivated()) {
-                    binding.trackerTargetTextView.setVisibility(View.VISIBLE);
-                } else {
-                    binding.trackerTargetTextView.setVisibility(View.GONE);
-                }
-
-                if (mainViewModel.ft8TransmitSignal.isTransmitting()) {
-                    transButton.setImageResource(R.drawable.lucide_send_alert);
-                    transButton.setAnimation(AnimationUtils.loadAnimation(getBaseContext(), R.anim.view_blink));
-                } else {
-                    //Transmit state requires the recorder to be running too
-                    if (mainViewModel.ft8TransmitSignal.isActivated() && mainViewModel.hamRecorder.isRunning()) {
-                        transButton.setImageResource(R.drawable.lucide_send);
-                    } else {
-                        transButton.setImageResource(R.drawable.lucide_circle_stop);
-                    }
-                    transButton.setAnimation(null);
-                }
-
-            }
-        };
-
-        //Show the current target callsign and transmit state; bind late via coreInitialized
-        mainViewModel.coreInitialized.observe(this, ready -> {
-            if (Boolean.TRUE.equals(ready) && mainViewModel.ft8TransmitSignal != null) {
-                mainViewModel.ft8TransmitSignal.mutableToCallsign.observe(this, new Observer<TransmitCallsign>() {
-                    @Override
-                    public void onChanged(TransmitCallsign transmitCallsign) {
-                        binding.trackerTargetTextView.setText(String.format(
-                                GeneralVariables.getStringFromResource(R.string.target_callsign)
-                                , transmitCallsign.callsign));
-                    }
-                });
-                //Show transmit state
-                mainViewModel.ft8TransmitSignal.mutableIsTransmitting.observe(this, transmittingObserver);
-                mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(this, transmittingObserver);
-            }
+    /** Show the current target callsign while transmitting is enabled; bind late via coreInitialized. */
+    private void observeTarget() {
+        LifecycleOwner owner = getViewLifecycleOwner();
+        mainViewModel.coreInitialized.observe(owner, ready -> {
+            if (!Boolean.TRUE.equals(ready) || mainViewModel.ft8TransmitSignal == null) return;
+            mainViewModel.ft8TransmitSignal.mutableToCallsign.observe(owner, (Observer<TransmitCallsign>) to ->
+                    binding.trackerTargetTextView.setText(String.format(
+                            GeneralVariables.getStringFromResource(R.string.target_callsign), to.callsign)));
+            mainViewModel.ft8TransmitSignal.mutableIsActivated.observe(owner, (Observer<Boolean>) activated ->
+                    binding.trackerTargetTextView.setVisibility(
+                            Boolean.TRUE.equals(activated) ? View.VISIBLE : View.GONE));
         });
-
-        floatView.initLocation();
     }
 
     private void initAzimuthalMap() {
+        LifecycleOwner owner = getViewLifecycleOwner();
         auroraOverlay = new AuroraOverlay(binding.azimuthalMap);
-        auroraOverlay.setEnabled(getPreferences(MODE_PRIVATE).getBoolean(AURORA, false));
-        mufOverlay = new MufOverlay(this, binding.azimuthalMap);
-        mufOverlay.setEsEnabled(getPreferences(MODE_PRIVATE).getBoolean(SPORADIC_E, false));
-        radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getMapSpots(), this::showSpots);
+        auroraOverlay.setEnabled(mapPreferences().getBoolean(AURORA, false));
+        mufOverlay = new MufOverlay(context, binding.azimuthalMap);
+        mufOverlay.setEsEnabled(mapPreferences().getBoolean(SPORADIC_E, false));
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(owner, settings().getMapSpots(), this::showSpots);
         // Our transmissions are never decoded by us: draw them from the transmit row.
-        mainViewModel.transmitRow.observe(this, row -> {
+        mainViewModel.transmitRow.observe(owner, row -> {
             trackerMap.setTransmission(row, mainViewModel.databaseOpr);
         });
         // Only a dial the radio confirmed changes the band; replays and pending requests do not.
         long[] shownHz = {mainViewModel.bands.getCurrent().confirmedHz};
-        radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.bands.getStates(), state -> {
+        radio.yl3ask.ft8yl.ui.StateFlows.observe(owner, mainViewModel.bands.getStates(), state -> {
             if (state.confirmedHz == shownHz[0]) return;
             shownHz[0] = state.confirmedHz;
             mufOverlay.refresh();
         });
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
-        binding.pathFlow.setShowInferred(getPreferences(MODE_PRIVATE).getBoolean(INFER_REPLIES, true));
+        binding.pathFlow.setShowInferred(mapPreferences().getBoolean(INFER_REPLIES, true));
     }
 
     /** PSK Reporter spots on the map, with the feed's credit. Runs at each start; onStop detaches. */
@@ -563,7 +486,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         if (radio.yl3ask.ft8yl.map.PlainSource.ID.equals(choice)) {
             binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.PlainSource());
         } else {
-            binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.OutlineSource(this));
+            binding.azimuthalMap.setSource(new radio.yl3ask.ft8yl.map.OutlineSource(context));
         }
     }
 
@@ -580,9 +503,10 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
             @Override
             public void doOnAfterQueryConfig(String KeyName, String Value) {
-                runOnUiThread(new Runnable() {
+                requireActivity().runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (binding == null) return;
                         if (KeyName.equalsIgnoreCase(DataConfigShowMode)) {
                             trackerMap.setShowTipsMode("1".equals(Value) ? TrackerMap.ShowTipsMode.NEW
                                     : "2".equals(Value) ? TrackerMap.ShowTipsMode.NONE : TrackerMap.ShowTipsMode.ALL);
@@ -658,8 +582,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
                 Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
                 //Draw the call icon behind the swiped item
-                final Drawable callIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.lucide_send_alert);
-                final Drawable delIcon = ContextCompat.getDrawable(getBaseContext(), R.drawable.lucide_trash_2);
+                final Drawable callIcon = ContextCompat.getDrawable(context, R.drawable.lucide_send_alert);
+                final Drawable delIcon = ContextCompat.getDrawable(context, R.drawable.lucide_trash_2);
                 final Drawable background = new ColorDrawable(Color.LTGRAY);
 
                 if (message == null) {
@@ -720,35 +644,37 @@ public class GridTrackerMainActivity extends AppCompatActivity {
 
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
-        ToastMessage.attach(binding.getRoot(), null);
-        if (auroraOverlay != null) auroraOverlay.start();
-        if (mufOverlay != null) mufOverlay.start();
+        auroraOverlay.start();
+        mufOverlay.start();
     }
 
     @Override
-    protected void onDestroy() {
-        for (DatabaseWork.Request query : queries) query.cancel();
-        if (settings != null) settings.dismiss();
-        binding.azimuthalMap.removeCallbacks(expirePeriod);
-        if (auroraOverlay != null) auroraOverlay.close();
-        if (mufOverlay != null) mufOverlay.close();
-        super.onDestroy();
-    }
-
-    @Override
-    protected void onPause() {
-        binding.azimuthalMap.saveViewport(getPreferences(MODE_PRIVATE));
-        ToastMessage.detach(binding.getRoot());
+    public void onPause() {
+        binding.azimuthalMap.saveViewport(mapPreferences());
+        auroraOverlay.stop();
+        mufOverlay.stop();
         super.onPause();
-        if (auroraOverlay != null) auroraOverlay.stop();
-        if (mufOverlay != null) mufOverlay.stop();
     }
 
     @Override
-    protected void onStop() {
+    public void onStop() {
         mainViewModel.spotFeed.setListener(null);
         super.onStop();
+    }
+
+    @Override
+    public void onDestroyView() {
+        for (DatabaseWork.Request query : queries) query.cancel();
+        queries.clear();
+        if (logQuery != null) logQuery.cancel();
+        if (settings != null) settings.dismiss();
+        binding.azimuthalMap.removeCallbacks(expirePeriod);
+        displayedPeriod = null;
+        auroraOverlay.close();
+        mufOverlay.close();
+        binding = null;
+        super.onDestroyView();
     }
 }

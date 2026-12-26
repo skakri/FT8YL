@@ -142,6 +142,7 @@ public class RadioSessionTest {
             assertNotNull(model.spectrumListener);
             assertFalse("the session has no band rows", model.bands.getCurrent().rows.isEmpty());
             logs[0] = new ViewModelProvider(first).get(LogViewModel.class);
+            first.openTab(R.id.menu_nav_map); // the recreated map must share the model too
             first.recreate();
         });
         MainActivity second = resumed(first);

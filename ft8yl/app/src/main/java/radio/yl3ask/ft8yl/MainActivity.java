@@ -56,7 +56,7 @@ import radio.yl3ask.ft8yl.database.ControlMode;
 import radio.yl3ask.ft8yl.databinding.MainActivityBinding;
 import radio.yl3ask.ft8yl.floatview.FloatView;
 import radio.yl3ask.ft8yl.floatview.FloatViewButton;
-import radio.yl3ask.ft8yl.grid_tracker.GridTrackerMainActivity;
+import radio.yl3ask.ft8yl.grid_tracker.GridTrackerFragment;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 
@@ -393,6 +393,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             int id = destination.getId();
             shouldHideFloatView = id == R.id.menu_nav_config || id == R.id.menu_nav_history
                     || id == R.id.countFragment;
+            updateMapSettingsButton();
             if (floatView != null) floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
         });
     }
@@ -891,22 +892,30 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 				
 				
 
-        //open the grid tracker
-        floatView.addButton(R.id.grid_tracker, "grid_tracker", R.drawable.lucide_globe
-                , new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        Intent intent = new Intent(getApplicationContext(), GridTrackerMainActivity.class);
-                        startActivity(intent);
-                    }
-                });
-
 		floatView.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
 		// init buttons (once)
 		floatView.setButtonBackgroundResourceId(R.drawable.float_button_style);
         
+		updateMapSettingsButton();
 		floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
 
+	}
+
+	/** The map's settings join the floating buttons while the Map tab is open. */
+	private void updateMapSettingsButton() {
+		if (floatView == null) return;
+		NavDestination current = navController.getCurrentDestination();
+		boolean onMap = current != null && current.getId() == R.id.menu_nav_map;
+		if (onMap == (floatView.getButtonByName("grid_tracker_config") != null)) return;
+		if (!onMap) {
+			floatView.deleteButtonByName("grid_tracker_config");
+			return;
+		}
+		floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config", R.drawable.lucide_settings, v -> {
+			Fragment host = getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
+			Fragment shown = host == null ? null : host.getChildFragmentManager().getPrimaryNavigationFragment();
+			if (shown instanceof GridTrackerFragment) ((GridTrackerFragment) shown).openSettings();
+		}).setContentDescription(getString(R.string.tracker_map_settings));
 	}
 
 	/**

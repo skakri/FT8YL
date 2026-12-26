@@ -192,9 +192,7 @@
     <id name="gridConstraintLayout3" />
     <id name="gridMessageLayout" />
     <id name="gridMessageTextView" />
-    <id name="grid_tracker" />
     <id name="grid_tracker_config" />
-    <id name="grid_tracker_trans" />
     <id name="guideline10" />
     <id name="guideline12" />
     <id name="guideline13" />

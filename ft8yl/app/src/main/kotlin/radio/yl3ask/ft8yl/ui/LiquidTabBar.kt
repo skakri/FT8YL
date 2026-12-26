@@ -272,6 +272,12 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         return left to right
     }
 
+    /** Left and right edges of the collapsed bar with its wings, whether or not it is expanded now. */
+    fun restingSpan(): Pair<Float, Float> {
+        val half = collapsedWidth / 2
+        return anchorX - leftReach(half) + fillet to anchorX + rightReach(half) - fillet
+    }
+
     /** Left and right edges of the strip the bar stands on. */
     internal fun stripSpan(): Pair<Float, Float> {
         if (!collapsible) return 0f to width.toFloat()

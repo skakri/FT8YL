@@ -11,7 +11,7 @@ unless you turn on a feature that sends it.
 | Transmit log: time, frequency, mode and text of each transmission | Comparing what you sent with where you were heard | Never; also kept out of Google backups |
 | Digibrig pairing (certificate, token) | Connecting to your router | Only to that router; stored encrypted with the Android Keystore |
 
-While the grid tracker is open, MUF checks services.swpc.noaa.gov for the
+While the Map tab is open, MUF checks services.swpc.noaa.gov for the
 monthly solar flux prediction daily, D-RAP every five minutes and observed
 Kp every 15 minutes. Aurora checks NOAA separately every ten minutes.
 

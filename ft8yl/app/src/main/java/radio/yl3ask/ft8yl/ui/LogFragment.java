@@ -13,7 +13,6 @@ import radio.yl3ask.ft8yl.database.DatabaseWork;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -40,11 +39,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
+import radio.yl3ask.ft8yl.MainActivity;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.log.ShareLogs;
 import radio.yl3ask.ft8yl.databinding.FragmentLogBinding;
-import radio.yl3ask.ft8yl.grid_tracker.GridTrackerMainActivity;
 import radio.yl3ask.ft8yl.html.LogHttpServer;
 import radio.yl3ask.ft8yl.log.LogCallsignAdapter;
 import radio.yl3ask.ft8yl.log.LogQSLAdapter;
@@ -240,10 +239,8 @@ public class LogFragment extends Fragment {
         binding.locationInMapImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                Intent intent = new Intent(requireContext(), GridTrackerMainActivity.class);
-                intent.putExtra("qslAll", logModel.getCurrent().key);
-                intent.putExtra("queryFilter", logModel.getCurrent().filter);
-                startActivity(intent);
+                mainViewModel.mapFocus.showLogs(logModel.getCurrent().key, logModel.getCurrent().filter);
+                ((MainActivity) requireActivity()).openTab(R.id.menu_nav_map);
             }
         });
 		
@@ -292,11 +289,8 @@ public class LogFragment extends Fragment {
                     showQrzFragment(logQSLAdapter.getRecord(position).getCall());
                     break;
                 case 3:
-                    Intent intent = new Intent(requireContext(), GridTrackerMainActivity.class);
-                    //ArrayList<QSLRecordStr> records=new ArrayList<>();
-                    //records.add(logQSLAdapter.getRecord(position));
-                    intent.putExtra("qslList", logQSLAdapter.getRecord(position));
-                    startActivity(intent);
+                    mainViewModel.mapFocus.showContact(logQSLAdapter.getRecord(position));
+                    ((MainActivity) requireActivity()).openTab(R.id.menu_nav_map);
                     break;
 
             }

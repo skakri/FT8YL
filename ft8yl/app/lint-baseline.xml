@@ -1907,22 +1907,6 @@
     <issue
         id="SuspiciousIndentation"
         message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
-        errorLine1="  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);"
-        errorLine2="~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/grid_tracker/GridTrackerMainActivity.java"
-            line="154"
-            column="1"/>
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/grid_tracker/GridTrackerMainActivity.java"
-            line="144"
-            column="1"
-            message="Previous line indentation here"/>
-    </issue>
-
-    <issue
-        id="SuspiciousIndentation"
-        message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
         errorLine1="  messageTextView.setText(Html.fromHtml(msg)); //BV6LC"
         errorLine2="~~">
         <location

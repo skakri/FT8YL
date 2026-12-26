@@ -325,6 +325,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="mycall">Callsign</string>
     <string name="nav_menu_title_config">Settings</string>
     <string name="nav_menu_title_decode_list">Decode</string>
+    <string name="nav_menu_title_map">Map</string>
     <string name="nav_menu_title_history">QSO Logs</string>
     <string name="network_connect">Network</string>
     <string name="network_exception">%1$s: Network transmission exception: %2$s</string>
