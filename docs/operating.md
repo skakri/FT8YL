@@ -7,6 +7,8 @@
   message. **Callable** shows stations you could call now, which are calling CQ or ending a
   contact with RR73 or 73, and everything to or from you and the stations you track.
   Swipe a station left to call it, or right to hide it; press and hold for more.
+  The list stays at the newest message until you scroll up; the arrow leads back to it.
+  The message list on the Map tab follows the same All or Callable choice.
 - **Spectrum**: spectrum and waterfall with decoded messages drawn on the traces.
   Tap or drag to tune; the mode button switches between *MGM FT8*, *MGM FT4* and
   *Phone*.

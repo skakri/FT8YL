@@ -305,4 +305,5 @@
     <id name="utcDelayText" />
     <id name="utcProgressBar" />
     <id name="waterfallView" />
+    <item type="id" name="listEndButton" />
 </resources>

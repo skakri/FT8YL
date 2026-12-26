@@ -10,4 +10,7 @@ class DecodeRows(@JvmField val committed: List<Ft8Message>, @JvmField val early:
 
     /** The rows of [shown] for stations we could call, and those that involve us or a followed station. */
     fun callable(): List<Ft8Message> = shown().filter(CallingCommands::inCallableView)
+
+    /** The rows of the view chosen on Decode, All or Callable. The map's list follows it too. */
+    fun chosen(): List<Ft8Message> = if (AppContext.layout().callableOnly) callable() else shown()
 }

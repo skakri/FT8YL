@@ -728,6 +728,114 @@ public class MapTabTest {
         }
     }
 
+    // ---- the decoded list's end ----
+
+    private void hear(int count) {
+        List<radio.yl3ask.ft8yl.Ft8Message> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) rows.add(heard("YL3XYZ"));
+        hear(rows);
+    }
+
+    private void hear(List<radio.yl3ask.ft8yl.Ft8Message> rows) {
+        try {
+            java.lang.reflect.Field field = radio.yl3ask.ft8yl.MainViewModel.class.getDeclaredField("decodes");
+            field.setAccessible(true);
+            radio.yl3ask.ft8yl.MessageHistory decodes =
+                    (radio.yl3ask.ft8yl.MessageHistory) field.get(activity.radioModel());
+            java.lang.reflect.Method publish =
+                    radio.yl3ask.ft8yl.MainViewModel.class.getDeclaredMethod("publishDecodes");
+            publish.setAccessible(true);
+            runner.runOnMainSync(() -> {
+                synchronized (decodes) { decodes.addAll(rows); }
+                try { publish.invoke(activity.radioModel()); }
+                catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            });
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        SystemClock.sleep(300);
+    }
+
+    private boolean atEnd() {
+        boolean[] end = new boolean[1];
+        runner.runOnMainSync(() -> {
+            androidx.recyclerview.widget.RecyclerView list = activity.findViewById(R.id.calling_list_recyclerView);
+            end[0] = list.getChildCount() > 0 && !list.canScrollVertically(1);
+        });
+        return end[0];
+    }
+
+    @Test public void theDecodedListOpensAndStaysAtItsEnd() {
+        radio.yl3ask.ft8yl.settings.LayoutState layout = radio.yl3ask.ft8yl.AppContext.layout();
+        radio.yl3ask.ft8yl.settings.PaneLayout before = layout.pane("waterfall.portrait");
+        runner.runOnMainSync(() -> {
+            layout.setOpen("waterfall.portrait", true);
+            layout.setFraction("waterfall.portrait", 0.6f);
+        });
+        try {
+            openTab(R.id.menu_nav_history);
+            hear(60);
+            openTab(R.id.menu_nav_calling_list);
+            SystemClock.sleep(500);
+            assertTrue("opened above the end", atEnd());
+            hear(30);
+            assertTrue("did not follow new rows", atEnd());
+        } finally {
+            runner.runOnMainSync(() -> {
+                layout.setFraction("waterfall.portrait", before == null ? 0f : before.fraction);
+                if (before != null) layout.setOpen("waterfall.portrait", before.open);
+                activity.radioModel().clearFt8MessageList();
+            });
+        }
+    }
+
+    @Test public void theMapListsTheMessagesChosenOnDecode() {
+        radio.yl3ask.ft8yl.settings.LayoutState layout = radio.yl3ask.ft8yl.AppContext.layout();
+        boolean before = layout.getCallableOnly();
+        try {
+            hear(1); // a CQ
+            radio.yl3ask.ft8yl.Ft8Message busy = heard("YL3XYZ");
+            busy.callsignTo = "YL3ABC";
+            busy.extraInfo = "-10";
+            hear(java.util.Collections.singletonList(busy));
+            for (boolean callable : new boolean[]{true, false}) {
+                runner.runOnMainSync(() -> layout.setCallableOnly(callable));
+                openMap();
+                runner.runOnMainSync(() -> assertEquals("callable only " + callable, callable ? 1 : 2,
+                        map().callingListAdapter.getItemCount()));
+                openTab(R.id.menu_nav_calling_list);
+            }
+        } finally {
+            runner.runOnMainSync(() -> {
+                layout.setCallableOnly(before);
+                activity.radioModel().clearFt8MessageList();
+            });
+        }
+    }
+
+    @Test public void anArrowLeadsBackToTheEndOfTheDecodedList() {
+        try {
+            hear(90);
+            androidx.recyclerview.widget.RecyclerView list = activity.findViewById(R.id.calling_list_recyclerView);
+            View arrow = activity.findViewById(R.id.listEndButton);
+            assertNotNull("no arrow", arrow);
+            runner.runOnMainSync(() -> assertFalse("shown at the end", arrow.isShown()));
+            runner.runOnMainSync(() -> list.scrollBy(0, -list.getHeight() * 3));
+            int[] first = new int[1];
+            runner.runOnMainSync(() -> {
+                assertTrue("not shown far up", arrow.isShown());
+                first[0] = list.getChildAdapterPosition(list.getChildAt(0));
+            });
+            hear(30);
+            runner.runOnMainSync(() -> assertEquals("new rows moved the list", first[0],
+                    list.getChildAdapterPosition(list.getChildAt(0))));
+            runner.runOnMainSync(arrow::performClick);
+            SystemClock.sleep(300);
+            assertTrue("not at the end", atEnd());
+            runner.runOnMainSync(() -> assertFalse("still shown", arrow.isShown()));
+        } finally {
+            runner.runOnMainSync(() -> activity.radioModel().clearFt8MessageList());
+        }
+    }
+
     // ---- the screen rebuilt ----
 
     private void recreate() {

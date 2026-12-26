@@ -24,5 +24,6 @@
             <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@id/guideline10" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_begin="75.0dp" />
         </androidx.constraintlayout.widget.ConstraintLayout>
         <androidx.recyclerview.widget.RecyclerView android:id="@id/calling_list_recyclerView" android:layout_width="0.0dp" android:layout_height="0.0dp" android:layout_marginEnd="1.0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/constraintLayout" />
+        <ImageButton android:id="@id/listEndButton" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginEnd="12dp" android:layout_marginBottom="12dp" android:background="@drawable/list_end_background" android:elevation="4dp" android:contentDescription="@string/list_to_end" android:src="@drawable/lucide_chevron_down" android:visibility="invisible" app:layout_constraintBottom_toBottomOf="@id/calling_list_recyclerView" app:layout_constraintEnd_toEndOf="@id/calling_list_recyclerView" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

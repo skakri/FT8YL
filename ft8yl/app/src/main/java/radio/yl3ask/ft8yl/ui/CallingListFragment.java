@@ -58,6 +58,7 @@ public class CallingListFragment extends Fragment {
 	
 
 	private ItemTouchHelper itemTouchHelper;
+    private ListEnd listEnd;
 
 
     @SuppressLint("NotifyDataSetChanged")
@@ -86,6 +87,7 @@ public class CallingListFragment extends Fragment {
 
         callListRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         callListRecyclerView.setAdapter(callingListAdapter);
+        listEnd = new ListEnd(callListRecyclerView, binding.listEndButton);
         callListRecyclerView.addItemDecoration(new GroupHeaderDecoration());
         EmptyLogo.behind(callListRecyclerView, () -> true);
 		callListRecyclerView.setSaveEnabled(false); // BV6LC do not persist RecyclerView state:
@@ -125,7 +127,7 @@ public class CallingListFragment extends Fragment {
         mainViewModel.transmitRow.observe(getViewLifecycleOwner(), row -> {
             callingListAdapter.setTransmitRow(row);
             if (row != null && row.transmitDoneAt == 0)
-                callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
+                listEnd.go();
         });
 
         GeneralVariables.mutableSwr.observe(getViewLifecycleOwner(), swr -> renderQsoSwr());
@@ -230,8 +232,8 @@ public class CallingListFragment extends Fragment {
             public void onClick(View view) {
                 settings().setSimpleCallItemMode(!preferences().simpleCallItemMode);
                 callListRecyclerView.setAdapter(callingListAdapter);
-                callingListAdapter.refresh(visibleRows());
-                callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
+                callingListAdapter.refresh(mainViewModel.decodeRows.getValue().chosen());
+                listEnd.go();
                 if (preferences().simpleCallItemMode){
                     ToastMessage.show(GeneralVariables.getStringFromResource(R.string.message_list_simple_mode));
                 }else {
@@ -274,18 +276,12 @@ public class CallingListFragment extends Fragment {
 		
 	}
 
-    /** The rows of the chosen view: every message, or only stations we could call. */
-    private List<Ft8Message> visibleRows() {
-        DecodeRows decodes = mainViewModel.decodeRows.getValue();
-        return AppContext.layout().getCallableOnly() ? decodes.callable() : decodes.shown();
-    }
-
     private void buildListFilter() {
         listFilter = ShelfSegments.make(requireContext(), java.util.Arrays.asList("", ""),
                 AppContext.layout().getCallableOnly() ? 1 : 0, java.util.Arrays.asList(true, true), choice -> {
                     AppContext.layout().setCallableOnly(choice == 1);
-                    callingListAdapter.refresh(visibleRows());
-                    callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
+                    callingListAdapter.refresh(mainViewModel.decodeRows.getValue().chosen());
+                    listEnd.go();
                 });
         ShelfSegments.tighten(listFilter);
         binding.listFilter.addView(listFilter, new android.widget.FrameLayout.LayoutParams(
@@ -313,12 +309,6 @@ public class CallingListFragment extends Fragment {
         ((TextView) listFilter.getChildAt(1)).setText(getString(R.string.list_callable, callable.size()));
         List<Ft8Message> rows = AppContext.layout().getCallableOnly() ? callable : decodes.shown();
         callingListAdapter.refresh(rows);
-
-        if (!rows.isEmpty() && callListRecyclerView.computeVerticalScrollRange()
-                - callListRecyclerView.computeVerticalScrollExtent()
-                - callListRecyclerView.computeVerticalScrollOffset() < 500) {
-            callListRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
-        }
     }
 
     /** Set list swipe actions */
@@ -338,6 +328,7 @@ public class CallingListFragment extends Fragment {
 		}
 
 		callListRecyclerView.setLayoutManager(null);
+        listEnd = null;
 		
 		if (itemTouchHelper != null) {
 			itemTouchHelper.attachToRecyclerView(null);

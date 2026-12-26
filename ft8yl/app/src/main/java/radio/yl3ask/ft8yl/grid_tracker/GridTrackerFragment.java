@@ -97,8 +97,7 @@ public class GridTrackerFragment extends Fragment {
     @SuppressLint("NotifyDataSetChanged")
     protected void doAfterCreate() {
         //Set up the message list
-        callingListAdapter.refresh(mainViewModel.decodeRows.getValue().committed);
-        callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
+        callingListAdapter.refresh(mainViewModel.decodeRows.getValue().chosen());
 
         readConfig();
 
@@ -170,6 +169,7 @@ public class GridTrackerFragment extends Fragment {
                 , mainViewModel::removeDecode, CallingListAdapter.ShowMode.TRACKER);
         callMessagesRecyclerView.setLayoutManager(new LinearLayoutManager(context));
         callMessagesRecyclerView.setAdapter(callingListAdapter);
+        new radio.yl3ask.ft8yl.ui.ListEnd(callMessagesRecyclerView, null);
         radio.yl3ask.ft8yl.ui.EmptyLogo.behind(callMessagesRecyclerView, () -> true);
 
 
@@ -196,12 +196,7 @@ public class GridTrackerFragment extends Fragment {
 
         mainViewModel.getMapDecodes().observe(owner, this::showPeriod);
         radio.yl3ask.ft8yl.ui.StateFlows.observe(owner, mainViewModel.decodeRows, rows -> {
-                callingListAdapter.refresh(rows.committed);
-                if (callMessagesRecyclerView.computeVerticalScrollRange()
-                        - callMessagesRecyclerView.computeVerticalScrollExtent()
-                        - callMessagesRecyclerView.computeVerticalScrollOffset() < 500) {
-                    callMessagesRecyclerView.scrollToPosition(callingListAdapter.getItemCount() - 1);
-                }
+                callingListAdapter.refresh(rows.chosen());
         });
 
 
