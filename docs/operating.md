@@ -154,8 +154,8 @@ up to two earlier slots. The legend names the inputs in use and their UTC
 times. KC2G effective flux takes priority for up to 72 hours after its
 measurement. The fallback is NOAA's monthly prediction, then an assumed 120.
 GloTEC adjusts foF2 according to data coverage. GIRO ionosonde regions
-then correct nearby foF2 and M(3000)F2 estimates. The app drops these
-corrections when the snapshot is over 40 minutes old.
+then correct nearby foF2 and M(3000)F2 estimates. These corrections fade
+as the snapshot ages and end after 24 hours.
 
 **Sporadic E** is an independent switch in Map settings, off by default.
 Circles mark reporting regions. Cyan means the estimated MUF for a 2,000 km

@@ -30,7 +30,8 @@ public final class OutlineSource implements MapSource {
         }
     }
 
-    private volatile Geometry geometry;
+    // Kept when the map closes, so that it reopens with its coastlines.
+    private static volatile Geometry geometry;
 
     public OutlineSource(Context context) {
         this.context = context.getApplicationContext();
@@ -70,7 +71,8 @@ public final class OutlineSource implements MapSource {
 
     // Publish all paths together. Once visible to Canvas they are never mutated.
     void prepare(AzimuthalProjection projection) {
-        if (geometry != null && geometry.projection == projection) return;
+        Geometry ready = geometry;
+        if (ready != null && ready.projection == projection) return;
         Outlines data = load(context);
         if (data == null) return;
         double antipodeLat = -projection.centerLat();

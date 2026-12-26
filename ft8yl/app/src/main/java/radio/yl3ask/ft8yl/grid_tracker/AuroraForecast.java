@@ -54,7 +54,8 @@ final class AuroraForecast {
                                 return null;
                             int index = lon * LATITUDES + lat + 90;
                             if (grid[index] != -1) return null;
-                            grid[index] = (byte) value;
+                            // NOAA has false aurora on both edges of the southern half: the equator and the pole.
+                            grid[index] = (byte) (Math.abs(lat) > 10 ? value : 0);
                             count++;
                         }
                         in.endArray();
@@ -66,6 +67,8 @@ final class AuroraForecast {
             in.endObject();
             if (count != grid.length || observation == null || forecast == null
                     || observation.toEpochMilli() > now || forecast.isBefore(observation)) return null;
+            // The row at 89 south is sound, so it stands in for the pole.
+            for (int i = 0; i < grid.length; i += LATITUDES) grid[i] = grid[i + 1];
             // OVATION lead times can exceed an hour. Freshness is bounded by the
             // observation age even when the forecast is still in the future.
             AuroraForecast model = new AuroraForecast(grid, observation, forecast);

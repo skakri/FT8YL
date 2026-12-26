@@ -80,6 +80,65 @@ public class IonFeedTest {
         }
     }
 
+    @Test public void reopenedMapShowsTheLastForecastAtOnce() throws Exception {
+        File dir = tmp.newFolder();
+        IonFeed feed = new IonFeed(dir, slot -> { throw new IOException("offline"); });
+        SpaceWeather weather = new SpaceWeather(dir) {
+            @Override boolean update() { return false; }
+        };
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        android.content.Context context = runner.getTargetContext();
+        CountDownLatch rendered = new CountDownLatch(1);
+        MufOverlay[] overlay = new MufOverlay[1];
+        String[] legend = new String[1];
+        java.util.function.BiFunction<Double, CountDownLatch, AzimuthalMapView> open = (lon, shown) -> {
+            AzimuthalMapView view = new AzimuthalMapView(context, null) {
+                @Override public void setLegend(int line, String text) {
+                    super.setLegend(line, text);
+                    if (line != 0 || text == null) return;
+                    legend[0] = text;
+                    shown.countDown();
+                }
+            };
+            view.setCenter(56.9375, lon, "KO26aw");
+            overlay[0] = new MufOverlay(context, view, feed, weather);
+            overlay[0].setEnabled(true);
+            overlay[0].start();
+            return view;
+        };
+        runner.runOnMainSync(() -> open.apply(24.041667, rendered));
+        try {
+            assertTrue(rendered.await(15, TimeUnit.SECONDS));
+            runner.runOnMainSync(() -> {
+                overlay[0].close();
+                legend[0] = null;
+                open.apply(24.041667, new CountDownLatch(1));
+                assertNotNull("the last forecast shows before a new one is ready", legend[0]);
+                overlay[0].close();
+                legend[0] = null;
+                open.apply(100.0, new CountDownLatch(1));
+                assertNull("another grid must not show this one's forecast", legend[0]);
+            });
+        } finally {
+            runner.runOnMainSync(overlay[0]::close);
+        }
+    }
+
+    @Test public void anEmptyAnswerMeansTheSlotIsPending() throws Exception {
+        java.net.HttpURLConnection empty = new java.net.HttpURLConnection(new java.net.URL("http://localhost/")) {
+            @Override public void connect() {}
+            @Override public void disconnect() {}
+            @Override public boolean usingProxy() { return false; }
+            @Override public int getResponseCode() { return 204; }
+            @Override public InputStream getInputStream() { return new java.io.ByteArrayInputStream(new byte[0]); }
+        };
+        List<IonSnapshot> published = new ArrayList<>();
+        new IonFeed(tmp.newFolder(), slot -> slot == SLOT ? SpaceWeather.download(empty, 100) : snapshot(slot))
+                .update(NOW, published::add);
+        assertEquals(1, published.size());
+        assertEquals(SLOT - 10 * MIN, published.get(0).time);
+    }
+
     @Test public void coldOutageAndCachedRestart() throws Exception {
         File dir = tmp.newFolder();
         List<IonSnapshot> published = new ArrayList<>();
@@ -99,7 +158,11 @@ public class IonFeedTest {
         assertTrue(cached.hasRegions(NOW));
         assertTrue(cached.hasEs(NOW));
         assertFalse(cached.hasEs(SLOT + 20 * MIN));
-        assertFalse(cached.hasRegions(SLOT + 41 * MIN));
+        // The model fades old corrections, so they stay in use for a day.
+        assertTrue(cached.hasRegions(SLOT + 24 * 60 * MIN));
+        assertFalse(cached.hasRegions(SLOT + 24 * 60 * MIN + 1));
+        assertEquals("KC2G 10:30 UTC, GIRO 10:30 UTC", cached.sources(NOW, true));
+        assertEquals("KC2G 13h ago, GIRO 13h ago", cached.sources(SLOT + 13 * 60 * MIN, true));
         assertTrue(cached.hasFlux(SLOT + 41 * MIN));
         assertFalse(cached.hasFlux(SLOT + 73 * 60 * MIN));
     }

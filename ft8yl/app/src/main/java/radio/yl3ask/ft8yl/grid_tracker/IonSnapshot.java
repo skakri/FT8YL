@@ -98,7 +98,8 @@ final class IonSnapshot {
     }
 
     boolean hasFlux(long now) { return fluxTime > 0 && fluxTime <= now && time <= now && now - fluxTime <= 72 * 60 * MINUTE; }
-    boolean fresh(long now) { return time > 0 && time <= now && now - time <= 40 * MINUTE; }
+    // Ionosphere.corrected fades corrections with age. After a day about 2% is left.
+    boolean fresh(long now) { return time > 0 && time <= now && now - time <= 24 * 60 * MINUTE; }
     boolean hasF2(long now) { return fresh(now) && f2Time > 0; }
     boolean hasRegions(long now) { return fresh(now) && regions != null && regions.length > 0; }
     boolean hasEs(long now) { return es != null && time <= now && now - time < 20 * MINUTE; }
@@ -110,12 +111,14 @@ final class IonSnapshot {
 
     String sources(long now, boolean monthly) {
         String source = monthly ? "NOAA monthly" : "assumed";
-        if (hasFlux(now)) {
-            long hours = (now - fluxTime) / (60 * MINUTE);
-            source = "KC2G " + (hours >= 12 ? hours + "h ago" : utc(fluxTime) + " UTC");
-        }
-        if (hasF2(now)) source += " · GloTEC " + utc(f2Time);
-        if (hasRegions(now)) source += " · GIRO " + utc(time);
-        return source + (hasF2(now) || hasRegions(now) ? " UTC" : "");
+        if (hasFlux(now)) source = "KC2G " + age(fluxTime, now);
+        if (hasF2(now)) source += ", GloTEC " + age(f2Time, now);
+        if (hasRegions(now)) source += ", GIRO " + age(time, now);
+        return source;
+    }
+
+    private static String age(long stamp, long now) {
+        long hours = (now - stamp) / (60 * MINUTE);
+        return hours >= 12 ? hours + "h ago" : utc(stamp) + " UTC";
     }
 }

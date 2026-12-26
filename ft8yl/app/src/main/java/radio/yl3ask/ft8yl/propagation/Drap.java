@@ -6,6 +6,8 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * NOAA SWPC D-Region Absorption Prediction (drap_global_frequencies.txt): the highest frequency
@@ -17,14 +19,15 @@ public final class Drap {
     private final double[] lons; // west to east
     private final double[][] mhz;
     public final String validAt;
-    public final boolean sensorWarning;
+    /** What the absorption comes from, or that its X-ray data is late. Null on a quiet day. */
+    public final String cause;
 
-    private Drap(double[] lats, double[] lons, double[][] mhz, String validAt, boolean sensorWarning) {
+    private Drap(double[] lats, double[] lons, double[][] mhz, String validAt, String cause) {
         this.lats = lats;
         this.lons = lons;
         this.mhz = mhz;
         this.validAt = validAt;
-        this.sensorWarning = sensorWarning;
+        this.cause = cause;
     }
 
     /** Reject missing, stale or future timestamps and incomplete grids. */
@@ -50,15 +53,12 @@ public final class Drap {
     public static Drap parse(String text) {
         double[] lons = null;
         String validAt = "";
-        boolean sensorWarning = false;
         List<Double> lats = new ArrayList<>();
         List<double[]> rows = new ArrayList<>();
         for (String line : text.split("\n")) {
             String t = line.trim();
             if (t.isEmpty()) continue;
             if (t.startsWith("#")) {
-                int warning = t.indexOf("Warning :");
-                if (warning >= 0 && !t.substring(warning + "Warning :".length()).trim().isEmpty()) sensorWarning = true;
                 int at = t.indexOf("Valid At :");
                 if (at >= 0) validAt = t.substring(at + "Valid At :".length()).trim();
                 continue;
@@ -79,7 +79,20 @@ public final class Drap {
         for (double[] row : rows) if (row.length != lons.length) return null;
         double[] latArray = new double[lats.size()];
         for (int i = 0; i < latArray.length; i++) latArray[i] = lats.get(i);
-        return new Drap(latArray, lons, rows.toArray(new double[0][]), validAt, sensorWarning);
+        return new Drap(latArray, lons, rows.toArray(new double[0][]), validAt, cause(text));
+    }
+
+    // NOAA's own scale: flares from M1, proton events from 10 pfu. Short data delays are routine.
+    private static final Pattern FLARE = Pattern.compile("X-RAY Message :\\s*(Moderate|Strong|Severe|Extreme)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PROTON = Pattern.compile("Proton Message :\\s*(Minor|Moderate|Strong|Severe|Extreme)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LATE = Pattern.compile("NO NEW X-RAY FLUX FOR (\\d{1,9}) (\\w+)", Pattern.CASE_INSENSITIVE);
+
+    private static String cause(String text) {
+        boolean flare = FLARE.matcher(text).find(), proton = PROTON.matcher(text).find();
+        if (flare || proton) return (flare && proton ? "flare and proton" : flare ? "flare" : "proton") + " absorption";
+        Matcher late = LATE.matcher(text);
+        return late.find() && (Integer.parseInt(late.group(1)) > 15
+                || !late.group(2).toUpperCase(java.util.Locale.ROOT).startsWith("MIN")) ? "X-ray data late" : null;
     }
 
     private static double[] numbers(String s) {

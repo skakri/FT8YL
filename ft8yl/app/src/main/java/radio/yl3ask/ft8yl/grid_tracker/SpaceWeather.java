@@ -5,6 +5,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -20,7 +21,7 @@ import java.util.function.Predicate;
 import radio.yl3ask.ft8yl.propagation.Drap;
 import radio.yl3ask.ft8yl.propagation.SolarIndex;
 
-/** NOAA SWPC products. Only the download worker writes files, the renderer can read them offline. */
+/** NOAA SWPC products, and Kp from Propotrack. Only the download worker writes files, the renderer can read them offline. */
 class SpaceWeather {
     private static final String ROOT = "https://services.swpc.noaa.gov/";
     private final File cycle, absorption, planetary;
@@ -28,7 +29,7 @@ class SpaceWeather {
     SpaceWeather(File directory) {
         cycle = new File(directory, "swpc-predicted-solar-cycle.json");
         absorption = new File(directory, "swpc-drap.txt");
-        planetary = new File(directory, "swpc-kp.json");
+        planetary = new File(directory, "propotrack-kp.json");
     }
 
     Double flux(int year, int month) {
@@ -49,15 +50,15 @@ class SpaceWeather {
 
     static final class Kp {
         final double value;
-        final int hour;
+        private final String source;
 
-        Kp(double value, int hour) {
+        Kp(double value, String source) {
             this.value = value;
-            this.hour = hour;
+            this.source = source;
         }
 
         @Override public String toString() {
-            return String.format(Locale.US, "Kp %.1f (%02d UTC)%s", value, hour,
+            return String.format(Locale.US, "Kp %.1f (%s)%s", value, source,
                     value >= 5 ? " storm adjustment" : "");
         }
     }
@@ -66,42 +67,41 @@ class SpaceWeather {
         return parseKp(read(planetary), now);
     }
 
-    // Reject stale, future and unobserved values before applying any storm adjustment.
+    // The first row that covers this moment. Propotrack puts half-hourly values before NOAA's
+    // three-hour table, whose hours ahead are predictions.
     static Kp parseKp(String data, long now) {
-        long latest = now - 6 * 3600_000L;
-        Kp latestKp = null;
         try {
             JSONArray rows = new JSONArray(data);
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.optJSONObject(i);
-                if (row == null || row.optInt("station_count") <= 0) continue;
-                double kp = row.optDouble("Kp");
+                if (row == null) continue;
+                double kp = row.optDouble("kp");
                 if (!(kp >= 0 && kp <= 9)) continue;
-                LocalDateTime time;
+                long start;
                 try {
-                    time = LocalDateTime.parse(row.optString("time_tag"));
+                    start = LocalDateTime.parse(row.optString("time_tag")).toInstant(ZoneOffset.UTC).toEpochMilli();
                 } catch (java.time.DateTimeException invalid) {
                     continue;
                 }
-                long stamp = time.toInstant(ZoneOffset.UTC).toEpochMilli();
-                if (stamp > latest && stamp <= now) {
-                    latest = stamp;
-                    latestKp = new Kp(kp, time.getHour());
-                }
+                long age = now - start;
+                if (age < 0 || age >= row.optInt("minutes", 180) * 60_000L) continue;
+                String kind = row.optString("observed");
+                return new Kp(kp, kind.equals("predicted") ? kind
+                        : kind.equals("warning") ? "storm warning" : IonSnapshot.utc(start) + " UTC");
             }
         } catch (JSONException ignored) {
-            return null;
+            // No usable table.
         }
-        return latestKp;
+        return null;
     }
 
     boolean update() {
-        boolean changed = update(absorption, "text/drap_global_frequencies.txt", 5 * 60_000L,
+        boolean changed = update(absorption, ROOT + "text/drap_global_frequencies.txt", 5 * 60_000L,
                 text -> Drap.current(text, System.currentTimeMillis()) != null);
         LocalDateTime utc = LocalDateTime.now(ZoneOffset.UTC);
-        changed |= update(cycle, "json/solar-cycle/predicted-solar-cycle.json", 24 * 3600_000L,
+        changed |= update(cycle, ROOT + "json/solar-cycle/predicted-solar-cycle.json", 24 * 3600_000L,
                 text -> parseFlux(text, utc.getYear(), utc.getMonthValue()) != null);
-        changed |= update(planetary, "products/noaa-planetary-k-index.json", 15 * 60_000L,
+        changed |= update(planetary, "https://propo.yl3ask.radio/api/kp", 15 * 60_000L,
                 text -> parseKp(text, System.currentTimeMillis()) != null);
         return changed;
     }
@@ -111,16 +111,16 @@ class SpaceWeather {
     }
 
     static boolean updateAurora(File file) {
-        return update(file, "json/ovation_aurora_latest.json", 0,
+        return update(file, ROOT + "json/ovation_aurora_latest.json", 0,
                 text -> AuroraForecast.parse(text, System.currentTimeMillis()) != null);
     }
 
-    private static boolean update(File file, String path, long lifetime, Predicate<String> valid) {
+    private static boolean update(File file, String url, long lifetime, Predicate<String> valid) {
         if (Thread.currentThread().isInterrupted()) return false;
         long age = System.currentTimeMillis() - file.lastModified();
         if (age >= 0 && age < lifetime && valid.test(read(file))) return false;
         try {
-            String text = download(ROOT + path, 2 * 1024 * 1024);
+            String text = download(url, 2 * 1024 * 1024);
             if (Thread.currentThread().isInterrupted() || !valid.test(text)) return false;
             File temp = File.createTempFile("swpc", ".tmp", file.getParentFile());
             try {
@@ -131,7 +131,7 @@ class SpaceWeather {
             }
             return true;
         } catch (IOException e) {
-            android.util.Log.i("SpaceWeather", path + ": " + e.getMessage());
+            android.util.Log.i("SpaceWeather", url + ": " + e.getMessage());
             return false;
         }
     }
@@ -145,11 +145,16 @@ class SpaceWeather {
     }
 
     static String download(String url, int limit) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        return download((HttpURLConnection) new URL(url).openConnection(), limit);
+    }
+
+    static String download(HttpURLConnection connection, int limit) throws IOException {
         connection.setConnectTimeout(10_000);
         connection.setReadTimeout(15_000);
         connection.setRequestProperty("User-Agent", "FT8YL");
         try (InputStream in = connection.getInputStream()) {
+            // Propotrack has not collected this yet.
+            if (connection.getResponseCode() == 204) throw new FileNotFoundException("HTTP 204");
             if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             byte[] buffer = new byte[16 * 1024];

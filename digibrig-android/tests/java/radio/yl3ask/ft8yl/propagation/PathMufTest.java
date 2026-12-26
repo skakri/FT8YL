@@ -114,8 +114,16 @@ public class PathMufTest {
         check(Drap.current(table, noon + 3600000) == null, "expired D-RAP");
         check(Drap.current(drapText, noon + 224 * 60000L) == null, "truncated grid");
         check(Drap.current(flare.toString(), noon) == null, "missing timestamp");
-        check(Drap.current("# X-RAY Warning : NO NEW DATA\n" + table, noon).sensorWarning, "sensor gap");
-        check(!Drap.current("# Proton Warning :  \n" + table, noon).sensorWarning, "empty warning");
+        String[][] causes = {
+                {"#  X-RAY Message : Normal X-ray Background\n#  Proton Message : Normal Proton Background\n#  X-RAY Warning :  ", null},
+                {"#  X-RAY Message : Moderate Flare", "flare absorption"},
+                {"#  Proton Message : Minor Proton Event", "proton absorption"},
+                {"#  X-RAY Message : Strong Flare\n#  Proton Message : Severe Event", "flare and proton absorption"},
+                {"#  X-RAY Warning : NO NEW X-RAY FLUX FOR 15 MINUTES", null},
+                {"#  X-RAY Warning : NO NEW X-RAY FLUX FOR 16 MINUTES", "X-ray data late"},
+                {"#  X-RAY Warning : NO NEW X-RAY FLUX FOR 2 HOURS", "X-ray data late"}};
+        for (String[] c : causes)
+            check(java.util.Objects.equals(Drap.current(c[0] + "\n" + table, noon).cause, c[1]), "D-RAP cause: " + c[0]);
         PathMuf.Conditions flaring = new PathMuf.Conditions(day.ionosphere, Drap.current(table, noon), sun.r12, noon);
         double distance = Geodesy.distanceKm(riga[0], riga[1], rome[0], rome[1]);
         for (double frequency : new double[]{7.074, 14.074, 30, 60}) {

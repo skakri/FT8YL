@@ -161,10 +161,15 @@ public class AzimuthalMapView extends View {
         });
     }
 
+    // Shared by successive views, so that a reopened map recognises layers drawn for the last one.
+    private static AzimuthalProjection lastCenter;
+
     /** Centres the map on a point in degrees; {@code name} labels the centre (e.g. the grid). */
     public void setCenter(double lat, double lon, String name) {
         if (projection == null || projection.centerLat() != lat || projection.centerLon() != lon) {
-            projection = new AzimuthalProjection(lat, lon);
+            if (lastCenter == null || lastCenter.centerLat() != lat || lastCenter.centerLon() != lon)
+                lastCenter = new AzimuthalProjection(lat, lon);
+            projection = lastCenter;
             aurora = null;
             setLegend(2, null);
             if (onProjectionChanged != null) onProjectionChanged.run();

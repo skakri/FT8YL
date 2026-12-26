@@ -51,14 +51,30 @@ public class ForecastTest {
         assertNull(AuroraForecast.parse(text.replace("[0,-90,0]", "[0,-89,0]"), NOW));
     }
 
-    @Test public void onlyRecentObservedKpReachesTheModel() {
-        String rows = "[{\"time_tag\":\"2026-12-15T03:00:00\",\"Kp\":5.67,\"station_count\":8},"
-                + "{\"time_tag\":\"2026-12-15T06:00:00\",\"Kp\":9,\"station_count\":8},"
-                + "{\"time_tag\":\"2026-12-15T04:00:00\",\"Kp\":1,\"station_count\":0},"
-                + "{\"time_tag\":\"2026-12-15T00:00:00\",\"Kp\":2,\"station_count\":8}]";
+    // NOAA has false aurora on both edges of the southern half: the equator and the pole.
+    @Test public void falseAuroraAtTheEquatorAndSouthPoleIsDropped() {
+        String text = forecastJson().replaceAll("(\\[\\d+,(?:0|10|-10|-90),)0]", "$190]")
+                .replaceAll("(\\[\\d+,(?:11|-89),)0]", "$17]");
+        AuroraForecast model = AuroraForecast.parse(text, NOW);
+        for (int lat : new int[]{-10, 0, 10}) assertEquals(0, model.intensity(lat, 30), 0);
+        assertEquals(7, model.intensity(11, 30), 0);
+        assertEquals("the sound row at 89 south stands in for the pole", 7, model.intensity(-90, 30), 0);
+    }
+
+    @Test public void theFirstKpRowThatFitsReachesTheModel() {
+        // Propotrack puts half-hourly values in front of NOAA's three-hour table.
+        String rows = "[{\"time_tag\":\"2026-12-15T05:30:00\",\"kp\":5.67,\"observed\":\"Hp30\",\"minutes\":90},"
+                + "{\"time_tag\":\"2026-12-15T05:00:00\",\"kp\":1,\"observed\":\"Hp30\",\"minutes\":30},"
+                + "{\"time_tag\":\"2026-12-15T03:00:00\",\"kp\":10,\"observed\":\"observed\"},"
+                + "{\"time_tag\":\"2026-12-15T03:00:00\",\"kp\":2,\"observed\":\"observed\"},"
+                + "{\"time_tag\":\"2026-12-15T06:00:00\",\"kp\":3,\"observed\":\"predicted\"}]";
         SpaceWeather.Kp kp = SpaceWeather.parseKp(rows, NOW);
         assertEquals(5.67, kp.value, 1e-6);
-        assertEquals(3, kp.hour);
+        assertEquals("Kp 5.7 (05:30 UTC) storm adjustment", kp.toString());
+        assertEquals(1, SpaceWeather.parseKp(rows, NOW - 20 * 60_000).value, 0);
+        assertEquals(2, SpaceWeather.parseKp(rows, NOW - 60 * 60_000).value, 0);
+        assertEquals("Kp 3.0 (predicted)", SpaceWeather.parseKp(rows, NOW + 90 * 60_000).toString());
+        assertNull(SpaceWeather.parseKp(rows, NOW - 3 * 3600_000));
         assertNull(SpaceWeather.parseKp(rows, NOW + 86400000));
         assertNull(SpaceWeather.parseKp("bad data", NOW));
     }

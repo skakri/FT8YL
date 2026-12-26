@@ -56,6 +56,25 @@ final class MufOverlay {
     private final Runnable tick = this::poll;
     private boolean enabled, started; // Wait for the saved layer preferences before going online.
     private Future<?> rendering, fetching, refinement;
+    /** One finished global render and what it was made from. */
+    private static final class Forecast {
+        final int[] argb;
+        final AzimuthalProjection projection;
+        final long hz;
+        final PathMuf.Conditions conditions;
+        final String legend;
+
+        Forecast(int[] argb, AzimuthalProjection projection, long hz, PathMuf.Conditions conditions, String legend) {
+            this.argb = argb;
+            this.projection = projection;
+            this.hz = hz;
+            this.conditions = conditions;
+            this.legend = legend;
+        }
+    }
+
+    // Kept when the map closes. A reopened map shows it until a new render is ready.
+    private static Forecast last;
     private PathMuf.Conditions displayedConditions;
     private AzimuthalProjection displayedProjection, requestedProjection;
     private long detailGeneration;
@@ -192,10 +211,20 @@ final class MufOverlay {
         if (displayedHz != 0 && displayedHz != hz) clear();
         AzimuthalProjection projection = view.getProjection();
         if (projection == null || hz <= 0) return;
+        if (displayedConditions == null && last != null && last.projection == projection && last.hz == hz) show(last);
         cancelDetail();
         requestedProjection = projection;
         IonSnapshot inputs = snapshot;
         rendering = worker.submit(() -> compute(request, projection, hz, inputs));
+    }
+
+    private void show(Forecast next) {
+        displayedHz = next.hz;
+        cancelDetail();
+        displayedProjection = next.projection;
+        displayedConditions = next.conditions;
+        view.setForecast(next.argb, SIZE, next.projection);
+        view.setLegend(0, next.legend);
     }
 
     private boolean current(long request, AzimuthalProjection projection, long hz) {
@@ -280,17 +309,13 @@ final class MufOverlay {
             String legend = String.format(Locale.US, "%.3f MHz short-path support: green stronger, amber weaker. SFI %.0f %s, %s, %s",
                     mhz, sun.f107, inputs.sources(now, f107 != null),
                     drap == null ? "no D-RAP" : "D-RAP " + drap.validAt.substring(11)
-                            + (drap.sensorWarning ? " (sensor warning)" : ""),
+                            + (drap.cause == null ? "" : " (" + drap.cause + ")"),
                     kp == null ? "Kp unavailable" : kp);
             main.post(() -> {
                 if (!current(request, projection, hz)) return;
-                displayedHz = hz;
-                cancelDetail();
-                displayedProjection = projection;
-                displayedConditions = conditions;
-                view.setForecast(argb, SIZE, projection);
+                last = new Forecast(argb, projection, hz, conditions, legend);
+                show(last);
                 refine();
-                view.setLegend(0, legend);
             });
         } catch (java.util.concurrent.CancellationException ignored) {
             // A newer viewport or frequency superseded this render.

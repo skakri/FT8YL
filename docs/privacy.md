@@ -12,12 +12,13 @@ unless you turn on a feature that sends it.
 | Digibrig pairing (certificate, token) | Connecting to your router | Only to that router; stored encrypted with the Android Keystore |
 
 While the Map tab is open, MUF checks services.swpc.noaa.gov for the
-monthly solar flux prediction daily, D-RAP every five minutes and observed
-Kp every 15 minutes. Aurora checks NOAA separately every ten minutes.
+monthly solar flux prediction daily and D-RAP every five minutes. It checks
+`https://propo.yl3ask.radio/api/kp` for Kp every 15 minutes. Aurora checks
+NOAA separately every ten minutes.
 
 MUF and Sporadic E share a global ten-minute snapshot from
 `https://propo.yl3ask.radio/api/ion/<UTC-milliseconds>`. Only the time slot
-appears in the request. Neither weather service receives your callsign, grid,
+appears in the snapshot request. Neither weather service receives your callsign, grid,
 GPS coordinates or frequency. The services can see your IP address. Disable
 both MUF and Sporadic E in Map settings to stop Propotrack downloads.
 The app keeps the latest usable snapshot in its private cache.
