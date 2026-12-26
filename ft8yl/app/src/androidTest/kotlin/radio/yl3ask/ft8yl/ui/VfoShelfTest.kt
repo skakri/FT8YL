@@ -270,6 +270,51 @@ class VfoShelfTest {
         assertEquals(right, shelf.panel.right.toFloat(), 2f)
     }
 
+    private fun assertStripMeetsPanel() {
+        val (left, right) = bar.stripSpan()
+        assertEquals(left, shelf.panel.left.toFloat(), 2f)
+        assertEquals(right, shelf.panel.right.toFloat(), 2f)
+        assertTrue(shelf.panel.width < 1000)
+    }
+
+    @Test
+    fun theClockStripIsAsWideAsTheLandscapeShelf() {
+        runner.runOnMainSync { portrait(true) }
+        open()
+        assertStripMeetsPanel()
+    }
+
+    @Test
+    fun theShelfFollowsAWingThatGoesAwayWhileOpen() {
+        runner.runOnMainSync { portrait(true) }
+        open()
+        runner.runOnMainSync { bar.setRxHz(0) }
+        settle()
+        relayout()
+        assertStripMeetsPanel()
+    }
+
+    /** A pinned shelf opens while the turned screen is still being built, before the bar has a size. */
+    @Test
+    fun aShelfOpenedBeforeTheFirstLayoutStillFitsTheBar() {
+        runner.runOnMainSync {
+            host.removeAllViews()
+            val context = bar.context
+            bar = LiquidTabBar(context, null).apply { setMenu(R.menu.bottom_nav_menu) }
+            shelf = VfoShelf(context, null).apply {
+                this.bar = this@VfoShelfTest.bar
+                panel.addView(TextView(context).apply { height = 100 })
+                open()
+            }
+            host.addView(shelf, FrameLayout.LayoutParams(1000, 600))
+            host.addView(bar, FrameLayout.LayoutParams(1000, 200))
+        }
+        relayout()
+        settle()
+        relayout()
+        assertStripMeetsPanel()
+    }
+
     @Test
     fun portraitShelfIsFullWidth() {
         open()

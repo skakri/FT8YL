@@ -215,7 +215,16 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     internal val clockCenter get() = shapeCentre
 
+    /** The bar's size, tabs or wings changed, and [expandedSpan] with them. */
+    internal var onReshaped: (() -> Unit)? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        onReshaped?.invoke()
+    }
+
     private fun changed() {
+        onReshaped?.invoke()
         access.invalidateRoot()
         invalidate()
     }
@@ -253,11 +262,19 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         return inside(event.rawX - origin[0], event.rawY - origin[1])
     }
 
-    /** Left and right edges of the expanded bar with its wings, in this view's coordinates. */
+    /** Left and right edges of the expanded bar with its wings and their feet, in this view's coordinates. */
     fun expandedSpan(): Pair<Float, Float> {
-        val left = expandedCentre - expandedWidth / 2 - if (rxWingShown) wingGap + rxWidth else 0f
-        val right = expandedCentre + expandedWidth / 2 + if (txWingShown) wingGap + txWidth else 0f
+        val left = expandedCentre - leftReach(expandedWidth / 2)
+        val right = expandedCentre + rightReach(expandedWidth / 2)
         return left to right
+    }
+
+    /** Left and right edges of the strip the bar stands on. */
+    internal fun stripSpan(): Pair<Float, Float> {
+        if (!collapsible) return 0f to width.toFloat()
+        val left = if (rxWingShown) rxLeft else shapeLeft
+        val right = if (txWingShown) txRight else shapeRight
+        return left - fillet to right + fillet
     }
 
     private fun restartIdle() {
@@ -434,9 +451,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             if (collapsible) addNeck(outline, shapeRight - fillet, txLeft + fillet)
         }
         // The tabs stand on a solid strip: the clock line, and the navigation bar's area under it.
-        outline.computeBounds(corner, true)
-        if (!collapsible) corner.set(0f, 0f, width.toFloat(), 0f)
-        outline.addRect(corner.left, base, corner.right, height.toFloat(), Path.Direction.CW)
+        val (stripLeft, stripRight) = stripSpan()
+        outline.addRect(stripLeft, base, stripRight, height.toFloat(), Path.Direction.CW)
         canvas.drawPath(outline, shape)
         if (rxWingShown) drawRx(canvas)
         if (txWingShown) drawTx(canvas)

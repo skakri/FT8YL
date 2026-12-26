@@ -4,6 +4,8 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.MotionEvent
@@ -27,6 +29,8 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
             field = value
             panelColor = value?.surfaceColor ?: 0
             panel.setBackgroundColor(panelColor)
+            // Posted: the bar gets its size during a layout pass, after this shelf was measured.
+            value?.onReshaped = { main.post(::requestLayout) }
         }
 
     /** Called once the shelf has slid shut, whatever closed it. */
@@ -34,6 +38,8 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
 
     /** Called whenever the bar has moved. */
     var onMoved: (() -> Unit)? = null
+
+    private val main = Handler(Looper.getMainLooper())
 
     /** What a touch outside or a downward swipe does; the owner may show other content instead of closing. */
     var onDismiss: () -> Unit = ::close
