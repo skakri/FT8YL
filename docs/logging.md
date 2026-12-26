@@ -23,7 +23,7 @@ it during this contact. Opening a message preview or selecting
 | You send plain RRR | Waits for the station's acknowledgment, normally 73. |
 | A slot is missed, a send is cancelled, or playback fails | Leaves the send unconfirmed. Check the exchange before adding a contact manually. |
 | You move to another station, call CQ or stop transmitting first | Still logs once when the station's RRR, RR73 or 73 arrives. With transmit on, RRR and RR73 also get their 73. |
-| Three minutes pass without a message between you | The next message starts a new contact with new reports. |
+| Three minutes pass without a message between you | The next message starts a new contact with new reports, except an RRR, RR73 or 73, which still completes this one. |
 | You change band or mode | Forgets the contact. |
 
 For USB and Bluetooth, success requires a full audio write and the playback
