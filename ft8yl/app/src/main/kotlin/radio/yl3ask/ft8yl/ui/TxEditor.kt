@@ -47,7 +47,7 @@ class TxEditor(
     owner: LifecycleOwner,
     private val pin: Consumer<Boolean>,
 ) {
-    private enum class Section { NONE, SEQUENCE, SLOT, AUTO, AUDIO, TIMING, CALLSIGNS }
+    private enum class Section { NONE, SEQUENCE, SLOT, HUNT, LIMITS, AUDIO, TIMING, CALLSIGNS }
 
     private val colors = ShelfColors(panel)
     private val density = panel.resources.displayMetrics.density
@@ -112,6 +112,8 @@ class TxEditor(
             tx.functionList.map { it.functionOrder to it.functionMessage },
             tx.mutableFunctionOrder.value,
             tx.sequential,
+            tx.isListening,
+            tx.isFinishing,
             freeText(),
             AppContext.preferences(),
             GeneralVariables.mutableHiddenCount.value,
@@ -352,7 +354,7 @@ class TxEditor(
         )
         row.addView(
             TextView(panel.context).apply {
-                text = TxShelfText.target(callsign, modifier)
+                text = if (listening()) "Waiting for a CQ" else TxShelfText.target(callsign, modifier)
                 textSize = 20f
                 typeface = Typeface.MONOSPACE
                 setTextColor(colors.text)
@@ -386,8 +388,12 @@ class TxEditor(
         }
     }
 
+    private fun listening() = tx().isListening && !freeText()
+
     private fun currentMessage(): String {
         if (freeText()) return AppContext.preferences().sotamat.orEmpty()
+        if (listening()) return "Listening in both slots"
+        if (armed() && tx().isFinishing) return "Done, listening if it asks again"
         return tx().functionList.firstOrNull { it.isCurrentOrder }?.functionMessage.orEmpty()
     }
 
@@ -419,7 +425,8 @@ class TxEditor(
         )
         row.addView(sectionChip(TxShelfText.sequenceLabel(order, freeText()) + " ▾", Section.SEQUENCE))
         row.addView(sectionChip("Slot ${tx().sequential} ▾", Section.SLOT))
-        row.addView(sectionChip(TxShelfText.autoLabel(AppContext.preferences().autoFollowCQ) + " ▾", Section.AUTO))
+        row.addView(sectionChip(TxShelfText.huntLabel(AppContext.preferences().autoFollowCQ) + " ▾", Section.HUNT))
+        row.addView(sectionChip("Limits ▾", Section.LIMITS))
         row.addView(sectionChip(TxShelfText.audioLabel(GeneralVariables.getBaseFrequency()) + " ▾", Section.AUDIO))
         row.addView(sectionChip("Timing ▾", Section.TIMING))
         row.addView(sectionChip("Callsigns ▾", Section.CALLSIGNS))
@@ -474,7 +481,9 @@ class TxEditor(
                         pick { if (index != tx().sequential) model.calls.switchSlot() }
                     }
 
-                Section.AUTO -> auto()
+                Section.HUNT -> hunt()
+
+                Section.LIMITS -> limits()
 
                 Section.AUDIO -> audio()
 
@@ -526,23 +535,29 @@ class TxEditor(
 
     private fun string(id: Int) = panel.context.getString(id)
 
-    /** Answering CQs automatically, and which ones. */
-    private fun auto(): View {
+    /** Hunting stations that call CQ, and which ones. */
+    private fun hunt(): View {
         val saved = AppContext.preferences()
         val settings = AppContext.settings()
         val order = IntChoiceAdapter.resource(panel.context, R.array.cq_order_opt_str_array)
         val filter = IntChoiceAdapter.qsoFilters(panel.context)
-        val replies = IntChoiceAdapter.replyLimits(panel.context)
-        val hidden = GeneralVariables.mutableHiddenCount.value ?: 0
         return sections.stack(
             sections.choiceRow(
-                "Auto",
+                "Hunt",
                 R.string.auto_follow_help,
-                listOf("On", "Off"),
-                if (saved.autoFollowCQ) 0 else 1,
+                listOf("Off", "Pounce", "Call CQ"),
+                if (!saved.autoFollowCQ) {
+                    0
+                } else if (!saved.huntCallsCq) {
+                    1
+                } else {
+                    2
+                },
                 true
             ) {
-                settings.setAutoFollowCQ(it == 0)
+                if (it != 0) settings.setHuntCallsCq(it == 2)
+                settings.setAutoFollowCQ(it != 0)
+                tx().settingsChanged()
             },
             sections.choiceRow(
                 string(R.string.cqOrderOpt),
@@ -560,17 +575,37 @@ class TxEditor(
                 filter.getPosition(saved.qsoFilterOpt),
                 true,
                 ::hold
-            ) { settings.setQsoFilterOpt(filter.getValue(it)) },
+            ) { settings.setQsoFilterOpt(filter.getValue(it)) }
+        )
+    }
+
+    /** When transmitting ends: after a contact, without an answer, without the operator. */
+    private fun limits(): View {
+        val saved = AppContext.preferences()
+        val settings = AppContext.settings()
+        val replies = IntChoiceAdapter.replyLimits(panel.context)
+        val watchdog = IntChoiceAdapter.supervision(panel.context)
+        return sections.stack(
+            sections.choiceRow(
+                "After a contact",
+                R.string.auto_follow_help,
+                listOf("Stop TX", "Go on"),
+                if (saved.stopAfterContact) 0 else 1,
+                true
+            ) {
+                settings.setStopAfterContact(it == 0)
+            },
             sections.stepRow("No reply", R.string.no_response_help, labels(replies), saved.noReplyLimit, true, ::hold) {
                 settings.setNoReplyLimit(it)
             },
-            sections.chipRow(
-                null,
-                0,
-                sections.actionChip(panel.context.getString(R.string.clear_hidden_stations, hidden), hidden > 0) {
-                    GeneralVariables.clearHiddenCallsigns()
-                }
-            )
+            sections.stepRow(
+                "Watchdog",
+                R.string.launch_supervision_help,
+                labels(watchdog),
+                watchdog.getPosition(saved.launchSupervision),
+                true,
+                ::hold
+            ) { settings.setLaunchSupervision(watchdog.getValue(it)) }
         )
     }
 
@@ -591,32 +626,24 @@ class TxEditor(
         )
     }
 
-    /** Transmit delay, PTT delay and the operator watchdog. */
+    /** Transmit delay and PTT delay. */
     private fun timing(): View {
         val saved = AppContext.preferences()
         val settings = AppContext.settings()
         val delays = IntChoiceAdapter.delays(panel.context)
-        val watchdog = IntChoiceAdapter.supervision(panel.context)
         return sections.stack(
             sections.valueRow("TX delay", R.string.transDelay_help, "${saved.transmitDelay} ms", true) {
                 editNumber("Transmit delay (ms)", saved.transmitDelay.toString()) { settings.editTransmitDelay(it) }
             },
             sections.stepRow("PTT", R.string.pttdelay_help, labels(delays), saved.pttDelay / 10, true, ::hold) {
                 settings.setPttDelay(it * 10)
-            },
-            sections.stepRow(
-                "Watchdog",
-                R.string.launch_supervision_help,
-                labels(watchdog),
-                watchdog.getPosition(saved.launchSupervision),
-                true,
-                ::hold
-            ) { settings.setLaunchSupervision(watchdog.getValue(it)) }
+            }
         )
     }
 
-    /** Callsigns to follow (added one at a time) and to exclude (edited as a list). */
+    /** Callsigns to follow (added one at a time) and to exclude (edited as a list), and those hidden by a swipe. */
     private fun callsigns(): View {
+        val hidden = GeneralVariables.mutableHiddenCount.value ?: 0
         val followBox = field(string(R.string.html_target_callsign), "")
         val follow = followBox.editText!!
         val add =
@@ -638,7 +665,14 @@ class TxEditor(
         )
         return sections.stack(
             sections.viewRow("Follow", R.string.add_follow_help, followBox, add),
-            sections.viewRow("Exclude", R.string.excludeCallsign_help, excludeBox)
+            sections.viewRow("Exclude", R.string.excludeCallsign_help, excludeBox),
+            sections.chipRow(
+                null,
+                0,
+                sections.actionChip(panel.context.getString(R.string.clear_hidden_stations, hidden), hidden > 0) {
+                    GeneralVariables.clearHiddenCallsigns()
+                }
+            )
         )
     }
 

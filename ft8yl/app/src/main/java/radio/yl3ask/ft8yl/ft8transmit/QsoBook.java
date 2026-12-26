@@ -25,6 +25,8 @@ final class QsoBook {
     static final long FORGET_MS = 5 * 60_000L;
     /** A station we could not reach yet is called again for this long after we chose it. */
     static final long RETURN_MS = 5 * 60_000L;
+    /** A station silent for this many of its turns has our final message. */
+    static final int QUIET_TURNS = 2;
 
     /** What to send: a station and step, or CQ (step 6) without a station. */
     static final class Pick {
@@ -32,11 +34,14 @@ final class QsoBook {
         final int step;
         /** One message to a finished contact that asked again, between messages to others. */
         final boolean repeat;
+        /** Send nothing: a done contact may still ask for its last message, or Hunt waits for a CQ. */
+        final boolean idle;
 
-        private Pick(QsoStation station, int step, boolean repeat) {
+        private Pick(QsoStation station, int step, boolean repeat, boolean idle) {
             this.station = station;
             this.step = step;
             this.repeat = repeat;
+            this.idle = idle;
         }
 
         boolean isCq() { return station == null; }
@@ -49,9 +54,16 @@ final class QsoBook {
     private QsoStation pinned;
     private boolean pinnedCq;
     private long pinnedAt;
-    /** The CQ Auto would answer, from the latest decode. */
+    /** The CQ Hunt would answer, from the latest decode. */
     private Heard best;
     private boolean repeatedLast;
+    /** After a contact only its last message is sent again if asked for; always so after one Hunt started. */
+    boolean stopAfterContact;
+    /** Hunt sends no CQ of its own: with nobody to call it only listens. */
+    boolean listenOnly;
+    private QsoStation finishing;
+    private int quietTurns;
+    private boolean over;
     /** Counts everything that happens, so "since" needs no clock. */
     private long event = 1;
     private int slot;
@@ -79,6 +91,7 @@ final class QsoBook {
     List<QsoStation> heard(Collection<Heard> decode, boolean ourTurnNext, int noReplyLimit, long now) {
         event++;
         best = null;
+        over = false;
         List<QsoStation> completed = new ArrayList<>();
         stations.values().removeIf(s -> now - s.seenAt > FORGET_MS && s != target && s != pinned);
         for (QsoStation station : stations.values()) station.freed = false;
@@ -105,8 +118,11 @@ final class QsoBook {
             switch (h.kind) {
                 case US:
                     if (heardUs(station, h, now)) completed.add(station);
+                    quietTurns = station == finishing ? 0 : quietTurns;
+                    over |= endsWith(station) && h.step == 5 && (station == target || station == finishing);
                     break;
                 case CQ:
+                    over |= station == finishing;
                     movedOn(station);
                     free(station);
                     break;
@@ -116,6 +132,7 @@ final class QsoBook {
                 case OTHER:
                     // Several contacts at once: such a station takes callers at any time.
                     if (several.contains(key(h.from))) break;
+                    over |= station == finishing;
                     movedOn(station);
                     station.busy = true;
                     // Only a station the operator picked is called again when it is free.
@@ -125,9 +142,19 @@ final class QsoBook {
                 default:
             }
         }
-        if (ourTurnNext) for (QsoStation station : stations.values()) countSilence(station, noReplyLimit);
+        if (ourTurnNext) {
+            for (QsoStation station : stations.values()) countSilence(station, noReplyLimit);
+            if (finishing != null && !finishing.owed() && ++quietTurns >= QUIET_TURNS) over = true;
+        }
+        if (over) finishing = null;
         return completed;
     }
+
+    private boolean endsWith(QsoStation station) { return stopAfterContact || station.hunted; }
+
+    /** Whether the contact was over with the latest decode, so that transmitting stops. */
+    boolean isOver() { return over; }
+    boolean isFinishing() { return finishing != null; }
 
     private static void free(QsoStation station) {
         station.freed |= station.busy;
@@ -136,6 +163,7 @@ final class QsoBook {
 
     /** Returns whether this message completed the contact. */
     private boolean heardUs(QsoStation station, Heard h, long now) {
+        if (h.step == 1) station.hunted = false; // now it calls us
         // A late RR73 or 73 still confirms the report we sent.
         if (longAgo(station, now) && (h.step < 4 || station.finished())) station.restart();
         station.contactAt = now;
@@ -212,7 +240,14 @@ final class QsoBook {
         if (Heard.isFinal(text)) {
             station.closed = true;
             station.callingSince = 0;
-            if (station == target && !station.owed()) target = null;
+            if (station == finishing) quietTurns = 0;
+            if (station == target && !station.owed()) {
+                target = null;
+                if (endsWith(station)) {
+                    finishing = station;
+                    quietTurns = 0;
+                }
+            }
         }
         return station.theyHaveReport && "RR73".equalsIgnoreCase(text.trim()) && complete(station);
     }
@@ -253,9 +288,11 @@ final class QsoBook {
     private void choose(QsoStation station, long now) {
         // The station we leave for it is not called again by itself.
         if (target != null && target != station) target.callingSince = 0;
+        finishing = null;
         station.gaveUp = false;
         station.noReply = 0;
         station.picked = true;
+        station.hunted = false;
         station.chosenAt = now;
         if (station.callingSince == 0) station.callingSince = ++event;
         aim(station);
@@ -266,6 +303,7 @@ final class QsoBook {
     void callCq(boolean once) {
         for (QsoStation station : stations.values()) station.callingSince = 0;
         leaveTarget();
+        finishing = null;
         unpin();
         if (once) pin(null);
         best = null;
@@ -275,6 +313,7 @@ final class QsoBook {
     void stop() {
         unpin();
         best = null;
+        finishing = null;
         repeatedLast = false;
         for (QsoStation station : stations.values()) {
             station.awaiting = false;
@@ -294,13 +333,14 @@ final class QsoBook {
 
     /** The operator hid a station; the one being worked is left alone. */
     void hide(String callsign) {
-        if (find(callsign) != target) stations.remove(key(callsign));
+        QsoStation station = find(callsign);
+        if (station != target && station != finishing) stations.remove(key(callsign));
     }
 
     /** Another band or mode: nobody we know of can hear us. */
     void clear() {
         stations.clear();
-        target = null;
+        target = finishing = null;
         unpin();
         best = null;
         repeatedLast = false;
@@ -318,9 +358,9 @@ final class QsoBook {
         target = station;
     }
 
-    // ---- Auto ----
+    // ---- Hunt ----
 
-    /** Whether Auto may call a station: not one just worked, or that just did not answer us. */
+    /** Whether Hunt may call a station: not one just worked, or that just did not answer us. */
     boolean mayCall(String callsign, long now) {
         QsoStation station = find(callsign);
         if (station == null) return true;
@@ -344,13 +384,15 @@ final class QsoBook {
     // ---- the choice ----
 
     /**
-     * What to send next. In order: the operator's choice, the contact that just answered, a finished
-     * contact asking again, the longest waiting caller, the contact or call under way, a station we
-     * were calling, Auto's pick, CQ. The same facts give the same answer.
+     * What to send next. In order: the operator's choice, a contact that is finishing, the contact that
+     * just answered, a finished contact asking again, the longest waiting caller, the contact or call
+     * under way, a station we were calling, Hunt's pick, CQ or silence. The same facts give the same answer.
      */
     Pick choose(Predicate<String> blocked, long now) {
         if (pinnedCq) return cq();
         if (pinned != null) return next(pinned);
+        if (finishing != null) return finishing.owed() ? new Pick(finishing, finishing.nextStep(), true, false)
+                : new Pick(finishing, finishing.sentStep, false, true);
         if (target != null && (!target.open() || (target.finished() && !target.owed()))) target = null;
         if (target != null && target.owed()) return next(target);
 
@@ -359,7 +401,7 @@ final class QsoBook {
         QsoStation again = waiting(true, blocked, now);
         // One that keeps repeating gets every other turn at most while others wait.
         if (again != null && !(repeatedLast && (target != null || caller != null)))
-            return new Pick(again, again.nextStep(), true);
+            return new Pick(again, again.nextStep(), true, false);
         if (caller != null) {
             aim(caller);
             return next(caller);
@@ -379,15 +421,16 @@ final class QsoBook {
             station.frequency = best.frequency;
             if (station.gaveUp || station.finished() || longAgo(station, now)) station.restart();
             station.picked = false;
+            station.hunted = true;
             station.chosenAt = now;
             aim(station);
             return next(station);
         }
-        return cq();
+        return listenOnly ? new Pick(null, 6, false, true) : cq();
     }
 
-    private static Pick cq() { return new Pick(null, 6, false); }
-    private static Pick next(QsoStation station) { return new Pick(station, station.nextStep(), false); }
+    private static Pick cq() { return new Pick(null, 6, false, false); }
+    private static Pick next(QsoStation station) { return new Pick(station, station.nextStep(), false, false); }
 
     /** Callers other than the target that wait for an answer now. */
     List<String> waiting(Predicate<String> blocked, long now) {

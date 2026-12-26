@@ -200,6 +200,10 @@ public class SettingsRepositoryTest {
         repo.setPttDelay(90);
         repo.setLaunchSupervision(600_000);
         repo.setNoReplyLimit(3);
+        assertTrue(repo.getCurrent().stopAfterContact);
+        repo.setStopAfterContact(false);
+        assertFalse(repo.getCurrent().huntCallsCq);
+        repo.setHuntCallsCq(true);
         repo.setAutoFollowCQ(true);
         repo.setAutoFollowCQOrder(6);
         repo.setQsoFilterOpt(2);
@@ -212,6 +216,8 @@ public class SettingsRepositoryTest {
         assertEquals("A4", table.rows.get("civ"));
         assertEquals("mi", table.rows.get("distanceUnit"));
         assertEquals("1", table.rows.get("callingAutoFollowCQ"));
+        assertEquals("0", table.rows.get("stopAfterContact"));
+        assertEquals("1", table.rows.get("huntCallsCq"));
         assertEquals("0", table.rows.get("vibrate73"));
         assertEquals(0, before.connectMode);
         assertEquals(1, repo.getSettings().getValue().connectMode);

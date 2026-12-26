@@ -90,6 +90,12 @@ public final class SessionStatusTest {
         expect(in, "Calling SV2SIH" + rest);
 
         String off = " | Now RX, TX Off, Heard 26 | Open to turn TX on | TX off";
+        in = calling(null, 6);
+        in.listening = true;
+        expect(in, "Waiting for a CQ | Now RX, Heard 26, TX stops -521000 | Hunt is listening | Hunt");
+        in = calling("R9SAP", 5);
+        in.finishing = true;
+        expect(in, "Finished with R9SAP | Now RX, Heard 26, TX stops -521000 | Listening in case it asks again | R9SAP");
         in = listening();
         in.stop = Stop.TIME;
         expect(in, "TX stopped, time ran out" + off);
@@ -97,6 +103,8 @@ public final class SessionStatusTest {
         expect(in, "TX stopped, phone was locked" + off);
         in.stop = Stop.ERROR;
         expect(in, "TX stopped, radio error" + off);
+        in.stop = Stop.DONE;
+        expect(in, "Contact finished" + off);
         in.stop = Stop.LINK; // the link is back
         expect(in, "TX stopped, link was lost" + off);
 
@@ -135,6 +143,7 @@ public final class SessionStatusTest {
     private static void alerts() {
         alert(Stop.NONE, null);
         alert(Stop.LOCKED, null); // every lock does this
+        alert(Stop.DONE, null); // and so does every contact
         alert(Stop.TIME, "TX stopped | Time ran out, open to turn TX on");
         alert(Stop.ERROR, "TX stopped | PTT refused");
         alert(Stop.LINK, "Radio disconnected, TX is off | Reconnecting, TX stays off");

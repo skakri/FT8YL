@@ -78,7 +78,7 @@ class TxEditorTest {
     fun anUnchangedUpdateLeavesTheChoiceRowsWhereTheyAre() {
         runner.runOnMainSync { activity.findViewById<LiquidTabBar>(R.id.nav_view).onTxTap?.invoke() }
         SystemClock.sleep(500)
-        runner.runOnMainSync { textView("Auto ").performClick() }
+        runner.runOnMainSync { textView("Hunt ").performClick() }
         SystemClock.sleep(300)
         lateinit var row: HorizontalScrollView
         runner.runOnMainSync {
@@ -162,7 +162,7 @@ class TxEditorTest {
         try {
             runner.runOnMainSync { activity.findViewById<LiquidTabBar>(R.id.nav_view).onTxTap?.invoke() }
             SystemClock.sleep(500)
-            runner.runOnMainSync { textView("Timing").performClick() }
+            runner.runOnMainSync { textView("Limits").performClick() }
             SystemClock.sleep(500)
             dragSlider("Watchdog") {
                 assertEquals(AppContext.preferences().launchSupervision, OperatorWatchdog.choices()[it.value.toInt()])

@@ -4,7 +4,7 @@ import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid;
 
-/** How much Auto wants to call a station it heard. {@link QsoBook} decides whether it may. */
+/** How much Hunt wants to call a station it heard. {@link QsoBook} decides whether it may. */
 final class CqScore {
     /** The priority the weights were last set for; -1 until the first score. */
     private int appliedPriority = -1;

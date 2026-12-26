@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Whether we may answer a directed CQ ("CQ DX", "CQ EU", "CQ JA", "CQ 28"). Auto mode must not
+ * Whether we may answer a directed CQ ("CQ DX", "CQ EU", "CQ JA", "CQ 28"). Hunt mode must not
  * call a station whose CQ excludes us.
  */
 public final class CqDirected {

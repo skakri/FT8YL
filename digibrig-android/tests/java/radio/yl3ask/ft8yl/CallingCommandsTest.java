@@ -10,7 +10,7 @@ import radio.yl3ask.ft8yl.timer.UtcTimer;
 
 /**
  * Each calling entry point against the real transmitter: one user action is one target change,
- * and Auto is never touched.
+ * and Hunt is never touched.
  */
 public final class CallingCommandsTest {
     private static final String ME = "YL3ASK", DX = "DL1ABC";
@@ -25,6 +25,7 @@ public final class CallingCommandsTest {
         preferences().myCallsign = ME;
         preferences().myMaidenheadGrid = "KO26";
         preferences().autoFollowCQ = true;
+        preferences().huntCallsCq = true;
         preferences().synFrequency = false;
         RadioState.openSession();
         UtcTimer.now = 14000; // past the latest start: transmitNow only reports the missed slot
@@ -113,7 +114,7 @@ public final class CallingCommandsTest {
         calls.toggleTransmit(); // on again: resume
         check(signal.isActivated() && DX.equals(target()) && targets() == before + 1, "enabling did not resume the station");
 
-        check(preferences().autoFollowCQ, "a calling command changed Auto");
+        check(preferences().autoFollowCQ, "a calling command changed Hunt");
         deliberateActionsRenewTheWatchdog();
         callableView();
         System.out.println("Calling command tests passed");

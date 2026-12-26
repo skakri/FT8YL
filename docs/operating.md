@@ -34,14 +34,22 @@ The easiest first contact is answering a CQ:
 2. The app runs the standard exchange (grid, report, RR73 or 73) in the following
    slots and logs the QSO when it completes.
 3. If the station stops answering, the app gives up after the **No reply** count
-   and returns to CQ.
+   and returns to CQ, or to listening when Hunt is set to **Pounce**.
 
 FT8YL chooses each message when your slot starts, from everything heard so far. If
 the last decode is still running it waits for it up to 0.8 seconds.
 
-FT8YL sends its final RR73 or 73 once, then moves on to the next caller or CQ. If
-the other station missed it and repeats RRR, RR73 or a report within three minutes
-on the same band and mode, FT8YL answers again, for as long as the station keeps
+After a contact, transmitting stops and you start the next one yourself. FT8YL first makes
+sure that the other station heard the end: it stays silent and listens, and sends its final
+RR73 or 73 again each time the station still asks. TX turns off when the station sends 73,
+calls CQ or works somebody else, or after two of its turns without a message to you. You
+can call someone else meanwhile. A station that called you in the last 75 seconds is
+answered when you turn TX on.
+
+To keep answering stations that call you, set **After a contact** to **Go on**, under
+**TX** and **Limits**. FT8YL then sends its final RR73 or 73 once and moves on to the next
+caller or CQ. If the other station missed it and repeats RRR, RR73 or a report within three
+minutes on the same band and mode, FT8YL answers again, for as long as the station keeps
 asking. While others wait, repeats take at most every other turn. The contact is
 logged once.
 
@@ -57,7 +65,7 @@ first:
 
 A station you did not pick is not called back: if it answers you and then starts
 working somebody else, FT8YL leaves it until it calls you again, or until it calls CQ
-with **Auto** on. An RR73 or 73 that comes late still completes the contact, as long as
+with **Hunt** on. An RR73 or 73 that comes late still completes the contact, as long as
 FT8YL kept hearing the station.
 
 A station you pick yourself is called at least once before a waiting caller is
@@ -65,7 +73,7 @@ answered. If it has already answered you in the last three minutes, FT8YL contin
 that contact with the next message instead of starting over with your grid.
 
 The **No reply** count includes only calls that were really sent, and does not start
-again when the station works somebody else in between. **Auto** leaves a station
+again when the station works somebody else in between. **Hunt** leaves a station
 that did not answer alone for five minutes.
 
 Changing the band or mode clears both lists and the current target, and FT8YL goes
@@ -75,10 +83,25 @@ still be continued by calling the station again.
 To call CQ yourself, tap **TX** beside the tabs and enable transmitting with no target
 selected.
 
-**Auto**, under **TX**, hunts stations for you: when nobody is waiting, FT8YL picks a
-station calling CQ and calls it. When it is off, FT8YL works only stations that call you
-or that you pick. **CQ method** chooses which station to prefer, and **Exclude QSOs**
-skips stations you worked within the time you set.
+**Hunt**, under **TX**, looks for stations for you: when nobody is waiting, FT8YL picks a
+station calling CQ and calls it. When it is **Off**, FT8YL works only stations that call you
+or that you pick. **Pounce** sends nothing until a station calls CQ or calls you, and listens
+in both slots, much like Wait and Pounce in WSJT-X. The **CQ** button still sends one CQ. **Call CQ** fills the wait
+with your own CQ. The TX watchdog also runs while Hunt listens.
+
+Hunt makes one contact each time you start it. When a contact that Hunt started is done,
+transmitting always stops, also with **After a contact** set to **Go on**. Enable TX to look
+for the next one.
+
+**CQ method** chooses which station to prefer, and **Exclude QSOs** skips stations you
+worked within the time you set.
+
+**Contacts that Hunt started do not count for everything.**
+[DXCC](https://www.arrl.org/dxcc-rules) and ARRL contests ask that both operators start
+each contact themselves, and the [WW Digi contest](https://ww-digi.com/rules/) does not
+allow software that chooses whom to call. One contact per start does not change that. Keep
+Hunt off for contacts you want to claim there, and check the rules of any other award or
+contest.
 
 Safety limits:
 

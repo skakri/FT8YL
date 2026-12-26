@@ -86,6 +86,8 @@ public final class QsoSequencerTest {
         watchdogStopsATransmission();
         stopReasonLastsUntilTxIsEnabled();
         oneFailureBeforeKeyingIsRetried();
+        transmitStopsAfterEachContact();
+        huntOnlyListens();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -318,7 +320,7 @@ public final class QsoSequencerTest {
             expect(1, DX, "DL1ABC YL3ASK KO26");
         }
 
-        // Meanwhile Auto calls another station; the first one is called again as soon as it is free.
+        // Meanwhile Hunt calls another station; the first one is called again as soon as it is free.
         fresh();
         preferences().autoFollowCQ = true;
         signal.callToCallSign(DX, 0, true, -5, 1200);
@@ -334,8 +336,9 @@ public final class QsoSequencerTest {
         expect(3, "K1ABC", "K1ABC YL3ASK R-03");
         parse(rx(ME, "K1ABC", "RR73", -3));
         finishTo("K1ABC", 5);
+        // Hunt started that contact, so the operator starts the next one, also with DX.
         parse(rx("CQ", "SP5AAA", "KO02", 5));
-        expect(1, DX, "DL1ABC YL3ASK KO26");
+        check(pick().idle && pick().callsign().equals("K1ABC"), "went on after a contact Hunt started");
 
         // Callers go first, and the station we were calling is picked up after them.
         fresh();
@@ -711,6 +714,258 @@ public final class QsoSequencerTest {
         signal.stopFor(Stop.LINK, null);
         check(signal.stopped() == Stop.ERROR, "a later loss replaced the reason");
         SystemClock.now = 0;
+    }
+
+    /** The operator starts each contact: TX goes off when one is done, and only then. */
+    private static void transmitStopsAfterEachContact() throws Exception {
+        for (boolean stops : new boolean[]{true, false}) {
+            // We called: their RR73 still gets our 73.
+            contact(stops);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            sent(1);
+            parse(rx(ME, DX, "-10", -7));
+            sent(3);
+            parse(rx(ME, DX, "RR73", -7));
+            check(signal.isActivated(), "off before the 73");
+            sent(5);
+            done(stops, "our 73");
+
+            // They called, and someone else is waiting: the operator decides about that one.
+            contact(stops);
+            signal.resetToCQ();
+            parse(rx(ME, DX, "JO62", -7));
+            sent(2);
+            parse(rx(ME, DX, "R-10", -7), rx(ME, "K1ABC", "FN31", -7));
+            sent(4);
+            done(stops, "our RR73");
+            if (!stops) expect(2, "K1ABC", "K1ABC YL3ASK -07");
+
+            // Their 73 needs no answer.
+            contact(stops);
+            signal.callToCallSign(DX, 0, true, -5, 1200);
+            parse(rx(ME, DX, "-10", -7));
+            sent(3);
+            parse(rx(ME, DX, "73", -7));
+            check(signal.isActivated() != stops, "their 73 needs no wait: " + signal.stopped());
+        }
+
+        // Each way in which it shows that it needs nothing more.
+        for (Ft8Message next : new Ft8Message[]{rx(ME, DX, "73", -7), rx("CQ", DX, "JO62", -7), rx("K1ABC", DX, "-10", -7)}) {
+            awaitingRepeat();
+            parse(next);
+            check(!signal.isActivated() && signal.stopped() == Stop.DONE, "still on after " + next.getMessageText());
+        }
+
+        // The operator goes on without waiting.
+        awaitingRepeat();
+        signal.callToCallSign("K1ABC", 0, true, -5, 1200);
+        parse(rx("CQ", "SP5AAA", "KO02", 0));
+        parse(rx("CQ", "SP5AAA", "KO02", 0));
+        check(signal.isActivated(), "the operator's new call was stopped");
+        expect(1, "K1ABC", "K1ABC YL3ASK KO26");
+
+        // Going on is for stations that call us or that the operator picked. A contact Hunt started is the last one.
+        contact(false);
+        preferences().autoFollowCQ = true;
+        parse(rx("CQ", DX, "JO62", -7));
+        sent(1);
+        parse(rx(ME, DX, "-10", -7));
+        sent(3);
+        parse(rx(ME, DX, "RR73", -7), rx(ME, "K1ABC", "FN31", -7));
+        sent(5);
+        done(true, "the 73 of a contact Hunt started");
+
+        // The operator picked the station that Hunt was calling: it is theirs, and TX goes on.
+        contact(false);
+        preferences().autoFollowCQ = true;
+        parse(rx("CQ", DX, "JO62", -7));
+        sent(1);
+        signal.callToCallSign(DX, 0, true, -7, 1200);
+        parse(rx(ME, DX, "-10", -7));
+        sent(3);
+        parse(rx(ME, DX, "RR73", -7));
+        sent(5);
+        done(false, "the 73 of a contact the operator picked");
+
+        // Hunt called it in vain. Later it calls us: an answer, and TX goes on.
+        contact(false);
+        preferences().autoFollowCQ = true;
+        preferences().noReplyLimit = 1;
+        parse(rx("CQ", DX, "JO62", -7));
+        sent(1);
+        parse();
+        parse(rx(ME, DX, "JO62", -7));
+        sent(2);
+        parse(rx(ME, DX, "R-10", -7));
+        sent(4);
+        done(false, "the RR73 to a station that called us");
+
+        // It asks again after TX went off, and the operator turns TX on.
+        awaitingRepeat();
+        parse();
+        parse();
+        for (long now : new long[]{0, 15_000}) { // whichever slot it is, Enable TX goes to who asks
+            signal.remember(Arrays.asList(rx(ME, DX, "RR73", -7)));
+            UtcTimer.now = now;
+            enable();
+            UtcTimer.now = 0;
+            expect(5, DX, "DL1ABC YL3ASK 73");
+            sent(5);
+            parse();
+            parse();
+        }
+        check(logged.size() == 1, "logged again");
+        signal.remember(Arrays.asList(rx(ME, "K1ABC", "FN31", -7)));
+        enable();
+        expect(2, "K1ABC", "K1ABC YL3ASK -07");
+
+        // No answer is not a contact.
+        contact(true);
+        preferences().noReplyLimit = 1;
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        sent(1);
+        parse(rx("CQ", "K1ABC", "FN31", 0));
+        expect(6, "CQ", "CQ YL3ASK KO26");
+        check(signal.isActivated(), "off without a contact");
+        signal.setActivated(false);
+    }
+
+    /** Hunt sends nothing until a station calls CQ, in whichever slot. */
+    private static void huntOnlyListens() throws Exception {
+        for (int theirs : new int[]{0, 1}) {
+            listening();
+            signal.selectSlot(1);
+            silent("nobody heard");
+            hearIn(theirs, rx("K1ABC", DX, "-10", -7));
+            silent("a station that is busy");
+            hearIn(theirs, rx("CQ", DX, "JO62", -7));
+            check(signal.sequential == 1 - theirs, "their slot " + theirs + ", ours " + signal.sequential);
+            expect(1, DX, "DL1ABC YL3ASK KO26");
+            sent(1);
+            // Its slot is kept while we work it.
+            hearIn(1 - theirs, rx("CQ", "K1ABC", "FN31", 0));
+            check(signal.sequential == 1 - theirs && pick().callsign().equals(DX), "left it for another CQ");
+        }
+
+        // Its CQ is decoded only after our slot began: still answered in that slot.
+        listening();
+        signal.selectSlot(0);
+        signal.decoding(0);
+        UtcTimer.now = 15_000;
+        Thread late = new Thread(() -> {
+            try { Thread.sleep(150); } catch (InterruptedException ignored) { return; }
+            hearIn(0, rx("CQ", DX, "JO62", -7));
+        });
+        late.start();
+        check(signal.runSlot(RadioState.current()) == TransmitLink.Outcome.SENT, "a late CQ missed its slot");
+        late.join();
+        check(pick().callsign().equals(DX) && pick().station.sentStep == 1, "the late CQ was not answered");
+
+        // No answer: silent again, not CQ.
+        listening();
+        preferences().noReplyLimit = 1;
+        hearIn(0, rx("CQ", DX, "JO62", -7));
+        sent(1);
+        hearIn(0);
+        silent("no answer");
+
+        // Someone calls us, in either slot.
+        for (int theirs : new int[]{0, 1}) {
+            listening();
+            signal.selectSlot(1);
+            hearIn(theirs, rx(ME, DX, "JO62", -7));
+            check(signal.sequential == 1 - theirs, "a caller in slot " + theirs + " was not heard");
+            expect(2, DX, "DL1ABC YL3ASK -07");
+        }
+
+        // The CQ button still sends one, then Hunt listens on.
+        listening();
+        signal.selectCQ();
+        check(pick().isCq() && !pick().idle, "the operator's CQ was not sent");
+        sent(6);
+        silent("after one CQ");
+
+        // It is only Hunt that is silent, and only when asked to be.
+        listening();
+        preferences().autoFollowCQ = false;
+        parse(rx("K1ABC", DX, "-10", -7));
+        check(!pick().idle, "silent with Hunt off");
+        listening();
+        preferences().huntCallsCq = true;
+        parse(rx("K1ABC", DX, "-10", -7));
+        check(!pick().idle, "silent although it may call CQ");
+        signal.setActivated(false);
+        UtcTimer.now = 0;
+    }
+
+    private static void listening() {
+        fresh();
+        preferences().autoFollowCQ = true;
+        preferences().huntCallsCq = false;
+        signal.setActivated(true);
+        signal.resetToCQ();
+    }
+
+    private static void silent(String when) throws Exception {
+        check(pick().isCq() && pick().idle, "not silent: " + when + ", " + pick().callsign() + " " + pick().step);
+        long before = UtcTimer.now;
+        UtcTimer.now = signal.sequential * 15_000L;
+        check(signal.runSlot(RadioState.current()) == TransmitLink.Outcome.CANCELLED, "sent something: " + when);
+        UtcTimer.now = before;
+    }
+
+    private static void hearIn(int slot, Ft8Message... messages) {
+        for (Ft8Message message : messages) message.utcTime = slot * 15_000L;
+        signal.parseMessages(slot * 15_000L, Arrays.asList(messages), preferences(), RadioState.current());
+    }
+
+    /** What the Enable TX button does. */
+    private static void enable() {
+        check(!signal.isActivated(), "already on");
+        if (signal.hasNobodyToAnswer()) signal.restTransmittingAndChangeSeq();
+        else signal.resumeCalling();
+        signal.setActivated(true);
+    }
+
+    /** We sent our 73, and it may have been missed. */
+    private static void awaitingRepeat() throws Exception {
+        contact(true);
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7));
+        sent(3);
+        parse(rx(ME, DX, "RR73", -7));
+        sent(5);
+        check(pick().idle, "not waiting");
+    }
+
+    private static void contact(boolean stops) {
+        fresh();
+        preferences().stopAfterContact = stops;
+        signal.setActivated(true);
+    }
+
+    private static void done(boolean stops, String after) throws Exception {
+        check(logged.size() == 1, "logged " + logged.size() + " after " + after);
+        if (stops) {
+            // It did not hear our last message and asks again, more than once: it gets it each time.
+            int last = pick().step;
+            for (int i = 0; i < 3; i++) {
+                check(signal.isActivated() && signal.isFinishing() && pick().idle, "not waiting after " + after);
+                UtcTimer.now = 15_000;
+                check(signal.runSlot(RadioState.current()) == TransmitLink.Outcome.CANCELLED, "sent while waiting");
+                UtcTimer.now = 0;
+                parse(rx("CQ", "SP5AAA", "KO02", 0)); // one turn without it
+                check(pick().idle, "one silent turn ended the wait");
+                parse(rx(ME, DX, last == 5 ? "RR73" : "R-10", -7), rx("CQ", "SP5AAA", "KO02", 0));
+                check(!pick().idle && pick().callsign().equals(DX) && pick().step == last, "no repeat after " + after);
+                sent(last);
+            }
+            check(logged.size() == 1, "a repeat was logged");
+            parse();
+            parse();
+        }
+        check(signal.isActivated() != stops, (stops ? "still on after " : "off after ") + after);
+        check(signal.stopped() == (stops ? Stop.DONE : Stop.NONE), "reason after " + after + ": " + signal.stopped());
     }
 
     /** The network can fail for a moment. Nothing went on air, so the next slot gets one more try. */
@@ -1128,7 +1383,7 @@ public final class QsoSequencerTest {
     }
 
     private static void repeatInterruptsAnUnansweredCallOnly() throws Exception {
-        // Auto moved on to K1ABC, which has not answered: one slot for the 73, then K1ABC again.
+        // Hunt moved on to K1ABC, which has not answered: one slot for the 73, then K1ABC again.
         finished("RRR", true);
         hear(30000, rx("CQ", "K1ABC", "FN31", -3));
         sent(1);
@@ -1186,7 +1441,7 @@ public final class QsoSequencerTest {
 
     private static void selectionDuringDecode() throws Exception {
         fresh();
-        preferences().autoFollowCQ = true; // only Auto looks up grids
+        preferences().autoFollowCQ = true; // only Hunt looks up grids
         signal.callToCallSign(DX, 0, true, -5, 1200);
         parse(rx(ME, DX, "-10", -7));
         sent(3);
@@ -1556,6 +1811,8 @@ public final class QsoSequencerTest {
         preferences().autoFollowCQ = false;
         preferences().autoFollowCQOrder = 0;
         preferences().noReplyLimit = 0;
+        preferences().stopAfterContact = false;
+        preferences().huntCallsCq = true;
         preferences().synFrequency = false;
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.clearHiddenCallsigns();

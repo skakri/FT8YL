@@ -69,6 +69,8 @@ data class Settings(
     @JvmField val launchSupervision: Int = OperatorWatchdog.DEFAULT_MS,
     @JvmField val noReplyLimit: Int = 0,
     @JvmField val autoFollowCQ: Boolean = false,
+    @JvmField val huntCallsCq: Boolean = false,
+    @JvmField val stopAfterContact: Boolean = true,
     @JvmField val autoFollowCQOrder: Int = 0,
     @JvmField val qsoFilterOpt: Int = 0,
     @JvmField val deepDecodeMode: Int = 1,
@@ -171,6 +173,8 @@ class SettingsRepository @JvmOverloads constructor(
             "launchsupervision" -> saved.copy(launchSupervision = watchdog(value.trim().toLongOrNull() ?: 0))
             "noreplylimit" -> saved.copy(noReplyLimit = value.toIntOrNull() ?: 0)
             "callingautofollowcq" -> saved.copy(autoFollowCQ = value == "1")
+            "huntcallscq" -> saved.copy(huntCallsCq = value == "1")
+            "stopaftercontact" -> saved.copy(stopAfterContact = value != "0")
             "cqorderopt" -> saved.copy(autoFollowCQOrder = option(value))
             "qsofilteropt" -> saved.copy(qsoFilterOpt = option(value))
             "deepmode" -> saved.copy(deepDecodeMode = value.toIntOrNull() ?: 1)
@@ -276,6 +280,9 @@ class SettingsRepository @JvmOverloads constructor(
     }
     fun setNoReplyLimit(value: Int) = edit("noReplyLimit", value.toString()) { it.copy(noReplyLimit = value) }
     fun setAutoFollowCQ(value: Boolean) = edit("callingAutoFollowCQ", flag(value)) { it.copy(autoFollowCQ = value) }
+    fun setHuntCallsCq(value: Boolean) = edit("huntCallsCq", flag(value)) { it.copy(huntCallsCq = value) }
+    fun setStopAfterContact(value: Boolean) =
+        edit("stopAfterContact", flag(value)) { it.copy(stopAfterContact = value) }
     fun setAutoFollowCQOrder(value: Int) = edit("cqOrderOpt", value.toString()) { it.copy(autoFollowCQOrder = value) }
     fun setQsoFilterOpt(value: Int) = edit("qsoFilterOpt", value.toString()) { it.copy(qsoFilterOpt = value) }
     fun setDeepDecodeMode(value: Int) = edit("deepMode", value.toString()) { it.copy(deepDecodeMode = value) }

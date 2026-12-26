@@ -14,14 +14,14 @@ public final class SessionStatus {
     enum Link { NONE, CONNECTING, UP, LOST }
 
     /** Why the app turned TX off. NONE while TX is on, and when the operator turned it off. */
-    public enum Stop { NONE, TIME, LOCKED, ERROR, LINK }
+    public enum Stop { NONE, DONE, TIME, LOCKED, ERROR, LINK }
 
     enum Tone { PLAIN, GOOD, CAUTION, ON_AIR }
 
     static final class Input {
         /** NONE only once the session has started. */
         Link link = Link.CONNECTING;
-        boolean receiving, txEnabled, onAir, reconnecting, freeText;
+        boolean receiving, txEnabled, onAir, reconnecting, freeText, finishing, listening;
         String frequency;
         /** The station being worked; null for CQ. */
         String station;
@@ -81,7 +81,7 @@ public final class SessionStatus {
     private static String count(int number) { return number > 9999 ? "9999+" : String.valueOf(number); }
 
     static SessionStatus of(Input in) {
-        Tone off = in.stop == Stop.NONE ? Tone.PLAIN : Tone.CAUTION;
+        Tone off = in.stop == Stop.NONE || in.stop == Stop.DONE ? Tone.PLAIN : Tone.CAUTION;
         if (in.link == Link.LOST)
             return new SessionStatus(in, "Radio disconnected",
                     (in.txEnabled ? "TX is on, " : "TX is off, ") + (in.reconnecting ? "reconnecting" : "open to reconnect"),
@@ -97,7 +97,8 @@ public final class SessionStatus {
         } else if (in.caller != null) {
             status = new SessionStatus(in, in.caller + " is calling you", "TX is off, open to answer", in.caller);
         } else if (in.stop != Stop.NONE) {
-            status = new SessionStatus(in, "TX stopped, " + reason(in.stop), "Open to turn TX on", "TX off");
+            status = new SessionStatus(in, in.stop == Stop.DONE ? "Contact finished" : "TX stopped, " + reason(in.stop),
+                    "Open to turn TX on", "TX off");
         } else if (!in.receiving) {
             status = new SessionStatus(in, "Receive paused", "TX is off", null);
             now = "Paused";
@@ -110,6 +111,14 @@ public final class SessionStatus {
 
     private static SessionStatus transmitting(Input in) {
         String now = in.onAir ? "On air" : "Listening";
+        if (in.finishing && !in.onAir && in.station != null)
+            return new SessionStatus(in, "Finished with " + in.station, "Listening in case it asks again", in.station)
+                    .show("Now", "RX", Tone.GOOD).show("Heard", count(in.heard), Tone.PLAIN)
+                    .time("TX stops", in.deadline, false);
+        if (in.listening && !in.onAir && !in.freeText)
+            return new SessionStatus(in, "Waiting for a CQ", "Hunt is listening", "Hunt")
+                    .show("Now", "RX", Tone.GOOD).show("Heard", count(in.heard), Tone.PLAIN)
+                    .time("TX stops", in.deadline, false);
         boolean cq = in.station == null;
         String tries = in.attempts > 0 ? in.attempt + " of " + in.attempts : String.valueOf(in.attempt);
         SessionStatus status = cq

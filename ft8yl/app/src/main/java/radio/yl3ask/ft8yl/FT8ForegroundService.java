@@ -81,6 +81,8 @@ public class FT8ForegroundService extends LifecycleService {
         in.txEnabled = tx.isActivated();
         in.onAir = tx.isTransmitting();
         in.freeText = tx.isTransmitFreeText();
+        in.finishing = tx.isFinishing();
+        in.listening = tx.isListening();
         TransmitCallsign target = tx.mutableToCallsign.getValue();
         in.station = target == null || in.freeText || "CQ".equals(target.callsign) ? null : target.callsign;
         Integer step = tx.mutableFunctionOrder.getValue();

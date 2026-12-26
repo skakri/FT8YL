@@ -30,9 +30,11 @@ final class QsoStation {
     long waitingSince;
     /** Event at which we started calling it, or 0. */
     long callingSince;
-    /** The operator chose it, not Auto. */
+    /** The operator chose it, not Hunt. */
     boolean picked;
-    /** Clock time at which the operator or Auto chose it. */
+    /** Hunt called it by itself: transmitting ends with this contact. */
+    boolean hunted;
+    /** Clock time at which the operator or Hunt chose it. */
     long chosenAt;
     /** Working someone else, and just became free in the latest decode. */
     boolean busy, freed;
@@ -63,7 +65,7 @@ final class QsoStation {
     void restart() {
         heardStep = sentStep = noReply = 0;
         theirReport = ourReport = null;
-        theyHaveReport = closed = logged = awaiting = gaveUp = false;
+        theyHaveReport = closed = logged = awaiting = gaveUp = hunted = false;
         started = waitingSince = 0;
         rfHz = null;
     }

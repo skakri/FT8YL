@@ -327,6 +327,7 @@ public class FT8TransmitSignal {
     }
 
     private void hearLocked(List<Heard> decode, boolean ourTurnNext, Settings settings, List<Runnable> completed) {
+        book.stopAfterContact = settings.stopAfterContact;
         for (QsoStation station : book.heard(decode, ourTurnNext, settings.noReplyLimit, UtcTimer.getSystemTime()))
             completed.add(logLocked(station, settings));
     }
@@ -350,8 +351,10 @@ public class FT8TransmitSignal {
 
     /** Decide what goes out next, and show it if it changed or the operator asked for it. */
     private void chooseLocked(boolean show) {
+        Settings settings = preferences();
+        book.listenOnly = settings.autoFollowCQ && !settings.huntCallsCq;
         QsoBook.Pick next = book.choose(this::blocked, UtcTimer.getSystemTime());
-        boolean changed = next.station != pick.station || next.step != pick.step;
+        boolean changed = next.station != pick.station || next.step != pick.step || next.idle != pick.idle;
         pick = next;
         // The operator's tone holds until another station is worked; one repeat does not count.
         if (toneSetFor != null && !next.repeat && !toneSetFor.equals(next.callsign())) toneSetFor = null;
@@ -455,6 +458,7 @@ public class FT8TransmitSignal {
         Runnable completed = null;
         synchronized (qsoLock) {
             if (!msg.transmitState.isCurrent() || playback != playbackId.get() || useChannelLocked()) return;
+            book.stopAfterContact = slotSettings.stopAfterContact;
             if (book.sent(sent, msg.extraInfo, since, began, UtcTimer.getSystemTime(), rf, Math.round(msg.freq_hz)))
                 completed = logLocked(sent.station, slotSettings);
             chooseLocked(false);
@@ -537,8 +541,17 @@ public class FT8TransmitSignal {
             useChannelLocked();
             boolean ourTurnNext = UtcTimer.sequential(slotUtc, state.isFT4) != sequential;
             QsoStation calling = book.target();
-            hearLocked(onChannelLocked(messages, me), ourTurnNext, slotSettings, completed);
-            if (ourTurnNext && slotSettings.autoFollowCQ) book.offer(bestCqLocked(messages, grids, slotSettings));
+            List<Heard> decode = onChannelLocked(messages, me);
+            // Nothing is sent while listening, so either slot will do: take the one opposite to who we heard.
+            if (!ourTurnNext && isListening() && (decode.stream().anyMatch(h -> h.kind == Heard.Kind.US)
+                    || bestCqLocked(messages, grids, slotSettings, 1 - sequential) != null)) {
+                useSlotLocked(1 - sequential);
+                ourTurnNext = true;
+            }
+            hearLocked(decode, ourTurnNext, slotSettings, completed);
+            if (ourTurnNext && slotSettings.autoFollowCQ)
+                book.offer(bestCqLocked(messages, grids, slotSettings, sequential));
+            if (book.isOver()) stopFor(SessionStatus.Stop.DONE, null);
             chooseLocked(true);
             if (calling != null && calling.busy && pick.station != calling
                     && book.returnsTo(calling, UtcTimer.getSystemTime()))
@@ -557,15 +570,16 @@ public class FT8TransmitSignal {
         GeneralVariables.SendtoSSE_field("maxretry", String.valueOf(slotSettings.noReplyLimit));
     }
 
-    /** The station Auto would call: the best CQ, or a followed station whose contact is ending. */
-    private Heard bestCqLocked(List<Ft8Message> messages, Map<Ft8Message, String> grids, Settings slotSettings) {
+    /** The station Hunt would call from {@code ourSlot}: the best CQ, or a followed station whose contact is ending. */
+    private Heard bestCqLocked(List<Ft8Message> messages, Map<Ft8Message, String> grids, Settings slotSettings,
+                               int ourSlot) {
         cqScore.setPriority(slotSettings.autoFollowCQOrder);
         long now = UtcTimer.getSystemTime();
         Heard best = null;
         double highest = Double.NEGATIVE_INFINITY;
         for (Ft8Message msg : messages) {
             Heard heard = Heard.of(msg, slotSettings.myCallsign);
-            if (heard == null || !grids.containsKey(msg) || heard.sequence == sequential
+            if (heard == null || !grids.containsKey(msg) || heard.sequence == ourSlot
                     || (heard.kind != Heard.Kind.CQ && heard.kind != Heard.Kind.ENDING)
                     || blocked(heard.from) || !book.mayCall(heard.from, now)) continue;
             double score = cqScore.of(msg, grids.get(msg), slotSettings.grid4());
@@ -837,8 +851,30 @@ public class FT8TransmitSignal {
         chooseLocked(true);
     }
 
-    public boolean isCallingCQ() {
-        return pick.isCq();
+    /** The contact is done; TX stays on only to send its last message again. */
+    public boolean isFinishing() {
+        synchronized (qsoLock) { return book.isFinishing(); }
+    }
+
+    /** Hunt is silent until a station calls CQ. */
+    public boolean isListening() {
+        QsoBook.Pick now = pick;
+        return now.idle && now.isCq();
+    }
+
+    /** The operator changed a setting that decides who is called. */
+    public void settingsChanged() {
+        synchronized (qsoLock) { chooseLocked(true); }
+        prestage();
+    }
+
+    /** Look again, also at who called while TX was off: whether only CQ is left to send. */
+    public boolean hasNobodyToAnswer() {
+        synchronized (qsoLock) {
+            useChannelLocked();
+            chooseLocked(false);
+            return pick.isCq();
+        }
     }
 
     public boolean isTransmitFreeText() {
@@ -925,16 +961,21 @@ public class FT8TransmitSignal {
         QsoBook.Pick sending;
         synchronized (qsoLock) {
             if (!state.isCurrent() || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
+            boolean listened = isListening();
             try { awaitDecodeLocked(state.isFT4); }
             catch (InterruptedException stopped) { return TransmitLink.Outcome.CANCELLED; }
             if (!state.isCurrent() || !isActivated() || playback != playbackId.get()) return TransmitLink.Outcome.CANCELLED;
             useChannelLocked();
             chooseLocked(false);
+            // Listening, it comes here in both slots: the decode just heard may ask for this one.
+            if (listened && UtcTimer.sequential(UtcTimer.getSystemTime() + slotMs(state.isFT4) / 2, state.isFT4) != sequential)
+                return TransmitLink.Outcome.CANCELLED;
             sending = pick;
             since = book.event();
             began = UtcTimer.getSystemTime();
             order = sending.step;
             free = transmitFreeText;
+            if (sending.idle && !free) return TransmitLink.Outcome.CANCELLED;
             attempt = sending.isCq() ? 1 : sending.station.noReply + 1;
             currentMessage = msg = prepareMessage(state, settings);
         }
@@ -1049,7 +1090,8 @@ public class FT8TransmitSignal {
 				@Override
 				public void doOnSecTimer(long utc) {
 					RadioState state = RadioState.current();
-					if (state.isFT4 == ft4 && UtcTimer.sequential(utc, ft4) == sequential && isActivated()) {
+					if (state.isFT4 == ft4 && (UtcTimer.sequential(utc, ft4) == sequential || isListening())
+							&& isActivated()) {
 						if (preferences().myCallsign.length() < 3) {
 							ToastMessage.show(GeneralVariables.getStringFromResource(R.string.callsign_error));
 							return;

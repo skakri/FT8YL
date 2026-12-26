@@ -1,11 +1,23 @@
-About Auto
+About Hunt
 
-With Auto on, FT8YL hunts stations for you: when nobody is waiting for your answer, it picks a station calling CQ and calls it.
-With Auto off, it only works stations that call you or that you pick yourself.
+With Hunt on, FT8YL looks for stations for you: when nobody is waiting for your answer, it picks a station calling CQ and calls it.
+
+Off: FT8YL only works stations that call you or that you pick yourself.
+Pounce: nothing is sent until a station calls CQ, and then FT8YL calls it. FT8YL listens in both slots, and also answers stations that call you.
+Call CQ: while no station calls CQ, FT8YL calls CQ itself.
+
+Each start gives one contact: after a contact that Hunt started, transmitting always stops. Enable TX to look for the next one.
+
+Contacts that Hunt started do not count for DXCC, ARRL contests or the WW Digi contest. There you must choose each station yourself, so keep Hunt off.
+
+After a contact
+
+Stop TX: transmitting stops when the contact is done, and you start the next one. If the other station did not hear your last message and asks again, FT8YL sends it again first.
+Go on: FT8YL continues with the next caller, or with CQ. This is for stations that call you or that you pick. It does not apply to a contact that Hunt started.
 
 Whom it calls first
 
-1. Stations that are calling you, with Auto on or off
+1. Stations that are calling you, with Hunt on or off
 2. Callsigns you follow, also when they are just ending another contact
 3. CQs from POTA and SOTA stations
 4. The rest, in the order set by CQ method

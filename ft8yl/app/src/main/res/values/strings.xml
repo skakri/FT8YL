@@ -153,7 +153,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="flex_start_atu">Start ATU</string>
     <string name="flex_tune_power">ATU Tune power %d W</string>
     <string name="follow_callsign_data">callsign</string>
-    <string name="follow_cq">Auto</string>
+    <string name="follow_cq">Hunt</string>
     <string name="free_text">Free Text</string>
     <string name="freq">Freq</string>
     <string name="frequency_help">frequency_en.txt</string>

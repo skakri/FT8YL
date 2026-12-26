@@ -34,9 +34,9 @@ object TxShelfText {
     @JvmStatic
     fun audioLabel(hz: Float) = "Audio ${Math.round(hz)} Hz"
 
-    /** The Auto chip: whether CQs are answered automatically. */
+    /** The Hunt chip: whether the app picks stations calling CQ by itself. */
     @JvmStatic
-    fun autoLabel(on: Boolean) = if (on) "Auto on" else "Auto off"
+    fun huntLabel(on: Boolean) = if (on) "Hunt on" else "Hunt off"
 
     enum class Toggle { STOP, ENABLE, NONE }
 

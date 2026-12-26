@@ -257,8 +257,8 @@ public final class QsoBookTest {
         book.call("DX", 1500, -10, 0, now);
         for (int i = 0; i < 4; i++) { expect("DX", 1); send(); hear(cq("DX")); }
         expect("CQ", 6);
-        check(!book.mayCall("DX", now), "Auto may call a station that just did not answer");
-        check(book.mayCall("DX", now + QsoBook.FORGET_MS), "Auto may never call it again");
+        check(!book.mayCall("DX", now), "Hunt may call a station that just did not answer");
+        check(book.mayCall("DX", now + QsoBook.FORGET_MS), "Hunt may never call it again");
         hear(us("DX", "-05")); // but its answer still counts
         expect("DX", 3);
     }
@@ -318,14 +318,14 @@ public final class QsoBookTest {
         expect("CQ", 6);
         hear(ending("DX"));
         expect("CQ", 6);
-        // Auto may answer its next CQ: on from our report, or from the start when that is long ago.
+        // Hunt may answer its next CQ: on from our report, or from the start when that is long ago.
         for (int turns : new int[]{1, 8}) {
             fresh();
             hear(us("DX", "-05"));
             send();
             for (int i = 0; i < turns; i++) { hear(busy("DX")); send(); }
             hear(cq("DX"));
-            check(book.mayCall("DX", now), "Auto may not answer its CQ");
+            check(book.mayCall("DX", now), "Hunt may not answer its CQ");
             book.offer(cq("DX"));
             expect("DX", turns == 1 ? 3 : 1);
         }
@@ -450,6 +450,7 @@ public final class QsoBookTest {
             double loss = random.nextInt(5) / 10.0, late = random.nextInt(3) / 10.0;
             boolean operator = random.nextInt(3) == 0;
             int limit = 1 + random.nextInt(5);
+            book.stopAfterContact = random.nextBoolean();
             List<Partner> partners = new ArrayList<>();
             for (String call : new String[]{"DL1ABC", "K1ABC", "OH2XYZ", "SP5AAA"})
                 if (partners.isEmpty() || random.nextBoolean()) partners.add(new Partner(call, random.nextBoolean()));
@@ -476,7 +477,7 @@ public final class QsoBookTest {
                 if (isLate) take(decode, partners, limit, rows);
                 if (operator && !quiet && random.nextInt(12) == 0) tap(random, partners);
                 now += 13_000;
-                boolean sent = random.nextInt(12) != 0;
+                boolean sent = random.nextInt(12) != 0 && !last.idle;
                 if (sent) {
                     for (Partner partner : partners) if (partner.call.equals(last.callsign())) partner.weSent(text);
                     if (book.sent(last, text, since, now - 13_000, now, null, 1500)) rows.merge(last.callsign(), 1, Integer::sum);
@@ -499,6 +500,7 @@ public final class QsoBookTest {
     private static void take(List<Heard> decode, List<Partner> partners, int limit, Map<String, Integer> rows) {
         for (Heard h : decode) for (Partner partner : partners) if (partner.call.equals(h.from)) partner.weHeard(h);
         for (QsoStation done : book.heard(decode, true, limit, now)) rows.merge(done.callsign, 1, Integer::sum);
+        if (book.isOver()) book.stop();
         Set<String> mayCall = new HashSet<>();
         for (Heard h : decode) if (h.kind == Heard.Kind.CQ && book.mayCall(h.from, now) && mayCall.add(h.from)) book.offer(h);
     }

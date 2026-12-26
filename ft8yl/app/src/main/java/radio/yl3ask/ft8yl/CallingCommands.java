@@ -7,7 +7,7 @@ import radio.yl3ask.ft8yl.ft8transmit.Heard;
 /**
  * What the operator can ask of the transmitter, from any screen. Only these renew the operator
  * watchdog: automatic sequencing must never go through here. Each user action
- * changes the target once. None of them changes Auto (autoFollowCQ).
+ * changes the target once. None of them changes Hunt (autoFollowCQ).
  */
 public final class CallingCommands {
     private final Supplier<FT8TransmitSignal> transmitter;
@@ -81,8 +81,8 @@ public final class CallingCommands {
     }
 
     /**
-     * The Enable TX button. Turning on resumes the station being called, or calls CQ in the next
-     * slot; turning off stops. Auto is a separate setting and stays as it is.
+     * The Enable TX button. Turning on resumes the station being called, answers one that
+     * is waiting, or calls CQ in the next slot; turning off stops. Hunt is a separate setting and stays as it is.
      */
     public void toggleTransmit() {
         FT8TransmitSignal tx = transmitter();
@@ -91,7 +91,7 @@ public final class CallingCommands {
             tx.setActivated(false);
             return;
         }
-        if (tx.isCallingCQ()) tx.restTransmittingAndChangeSeq();
+        if (tx.hasNobodyToAnswer()) tx.restTransmittingAndChangeSeq();
         else tx.resumeCalling();
         tx.setActivated(true);
     }
