@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="beacon_wave">#de8b3f</color>
+    <color name="beacon_wave_side">#9b6433</color>
     <color name="bar_text_view_color">#ffffffff</color>
     <color name="black">#ff000000</color>
     <color name="bluetooth_device_disable_color">#f2858585</color>

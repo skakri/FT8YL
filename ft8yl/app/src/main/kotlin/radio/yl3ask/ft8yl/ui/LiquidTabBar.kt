@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorFilter
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
@@ -16,6 +15,7 @@ import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.MenuInflater
@@ -35,6 +35,7 @@ import androidx.customview.widget.ExploreByTouchHelper
 import com.google.android.material.color.MaterialColors
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.min
 import radio.yl3ask.ft8yl.AppContext
 import radio.yl3ask.ft8yl.R
 import radio.yl3ask.ft8yl.TxStatus
@@ -89,7 +90,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private val idleTint = MaterialColors.compositeARGBWithAlpha(textTint, 153)
 
     /** Greys an icon that is not in use, keeping some of its shading around the idle tint. */
-    private val idleFilter: ColorFilter = run {
+    private val idleMatrix = run {
         val onDark = ColorUtils.calculateLuminance(surfaceColor) < 0.5
         val grey = ColorUtils.compositeColors(idleTint, surfaceColor)
         val matrix = ColorMatrix().apply { setSaturation(0f) }
@@ -104,9 +105,16 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                 )
             )
         )
-        ColorMatrixColorFilter(matrix)
+        matrix
     }
-    private val txIcon = ContextCompat.getDrawable(context, R.drawable.icon_transmit)!!.mutate()
+    private val idleFilter = ColorMatrixColorFilter(idleMatrix)
+    private val beacon = TxBeacon(context, idleMatrix)
+
+    /** When the beacon last moved, 0 while it rests. */
+    private var beaconMovedAt = 0L
+
+    /** Without animations a transmission turns the tab red instead. */
+    internal var animated: () -> Boolean = ValueAnimator::areAnimatorsEnabled
 
     /** The TX icon in one colour, for the states that must stand out. */
     private val txMark = ContextCompat.getDrawable(context, R.drawable.mark_transmit)!!.mutate()
@@ -539,25 +547,29 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     private fun drawTx(canvas: Canvas) {
-        val icon =
-            when (txStatus) {
-                TxStatus.TRANSMITTING -> {
-                    txOutline.reset()
-                    addBody(txOutline, txLeft, txRight, wingTop, wingRadius, rightFoot = !collapsible)
-                    canvas.drawPath(txOutline, transmitting)
-                    txMark.apply { setTint(Color.WHITE) }
-                }
-
-                TxStatus.EXPIRED -> txMark.apply { setTint(transmitting.color) }
-
-                TxStatus.ENABLED -> txIcon.apply { colorFilter = null }
-
-                else -> txIcon.apply { colorFilter = idleFilter }
+        val left = txWingCenter() - iconSize / 2f
+        val top = wingTop + (wingHeight - iconSize) / 2f
+        val sending = txStatus == TxStatus.TRANSMITTING
+        if (txStatus == TxStatus.EXPIRED || (sending && !animated())) {
+            if (sending) {
+                txOutline.reset()
+                addBody(txOutline, txLeft, txRight, wingTop, wingRadius, rightFoot = !collapsible)
+                canvas.drawPath(txOutline, transmitting)
             }
-        val left = (txWingCenter() - iconSize / 2f).toInt()
-        val top = (wingTop + (wingHeight - iconSize) / 2f).toInt()
-        icon.setBounds(left, top, left + iconSize, top + iconSize)
-        icon.draw(canvas)
+            txMark.setTint(if (sending) Color.WHITE else transmitting.color)
+            txMark.setBounds(left.toInt(), top.toInt(), left.toInt() + iconSize, top.toInt() + iconSize)
+            txMark.draw(canvas)
+            beacon.motion.reset(lit = sending)
+            beaconMovedAt = 0
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        // The first frame after a rest only marks the time; a late one does not make the waves leap.
+        val seconds = if (beaconMovedAt == 0L) 0f else min(now - beaconMovedAt, LONGEST_FRAME_MS) / 1000f
+        val moving = beacon.motion.step(seconds, sending, lit = sending || txStatus == TxStatus.ENABLED)
+        beaconMovedAt = if (moving) now else 0
+        beacon.draw(canvas, left, top, iconSize.toFloat())
+        if (moving) postInvalidateOnAnimation()
     }
 
     // Input: a drag moves the collapsed drop (from the drop or a wing); a tap expands it, picks a tab or,
@@ -772,6 +784,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     internal companion object {
         private const val IDLE_SHADING = 0.4f
+        private const val LONGEST_FRAME_MS = 50L
         const val RX_ID = 1000
         const val TX_ID = 1001
         const val CLOCK_ID = 1002

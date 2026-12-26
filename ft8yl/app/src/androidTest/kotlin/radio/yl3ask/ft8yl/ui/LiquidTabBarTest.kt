@@ -419,4 +419,19 @@ class LiquidTabBarTest {
         runner.runOnMainSync { bar.collapsible = false }
         assertEquals(255, outerFootAlpha())
     }
+
+    @Test
+    fun sendingTurnsTheTabRedOnlyWhenAnimationsAreOff() {
+        status(TxStatus.TRANSMITTING)
+        for (animated in listOf(true, false)) {
+            var red = 0
+            runner.runOnMainSync {
+                bar.animated = { animated }
+                val bitmap = android.graphics.Bitmap.createBitmap(1000, 200, android.graphics.Bitmap.Config.ARGB_8888)
+                bar.draw(android.graphics.Canvas(bitmap))
+                for (x in 0 until 1000) for (y in 0 until 200) if (bitmap.getPixel(x, y) == 0xFFD32F2F.toInt()) red++
+            }
+            assertEquals("animated $animated", animated, red == 0)
+        }
+    }
 }
