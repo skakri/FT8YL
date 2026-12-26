@@ -388,7 +388,6 @@ final class TrackerMap implements MapOverlay {
     public void setShowCQ(boolean show) { showCQ = show; showPopups(); }
     public void setShowQSX(boolean show) { showQSX = show; showPopups(); }
     public void setShowTipsMode(ShowTipsMode mode) { tipsMode = mode; showPopups(); }
-    public void refresh() { view.postInvalidate(); }
 
     /** Live spots to draw at their receivers; replaces the previous set. */
     public synchronized void setSpots(List<radio.yl3ask.ft8yl.spots.Spot> spots) {

@@ -19,14 +19,14 @@ import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 
 /** Actions shared by the fragments that show a {@link CallingListAdapter}. */
-final class CallingListActions {
+public final class CallingListActions {
     private CallingListActions() {}
 
     /**
      * Handle the QRZ (5, 6) and log (7, 8) lookup items of the calling list context menu,
      * for the message's target (to) and sender (from). Other item ids are ignored.
      */
-    static void onLookupItemSelected(Fragment fragment, MainViewModel mainViewModel, int itemId, Ft8Message message) {
+    public static void onLookupItemSelected(Fragment fragment, MainViewModel mainViewModel, int itemId, Ft8Message message) {
         switch (itemId) {
             case 5:
                 showQrzFragment(fragment, message.getCallsignTo());

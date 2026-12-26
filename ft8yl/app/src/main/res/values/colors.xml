@@ -5,7 +5,6 @@
     <color name="bluetooth_device_disable_color">#f2858585</color>
     <color name="bluetooth_device_enable_color">#f2ffffff</color>
     <color name="button_start_color">#6826fa</color>
-    <color name="button_tracker_button_color">#6826fa</color>
     <color name="calling_callsign">#ffcc66</color>
     <color name="calling_list0_end_color">#34c9e5fc</color>
     <color name="calling_list0_start_color">#34c9e5fc</color>

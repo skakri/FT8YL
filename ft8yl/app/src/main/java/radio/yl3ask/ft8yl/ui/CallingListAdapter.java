@@ -53,7 +53,7 @@ import android.widget.LinearLayout;
 import android.graphics.Typeface;
 
 
-import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.Fragment;
 
 import android.widget.PopupWindow;
@@ -682,6 +682,9 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         popupWindow.setOutsideTouchable(true);
         popupWindow.setElevation(dpToPx(4));
 
+		// The screen showing this list; found now, because the row can be recycled while the menu is open.
+		Fragment owner = FragmentManager.findFragment(anchor);
+
 		// === Add each menu item dynamically ===
 		android.widget.PopupMenu dummy = new android.widget.PopupMenu(ctx, anchor);
 		buildPopupMenu(dummy, anchor);   // reuse the existing menu builder
@@ -700,16 +703,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 
 			tv.setOnClickListener(v -> {
-				// Delegate to the fragment's context menu handler
-				FragmentActivity act = (FragmentActivity) ctx;
-
-				for (Fragment parent : act.getSupportFragmentManager().getFragments()) {
-					for (Fragment child : parent.getChildFragmentManager().getFragments()) {
-						if (child.isVisible()) {
-							child.onContextItemSelected(item);
-						}
-					}
-				}
+				if (owner.isVisible()) owner.onContextItemSelected(item);
 
 				popupWindow.dismiss();
 			});

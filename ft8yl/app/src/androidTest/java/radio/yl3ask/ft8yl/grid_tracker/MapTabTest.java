@@ -346,4 +346,108 @@ public class MapTabTest {
             assertEquals(2, records());
         });
     }
+
+    // ---- the message list's long-press menu ----
+
+    private static radio.yl3ask.ft8yl.Ft8Message heard(String from) {
+        radio.yl3ask.ft8yl.Ft8Message message = new radio.yl3ask.ft8yl.Ft8Message(1, 0, "CQ", from, "KO26");
+        message.band = radio.yl3ask.ft8yl.RadioState.current().band;
+        message.utcTime = radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime();
+        return message;
+    }
+
+    private android.widget.TextView menuItem(View view, String text) {
+        if (view instanceof android.widget.TextView
+                && ((android.widget.TextView) view).getText().toString().contains(text))
+            return (android.widget.TextView) view;
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            android.widget.TextView found = menuItem(((ViewGroup) view).getChildAt(i), text);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Long-presses the first row, then lets a decode batch put another station there. */
+    private void longPressThenRebind() {
+        openMap();
+        runner.runOnMainSync(() -> {
+            map().messages.open();
+            map().callingListAdapter.refresh(new ArrayList<>(Arrays.asList(heard("YL3XYZ"))));
+        });
+        androidx.recyclerview.widget.RecyclerView[] list = new androidx.recyclerview.widget.RecyclerView[1];
+        await("No row", () -> {
+            list[0] = map().binding.callMessagesRecyclerView;
+            return list[0].isShown() && list[0].getChildCount() == 1;
+        });
+        SystemClock.sleep(500); // the pane slides in
+        long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_CANCEL}) {
+            runner.runOnMainSync(() -> {
+                android.view.MotionEvent event = android.view.MotionEvent.obtain(
+                        down, SystemClock.uptimeMillis(), action, 20, 10, 0);
+                list[0].getChildAt(0).findViewById(R.id.callListCardView).dispatchTouchEvent(event);
+                event.recycle();
+            });
+            SystemClock.sleep(800); // the hold
+        }
+        runner.runOnMainSync(() -> {
+            map().callingListAdapter.refresh(new ArrayList<>(Arrays.asList(heard("DL1ABC"), heard("YL3XYZ"))));
+        });
+        SystemClock.sleep(500);
+    }
+
+    private void tapMenu(String text) {
+        runner.runOnMainSync(() -> {
+            android.widget.TextView item = null;
+            for (View window : android.view.inspector.WindowInspector.getGlobalWindowViews())
+                if (item == null && window != activity.getWindow().getDecorView()) item = menuItem(window, text);
+            assertNotNull("no menu item " + text, item);
+            item.performClick();
+        });
+    }
+
+    @Test public void theMenuCallsTheStationItWasOpenedOn() {
+        longPressThenRebind();
+        try {
+            tapMenu("Call YL3XYZ");
+            SystemClock.sleep(300);
+            runner.runOnMainSync(() -> assertEquals("YL3XYZ",
+                    activity.radioModel().ft8TransmitSignal.mutableToCallsign.getValue().callsign));
+        } finally {
+            runner.runOnMainSync(() -> {
+                activity.radioModel().calls.stop();
+                map().messages.close();
+            });
+        }
+    }
+
+    @Test public void theMenuOpensTheLogForTheStation() {
+        longPressThenRebind();
+        runner.runOnMainSync(() -> map().messages.close());
+        tapMenu(String.format(activity.getString(R.string.qsl_query_log_menu), "YL3XYZ"));
+        await("The log did not open", () -> destination() == R.id.menu_nav_history);
+        runner.runOnMainSync(() -> {
+            radio.yl3ask.ft8yl.ui.LogViewModel logs = new androidx.lifecycle.ViewModelProvider(activity)
+                    .get(radio.yl3ask.ft8yl.ui.LogViewModel.class);
+            assertEquals("YL3XYZ", logs.getCurrent().key);
+            logs.search("");
+        });
+    }
+
+    @Test public void theSettingsButtonStaysOnScreen() {
+        // Dragged to the bottom edge on Decode, the set grows by one button on the map.
+        runner.runOnMainSync(() -> {
+            FloatView buttons = floating(activity.getWindow().getDecorView());
+            buttons.setY(((View) buttons.getParent()).getHeight() - buttons.getHeight());
+        });
+        openMap();
+        SystemClock.sleep(500);
+        runner.runOnMainSync(() -> {
+            FloatView buttons = floating(activity.getWindow().getDecorView());
+            float bottom = buttons.getY() + buttons.getHeight();
+            int room = ((View) buttons.getParent()).getHeight();
+            buttons.setTranslationY(0);
+            assertTrue(bottom + " > " + room, bottom <= room);
+        });
+    }
 }

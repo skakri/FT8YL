@@ -6,7 +6,7 @@ import radio.yl3ask.ft8yl.RadioState;
 import static radio.yl3ask.ft8yl.AppContext.preferences;
 import static radio.yl3ask.ft8yl.AppContext.settings;
 /**
- * Main grid tracker window.
+ * The Map tab: live activity on an azimuthal map, or contacts from QSO Logs.
  *
  * @author BGY70Z
  * @date 2023-03-20
@@ -65,6 +65,7 @@ import radio.yl3ask.ft8yl.database.OnAfterQueryConfig;
 import radio.yl3ask.ft8yl.databinding.ActivityGridTrackerMainBinding;
 import radio.yl3ask.ft8yl.ft8transmit.TransmitCallsign;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
+import radio.yl3ask.ft8yl.ui.CallingListActions;
 import radio.yl3ask.ft8yl.ui.CallingListAdapter;
 
 import java.util.ArrayList;
@@ -96,10 +97,10 @@ public class GridTrackerFragment extends Fragment {
     TrackerMap trackerMap;
 
     private RecyclerView callMessagesRecyclerView;
-    private CallingListAdapter callingListAdapter;
+    CallingListAdapter callingListAdapter;
     private static final String INFER_REPLIES = "inferReplies";
     private SettingsPanelDialog settings;
-    private SplitPane messages;
+    SplitPane messages;
 
 
     @SuppressLint("NotifyDataSetChanged")
@@ -639,7 +640,7 @@ public class GridTrackerFragment extends Fragment {
     public boolean onContextItemSelected(@NonNull MenuItem item) {
         //Ft8Message ft8Message = (Ft8Message) item.getActionView().getTag();
         int position = (int) item.getActionView().getTag();
-        Ft8Message ft8Message = callingListAdapter.getMessageByPosition(position);
+        Ft8Message ft8Message = callingListAdapter.getMenuMessage(position);
         if (ft8Message == null) return super.onContextItemSelected(item);
 
         switch (item.getItemId()) {
@@ -658,6 +659,9 @@ public class GridTrackerFragment extends Fragment {
                 mainViewModel.calls.reply(ft8Message);
                 break;
 
+            default:
+                CallingListActions.onLookupItemSelected(this, mainViewModel, item.getItemId(), ft8Message);
+                break;
 
         }
 

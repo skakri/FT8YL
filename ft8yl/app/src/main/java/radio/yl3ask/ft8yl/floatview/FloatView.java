@@ -579,9 +579,11 @@ public class FloatView extends ConstraintLayout {
 	private float floor = Float.MAX_VALUE;
 	private float raised = 0;
 
-	/** Keeps the buttons above [floor] in the parent, and puts them back once it allows. */
+	/** Keeps the buttons on screen and above [floor] in the parent, and puts them back once it allows. */
 	public void keepAbove(float floor) {
 		this.floor = floor;
+		View parent = (View) getParent();
+		if (parent != null && parent.getHeight() > 0) floor = Math.min(floor, parent.getHeight());
 		float home = getY() + raised;
 		float y = Math.min(home, Math.max(0, floor - getHeight()));
 		raised = home - y;
