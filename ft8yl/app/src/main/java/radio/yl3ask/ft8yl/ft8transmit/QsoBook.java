@@ -136,7 +136,8 @@ final class QsoBook {
 
     /** Returns whether this message completed the contact. */
     private boolean heardUs(QsoStation station, Heard h, long now) {
-        if (longAgo(station, now)) station.restart();
+        // A late RR73 or 73 still confirms the report we sent.
+        if (longAgo(station, now) && (h.step < 4 || station.finished())) station.restart();
         station.contactAt = now;
         station.busy = station.awaiting = station.gaveUp = false;
         station.noReply = 0;

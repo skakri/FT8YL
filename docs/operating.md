@@ -57,7 +57,8 @@ first:
 
 A station you did not pick is not called back: if it answers you and then starts
 working somebody else, FT8YL leaves it until it calls you again, or until it calls CQ
-with **Auto** on.
+with **Auto** on. An RR73 or 73 that comes late still completes the contact, as long as
+FT8YL kept hearing the station.
 
 A station you pick yourself is called at least once before a waiting caller is
 answered. If it has already answered you in the last three minutes, FT8YL continues

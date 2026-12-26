@@ -33,6 +33,7 @@ public final class QsoBookTest {
         stationAutoCalledIsNotChased();
         pickedStationGetsItsCallsInTotal();
         pickIsForgottenAfterAWhile();
+        lateFinalStillCounts();
         onAir();
         System.out.println("QSO book tests passed");
     }
@@ -359,6 +360,20 @@ public final class QsoBookTest {
         }
     }
 
+    /** Its RR73 confirms the report we sent, however long it worked others in between. */
+    private static void lateFinalStillCounts() {
+        for (String text : new String[]{"RR73", "RRR", "73"}) {
+            awaitingFinal();
+            for (int i = 0; i < 12; i++) { hear(busy("DX")); send(); }
+            hear(us("DX", text));
+            check(logged.equals(Arrays.asList("DX")), "late " + text + " logged " + logged);
+            if (!text.equals("73")) { expect("DX", 5); send(); }
+            for (int i = 0; i < 12; i++) { hear(busy("DX")); send(); }
+            hear(us("DX", text));
+            check(logged.size() == 1, "logged twice");
+        }
+    }
+
     // ---- random contacts ----
 
     /** A partner that follows the usual sequence, and what was really exchanged with it. */
@@ -410,7 +425,7 @@ public final class QsoBookTest {
 
         void weHeard(Heard h) {
             if (h.kind != Heard.Kind.US) return;
-            touch(true);
+            touch(h.step < 4);
             if (h.step == 2 || h.step == 3) { heardReport = true; heardRReport = h.step == 3; }
             if (h.step >= 4 && sentReport && heardReport) complete = true;
         }
