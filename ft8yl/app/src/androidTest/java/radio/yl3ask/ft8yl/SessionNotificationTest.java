@@ -68,6 +68,8 @@ public class SessionNotificationTest {
         try {
             await("On screen", radio.yl3ask.ft8yl.ui.ToastMessage::onScreen);
             await("Session notification", () -> shown(SESSION) != null);
+            AppContext.settings().setAutoFollowCQ(false); // Hunt would wait in silence
+            runner.runOnMainSync(tx::settingsChanged);
             runner.runOnMainSync(() -> tx.setActivated(true));
             awaitTitle(SESSION, "Calling CQ");
             assertEquals("Stop TX", shown(SESSION).actions[0].title.toString());
@@ -122,6 +124,60 @@ public class SessionNotificationTest {
             runner.runOnMainSync(() -> {
                 tx.setActivated(false);
                 model.disconnectRig();
+                app.stopService(new Intent(app, FT8ForegroundService.class));
+            });
+            await("Shutdown", () -> app.session == null);
+            app.getSystemService(NotificationManager.class).cancelAll();
+        }
+    }
+
+    private void hear(FT8TransmitSignal tx, String... callers) {
+        java.util.List<Ft8Message> heard = new java.util.ArrayList<>();
+        for (String caller : callers) {
+            Ft8Message message = call(caller, "JO62");
+            message.utcTime = (1 - tx.sequential) * 15_000L;
+            message.transmitState = RadioState.current();
+            message.band = message.transmitState.band;
+            heard.add(message);
+        }
+        tx.remember(heard);
+    }
+
+    /** Call 1st off: the alert names who waits now, and does not come back once it was dismissed. */
+    @Test public void theCallerAlertFollowsTheCallers() {
+        app.startActivity(new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        await("Session startup", () -> app.session != null
+                && Boolean.TRUE.equals(app.session.model.coreInitialized.getValue()));
+        FT8TransmitSignal tx = app.session.model.ft8TransmitSignal;
+        String station = AppContext.preferences().myCallsign;
+        try {
+            AppContext.settings().setMyCallsign("N0CALL");
+            AppContext.settings().setCallFirst(false);
+            await("On screen", radio.yl3ask.ft8yl.ui.ToastMessage::onScreen);
+            await("Session notification", () -> shown(SESSION) != null);
+            runner.runOnMainSync(() -> {
+                tx.resetToCQ();
+                tx.setActivated(true);
+            });
+            runner.getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+            await("In the background", () -> !radio.yl3ask.ft8yl.ui.ToastMessage.onScreen());
+            hear(tx, "DL1ABC");
+            awaitTitle(CALLED, "DL1ABC is calling you");
+            hear(tx, "DL1ABC", "K1ABC");
+            awaitTitle(SESSION, "2 stations are calling you");
+            awaitTitle(CALLED, "2 stations are calling you");
+
+            app.getSystemService(NotificationManager.class).cancel(CALLED);
+            await("Dismissed", () -> shown(CALLED) == null);
+            hear(tx, "R9SAP");
+            awaitTitle(SESSION, "3 stations are calling you");
+            SystemClock.sleep(1500);
+            assertNull("a dismissed alert came back", shown(CALLED));
+        } finally {
+            AppContext.settings().setCallFirst(true);
+            AppContext.settings().setMyCallsign(station);
+            runner.runOnMainSync(() -> {
+                tx.setActivated(false);
                 app.stopService(new Intent(app, FT8ForegroundService.class));
             });
             await("Shutdown", () -> app.session == null);

@@ -58,7 +58,8 @@ public class FT8ForegroundService extends LifecycleService {
     /** Stations we alerted about; each calls once until TX is enabled. */
     private final java.util.Set<String> alerted = new java.util.HashSet<>();
     private boolean alerting;
-    private boolean lastChoosing;
+    /** The caller alert as last posted, null when nobody waits for a choice. */
+    private String choice;
     private FT8TransmitSignal observed;
 
     private FT8TransmitSignal transmitter() { return session == null ? null : session.model.ft8TransmitSignal; }
@@ -122,16 +123,23 @@ public class FT8ForegroundService extends LifecycleService {
                 getSystemService(NotificationManager.class).cancel(id);
             alerting = false;
         }
-        if (choosing && !lastChoosing) {
-            SessionStatus calling = status();
+        SessionStatus calling = choosing ? status() : null;
+        // Later callers change the alert in silence, unless the operator dismissed it.
+        if (choosing && !calling.title.equals(choice) && (choice == null || isShown(CALL_ALERT)))
             alert(CALL_ALERT, calling.title, calling.text);
-        }
-        lastChoosing = choosing;
+        choice = choosing ? calling.title : null;
         SessionStatus.Stop stop = tx.stopped();
         if (stop == lastStop) return;
         lastStop = stop;
         String[] text = SessionStatus.alert(stop, tx.stopDetail(), session.model.linkReconnecting);
         if (text != null) alert(STOP_ALERT, text[0], text[1]);
+    }
+
+    private boolean isShown(int id) {
+        for (android.service.notification.StatusBarNotification posted
+                : getSystemService(NotificationManager.class).getActiveNotifications())
+            if (posted.getId() == id) return true;
+        return false;
     }
 
     /** Nothing while the app is on screen, where notices say the same. */
