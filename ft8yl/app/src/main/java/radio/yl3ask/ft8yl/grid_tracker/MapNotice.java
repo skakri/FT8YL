@@ -64,7 +64,7 @@ final class MapNotice {
         ui.noticeDetails.setVisibility(collapsed ? View.GONE : View.VISIBLE);
         ui.propotrackLink.setVisibility(hasPropotrack && !collapsed ? View.VISIBLE : View.GONE);
         ui.noticeToggle.setCompoundDrawablesWithIntrinsicBounds(
-                collapsed ? R.drawable.lucide_chevron_up : R.drawable.lucide_chevron_down, 0, 0, 0);
+                collapsed ? R.drawable.mark_chevron_up : R.drawable.mark_chevron_down, 0, 0, 0);
         ui.noticeToggle.setContentDescription(ui.getRoot().getContext().getString(
                 collapsed ? R.string.tracker_expand_info : R.string.tracker_collapse_info));
     }

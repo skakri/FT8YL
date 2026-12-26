@@ -218,11 +218,11 @@ class SplitPane(
         divider.setImageResource(
             // Open: a grip along the divider. Collapsed: an arrow pointing where the panel comes from.
             when {
-                isOpen && fromBottom -> R.drawable.lucide_ellipsis
-                isOpen -> R.drawable.lucide_ellipsis_vertical
-                fromBottom -> R.drawable.lucide_chevron_up
-                dockStart -> R.drawable.lucide_chevron_right
-                else -> R.drawable.lucide_chevron_left
+                isOpen && fromBottom -> R.drawable.mark_more
+                isOpen -> R.drawable.mark_more_vertical
+                fromBottom -> R.drawable.mark_chevron_up
+                dockStart -> R.drawable.mark_chevron_right
+                else -> R.drawable.mark_chevron_left
             }
         )
         divider.contentDescription = context.getString(if (isOpen) closeLabel else openLabel)

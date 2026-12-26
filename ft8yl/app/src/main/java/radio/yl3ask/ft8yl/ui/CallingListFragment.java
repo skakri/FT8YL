@@ -183,7 +183,7 @@ public class CallingListFragment extends Fragment {
             @Override
             public void onChanged(Boolean aBoolean) {
                 if (preferences().connectMode == ConnectMode.DIGIBRIG) {
-                    binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_radio);
+                    binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.icon_radio);
                     binding.callingListToolsBar.timerImageButton.setContentDescription(getString(R.string.digibrig_audio_toggle));
                     if (Boolean.TRUE.equals(aBoolean)) {
                         binding.callingListToolsBar.timerImageButton.setAnimation(AnimationUtils.loadAnimation(getContext(), R.anim.view_blink));
@@ -196,14 +196,14 @@ public class CallingListFragment extends Fragment {
 					if ( (preferences().controlMode == ControlMode.CAT) &&
 					     (preferences().connectMode == ConnectMode.BLUE_TOOTH) ){
 						if( (GeneralVariables.btListen) /*|| (mainViewModel.isBTConnected())*/ ){
-							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_bluetooth);
+							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.icon_bluetooth);
 						}
 						else
 						{
 							
 							mainViewModel.connectBluetoothRig(requireContext().getApplicationContext(), preferences().btName);
 							
-							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_alert);
+							binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.icon_listen_active);
 						}
 					}
 					else
@@ -211,15 +211,15 @@ public class CallingListFragment extends Fragment {
 						//if (GeneralVariables.btListen) BV6LC when recording and not on Bluetooth
 						//  mainViewModel.setBlueToothOff(); BV6LC
 					  
-						binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_alert);
+						binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.icon_listen_active);
 					}
                     binding.callingListToolsBar.timerImageButton.setAnimation(AnimationUtils.loadAnimation(getContext()
                             , R.anim.view_blink));
                 } else {
                     if (mainViewModel.hamRecorder.isRunning()) {
-                        binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic);
+                        binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.icon_listen);
                     } else {
-                        binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.lucide_mic_off);
+                        binding.callingListToolsBar.timerImageButton.setImageResource(R.drawable.icon_listen_off);
                     }
                     binding.callingListToolsBar.timerImageButton.setAnimation(null);
                 }

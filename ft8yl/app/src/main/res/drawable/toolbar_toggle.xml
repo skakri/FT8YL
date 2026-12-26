@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A toolbar button that stays marked while what it sets is on. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?android:colorControlHighlight">
+    <item android:id="@android:id/mask" android:drawable="@drawable/toolbar_toggle_on" />
+    <item>
+        <selector>
+            <item android:drawable="@drawable/toolbar_toggle_on" android:state_selected="true" />
+            <item android:drawable="@android:color/transparent" />
+        </selector>
+    </item>
+</ripple>

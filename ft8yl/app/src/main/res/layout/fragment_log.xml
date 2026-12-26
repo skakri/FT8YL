@@ -19,7 +19,7 @@
             android:id="@+id/logSearchButton"
             style="@style/ToolbarIcon"
             android:contentDescription="@string/log_search"
-            android:src="@drawable/lucide_search" />
+            android:src="@drawable/icon_search" />
 
         <LinearLayout
             android:id="@+id/logSummary"
@@ -71,20 +71,21 @@
         <ImageButton
             android:id="@id/filterImageButton"
             style="@style/ToolbarIcon"
+            android:background="@drawable/toolbar_toggle"
             android:contentDescription="@string/filter"
-            android:src="@drawable/lucide_list_filter" />
+            android:src="@drawable/icon_filter" />
 
         <ImageButton
             android:id="@id/locationInMapImageButton"
             style="@style/ToolbarIcon"
             android:contentDescription="@string/map_location_image"
-            android:src="@drawable/lucide_map_pin" />
+            android:src="@drawable/icon_map_pin" />
 
         <ImageButton
             android:id="@+id/logMoreButton"
             style="@style/ToolbarIcon"
             android:contentDescription="@string/log_more"
-            android:src="@drawable/lucide_ellipsis_vertical" />
+            android:src="@drawable/icon_more" />
     </LinearLayout>
 
     <LinearLayout

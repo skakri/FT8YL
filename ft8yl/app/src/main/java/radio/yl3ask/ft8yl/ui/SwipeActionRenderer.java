@@ -12,10 +12,10 @@ import radio.yl3ask.ft8yl.R;
 
 /** The background and icon a swiped row uncovers, the same in every list. */
 public enum SwipeActionRenderer {
-    CALL(R.drawable.lucide_send_alert, R.color.ui_accent, R.color.ui_on_accent),
-    CONFIRM(R.drawable.lucide_list_checks, R.color.ui_accent, R.color.ui_on_accent),
-    HIDE(R.drawable.lucide_eye_off, R.color.ui_selected_surface, R.color.ui_icon),
-    DELETE(R.drawable.lucide_trash_2, R.color.m3_error_container, R.color.m3_on_error_container);
+    CALL(R.drawable.mark_transmit, R.color.ui_accent, R.color.ui_on_accent),
+    CONFIRM(R.drawable.mark_confirm, R.color.ui_accent, R.color.ui_on_accent),
+    HIDE(R.drawable.mark_hide, R.color.ui_selected_surface, R.color.ui_icon),
+    DELETE(R.drawable.mark_delete, R.color.m3_error_container, R.color.m3_on_error_container);
 
     private final int icon, background, tint;
 

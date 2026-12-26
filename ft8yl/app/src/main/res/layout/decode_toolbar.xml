@@ -14,7 +14,7 @@
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/delete"
         android:scaleType="center"
-        android:src="@drawable/lucide_list_x" />
+        android:src="@drawable/icon_clear_list" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -76,5 +76,5 @@
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/decode"
         android:scaleType="center"
-        android:src="@drawable/lucide_mic_off" />
+        android:src="@drawable/icon_listen_off" />
 </LinearLayout>

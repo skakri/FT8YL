@@ -7,7 +7,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/mycallsignConstraintLayout2">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/mycallText" android:text="@string/mycall" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/callsignHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/callsignHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputMycallEditField" style="@style/SettingsField">
             <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/inputMycallEdit" android:hint="@string/pl_mycall" android:inputType="textEmailAddress|textCapWords" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -20,20 +20,20 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/gridConstraintLayout3">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/locationTextView" android:text="@string/headGrid" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/maidenGridImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/maidenGridImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputMyGridEditField" style="@style/SettingsField" android:layout_width="0dp" android:layout_weight="1">
               <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/inputMyGridEdit" android:hint="@string/pl_grid" android:maxLength="10" android:inputType="textEmailAddress" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
           </com.google.android.material.textfield.TextInputLayout>
-          <ImageButton style="@style/SettingsIcon" android:id="@id/configGetGridImageButton" android:src="@drawable/lucide_map_pin_off" android:contentDescription="@string/locate" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/configGetGridImageButton" android:src="@drawable/icon_map_pin_off" android:contentDescription="@string/locate" />
         </LinearLayout>
         <Spinner style="@style/SettingsSpinner" android:id="@id/precisionSpinner" android:spinnerMode="dropdown" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/utcDelayLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/utcDelayText" android:text="@string/timeOffset" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/timeOffsetImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/timeOffsetImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <Button style="@style/SettingsAction" android:id="@id/synTImeButton" android:text="@string/config_Syn_time" android:layout_width="0dp" android:layout_weight="1" />
@@ -43,7 +43,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/rigNameLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/rigNameText" android:text="@string/settings_rignametext" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/rigNameHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/rigNameHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
           <Spinner style="@style/SettingsSpinner" android:id="@id/rigNameSpinner" android:dropDownWidth="match_parent" android:spinnerMode="dropdown" />
@@ -54,7 +54,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/controlModeLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/controlModeDelayText" android:text="@string/connectMode" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/controlModeHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/controlModeHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/controlModeRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
           <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/ctrVOXradioButton" android:text="@string/VOX" />
@@ -66,7 +66,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/connectModeLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/connectModeDelayText" android:text="@string/cable_mode" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/connectModeHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/connectModeHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/connectModeRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
           <com.google.android.material.button.MaterialButton style="@style/SettingsSegment" android:layout_width="wrap_content" android:layout_weight="1" android:id="@id/cableConnectRadioButton" android:text="@string/cable_connect" />
@@ -75,13 +75,13 @@
         </com.google.android.material.button.MaterialButtonToggleGroup>
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@+id/flexRadioButton" android:visibility="gone" android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="48dp" android:clickable="true" android:focusable="true" android:foreground="?selectableItemBackground">
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" app:srcCompat="@drawable/lucide_radio_receiver" />
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" app:srcCompat="@drawable/icon_receiver" />
         <TextView style="@style/SettingsLabel" android:text="@string/flex_radio_details" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="8dp" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/serialLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/serialDataBitsTextView" android:text="@string/settings_serialdatabitstextview" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/serialHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/serialHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <Spinner style="@style/SettingsSpinner" android:id="@id/dataBitsSpinner" android:dropDownWidth="match_parent" android:spinnerMode="dropdown" />
         <TextView style="@style/SettingsLabel" android:id="@id/parityTextView" android:text="@string/settings_paritytextview" />
@@ -93,7 +93,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/civAddressLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/civAddressText" android:text="@string/civ_address" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/baudRateHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/baudRateHelpImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <com.google.android.material.textfield.TextInputLayout android:id="@+id/civAddressEditField" style="@style/SettingsField">
             <com.google.android.material.textfield.TextInputEditText style="@style/SettingsInput" android:id="@id/civAddressEdit" android:hint="@string/pl_civ_address" android:inputType="textPersonName|textCapCharacters" android:autofillHints="" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -104,7 +104,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/audioOutputLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/audioOutputText" android:text="@string/audioOutput" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/audioOutputImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/audioOutputImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/bitDepthTextView" android:text="@string/audio_bit_depth" />
         <com.google.android.material.button.MaterialButtonToggleGroup android:id="@id/audioBitsRadioGroup" style="@style/Widget.Material3.MaterialButtonGroup.Connected" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
@@ -130,14 +130,14 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/swlOprLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/saveSWLSwitch" android:checked="false" android:text="@string/settings_saveswlswitch" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/swlHelpButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/swlHelpButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/saveSWLQSOSwitch" android:checked="true" android:text="@string/settings_saveswlqsoswitch" />
       </LinearLayout>
       <LinearLayout style="@style/SettingsCard" android:id="@id/pskReporterLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/pskReportSwitch" android:checked="false" android:text="@string/settings_pskreportswitch" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/pskspotImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/pskspotImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/antennaText" android:text="Antenna" />
         <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputAntennaEditField" style="@style/SettingsField">
@@ -147,7 +147,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/qrzLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <com.google.android.material.materialswitch.MaterialSwitch style="@style/SettingsSwitch" android:id="@id/enableQrzSwitch" android:text="@string/config_enable_qrz" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/qrzSettingsImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/qrzSettingsImageButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <TextView style="@style/SettingsLabel" android:id="@id/qrzApiKeyTextView" android:text="@string/settings_qrzapikeytextview" />
         <com.google.android.material.textfield.TextInputLayout android:id="@+id/qrzApiKeyTextEditField" style="@style/SettingsField">
@@ -221,7 +221,7 @@
       <LinearLayout style="@style/SettingsCard" android:id="@id/clearCacheLayout">
         <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
           <TextView style="@style/SettingsLabel" android:id="@id/clearCacheText" android:text="@string/settings_clearcachetext" android:layout_width="0dp" android:layout_weight="1" />
-          <ImageButton style="@style/SettingsIcon" android:id="@id/clearCacheHelpButton" android:contentDescription="@string/help" app:srcCompat="@drawable/lucide_info" />
+          <ImageButton style="@style/SettingsIcon" android:id="@id/clearCacheHelpButton" android:contentDescription="@string/help" app:srcCompat="@drawable/icon_info" />
         </LinearLayout>
         <Button style="@style/SettingsAction" android:id="@id/clearFollowButton" android:text="@string/settings_clearfollowbutton" />
         <Button style="@style/SettingsAction" android:id="@id/clearLogCacheButton" android:text="@string/settings_clearlogcachebutton" />

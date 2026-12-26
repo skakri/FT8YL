@@ -46,7 +46,6 @@ JAVA = [
      "2001,2005-2013 by Jarno Elonen, 2010 by Konstantinos Togias", "https://github.com/NanoHttpd/nanohttpd"),
 ]
 ASSETS = [
-    ("Lucide icons", "ISC", "Copyright (c) Lucide Contributors", "https://lucide.dev"),
     ("cty.dat country data", "Free to distribute", "Jim Reisert AD1C", "https://www.country-files.com"),
     ("Natural Earth land and borders (grid tracker map)", "Public domain",
      "Natural Earth",

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by icons/ft8yl/ui in the YL3ASK brandbook. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillType="evenOdd" android:fillColor="@color/ui_icon" android:pathData="M4,21.8L6.4,21.8L6.4,2.4L4,2.4Z" />
+    <path android:fillType="evenOdd" android:fillColor="@color/ui_icon" android:pathData="M7.3,3.34L7.23,3.42L7.2,3.52L7.2,12.84L7.22,12.92L7.28,13.01L7.38,13.05L7.48,13.03L8.1,12.67L8.57,12.43L9.02,12.23L9.48,12.07L9.93,11.96L10.39,11.91L10.84,11.91L11.27,11.96L11.74,12.08L12.19,12.24L12.65,12.44L13.54,12.93L14.9,13.73L15.35,13.96L15.8,14.16L16.25,14.32L16.7,14.43L17.19,14.49L17.65,14.49L18.06,14.44L18.52,14.33L18.98,14.17L19.43,13.97L19.89,13.73L20.7,13.26L20.76,13.21L20.79,13.14L20.8,13.08L20.8,3.76L20.78,3.68L20.72,3.59L20.62,3.55L20.52,3.57L19.9,3.93L19.43,4.17L18.98,4.37L18.52,4.53L18.07,4.64L17.61,4.69L17.16,4.69L16.73,4.64L16.26,4.52L15.81,4.36L15.35,4.16L14.46,3.67L13.1,2.87L12.65,2.64L12.2,2.44L11.75,2.28L11.3,2.17L10.81,2.11L10.35,2.11L9.94,2.16L9.45,2.28L9,2.44L8.55,2.64L8.1,2.87Z" />
+</vector>

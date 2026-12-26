@@ -116,7 +116,7 @@
     <style name="SettingsDial" parent="SettingsRow">
         <item name="android:fontFamily">monospace</item>
         <item name="android:textSize">18sp</item>
-        <item name="android:drawableEnd">@drawable/lucide_pencil</item>
+        <item name="android:drawableEnd">@drawable/icon_edit</item>
         <item name="android:drawablePadding">6dp</item>
         <item name="android:maxLines">1</item>
         <item name="android:autoSizeTextType">uniform</item>

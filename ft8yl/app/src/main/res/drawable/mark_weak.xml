@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by icons/ft8yl/ui in the YL3ASK brandbook. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillType="evenOdd" android:fillColor="@color/ui_icon" android:pathData="M7.65,12.4L7.65,21L10.75,21L10.75,12.4ZM2.05,16.6L2.05,21L5.15,21L5.15,16.6Z" />
+    <path android:fillType="evenOdd" android:fillColor="@color/ui_icon" android:fillAlpha="0.35" android:pathData="M18.85,3.4L18.85,21L21.95,21L21.95,3.4ZM13.25,8L13.25,21L16.35,21L16.35,8Z" />
+</vector>

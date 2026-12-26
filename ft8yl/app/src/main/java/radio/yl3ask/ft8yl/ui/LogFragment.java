@@ -205,7 +205,7 @@ public class LogFragment extends Fragment {
     private void showSearch(boolean open) {
         binding.logSearchField.setVisibility(open ? View.VISIBLE : View.GONE);
         binding.logSummary.setVisibility(open ? View.GONE : View.VISIBLE);
-        binding.logSearchButton.setImageResource(open ? R.drawable.lucide_x : R.drawable.lucide_search);
+        binding.logSearchButton.setImageResource(open ? R.drawable.icon_close : R.drawable.icon_search);
         binding.logSearchButton.setContentDescription(getString(open ? R.string.log_search_close : R.string.log_search));
     }
 
@@ -214,8 +214,7 @@ public class LogFragment extends Fragment {
     /** The icon's colour shows an active filter even while the search covers its name. */
     private void renderFilter(int filter) {
         binding.logFilterText.setText(FILTERS[filter]);
-        binding.filterImageButton.setImageTintList(filter == 0 ? null
-                : android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.ui_accent)));
+        binding.filterImageButton.setSelected(filter != 0);
     }
 
     private void showFilterMenu(View anchor) {

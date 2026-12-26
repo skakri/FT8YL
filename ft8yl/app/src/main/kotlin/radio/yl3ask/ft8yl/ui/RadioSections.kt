@@ -152,9 +152,8 @@ class RadioSections(
         )
         line.addView(
             android.widget.ImageButton(context).apply {
-                setImageResource(R.drawable.lucide_keyboard)
-                imageTintList =
-                    android.content.res.ColorStateList.valueOf(if (enabled) colors.text else colors.secondary)
+                setImageResource(R.drawable.icon_keyboard)
+                imageAlpha = if (enabled) 255 else 100
                 background = null
                 isEnabled = enabled
                 contentDescription = label
@@ -340,7 +339,7 @@ class RadioSections(
 
     /** Marks a dial chip as the band's recommended dial with a small star before it. */
     private fun recommend(chip: TextView) {
-        val star = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.lucide_star)!!.mutate()
+        val star = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.mark_star)!!.mutate()
         star.setBounds(0, 0, dp(10), dp(10))
         star.setTint(chip.currentTextColor)
         chip.setCompoundDrawablesRelative(star, null, null, null)

@@ -3,6 +3,10 @@ package radio.yl3ask.ft8yl.ui
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -23,6 +27,8 @@ import android.view.animation.OvershootInterpolator
 import android.widget.PopupMenu
 import androidx.annotation.IdRes
 import androidx.annotation.MenuRes
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
@@ -58,7 +64,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private val minSlot = 32 * density
     private val sidePadding = 12 * density
     private val fillet = 14 * density
-    private val iconSize = (20 * density).toInt()
+    private val iconSize = (22 * density).toInt()
     private val wingHeight = 44 * density
     private val wingRadius = 16 * density
     private val rxWidth = 52 * density
@@ -79,10 +85,31 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         setShadowLayer(6 * density, 0f, -1 * density, 0x40000000)
     }
     private val transmitting = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD32F2F.toInt() }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val activeTint = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
     private val textTint = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface)
     private val idleTint = MaterialColors.compositeARGBWithAlpha(textTint, 153)
+
+    /** Greys an icon that is not in use, keeping some of its shading around the idle tint. */
+    private val idleFilter: ColorFilter = run {
+        val onDark = ColorUtils.calculateLuminance(surfaceColor) < 0.5
+        val grey = ColorUtils.compositeColors(idleTint, surfaceColor)
+        val matrix = ColorMatrix().apply { setSaturation(0f) }
+        val shift = { channel: Int -> channel - IDLE_SHADING * 255 * if (onDark) 0.8f else 0.35f }
+        matrix.postConcat(
+            ColorMatrix(
+                floatArrayOf(
+                    IDLE_SHADING, 0f, 0f, 0f, shift(Color.red(grey)),
+                    0f, IDLE_SHADING, 0f, 0f, shift(Color.green(grey)),
+                    0f, 0f, IDLE_SHADING, 0f, shift(Color.blue(grey)),
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+        ColorMatrixColorFilter(matrix)
+    }
+    private val txIcon = ContextCompat.getDrawable(context, R.drawable.icon_transmit)!!.mutate()
+
+    /** The TX icon in one colour, for the states that must stand out. */
+    private val txMark = ContextCompat.getDrawable(context, R.drawable.mark_transmit)!!.mutate()
     private val frequencyText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 12 * resources.displayMetrics.scaledDensity
         textAlign = Paint.Align.CENTER
@@ -92,11 +119,6 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         textSize = 10 * resources.displayMetrics.scaledDensity
         textAlign = Paint.Align.CENTER
         color = idleTint
-    }
-    private val txText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 12 * resources.displayMetrics.scaledDensity
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.DEFAULT_BOLD
     }
 
     /** What the clock adds to the bar's height; the rest of it stands in the free space under the icons. */
@@ -504,7 +526,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                 (x + half).toInt(),
                 (centreY + half).toInt()
             )
-            tab.icon.setTint(if (index == active) activeTint else idleTint)
+            tab.icon.colorFilter = if (index == active) null else idleFilter
             tab.icon.alpha = (alpha * 255).toInt()
             tab.icon.draw(canvas)
         }
@@ -517,29 +539,25 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     private fun drawTx(canvas: Canvas) {
-        val x = txWingCenter()
-        val baseline = wingTop + wingHeight / 2 - (txText.descent() + txText.ascent()) / 2
-        when (txStatus) {
-            TxStatus.TRANSMITTING -> {
-                txOutline.reset()
-                addBody(txOutline, txLeft, txRight, wingTop, wingRadius, rightFoot = !collapsible)
-                canvas.drawPath(txOutline, transmitting)
-                txText.color = 0xFFFFFFFF.toInt()
-                canvas.drawText(TX, x, baseline, txText)
-            }
+        val icon =
+            when (txStatus) {
+                TxStatus.TRANSMITTING -> {
+                    txOutline.reset()
+                    addBody(txOutline, txLeft, txRight, wingTop, wingRadius, rightFoot = !collapsible)
+                    canvas.drawPath(txOutline, transmitting)
+                    txMark.apply { setTint(Color.WHITE) }
+                }
 
-            TxStatus.ENABLED -> {
-                txText.color = activeTint
-                canvas.drawText(TX, x + 3 * density, baseline, txText)
-                dot.color = activeTint
-                canvas.drawCircle(x - 10 * density, wingTop + wingHeight / 2, 3 * density, dot)
-            }
+                TxStatus.EXPIRED -> txMark.apply { setTint(transmitting.color) }
 
-            else -> {
-                txText.color = if (txStatus == TxStatus.EXPIRED) transmitting.color else idleTint
-                canvas.drawText(TX, x, baseline, txText)
+                TxStatus.ENABLED -> txIcon.apply { colorFilter = null }
+
+                else -> txIcon.apply { colorFilter = idleFilter }
             }
-        }
+        val left = (txWingCenter() - iconSize / 2f).toInt()
+        val top = (wingTop + (wingHeight - iconSize) / 2f).toInt()
+        icon.setBounds(left, top, left + iconSize, top + iconSize)
+        icon.draw(canvas)
     }
 
     // Input: a drag moves the collapsed drop (from the drop or a wing); a tap expands it, picks a tab or,
@@ -753,7 +771,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     internal companion object {
-        private const val TX = "TX"
+        private const val IDLE_SHADING = 0.4f
         const val RX_ID = 1000
         const val TX_ID = 1001
         const val CLOCK_ID = 1002

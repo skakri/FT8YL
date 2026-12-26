@@ -236,8 +236,7 @@ class TxEditor(
         val pinned = AppContext.layout().shelfPinned
         val pinButton =
             ImageButton(panel.context).apply {
-                setImageResource(R.drawable.lucide_pin)
-                imageTintList = ColorStateList.valueOf(if (pinned) colors.accent else colors.text)
+                setImageResource(R.drawable.icon_pin)
                 val shape = GradientDrawable().apply { cornerRadius = 8 * density }
                 shape.setColor(if (pinned) colors.selected else colors.action)
                 background = ripple(shape)
@@ -363,8 +362,7 @@ class TxEditor(
         )
         row.addView(
             ImageButton(panel.context).apply {
-                setImageResource(R.drawable.lucide_keyboard)
-                imageTintList = ColorStateList.valueOf(colors.text)
+                setImageResource(R.drawable.icon_keyboard)
                 background = null
                 contentDescription = panel.context.getString(R.string.calling_edit_target)
                 setOnClickListener { editTarget() }

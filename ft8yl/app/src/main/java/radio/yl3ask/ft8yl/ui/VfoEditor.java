@@ -2,7 +2,6 @@ package radio.yl3ask.ft8yl.ui;
 
 import radio.yl3ask.ft8yl.RadioState;
 
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.Typeface;
@@ -234,7 +233,7 @@ public final class VfoEditor {
         LinearLayout identity = dialIdentity(label, hz, snapshot, tx, enabled);
         row.addView(identity);
         row.addView(dial, new LinearLayout.LayoutParams(0, -2, 1));
-        ImageButton keyboard = icon(R.drawable.lucide_keyboard,
+        ImageButton keyboard = icon(R.drawable.icon_keyboard,
                 tx ? R.string.spectrum_vfo_edit_tx : R.string.spectrum_vfo_edit_rx,
                 () -> edit(snapshot, tx, hz));
         if (!enabled) keyboard.setVisibility(View.INVISIBLE);
@@ -698,7 +697,6 @@ public final class VfoEditor {
         ImageButton button = new ImageButton(panel.getContext());
         button.setImageResource(drawable);
         button.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-        button.setImageTintList(ColorStateList.valueOf(colors.secondary));
         button.setContentDescription(panel.getContext().getString(label));
         button.setBackground(ripple(Color.TRANSPARENT));
         button.setOnClickListener(v -> action.run());

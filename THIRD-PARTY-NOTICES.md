@@ -168,7 +168,6 @@ licence listed.
 
 | Component | Licence | Copyright | Source |
 |---|---|---|---|
-| Lucide icons | ISC | Copyright (c) Lucide Contributors | https://lucide.dev |
 | cty.dat country data | Free to distribute | Jim Reisert AD1C | https://www.country-files.com |
 | Natural Earth land and borders (grid tracker map) | Public domain | Natural Earth | https://www.naturalearthdata.com |
 | P.1239 decile factors (p1239.bin) | ITU-R implementation terms | ITU-R Study Group 3 | [P.533 reference data and terms](https://github.com/ITU-R-Study-Group-3/ITU-R-HF/tree/82017594a1c6cacfaa7e86954c4ae7b3a5825a3d), packed by tools/map/p1239.c |

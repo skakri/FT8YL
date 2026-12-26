@@ -10,7 +10,7 @@ final class SelectFlexRadioDialog extends NetworkRadioDialog<FlexRadio> {
     private final MainViewModel model;
 
     SelectFlexRadioDialog(Context context, MainViewModel model) {
-        super(context, FlexRadioFactory.getInstance(), R.string.pl_select_flex_radio, R.drawable.lucide_radio_receiver_large);
+        super(context, FlexRadioFactory.getInstance(), R.string.pl_select_flex_radio, R.drawable.icon_receiver);
         this.model = model;
     }
 

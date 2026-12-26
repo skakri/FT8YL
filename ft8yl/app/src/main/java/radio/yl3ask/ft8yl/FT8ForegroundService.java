@@ -309,7 +309,7 @@ public class FT8ForegroundService extends LifecycleService {
         Intent stop = new Intent(this, FT8ForegroundService.class).setAction(STOP_TX);
         PendingIntent stopIntent = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(status.onAir ? R.drawable.lucide_radio_tower : R.drawable.ft8yl_small)
+                .setSmallIcon(status.onAir ? R.drawable.mark_transmit : R.drawable.ft8yl_small)
                 .setContentTitle(status.title).setContentText(status.text)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true);

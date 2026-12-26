@@ -34,7 +34,7 @@
             android:layout_marginStart="4dp"
             android:importantForAccessibility="no"
             android:visibility="gone"
-            app:srcCompat="@drawable/lucide_chevron_down"
+            app:srcCompat="@drawable/mark_chevron_down"
             app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 
