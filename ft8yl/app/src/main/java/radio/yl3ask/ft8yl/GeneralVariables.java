@@ -68,8 +68,6 @@ public class GeneralVariables {
     public static final int MESSAGE_COUNT = 3000; // maximum number of cached messages
 
 	public static int darkModeSetting = 2;  // 0=follow system, 1=light, 2=dark
-	//observe dark mode
-	public static final MutableLiveData<Integer> mutableDarkModeSetting = new MutableLiveData<>();
 
 	public static MutableLiveData<Float> mutableSwr = new MutableLiveData<>(); // SWR value
 	

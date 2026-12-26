@@ -63,7 +63,8 @@ settings first, then select it in FT8YL. It works like the USB serial connection
 ## Network radios
 
 Tap **Network** to show the radio model list. Choose the model, then tap **Network**
-again to open login or discovery. FlexRadio uses SmartSDR discovery. For Icom
+again to open login or discovery. FlexRadio uses SmartSDR discovery.
+Once it is connected, **FlexRadio meters and power** appears below the connection type. For Icom
 and Xiegu login, enter the address and credentials of a compatible server on
 the same network as the phone.
 

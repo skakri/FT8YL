@@ -36,9 +36,6 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
     /** Called once the shelf has slid shut, whatever closed it. */
     var onClosed: (() -> Unit)? = null
 
-    /** Called whenever the bar has moved. */
-    var onMoved: (() -> Unit)? = null
-
     private val main = Handler(Looper.getMainLooper())
 
     /** What a touch outside or a downward swipe does; the owner may show other content instead of closing. */
@@ -213,6 +210,5 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
         panel.translationY = height * (1 - fraction)
         bar?.translationY = -height * fraction
         bar?.lift = fraction
-        onMoved?.invoke()
     }
 }

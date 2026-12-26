@@ -151,6 +151,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="flex_ip_addr">Ip</string>
     <string name="flex_logo_text">FlexRadio</string>
     <string name="flex_max_tx_power">Maximum Tx power to %d W</string>
+    <string name="flex_radio_details">FlexRadio meters and power</string>
     <string name="flex_start_atu">Start ATU</string>
     <string name="flex_tune_power">ATU Tune power %d W</string>
     <string name="follow_callsign_data">callsign</string>

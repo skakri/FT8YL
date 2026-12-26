@@ -168,7 +168,6 @@
     <id name="flexRadioScrollUpImageView" />
     <id name="flexRadioSerialNumTextView" />
     <id name="flexRootframeLayout" />
-    <id name="flex_radio" />
     <id name="followCQSwitch" />
     <id name="fragmentContainerView" />
     <id name="frameLayout" />
@@ -189,7 +188,6 @@
     <id name="functionOrderSpinner" />
     <id name="getNewVersionButton" />
     <id name="gridConstraintLayout3" />
-    <id name="grid_tracker_config" />
     <id name="guideline10" />
     <id name="guideline12" />
     <id name="guideline13" />

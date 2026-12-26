@@ -364,6 +364,10 @@ public class ConfigFragment extends Fragment implements radio.yl3ask.ft8yl.digib
 
         //Connection type
         setConnectMode();
+        mainViewModel.mutableIsFlexRadio.observe(getViewLifecycleOwner(), flex ->
+                binding.flexRadioButton.setVisibility(Boolean.TRUE.equals(flex) ? View.VISIBLE : View.GONE));
+        binding.flexRadioButton.setOnClickListener(view ->
+                androidx.navigation.fragment.NavHostFragment.findNavController(this).navigate(R.id.flexRadioInfoFragment));
 
 
         //Help dialogs

@@ -54,8 +54,6 @@ import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.ControlMode;
 
 import radio.yl3ask.ft8yl.databinding.MainActivityBinding;
-import radio.yl3ask.ft8yl.floatview.FloatView;
-import radio.yl3ask.ft8yl.grid_tracker.GridTrackerFragment;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
 
@@ -101,14 +99,12 @@ import java.lang.reflect.Field;
 import android.os.Looper;
 import android.os.Handler;
 
-import android.view.ViewTreeObserver;
 
 
 
 import android.content.SharedPreferences;
 import androidx.fragment.app.Fragment;
 
-import radio.yl3ask.ft8yl.ui.ConfigFragment;
 
 public class MainActivity extends AppCompatActivity implements RadioSession.Host {
 	
@@ -123,7 +119,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     private NavController navController;
 
     private MainActivityBinding binding;
-    private FloatView floatView;
 	
 	private ShareLogsProgressDialog dialog = null;//dialog shown while generating a shared log
 	// A recreated activity (rotation) still holds the launch intent; it must not import it again.
@@ -131,7 +126,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	
 	
 	private boolean isExitDialogShown = false; //reentrancy guard
-	private boolean shouldHideFloatView = false; // whether to hide the float window
 
 	// permissions
 	private PermissionManager permissionManager;
@@ -161,7 +155,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		initViewBinding();
 		initWindowInsets();
 		initNavigation();
-		initNavigationObservers();
 
 		/* Restore the previous rotation */
 		// force landscape
@@ -377,26 +370,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         if (tabId != startId) navController.navigate(tabId);
     }
 
-    private void openRadioInfo(int id) {
-        NavDestination current = navController.getCurrentDestination();
-        if (current == null || current.getId() == id) return;
-        if (current.getId() == R.id.flexRadioInfoFragment)
-            navController.popBackStack();
-        navController.navigate(id);
-    }
-
-    private void initNavigationObservers() {
-        if (navController == null) return;
-        // The restored destination can arrive before initFloatingUi creates the toolbar.
-        navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
-            int id = destination.getId();
-            shouldHideFloatView = id == R.id.menu_nav_config || id == R.id.menu_nav_history
-                    || id == R.id.countFragment;
-            updateMapSettingsButton();
-            if (floatView != null) floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
-        });
-    }
-
 	private void startMainProgram() {
 		
 		LogExt.d("BOOT", ">>> startMainProgram() ENTER <<<");
@@ -448,28 +421,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         if (mainViewModel.isBTConnected()) {
             //mainViewModel.setBlueToothOn(); // BV6LC: this reconnects Bluetooth on screen rotation and causes errors
         }
-
-        
-		initFloatingUi();
-
-        //observe whether this is a Flex radio
-        mainViewModel.mutableIsFlexRadio.observe(this, new Observer<Boolean>() {
-            @Override
-            public void onChanged(Boolean aBoolean) {
-                if (aBoolean) {
-                    //add the Flex config button
-                    floatView.addButton(R.id.flex_radio, "flex_radio", R.drawable.lucide_radio_receiver
-                            , new View.OnClickListener() {
-                                @Override
-                                public void onClick(View view) {
-                                    openRadioInfo(R.id.flexRadioInfoFragment);
-                                }
-                            });
-                } else {//remove the Flex config button
-                    floatView.deleteButtonByName("flex_radio");
-                }
-            }
-        });
 
         //close button of the serial device list
         binding.closeSelectSerialPortImageView.setOnClickListener(new View.OnClickListener() {
@@ -524,37 +475,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			}, 3000); // delay before running
 			GeneralVariables.timeSynced=true;
 		}
-
-		GeneralVariables.mutableDarkModeSetting.observe(this, new Observer<Integer>() {
-			@Override
-			public void onChanged(Integer mode) {
-				Log.d(TAG, "🌗 DarkMode changed to: " + mode);
-				
-				
-				Fragment navHost =
-					getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
-
-				Fragment current = null;
-				if (navHost instanceof NavHostFragment) {
-					current = ((NavHostFragment) navHost)
-						.getChildFragmentManager()
-						.getPrimaryNavigationFragment();
-				}
-
-				boolean isInConfigFragment = current instanceof ConfigFragment;
-
-				// reposition the float window after relayout
-				if (floatView != null) {
-					floatView.postDelayed(() -> {
-						floatView.initLocation(floatView.getFloatBoard());
-						// show the float window only outside ConfigFragment  !floatView.isShown()
-						
-						
-					}, 300); // short delay so the screen is fully rebuilt
-
-				}
-			}
-		});
 
     }
 	
@@ -660,15 +580,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		binding.fragmentContainerView.setLayoutParams(params);
 	};
 
-	/** In portrait the open shelf and the bar on it push the floating buttons up; in landscape they fit beside it. */
-	private void keepFloatViewAboveShelf() {
-		if (floatView == null) return;
-		boolean push = binding.navView.getTranslationY() < 0
-				&& getResources().getConfiguration().orientation
-						!= android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-		floatView.keepAbove(push ? binding.navView.getVisibleTop() : Float.MAX_VALUE);
-	}
-
 	/** Opens the shelf under the tab bar with the VFO controls in it. */
 	public void openVfo() {
 		openShelf(SHELF_RX);
@@ -724,10 +635,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, settings().getSettings(), saved -> mode.onChanged(null));
 		radio.yl3ask.ft8yl.ui.StateFlows.observe(this, mainViewModel.txStatus, binding.navView::setTxStatus);
 		binding.vfoShelf.setBar(binding.navView);
-		binding.vfoShelf.setOnMoved(() -> {
-			keepFloatViewAboveShelf();
-			return kotlin.Unit.INSTANCE;
-		});
 		// Wait for a section to finish unfolding rather than resize the screens on every frame.
 		binding.vfoShelf.getPanel().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
 			if (b - t == ob - ot) return;
@@ -843,55 +750,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	}
 	
 	
-	private void initFloatingUi(){
-		
-		if (floatView != null) return; // prevent recreation
-		
-		floatView = new FloatView(this, 32);
-		floatView.setVisibility(View.GONE);
-		
-		// 2. add to the container (ConstraintLayout)
-		binding.container.addView(floatView);
-		floatView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> keepFloatViewAboveShelf());
-		
-		floatView.setFloatBoard(FloatView.FLOAT_BOARD.RIGHT);
-		
-		
-		// initialize the position after layout completes
-		ViewTreeObserver.OnGlobalLayoutListener layoutListener = new ViewTreeObserver.OnGlobalLayoutListener() {
-			@Override
-			public void onGlobalLayout() {
-				floatView.getViewTreeObserver().removeOnGlobalLayoutListener(this); // this refers to the listener itself
-				floatView.initLocation();
-			}
-		};
-		
-		floatView.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-		// init buttons (once)
-		floatView.setButtonBackgroundResourceId(R.drawable.float_button_style);
-        
-		updateMapSettingsButton();
-		floatView.setVisibility(shouldHideFloatView ? View.GONE : View.VISIBLE);
-
-	}
-
-	/** The map's settings join the floating buttons while the Map tab is open. */
-	private void updateMapSettingsButton() {
-		if (floatView == null) return;
-		NavDestination current = navController.getCurrentDestination();
-		boolean onMap = current != null && current.getId() == R.id.menu_nav_map;
-		if (onMap == (floatView.getButtonByName("grid_tracker_config") != null)) return;
-		if (!onMap) {
-			floatView.deleteButtonByName("grid_tracker_config");
-			return;
-		}
-		floatView.addButton(R.id.grid_tracker_config, "grid_tracker_config", R.drawable.lucide_settings, v -> {
-			Fragment host = getSupportFragmentManager().findFragmentById(R.id.fragmentContainerView);
-			Fragment shown = host == null ? null : host.getChildFragmentManager().getPrimaryNavigationFragment();
-			if (shown instanceof GridTrackerFragment) ((GridTrackerFragment) shown).openSettings();
-		}).setContentDescription(getString(R.string.tracker_map_settings));
-	}
-
 	/**
      * Receive a shared file
      * @param intent intent

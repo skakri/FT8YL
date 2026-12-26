@@ -343,7 +343,7 @@ public class GridTrackerFragment extends Fragment {
         trackerMap.addRecord(recordStr);
     }
 
-    public void openSettings() {
+    void openSettings() {
         if (settings != null || binding == null) return;
         // Not the dark context: an AppCompat dialog resets the one it is given to the app's theme.
         SettingsPanelDialog dialog = new SettingsPanelDialog(requireActivity(), R.string.tracker_map_settings);
@@ -438,6 +438,7 @@ public class GridTrackerFragment extends Fragment {
             mufOverlay.refresh();
         });
         binding.mapRecenterButton.setOnClickListener(view -> binding.azimuthalMap.recenter());
+        binding.mapSettingsButton.setOnClickListener(view -> openSettings());
         binding.pathFlow.setShowInferred(mapPreferences().getBoolean(INFER_REPLIES, true));
     }
 

@@ -31,7 +31,6 @@ import java.util.function.BooleanSupplier;
 
 import radio.yl3ask.ft8yl.MainActivity;
 import radio.yl3ask.ft8yl.R;
-import radio.yl3ask.ft8yl.floatview.FloatView;
 
 /** The map as a tab of the main screen. Emulator only: it opens the app with its saved settings. */
 public class MapTabTest {
@@ -98,19 +97,6 @@ public class MapTabTest {
 
     private radio.yl3ask.ft8yl.ui.LiquidTabBar bar() { return activity.findViewById(R.id.nav_view); }
 
-    private FloatView floating(View view) {
-        if (view instanceof FloatView) return (FloatView) view;
-        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
-            FloatView found = floating(((ViewGroup) view).getChildAt(i));
-            if (found != null) return found;
-        }
-        return null;
-    }
-
-    private boolean hasButton(String name) {
-        return floating(activity.getWindow().getDecorView()).getButtonByName(name) != null;
-    }
-
     @Test public void theTabSitsBetweenSpectrumAndLogs() {
         List<Integer> ids = new ArrayList<>();
         runner.runOnMainSync(() -> {
@@ -127,17 +113,6 @@ public class MapTabTest {
         runner.runOnMainSync(() -> assertTrue(activity.findViewById(R.id.nav_view).isShown()));
         runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         await("Back did not lead to Decode", () -> destination() == R.id.menu_nav_calling_list);
-    }
-
-    @Test public void settingsButtonShowsOnlyOnTheMap() {
-        runner.runOnMainSync(() -> {
-            assertFalse(hasButton("grid_tracker_config"));
-            assertFalse("the tab replaces the globe button", hasButton("grid_tracker"));
-        });
-        openMap();
-        runner.runOnMainSync(() -> assertTrue(hasButton("grid_tracker_config")));
-        openTab(R.id.menu_nav_spectrum);
-        runner.runOnMainSync(() -> assertFalse(hasButton("grid_tracker_config")));
     }
 
     @Test public void savedMapStateIsRead() {
@@ -434,40 +409,42 @@ public class MapTabTest {
         });
     }
 
-    @Test public void theSettingsButtonIsTheOnlyOneAndFits() {
-        // Rebuilt on Decode, where the set is empty: its place is worked out before it has a width.
-        MainActivity old = activity;
-        runner.runOnMainSync(old::recreate);
-        awaitActivity(old);
-        SystemClock.sleep(1000);
-        runner.runOnMainSync(() ->
-                assertEquals(0, floating(activity.getWindow().getDecorView()).getChildCount()));
+    @Test public void theGearUnderRecenterOpensTheMapSettings() {
         openMap();
-        SystemClock.sleep(500);
         runner.runOnMainSync(() -> {
-            FloatView buttons = floating(activity.getWindow().getDecorView());
-            assertEquals(1, buttons.getChildCount());
-            float right = buttons.getX() + buttons.getWidth();
-            int room = ((View) buttons.getParent()).getWidth();
-            assertTrue(right + " > " + room, buttons.getWidth() > 0 && right <= room);
+            View gear = map().binding.mapSettingsButton, recenter = map().binding.mapRecenterButton;
+            assertTrue(gear.isShown() && gear.getTop() >= recenter.getBottom());
+            assertEquals(recenter.getLeft(), gear.getLeft());
+            gear.performClick();
         });
+        await("The map settings did not open", () -> android.view.inspector.WindowInspector.getGlobalWindowViews()
+                .stream().anyMatch(window -> window.findViewById(R.id.dayNight) != null));
+        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
     }
 
-    @Test public void theSettingsButtonStaysOnScreen() {
-        // Dragged to the bottom edge on Decode, the set grows by one button on the map.
-        runner.runOnMainSync(() -> {
-            FloatView buttons = floating(activity.getWindow().getDecorView());
-            buttons.setY(((View) buttons.getParent()).getHeight() - buttons.getHeight());
-        });
-        openMap();
-        SystemClock.sleep(500);
-        runner.runOnMainSync(() -> {
-            FloatView buttons = floating(activity.getWindow().getDecorView());
-            float bottom = buttons.getY() + buttons.getHeight();
-            int room = ((View) buttons.getParent()).getHeight();
-            buttons.setTranslationY(0);
-            assertTrue(bottom + " > " + room, bottom <= room);
-        });
+    @SuppressWarnings("unchecked")
+    @Test public void settingsLeadToAConnectedFlexRadio() throws Exception {
+        java.lang.reflect.Field field =
+                radio.yl3ask.ft8yl.MainViewModel.class.getDeclaredField("mutableIsFlexRadioWriter");
+        field.setAccessible(true);
+        androidx.lifecycle.MutableLiveData<Boolean> flex =
+                (androidx.lifecycle.MutableLiveData<Boolean>) field.get(activity.radioModel());
+        openTab(R.id.menu_nav_config);
+        try {
+            runner.runOnMainSync(() -> {
+                View button = activity.findViewById(R.id.flexRadioButton);
+                assertEquals(View.GONE, button.getVisibility());
+                flex.setValue(true);
+                assertEquals(View.VISIBLE, button.getVisibility());
+                button.performClick();
+                assertEquals(R.id.flexRadioInfoFragment, destination());
+                // Back before the screen is built: without a radio it has nothing to show.
+                ((NavHostFragment) activity.getSupportFragmentManager()
+                        .findFragmentById(R.id.fragmentContainerView)).getNavController().popBackStack();
+            });
+        } finally {
+            runner.runOnMainSync(() -> flex.setValue(false));
+        }
     }
 
     // ---- memory ----
