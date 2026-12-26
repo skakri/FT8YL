@@ -132,7 +132,6 @@ public class FloatView extends ConstraintLayout {
         if (buttonBackgroundResourceId != -1) {
             imageButton.setBackgroundResource(buttonBackgroundResourceId);
         }
-        //imageButton.setId(R.id.float_nav);
         imageButton.setId(id);
         imageButton.setOnClickListener(onClickListener);
 
@@ -286,7 +285,8 @@ public class FloatView extends ConstraintLayout {
         switch (float_board) {
             case RIGHT:
 				Log.d(TAG,"--------float_board RIGHT");
-				int buttonPixelHeight = dpToPixel(buttonMargin + buttonSize * buttons.size());
+				// Placed for at least one button: an empty set has no size, and grows when it gets one.
+				int buttonPixelHeight = dpToPixel(buttonMargin + buttonSize * Math.max(1, buttons.size()));
 				centerY = (height - buttonPixelHeight) / 2;
 
 				int safeRightInset = insetRight; // Android 15 may also report a cutout here
@@ -295,7 +295,7 @@ public class FloatView extends ConstraintLayout {
 				int isLandscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 36 : 16;
 				marginPx = dpToPixel(isLandscape);
 				
-				int xR = width - getMeasuredWidth() - safeRightInset - edgeSnapPx(); // keep a conservative 8 dp gap
+				int xR = width - dpToPixel(buttonSize) - 2 * buttonMargin - safeRightInset - edgeSnapPx(); // keep a conservative 8 dp gap
 
 				setLayoutLeftTop(xR, centerY);
 				

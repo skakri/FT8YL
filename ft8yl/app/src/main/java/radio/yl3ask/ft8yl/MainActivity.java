@@ -55,7 +55,6 @@ import radio.yl3ask.ft8yl.database.ControlMode;
 
 import radio.yl3ask.ft8yl.databinding.MainActivityBinding;
 import radio.yl3ask.ft8yl.floatview.FloatView;
-import radio.yl3ask.ft8yl.floatview.FloatViewButton;
 import radio.yl3ask.ft8yl.grid_tracker.GridTrackerFragment;
 import radio.yl3ask.ft8yl.timer.UtcTimer;
 import radio.yl3ask.ft8yl.ui.ShareLogsProgressDialog;
@@ -644,7 +643,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 
 	private void restorePinnedShelf() {
 		if (mainProgramStarted && mainViewModel != null && AppContext.layout().getShelfPinned()
-				&& binding.navView.getVisibility() == View.VISIBLE && !binding.vfoShelf.isOpen()) openShelf(SHELF_TX);
+				&& !binding.vfoShelf.isOpen()) openShelf(SHELF_TX);
 	}
 
 	/** In portrait the pinned shelf takes its height from the screens, so the newest rows stay in view. */
@@ -867,31 +866,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			}
 		};
 		
-		//add buttons dynamically; prefer static IDs, defined in values/float_button_ids.xml
-        floatView.addButton(R.id.float_nav, "float_nav", R.drawable.lucide_maximize
-                , new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        FloatViewButton button = floatView.getButtonByName("float_nav");
-                        if (binding.navView.getVisibility() == View.VISIBLE) {
-                            binding.vfoShelf.close();
-                            binding.navView.collapse();
-                            binding.navView.setVisibility(View.GONE);
-                            if (button != null) {
-                                button.setImageResource(R.drawable.lucide_minimize);
-                            }
-                        } else {
-                            binding.navView.setVisibility(View.VISIBLE);
-                            restorePinnedShelf();
-                            if (button != null) {
-                                button.setImageResource(R.drawable.lucide_maximize);
-                            }
-                        }
-                    }
-                });
-				
-				
-
 		floatView.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
 		// init buttons (once)
 		floatView.setButtonBackgroundResourceId(R.drawable.float_button_style);

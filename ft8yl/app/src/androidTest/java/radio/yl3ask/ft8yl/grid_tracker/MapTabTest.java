@@ -434,6 +434,25 @@ public class MapTabTest {
         });
     }
 
+    @Test public void theSettingsButtonIsTheOnlyOneAndFits() {
+        // Rebuilt on Decode, where the set is empty: its place is worked out before it has a width.
+        MainActivity old = activity;
+        runner.runOnMainSync(old::recreate);
+        awaitActivity(old);
+        SystemClock.sleep(1000);
+        runner.runOnMainSync(() ->
+                assertEquals(0, floating(activity.getWindow().getDecorView()).getChildCount()));
+        openMap();
+        SystemClock.sleep(500);
+        runner.runOnMainSync(() -> {
+            FloatView buttons = floating(activity.getWindow().getDecorView());
+            assertEquals(1, buttons.getChildCount());
+            float right = buttons.getX() + buttons.getWidth();
+            int room = ((View) buttons.getParent()).getWidth();
+            assertTrue(right + " > " + room, buttons.getWidth() > 0 && right <= room);
+        });
+    }
+
     @Test public void theSettingsButtonStaysOnScreen() {
         // Dragged to the bottom edge on Decode, the set grows by one button on the map.
         runner.runOnMainSync(() -> {

@@ -272,16 +272,6 @@ class TxEditorTest {
         runner.runOnMainSync { textView(activity.getString(R.string.calling_enable_tx)) }
         assertTrue(shelf.isOpen && shelf.pinned)
 
-        // Full screen hides them along with the tab bar, also from under the VFO controls.
-        runner.runOnMainSync {
-            bar.onRxTap?.invoke()
-            activity.findViewById<View>(R.id.float_nav).performClick()
-        }
-        SystemClock.sleep(500)
-        assertTrue("the shelf stayed without its tab bar", !shelf.isOpen)
-        runner.runOnMainSync { activity.findViewById<View>(R.id.float_nav).performClick() }
-        waitFor("leaving full screen lost the pinned shelf") { shelf.isOpen && shelf.pinned }
-
         // Rotation and TX: neither the pin nor the running watchdog depends on the activity.
         runner.runOnMainSync { activity.radioModel().calls.toggleTransmit() }
         val deadline = activity.radioModel().ft8TransmitSignal.watchdog.deadline()
