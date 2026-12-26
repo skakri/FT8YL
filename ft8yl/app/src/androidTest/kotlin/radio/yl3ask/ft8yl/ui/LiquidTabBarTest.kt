@@ -400,7 +400,7 @@ class LiquidTabBarTest {
             bar.draw(android.graphics.Canvas(picture))
             val density = bar.resources.displayMetrics.density
             val x = bar.txWingCenter() + 20 * density + 2 * density
-            alpha = picture.getPixel(x.toInt(), (200 - 17 * density).toInt()) ushr 24
+            alpha = picture.getPixel(x.toInt(), (200 - 9 * density).toInt()) ushr 24
         }
         return alpha
     }

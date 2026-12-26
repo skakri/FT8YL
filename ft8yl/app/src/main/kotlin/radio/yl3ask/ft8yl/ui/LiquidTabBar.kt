@@ -98,7 +98,9 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
     }
-    private val clockHeight = 16 * density
+
+    /** What the clock adds to the bar's height; the rest of it stands in the free space under the icons. */
+    private val clockHeight = 8 * density
     private val clockText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 11 * resources.displayMetrics.scaledDensity
         textAlign = Paint.Align.CENTER
@@ -214,6 +216,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     internal val clockCenter get() = shapeCentre
+    private val clockMiddle get() = base - density
 
     /** The bar's size, tabs or wings changed, and [expandedSpan] with them. */
     internal var onReshaped: (() -> Unit)? = null
@@ -483,7 +486,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         canvas.drawPath(outline, shape)
         if (rxWingShown) drawRx(canvas)
         if (txWingShown) drawTx(canvas)
-        val clockBaseline = base + clockHeight / 2 - (clockText.descent() + clockText.ascent()) / 2
+        val clockBaseline = clockMiddle - (clockText.descent() + clockText.ascent()) / 2
         if (clockLabel.isNotEmpty()) canvas.drawText(clockLabel, clockCenter, clockBaseline, clockText)
 
         val opened = progress.coerceIn(0f, 1f)
@@ -668,9 +671,9 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             val half = clockText.measureText(clockLabel) / 2
             return Rect(
                 (clockCenter - half).toInt(),
-                base.toInt(),
+                (clockMiddle - clockHeight).toInt(),
                 (clockCenter + half).toInt(),
-                (base + clockHeight).toInt()
+                (clockMiddle + clockHeight).toInt()
             )
         }
 
