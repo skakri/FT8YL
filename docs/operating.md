@@ -121,7 +121,7 @@ rim. Rings mark distance and spokes mark headings; night and twilight are shaded
 - Long-press anywhere for the heading, distance and grid of that point.
 - Tap a CQ station, a path or a grid square for its details; a CQ popup can call
   the station.
-- The Map button picks outlines (land and borders) or plain (rings only), and turns
+- The gear button opens Map settings. It picks outlines (land and borders) or plain (rings only), and turns
   day/night shading, MUF and Aurora on or off.
 
 Enable **Aurora** in Map settings for the [NOAA OVATION forecast](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast)
@@ -179,8 +179,8 @@ estimate unadjusted. Sporadic E is outside the model.
 PSK Reporter spots show what is actually being heard right now on your band and
 mode: a cyan dot where a station reported hearing you, a grey dot where a
 station in or around your grid square was heard. Dots fade over 15 minutes. Zoom
-in to see the reported strength in dB beside them. Turn them off in the Map
-menu. The app collects spots while the map is closed too, using about 1 to 3 MB
+in to see the reported strength in dB beside them. Turn them off in Map
+settings. The app collects spots while the map is closed too, using about 1 to 3 MB
 an hour; turn that off in App settings. Spots come live from PSK Reporter by
 Philip Gladstone, through the mqtt.pskreporter.info feed by Tom Fanning M0LTE.
 

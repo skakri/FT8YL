@@ -27,7 +27,7 @@ running it connects there (encrypted), names itself with your callsign as the
 feed asks, and subscribes to spots of your callsign and of senders in and around
 your grid square on the current band. Turn off "Keep PSK Reporter spots up to
 date" in App settings to connect only while the map is open, or turn spots off in
-the Map menu to stop it.
+Map settings to stop it.
 
 ## Local web servers
 
