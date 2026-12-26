@@ -60,7 +60,6 @@ public class CallingListFragment extends Fragment {
 
 	private ItemTouchHelper itemTouchHelper;
 
-	private boolean spectrumStarted = false;
 
     @SuppressLint("NotifyDataSetChanged")
     @Override
@@ -255,35 +254,17 @@ public class CallingListFragment extends Fragment {
 	public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
 		super.onViewCreated(view, savedInstanceState);
 
-		// Safeguard 1: start the spectrum once layout is done (runs once)
-		if (binding != null && binding.spectrumView != null) {
-			binding.spectrumView.addOnLayoutChangeListener(
-				new View.OnLayoutChangeListener() {
-					@Override
-					public void onLayoutChange(
-						View v, int l, int t, int r, int b,
-						int oldL, int oldT, int oldR, int oldB
-					) {
-						if ( v.getWidth() > 0 && v.getHeight() > 0) {
-							Log.d(TAG, "Spectrum layout ready, start from OnLayoutChange");
-							startSpectrumIfReady();
-							v.removeOnLayoutChangeListener(this); // run once only
-						}
-					}
-				}
-			);
-		}
-
-
-		startSpectrumIfReady();
-		
-		
+		boolean[] running = new boolean[1]; // ready is delivered again on every start
+		mainViewModel.coreInitialized.observe(getViewLifecycleOwner(), ready -> {
+			if (!Boolean.TRUE.equals(ready) || running[0]) return;
+			running[0] = true;
+			binding.spectrumView.run(mainViewModel, getViewLifecycleOwner());
+		});
 	}
 
 	@Override
 	public void onResume() {
 		super.onResume();
-		startSpectrumIfReady();
 		renderQsoSwr();
 	}
 	
@@ -400,7 +381,6 @@ public class CallingListFragment extends Fragment {
 		if (binding != null && binding.spectrumView != null) {
 			binding.spectrumView.stop();
 		}
-		spectrumStarted = false;
 
 		// 5. Release binding last, with the filter buttons that hold on to its views
 		listFilter = null;
@@ -417,35 +397,4 @@ public class CallingListFragment extends Fragment {
 			}
 		}
 	}
-
-	private void startSpectrumIfReady() {
-		if (spectrumStarted) return;
-
-		if (!isAdded() || binding == null || binding.spectrumView == null) return;
-
-		// (2) Wait until the Guideline-driven layout is done
-		binding.spectrumView.post(() -> {
-
-			if (binding == null || spectrumStarted) return;
-
-			int w = binding.spectrumView.getWidth();
-			int h = binding.spectrumView.getHeight();
-
-			if (w <= 0 || h <= 0) {
-				// layout not ready -> retry later
-				Log.w(TAG, "spectrum view size=0, retry in 100ms");
-				binding.spectrumView.postDelayed(() -> startSpectrumIfReady(), 100);
-				return;
-			}
-
-			Log.d(TAG, "start spectrum safely w=" + w + " h=" + h);
-			spectrumStarted = true; // important
-			binding.spectrumView.run(
-				mainViewModel,
-				this,
-				binding.spectrumView.getRenderOptions()
-			);
-		});
-	}	
-
 }

@@ -611,4 +611,33 @@ public class MapTabTest {
             assertEquals(Arrays.asList("OK1NEW", "DL1ABC"), left);
         });
     }
+
+    // ---- the screen rebuilt ----
+
+    private void recreate() {
+        MainActivity old = activity;
+        runner.runOnMainSync(old::recreate);
+        awaitActivity(old);
+    }
+
+    @Test public void aCollapsedWaterfallIsReadyToOpen() throws Exception {
+        java.lang.reflect.Field source = radio.yl3ask.ft8yl.ui.WaterfallView.class.getDeclaredField("spectrum");
+        source.setAccessible(true);
+        radio.yl3ask.ft8yl.settings.LayoutState layout = radio.yl3ask.ft8yl.AppContext.layout();
+        runner.runOnMainSync(() -> layout.setOpen("waterfall.portrait", false));
+        try {
+            recreate();
+            SystemClock.sleep(1000);
+            runner.runOnMainSync(() -> {
+                assertFalse(activity.findViewById(R.id.spectrumView).isShown());
+                try {
+                    assertNotNull("still waiting for a size",
+                            source.get(activity.findViewById(R.id.controlWaterfallView)));
+                } catch (IllegalAccessException e) { throw new AssertionError(e); }
+            });
+        } finally {
+            runner.runOnMainSync(() -> layout.setOpen("waterfall.portrait", true));
+            recreate();
+        }
+    }
 }

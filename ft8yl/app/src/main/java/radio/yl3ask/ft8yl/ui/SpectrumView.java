@@ -7,322 +7,76 @@ package radio.yl3ask.ft8yl.ui;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.TypedArray;
 import android.util.AttributeSet;
-import android.util.Log;
 import android.view.View;
 import android.widget.CompoundButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintLayout;
-import androidx.fragment.app.Fragment;
-import androidx.lifecycle.Observer;
-
+import androidx.lifecycle.LifecycleOwner;
 
 import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.spectrum.SpectrumListener;
 
-import java.util.Arrays;
-import androidx.lifecycle.LifecycleOwner;
-
-import androidx.lifecycle.ViewTreeLifecycleOwner;
-import kotlinx.coroutines.Job;
-
-import android.content.res.TypedArray;
-
 public class SpectrumView extends ConstraintLayout {
-	private static final String TAG = "[SpectrumView]";
-    private MainViewModel mainViewModel;
-    private ColumnarView columnarView;
-    private android.widget.CompoundButton controlShowMessageSwitch;
-    private WaterfallView waterfallView;
-    private RulerFrequencyView rulerFrequencyView;
-    private Fragment fragment;
-
-
-	
-	private SpectrumRenderOptions renderOptions =
-            new SpectrumRenderOptions(); // default FULL
-	private MainViewModel viewModel;
-    private LifecycleOwner owner;
-	
-	private boolean observerRegistered = false; // avoid observing twice
-	private Job markMessageUpdates;
-    	
-			
-			
-
-    //static {
-    //    System.loadLibrary("ft8cn");
-    //}
-
-
-
-    public SpectrumView(@NonNull Context context) {
-        super(context);
-    }
+    private final ColumnarView columnarView;
+    private final CompoundButton controlShowMessageSwitch;
+    private final WaterfallView waterfallView;
+    private final RulerFrequencyView rulerFrequencyView;
 
     public SpectrumView(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
-        //View view = (View) View.inflate(context, R.layout.spectrum_layout,this);
-		View.inflate(context, R.layout.spectrum_layout, this);
-		
-		TypedArray ta = context.obtainStyledAttributes(attrs, R.styleable.SpectrumView);
-		int mode = ta.getInt(R.styleable.SpectrumView_spectrumMode, 0);
-		ta.recycle();
+        View.inflate(context, R.layout.spectrum_layout, this);
+        columnarView = findViewById(R.id.controlColumnarView);
+        waterfallView = findViewById(R.id.controlWaterfallView);
+        rulerFrequencyView = findViewById(R.id.controlRulerFrequencyView);
+        controlShowMessageSwitch = findViewById(R.id.controlShowMessageSwitch);
 
-		renderOptions = (mode == 0)
-				? SpectrumRenderOptions.simple()
-				: SpectrumRenderOptions.full();
-		
-		
+        TypedArray ta = context.obtainStyledAttributes(attrs, R.styleable.SpectrumView);
+        boolean simple = ta.getInt(R.styleable.SpectrumView_spectrumMode, 0) == 0;
+        ta.recycle();
+        controlShowMessageSwitch.setVisibility(simple ? View.GONE : View.VISIBLE);
     }
 
+    /**
+     * Shows the receiver's spectrum for as long as {@code owner} lives. The core must be ready; the
+     * view need not have a size yet, it catches up on the history once it gets one.
+     */
     @SuppressLint("ClickableViewAccessibility")
-    public void run(MainViewModel mainViewModel , Fragment fragment,SpectrumRenderOptions options){
-		Log.d("SPECTRUM_FLOW", "SpectrumView.run() called");
-		this.viewModel = mainViewModel;
-		
-		LifecycleOwner owner = ViewTreeLifecycleOwner.get(this);
-		if (owner == null) {
-			Log.w(TAG, "SpectrumView.run(): ViewTreeLifecycleOwner is null, retry...");
-			post(() -> run(mainViewModel, fragment, options));
-			return;
-		}
-		this.owner = owner;
-		
-		
-		
-		
-		if (options != null) {
-			this.renderOptions = options;   // override only when set externally
-		}		
-		
-		
-		
-		
-        //this.mainViewModel = MainViewModel.getInstance(null);
-		//this.mainViewModel = MainViewModel.getInstance();
-		
-		Log.d(TAG, "run() started");
-		
-		// ===== Avoid crashing if MainViewModel / SpectrumListener are not initialized yet =====
-		if (mainViewModel == null) {
-			Log.e(TAG, "SpectrumView.run(): mainViewModel is null");
-			return;
-		}
-		if (mainViewModel.spectrumListener == null) {
-			//Log.e(TAG, "SpectrumView.run(): spectrumListener is null, skip SpectrumView init");
-			Log.w(TAG, "SpectrumView.run(): spectrumListener not ready, retry...");
-			postDelayed(() -> run(mainViewModel, fragment, renderOptions), 100);
-			return;
-		}
-		if (mainViewModel.spectrumListener.spectra == null) {
-			Log.w(TAG, "SpectrumView.run(): spectra not ready, retry...");
-			postDelayed(() -> run(mainViewModel, fragment, renderOptions), 100);
-			return;
-		}
-		
-		
-		
-		this.mainViewModel = mainViewModel;
-		
-        this.fragment=fragment;
-        columnarView=findViewById(R.id.controlColumnarView);
-        waterfallView=findViewById(R.id.controlWaterfallView);
+    public void run(MainViewModel mainViewModel, LifecycleOwner owner) {
+        SpectrumListener listener = mainViewModel.spectrumListener;
         waterfallView.setFadeLabelsAtBottom(true);
-        waterfallView.setSpectrumSource(mainViewModel.spectrumListener);
-        rulerFrequencyView=findViewById(R.id.controlRulerFrequencyView);
-        controlShowMessageSwitch=findViewById(R.id.controlShowMessageSwitch);
-		
-		
+        waterfallView.setSpectrumSource(listener);
+        rulerFrequencyView.setFreq(Math.round(GeneralVariables.getBaseFrequency()));
+        controlShowMessageSwitch.setOnCheckedChangeListener((button, on) -> mainViewModel.setMarkMessages(on));
+        waterfallView.setOnTouchListener(new SpectrumFrequencySwipe(mainViewModel,
+                waterfallView, columnarView, rulerFrequencyView));
 
-
-
-		if (rulerFrequencyView != null) {
-			rulerFrequencyView.setFreq(Math.round(GeneralVariables.getBaseFrequency()));
-		}	
-
-
-        //Message marker switch
-        controlShowMessageSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                mainViewModel.setMarkMessages(b);
-            }
-        });
-
-        //Update the spectrum when audio changes
-		if (fragment == null) {
-			Log.e(TAG, "SpectrumView.run(): fragment is null");
-			return;
-		}
-		
-		
-		if (fragment != null) {
-			//mainViewModel.spectrumListener.spectra.removeObservers(fragment.getViewLifecycleOwner());
-			
-			if (!observerRegistered) {
-                mainViewModel.spectrumListener.annotationChanges.observe(owner, changed -> {
-                    if (waterfallView != null) waterfallView.updateHistory();
-                });
-				observerRegistered = true;
-				markMessageUpdates = StateFlows.observe(owner, mainViewModel.markMessages, this::renderMarkMessages);
-				mainViewModel.spectrumListener.spectra.observe(
-						owner,
-						ints -> drawSpectrum(ints)
-				);
-			}
-			
-			
-
-			
-			Log.d("SpectrumView", "drawSpectrum");
-		} else {
-			Log.e("SpectrumView", "Fragment is null!!!");
-		}
-
-
-        //Touch action on the spectrum
-        SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
-                waterfallView, columnarView, rulerFrequencyView);
-        waterfallView.setOnTouchListener(touchListener);
-		// Apply render options last (so the state is correct)
-		applyRenderOptions();
-
-		// =========================
-		// Force-pull the current FFT once
-		// =========================
-		post(() -> {
-			if (this.mainViewModel == null
-					|| this.mainViewModel.spectrumListener == null) {
-				return;
-			}
-
-			SpectrumListener.Frame buf = this.mainViewModel.spectrumListener.spectra.getValue();
-			if (buf != null) {
-				Log.d(TAG, "force drawSpectrum from cached FFT");
-				drawSpectrum(buf);
-			}
-		});
-
-
-
+        listener.annotationChanges.observe(owner, changed -> waterfallView.updateHistory());
+        StateFlows.observe(owner, mainViewModel.markMessages, this::renderMarkMessages);
+        listener.spectra.observe(owner, this::drawSpectrum);
+        // With reception stopped no new frame comes: draw the last one again once laid out.
+        post(() -> drawSpectrum(listener.spectra.getValue()));
     }
+
     private void renderMarkMessages(boolean on) {
-        if (waterfallView == null || controlShowMessageSwitch == null) return;
         waterfallView.setMarkMessages(on);
         controlShowMessageSwitch.setChecked(on);
-        if (on) {
-            controlShowMessageSwitch.setText(GeneralVariables.getStringFromResource(R.string.markMessage));
-        } else {
-            controlShowMessageSwitch.setText(GeneralVariables.getStringFromResource(R.string.unMarkMessage));
-        }
+        controlShowMessageSwitch.setText(on ? R.string.markMessage : R.string.unMarkMessage);
     }
 
-
-
-
-    public void drawSpectrum(SpectrumListener.Frame frame) {
-        if (frame == null || columnarView == null || waterfallView == null) {
-            return;
-        }
+    private void drawSpectrum(SpectrumListener.Frame frame) {
+        if (frame == null) return;
         rulerFrequencyView.setSpanHz(frame.spanHz);
         columnarView.setWaveData(frame);
         waterfallView.updateHistory();
     }
 
-
-	public void unregisterObservers() {
-		if (mainViewModel != null && fragment != null) {
-			try {
-				//mainViewModel.spectrumListener.spectra.removeObservers(fragment.getViewLifecycleOwner());
-				//mainViewModel.mutableIsDecoding.removeObservers(fragment.getViewLifecycleOwner());
-				Log.d(TAG, "unregisterObservers(): Observers removed");
-			} catch (Exception e) {
-				Log.e(TAG, "unregisterObservers() failed: " + e.getMessage());
-			}
-		}
-	}
-	
-	
-	// Stop -------------
-	public void stop() {
-		// Stop any periodic refresh / animation / handler threads (if any)
-
-		// Clear UI cached data
-		if (columnarView != null) {
-			columnarView.setWaveData(null);
-		}
-
-		if (waterfallView != null) {
-			waterfallView.setSpectrumSource(null);
-		}
-
-		// Clear touch state
-		if (waterfallView != null) {
-			waterfallView.showFrequencyGuide(-1);
-		}
-		if (columnarView != null) {
-			columnarView.showFrequencyGuide(-1);
-		}
-
-		if (mainViewModel != null
-            && mainViewModel.spectrumListener != null
-            && owner != null) {
-                mainViewModel.spectrumListener.annotationChanges.removeObservers(owner);
-				mainViewModel.spectrumListener.spectra.removeObservers(owner);
-		}
-
-		if (markMessageUpdates != null) markMessageUpdates.cancel(null);
-		markMessageUpdates = null;
-		observerRegistered = false;  
-		Log.d(TAG, "SpectrumView stopped.");
-	} //-----Stop
-	
-	// ---- Release
-	public void release() {
-		stop();  // make sure it is stopped first
-
-		// Remove LiveData observers
-		unregisterObservers();
-
-		// Clear references (faster GC)
-		columnarView = null;
-		waterfallView = null;
-		rulerFrequencyView = null;
-		controlShowMessageSwitch = null;
-		mainViewModel = null;
-		fragment = null;
-
-		Log.d(TAG, "SpectrumView released.");
-	} // ---- Release
-	
-	
-	private void applyRenderOptions() {
-		Log.d(TAG, "applyRenderOptions simpleMode=" + renderOptions.simpleMode);
-		if (renderOptions == null) return;
-
-		if (renderOptions.simpleMode) {
-			// simple mode: hide control buttons
-			if (controlShowMessageSwitch != null) {
-				controlShowMessageSwitch.setVisibility(View.GONE);
-			}
-		} else {
-			// full mode: show control buttons
-			if (controlShowMessageSwitch != null) {
-				controlShowMessageSwitch.setVisibility(View.VISIBLE);
-			}
-		}
-	}
-	
-	public SpectrumRenderOptions getRenderOptions() {
-		return renderOptions;
-	}
-
-
-
-
+    public void stop() {
+        waterfallView.setSpectrumSource(null);
+    }
 }
