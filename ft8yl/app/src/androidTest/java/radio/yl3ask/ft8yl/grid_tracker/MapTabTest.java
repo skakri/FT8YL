@@ -40,22 +40,25 @@ public class MapTabTest {
     private void await(String description, BooleanSupplier condition) {
         boolean[] ready = new boolean[1];
         for (int i = 0; i < 100; i++) {
-            runner.runOnMainSync(() -> ready[0] = condition.getAsBoolean());
+            runner.runOnMainSync(() -> {
+                MainActivity shown = resumed();
+                if (shown != null) activity = shown; // a rotation may have rebuilt the screen
+                ready[0] = condition.getAsBoolean();
+            });
             if (ready[0]) return;
             SystemClock.sleep(100);
         }
         fail(description);
     }
 
+    private static MainActivity resumed() {
+        for (Activity a : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))
+            if (a instanceof MainActivity) return (MainActivity) a;
+        return null;
+    }
+
     private void awaitActivity(MainActivity previous) {
-        await("MainActivity did not resume", () -> {
-            for (Activity a : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))
-                if (a instanceof MainActivity && a != previous) {
-                    activity = (MainActivity) a;
-                    return true;
-                }
-            return false;
-        });
+        await("MainActivity did not resume", () -> resumed() != null && activity != previous);
         await("Core did not start",
                 () -> Boolean.TRUE.equals(activity.radioModel().coreInitialized.getValue()));
     }
@@ -83,8 +86,10 @@ public class MapTabTest {
     }
 
     private void openTab(int id) {
-        runner.runOnMainSync(() -> activity.openTab(id));
-        await("Tab did not open", () -> destination() == id && current() != null && current().isResumed());
+        await("Tab did not open", () -> {
+            if (destination() != id) activity.openTab(id);
+            return destination() == id && current() != null && current().isResumed();
+        });
     }
 
     private GridTrackerFragment openMap() {
