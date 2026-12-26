@@ -129,6 +129,7 @@ public final class CallingCommandsTest {
 
         check(preferences().autoFollowCQ, "a calling command changed Auto");
         deliberateActionsRenewTheWatchdog();
+        callableView();
         System.out.println("Calling command tests passed");
     }
 
@@ -174,5 +175,34 @@ public final class CallingCommandsTest {
         check(signal.watchdog.remainingMs() == 80_000, "something else renewed the watchdog");
         calls.stop();
         check(!signal.isActivated() && !signal.watchdog.hasExpired(), "Stop was taken for an expiration");
+    }
+
+    private static boolean shows(Ft8Message message) { return CallingCommands.inCallableView(message); }
+
+    /** The Callable view: stations we could call now, and everything that involves us or a followed station. */
+    private static void callableView() {
+        fresh();
+        GeneralVariables.followCallsign.add("OH2XYZ");
+        GeneralVariables.addExcludedCallsigns("R1");
+        check(shows(rx("CQ", DX, "KO26", 0)), "CQ");
+        check(shows(rx("CQ DX", DX, "KO26", 0)), "directed CQ");
+        check(shows(rx("G4ABC", DX, "73", 0)), "73 to someone else");
+        check(shows(rx("G4ABC", DX, "RR73", 0)), "RR73 to someone else");
+        check(!shows(rx("G4ABC", DX, "RRR", 0)), "RRR still waits for a 73");
+        check(!shows(rx("G4ABC", DX, "-10", 0)), "someone else's report");
+        check(shows(rx(ME, DX, "KO26", 0)), "a grid to us");
+        check(shows(rx(ME, DX, "-10", 0)), "a report to us");
+        check(shows(rx("G4ABC", "OH2XYZ", "-10", 0)), "from a followed station");
+        check(shows(rx("OH2XYZ", DX, "-10", 0)), "to a followed station");
+        check(!shows(rx("CQ", "R1AAA", "KO59", 0)), "excluded prefix");
+        check(!shows(rx("CQ", "<R1AAA>", "KO59", 0)), "excluded prefix behind a resolved hash");
+        check(!shows(rx("CQ", "<...>", "", 0)), "a CQ nobody can answer");
+        check(!shows(rx("<...>", DX, "-10", 0)), "a report to an unresolved addressee");
+        check(!shows(rx(null, DX, "-10", 0)), "no addressee");
+        Ft8Message sent = rx("G4ABC", ME, "-10", 0);
+        sent.isTransmitRow = true;
+        check(shows(sent), "our own transmission");
+        GeneralVariables.followCallsign.remove("OH2XYZ");
+        GeneralVariables.addExcludedCallsigns("");
     }
 }

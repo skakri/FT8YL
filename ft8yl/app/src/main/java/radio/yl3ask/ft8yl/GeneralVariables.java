@@ -143,12 +143,10 @@ public class GeneralVariables {
      * @return true if excluded
      */
     public static synchronized boolean checkIsExcludeCallsign(String callsign) {
-		LogExt.d(TAG , "check Is Exclude Call sign:"+ callsign);
         Iterator<String> iterator = excludedCallsigns.keySet().iterator();
         while (iterator.hasNext()) {
             String key = iterator.next();
             if (callsign.toUpperCase().indexOf(key) == 0) {
-				LogExt.d(TAG , "Excluded!!"+ key);
                 return true;
             }
         }

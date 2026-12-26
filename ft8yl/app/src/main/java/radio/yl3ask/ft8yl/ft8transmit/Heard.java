@@ -4,7 +4,7 @@ import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
 
 /** What one decoded message says about its sender. */
-final class Heard {
+public final class Heard {
     enum Kind {
         /** Addressed to us. */
         US,
@@ -51,7 +51,7 @@ final class Heard {
     }
 
     /** RR73 and 73 end a contact for their sender; a plain RRR still waits for a 73. */
-    static boolean isFinal(String text) {
+    public static boolean isFinal(String text) {
         return text != null && (text.trim().equalsIgnoreCase("RR73") || text.trim().equals("73"));
     }
 

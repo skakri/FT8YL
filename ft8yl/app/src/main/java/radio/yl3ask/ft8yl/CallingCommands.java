@@ -3,6 +3,7 @@ package radio.yl3ask.ft8yl;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal;
+import radio.yl3ask.ft8yl.ft8transmit.Heard;
 
 /**
  * What the operator can ask of the transmitter, from any screen. Only these renew the operator
@@ -31,6 +32,21 @@ public final class CallingCommands {
         return message != null && !message.getCallsignFrom().contains("...")
                 && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
                 && !(message.i3 == 0 && (message.n3 == 0 || message.n3 == 5));
+    }
+
+    /**
+     * The Decode list's Callable view: stations free to call (CQ, or ending a contact with RR73 or 73),
+     * and everything to or from us or a followed station. Excluded prefixes are left out.
+     */
+    public static boolean inCallableView(Ft8Message message) {
+        String from = message.getCallsignFrom();
+        if (message.isTransmitRow || GeneralVariables.checkIsMyCallsign(from)) return true;
+        if (message.callsignTo == null) return false;
+        String to = message.getCallsignTo();
+        return (GeneralVariables.checkIsMyCallsign(to)
+                || GeneralVariables.callsignInFollow(from) || GeneralVariables.callsignInFollow(to)
+                || (callable(message) && (message.checkIsCQ() || Heard.isFinal(message.extraInfo))))
+                && !GeneralVariables.checkIsExcludeCallsign(from);
     }
 
     /** A user call: TX on, recording the message if it was off. */
