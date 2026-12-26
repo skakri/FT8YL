@@ -317,8 +317,15 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         // Before the listener below: it reports the current screen as soon as it is added.
         // Landscape rests the tab bar as a drop over the screens; portrait keeps it open below them.
         binding.navView.setMenu(R.menu.bottom_nav_menu);
-        binding.navView.setCollapsible(getResources().getConfiguration().orientation
-                == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+        boolean landscape = getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        binding.navView.setCollapsible(landscape);
+        if (landscape) {
+            LayoutParams screens = (LayoutParams) binding.fragmentContainerView.getLayoutParams();
+            screens.bottomToTop = LayoutParams.UNSET;
+            screens.bottomToBottom = LayoutParams.PARENT_ID;
+            binding.fragmentContainerView.setLayoutParams(screens);
+        }
         binding.navView.setOnPick(id -> {
             openTab(id);
             return kotlin.Unit.INSTANCE;

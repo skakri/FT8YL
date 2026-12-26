@@ -620,6 +620,29 @@ public class MapTabTest {
         awaitActivity(old);
     }
 
+    private void rotate(int orientation) {
+        MainActivity old = activity;
+        runner.runOnMainSync(() -> old.setRequestedOrientation(orientation));
+        awaitActivity(old);
+        SystemClock.sleep(500);
+    }
+
+    @Test public void screensEndAtTheBarInPortraitAndUnderItInLandscape() {
+        runner.runOnMainSync(() -> assertEquals(bar().getTop(),
+                activity.findViewById(R.id.fragmentContainerView).getBottom()));
+        rotate(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        try {
+            runner.runOnMainSync(() -> {
+                View screens = activity.findViewById(R.id.fragmentContainerView);
+                View window = (View) screens.getParent();
+                assertEquals(window.getHeight() - window.getPaddingBottom(), screens.getBottom());
+                assertEquals(window.getWidth() - window.getPaddingLeft() - window.getPaddingRight(), screens.getWidth());
+            });
+        } finally {
+            rotate(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
+    }
+
     @Test public void aCollapsedWaterfallIsReadyToOpen() throws Exception {
         java.lang.reflect.Field source = radio.yl3ask.ft8yl.ui.WaterfallView.class.getDeclaredField("spectrum");
         source.setAccessible(true);
