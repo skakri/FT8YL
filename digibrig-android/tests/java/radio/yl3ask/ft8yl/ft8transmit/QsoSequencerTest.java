@@ -85,6 +85,7 @@ public final class QsoSequencerTest {
         automationNeverRenewsTheWatchdog();
         watchdogStopsATransmission();
         stopReasonLastsUntilTxIsEnabled();
+        oneFailureBeforeKeyingIsRetried();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -710,6 +711,80 @@ public final class QsoSequencerTest {
         signal.stopFor(Stop.LINK, null);
         check(signal.stopped() == Stop.ERROR, "a later loss replaced the reason");
         SystemClock.now = 0;
+    }
+
+    /** The network can fail for a moment. Nothing went on air, so the next slot gets one more try. */
+    private static void oneFailureBeforeKeyingIsRetried() throws Exception {
+        int initial = preferences().connectMode;
+        preferences().connectMode = ConnectMode.DIGIBRIG;
+        try {
+            fresh();
+            signal.setActivated(true);
+            failSlot(new java.io.IOException("read radio mode"));
+            check(signal.isActivated() && signal.stopped() == Stop.NONE, "one failed check turned TX off");
+            failSlot(new java.io.IOException("read radio mode"));
+            check(!signal.isActivated() && signal.stopped() == Stop.ERROR, "second failure: " + signal.stopped());
+
+            // Enabling TX, and every transmission that goes out, allow a retry again.
+            signal.setActivated(true);
+            failSlot(new java.io.IOException("read radio mode"));
+            signal.resetToCQ();
+            play(6, TransmitLink.Outcome.SENT);
+            failSlot(new java.io.IOException("read radio mode"));
+            check(signal.isActivated(), "a sent message did not allow a new retry");
+
+            // The dial may be wrong: no retry, even for the first failure.
+            fresh();
+            signal.setActivated(true);
+            failSlot(controllerFailure());
+            check(!signal.isActivated(), "retried with an uncertain dial");
+
+            // A failed check, then the link is declared lost and returns: still the same single retry.
+            fresh();
+            signal.setActivated(true);
+            failSlot(new java.io.IOException("read radio mode"));
+            check(signal.holdForLink() && signal.isActivated(), "the lost link turned TX off");
+            check(signal.holdForLink(), "the loss is reported twice");
+            signal.linkBack();
+            signal.resetToCQ();
+            play(6, TransmitLink.Outcome.SENT);
+            check(signal.isActivated(), "TX off after a good retry");
+
+            // Still no link when our slot comes.
+            check(signal.holdForLink(), "a new loss is not held");
+            failSlot(new java.io.IOException("Radio mode is not ready"));
+            check(!signal.isActivated() && signal.stopped() == Stop.LINK, "link still gone: " + signal.stopped());
+            check(!signal.holdForLink() && !signal.isActivated(), "held a transmitter that is off");
+
+            // Lost on air: never go on by itself.
+            fresh();
+            signal.setActivated(true);
+            onKeyed = () -> check(!signal.holdForLink(), "held while on air");
+            failure = new java.io.IOException("Digibrig disconnected");
+            signal.runSlot(RadioState.current());
+            check(!signal.isActivated() && signal.stopped() == Stop.ERROR, "on air: " + signal.stopped());
+        } finally {
+            failure = null;
+            onKeyed = null;
+            preferences().connectMode = initial;
+        }
+    }
+
+    private static java.io.IOException failure;
+    private static Runnable onKeyed;
+
+    private static void failSlot(java.io.IOException error) {
+        failure = error;
+        try { signal.runSlot(RadioState.current()); }
+        finally { failure = null; }
+        check(!signal.isTransmitAudioActive(), "slot still active");
+    }
+
+    /** What begin() throws when it wrote a temporary dial and could not put the original back. */
+    private static java.io.IOException controllerFailure() throws Exception {
+        var made = RadioController.DialUncertainException.class.getDeclaredConstructor(RadioController.Plan.class, Throwable.class);
+        made.setAccessible(true);
+        return (java.io.IOException) made.newInstance(null, new java.io.IOException("dial"));
     }
 
     private static void finishTo(String station, int order) throws Exception {
@@ -1501,6 +1576,10 @@ public final class QsoSequencerTest {
                                 throw new radio.yl3ask.ft8yl.digibrig.DigibrigConnector.SlotMissedException();
                             return controller.prepare((long) args[0], (int) args[1], RadioController.Policy.FIXED_DIAL);
                         case "onTransmitDigibrig":
+                            if (failure != null && onKeyed == null) throw failure;
+                            signal.keyed();
+                            if (onKeyed != null) onKeyed.run();
+                            if (failure != null) throw failure;
                             ((java.util.function.IntConsumer) args[3]).accept(50);
                             if (scenario == TransmitLink.Outcome.CANCELLED) signal.setTransmitting(false);
                             if (scenario == TransmitLink.Outcome.FAILED) throw new java.io.IOException("simulated failure");

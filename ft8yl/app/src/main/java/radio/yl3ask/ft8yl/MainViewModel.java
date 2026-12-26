@@ -385,9 +385,22 @@ public class MainViewModel extends AndroidViewModel {
         return android.os.SystemClock.elapsedRealtime() - lastDecodeAt < 60_000 ? heardLast : 0;
     }
 
-    /** The radio went away by itself. Nothing turns TX on again but the operator. */
+    /**
+     * The radio went away by itself. While it reconnects TX gets one more slot, unless it was on
+     * air. Once TX is off, only the operator turns it on again.
+     */
     private void linkLost(boolean reconnecting) {
         FT8TransmitSignal tx = ft8TransmitSignal;
+        if (reconnecting && tx != null && tx.holdForLink()) {
+            boolean first = linkLostAt == 0;
+            linkReconnecting = true;
+            if (first) {
+                linkLostAt = android.os.SystemClock.elapsedRealtime();
+                handler.post(() -> showRigNotice("Radio disconnected, reconnecting"));
+            }
+            FT8ForegroundService.update();
+            return;
+        }
         boolean known = tx == null || tx.stopped() == SessionStatus.Stop.LINK;
         if (tx != null) tx.stopFor(SessionStatus.Stop.LINK, null);
         stopTransmit();
@@ -513,6 +526,7 @@ public class MainViewModel extends AndroidViewModel {
             BaseRig connectedRig = current();
             if (connectedRig == null) return;
             linkLostAt = 0;
+            if (ft8TransmitSignal != null) ft8TransmitSignal.linkBack();
             FT8ForegroundService.update();
             invalidateRadioContext();
             DigibrigLink router = connectedRig.digibrig();

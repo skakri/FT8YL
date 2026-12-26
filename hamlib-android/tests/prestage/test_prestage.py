@@ -46,6 +46,8 @@ STUBS = {
             public boolean isTransmitAudioActive() { return transmitting; }
             public boolean isActivated() { return active; }
             public boolean isTransmitting() { return transmitting; }
+            public static int keyings;
+            public void keyed() { keyings++; }
             public boolean matchesTxAudioOffset(int expectedHz) { return audioHz == expectedHz; }
         }
     """,

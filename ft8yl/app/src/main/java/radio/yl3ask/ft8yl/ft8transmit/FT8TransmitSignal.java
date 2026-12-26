@@ -638,6 +638,37 @@ public class FT8TransmitSignal {
         }
     }
 
+    /**
+     * Why the last slot was lost before anything went on air: ERROR or LINK. NONE once a message is
+     * sent. The next slot is the only retry; guarded by qsoLock.
+     */
+    private SessionStatus.Stop retrying = SessionStatus.Stop.NONE;
+    /** The radio may have been keyed in this slot. */
+    private volatile boolean keyed;
+
+    /** Called just before the PTT command is sent. */
+    public void keyed() { keyed = true; }
+
+    /**
+     * The network link is gone and will be tried again: keep TX on for one more slot. False when
+     * TX is off, or was on air.
+     */
+    public boolean holdForLink() {
+        synchronized (qsoLock) {
+            if (!isActivated() || keyed) return false;
+            retrying = SessionStatus.Stop.LINK;
+        }
+        setTransmitting(false);
+        return true;
+    }
+
+    /** The link returned: a failure from now on has another reason. */
+    public void linkBack() {
+        synchronized (qsoLock) {
+            if (retrying == SessionStatus.Stop.LINK) retrying = SessionStatus.Stop.ERROR;
+        }
+    }
+
     /** Stop once when the operator's time is up. Enabling TX meanwhile waits, so it is not undone. */
     void checkWatchdog() {
         synchronized (qsoLock) {
@@ -677,6 +708,7 @@ public class FT8TransmitSignal {
             if (!activated) watchdog.disarm();
             else if (!isActivated()) watchdog.arm();
             if (activated) stopped = SessionStatus.Stop.NONE;
+            if (activated != this.activated) retrying = SessionStatus.Stop.NONE;
             if (this.activated && !activated) book.stop();
             boolean changed = this.activated != activated;
             this.activated = activated;
@@ -864,6 +896,7 @@ public class FT8TransmitSignal {
                     return TransmitLink.Outcome.MISSED;
             }
             txThread = Thread.currentThread();
+            keyed = false;
             playback = playbackId.incrementAndGet();
         }
         try {
@@ -871,6 +904,7 @@ public class FT8TransmitSignal {
         } finally {
             synchronized (txLock) {
                 isTransmitting = false;
+                keyed = false;
                 mutableIsTransmittingWriter.postValue(false);
                 txThread = null;
                 cancelledTxThread = null;
@@ -929,10 +963,21 @@ public class FT8TransmitSignal {
             }
         });
         if (result.outcome == TransmitLink.Outcome.SENT) {
+            synchronized (qsoLock) { retrying = SessionStatus.Stop.NONE; }
             if (!free) sentSuccessfully(msg, sending, since, began, settings, playback, result.rfHz);
         } else if (result.stopReason != null && playback == playbackId.get() && state.isCurrent()) {
-            stopFor(SessionStatus.Stop.ERROR, result.stopReason);
-            ToastMessage.show(result.stopReason);
+            SessionStatus.Stop before;
+            synchronized (qsoLock) {
+                before = retrying;
+                if (before == SessionStatus.Stop.NONE && result.retry && !keyed) {
+                    retrying = SessionStatus.Stop.ERROR;
+                    GeneralVariables.log(TAG, "TX skipped, one more try: " + result.stopReason);
+                    ToastMessage.show("The radio did not answer. TX tries once more");
+                    return result.outcome;
+                }
+                stopFor(before == SessionStatus.Stop.LINK ? before : SessionStatus.Stop.ERROR, result.stopReason);
+            }
+            ToastMessage.show(before == SessionStatus.Stop.LINK ? "Radio disconnected, TX is off" : result.stopReason);
         }
         return result.outcome;
     }

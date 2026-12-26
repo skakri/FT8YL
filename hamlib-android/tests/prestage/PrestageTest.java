@@ -197,6 +197,8 @@ public final class PrestageTest {
         var nextTx = next.prepareHamlibTransmit(rx, 1050);
         next.transmitHamlib(new float[201 * 480], 1f, 0, 0, nextTx, progress -> { }, READY);
         check(!DigibrigNative.pending && DigibrigNative.activated == 2, "stale prefix activated");
+        check(radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal.keyings == cat.keyed + nextCat.keyed,
+                "the transmitter was told of a PTT that never happened, or not of one that did");
         check(nextCat.keyed == 1 && nextCat.released == 1, "new offset did not transmit and release");
         TX.get().transmitting = false;
         nextCat.radio.begin = new CountDownLatch(1);

@@ -695,6 +695,7 @@ public final class DigibrigConnector extends BaseRigConnector {
                                 throw new SlotMissedException();
                             if (!tx.matchesTxAudioOffset(prepared.audioHz))
                                 throw new OffsetChangedException();
+                            tx.keyed();
                         }, leaseGate);
                         android.util.Log.i("Digibrig", "Hamlib acknowledged CAT PTT on");
                     }

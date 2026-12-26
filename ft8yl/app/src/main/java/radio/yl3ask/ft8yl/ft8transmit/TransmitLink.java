@@ -66,8 +66,13 @@ final class TransmitLink {
         final Outcome outcome;
         final Long rfHz;
         final String stopReason;
+        /** The network link failed and the dial is as it was: trying again is safe if nothing was keyed. */
+        final boolean retry;
 
-        private Result(Outcome outcome, Long rfHz, String stopReason) {
+        private Result(Outcome outcome, Long rfHz, String stopReason) { this(outcome, rfHz, stopReason, false); }
+
+        private Result(Outcome outcome, Long rfHz, String stopReason, boolean retry) {
+            this.retry = retry;
             this.outcome = outcome;
             this.rfHz = rfHz;
             this.stopReason = stopReason;
@@ -139,7 +144,9 @@ final class TransmitLink {
                 return Result.MISSED;
             }
             Log.e(TAG, "Transmission failed", error);
-            return Result.failed("TX failed: " + error.getMessage());
+            return new Result(Outcome.FAILED, null, "TX failed: " + error.getMessage(),
+                    job.settings.connectMode == ConnectMode.DIGIBRIG && error instanceof IOException
+                            && !(error instanceof RadioController.DialUncertainException));
         } finally {
             TxSpectrogram.clear();
         }

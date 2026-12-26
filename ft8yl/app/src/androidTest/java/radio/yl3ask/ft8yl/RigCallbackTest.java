@@ -92,6 +92,46 @@ public class RigCallbackTest {
         });
     }
 
+    /** The Digibrig reconnects by itself, for example when the phone changes networks. */
+    @Test public void aRouterThatReconnectsKeepsTransmitOnUnlessItWasOnAir() {
+        var runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            MainViewModel model = new MainViewModel((Application) runner.getTargetContext().getApplicationContext());
+            var tx = model.ft8TransmitSignal = new radio.yl3ask.ft8yl.ft8transmit.FT8TransmitSignal(
+                    model.databaseOpr, model.transmit, record -> { });
+            Rig rig = new Rig() {
+                @Override public radio.yl3ask.ft8yl.rigs.DigibrigLink digibrig() {
+                    return new radio.yl3ask.ft8yl.rigs.DigibrigLink() {
+                        @Override public radio.yl3ask.ft8yl.digibrig.DigibrigConnector connector() throws java.io.IOException {
+                            throw new java.io.IOException("no router in this test");
+                        }
+                        @Override public void readInitialState() { }
+                        @Override public boolean isModeReady() { return false; }
+                        @Override public void runIfModeReady(ReadyOperation operation) { }
+                    };
+                }
+            };
+            try {
+                OnRigStateChanged callbacks = attach(model, rig);
+                tx.setActivated(true);
+                callbacks.onDisconnected();
+                assertTrue("a lost link turned TX off", tx.isActivated());
+                assertNotEquals(0, model.linkLostAt);
+                assertTrue(model.linkReconnecting);
+                callbacks.onConnected();
+                assertTrue("reconnecting turned TX off", tx.isActivated());
+                assertEquals(0, model.linkLostAt);
+
+                tx.keyed();
+                callbacks.onDisconnected();
+                assertFalse("TX goes on after the link was lost on air", tx.isActivated());
+                assertEquals(SessionStatus.Stop.LINK, tx.stopped());
+            } finally {
+                model.onCleared();
+            }
+        });
+    }
+
     /** The reconnection at start is expected; one after a loss, or one the operator made, is news. */
     @Test public void onlyTheConnectionRestoredAtStartIsSilent() {
         var runner = InstrumentationRegistry.getInstrumentation();
