@@ -27,6 +27,8 @@ public final class SessionStatus {
         String station;
         /** The message being sent, 1 to 6, and which try this is; attempts 0 means no limit. */
         int step, attempt, attempts;
+        /** How many callers wait for the operator to pick one; {@link #caller} is the first. */
+        int choosing;
         int heard;
         /** Who called us in the last seconds, or null. */
         String caller;
@@ -114,6 +116,11 @@ public final class SessionStatus {
         if (in.finishing && !in.onAir && in.station != null)
             return new SessionStatus(in, "Finished with " + in.station, "Listening in case it asks again", in.station)
                     .show("Now", "RX", Tone.GOOD).show("Heard", count(in.heard), Tone.PLAIN)
+                    .time("TX stops", in.deadline, false);
+        if (in.choosing > 0 && !in.onAir && !in.freeText)
+            return new SessionStatus(in, in.choosing == 1 ? in.caller + " is calling you" : in.choosing + " stations are calling you",
+                    in.choosing == 1 ? "Open to answer" : "Choose who to answer", in.choosing == 1 ? in.caller : in.choosing + " calling")
+                    .show("Now", "RX", Tone.GOOD).show("Callers", count(in.choosing), Tone.CAUTION)
                     .time("TX stops", in.deadline, false);
         if (in.listening && !in.onAir && !in.freeText)
             return new SessionStatus(in, "Waiting for a CQ", "Hunt is listening", "Hunt")

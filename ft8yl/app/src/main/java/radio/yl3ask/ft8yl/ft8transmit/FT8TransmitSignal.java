@@ -309,9 +309,11 @@ public class FT8TransmitSignal {
     /** Take in what stations say while transmit is off. */
     public void remember(List<Ft8Message> messages) {
         List<Runnable> completed = new ArrayList<>();
+        lookUpCallers(messages);
         synchronized (qsoLock) {
             useChannelLocked();
             hearLocked(onChannelLocked(messages, preferences().myCallsign), false, preferences(), completed);
+            if (!preferences().callFirst) chooseLocked(false); // callers come and go
         }
         completed.forEach(Runnable::run);
     }
@@ -353,9 +355,12 @@ public class FT8TransmitSignal {
     private void chooseLocked(boolean show) {
         Settings settings = preferences();
         book.listenOnly = settings.autoFollowCQ && !settings.huntCallsCq;
+        book.operatorChooses = !settings.callFirst;
         QsoBook.Pick next = book.choose(this::blocked, UtcTimer.getSystemTime());
-        boolean changed = next.station != pick.station || next.step != pick.step || next.idle != pick.idle;
+        boolean changed = next.station != pick.station || next.step != pick.step || next.idle != pick.idle
+                || next.choosing != pick.choosing;
         pick = next;
+        showCallersLocked();
         // The operator's tone holds until another station is worked; one repeat does not count.
         if (toneSetFor != null && !next.repeat && !toneSetFor.equals(next.callsign())) toneSetFor = null;
         updateTxFrequencyForCurrentState();
@@ -534,6 +539,7 @@ public class FT8TransmitSignal {
             }
         }
 
+        lookUpCallers(messages);
         List<String> waiting, ignored;
         List<Runnable> completed = new ArrayList<>();
         synchronized (qsoLock) {
@@ -859,7 +865,41 @@ public class FT8TransmitSignal {
     /** Hunt is silent until a station calls CQ. */
     public boolean isListening() {
         QsoBook.Pick now = pick;
-        return now.idle && now.isCq();
+        return now.idle && now.isCq() && !now.choosing;
+    }
+
+    /** Nothing is sent until the operator picks a caller, goes on with CQ, or the callers have gone. */
+    public boolean isChoosing() { return pick.choosing; }
+
+    private final MutableLiveData<List<Caller>> mutableCallersWriter = new MutableLiveData<>(java.util.Collections.emptyList());
+    /** Who calls us and waits for the operator to pick them; empty with Call 1st on. */
+    public final LiveData<List<Caller>> mutableCallers = mutableCallersWriter;
+    private List<Caller> shownCallers = java.util.Collections.emptyList(); // guarded by qsoLock
+
+    private void showCallersLocked() {
+        List<Caller> callers = new ArrayList<>();
+        if (!preferences().callFirst) {
+            for (QsoStation station : book.callers(this::blocked, UtcTimer.getSystemTime())) {
+                String grid = GeneralVariables.callsignAndGrids.get(station.callsign.replace("<", "").replace(">", ""));
+                callers.add(new Caller(station.callsign, grid == null ? "" : grid, station.snr, statusOf(station.callsign)));
+            }
+        }
+        if (callers.equals(shownCallers)) return;
+        shownCallers = callers;
+        mutableCallersWriter.postValue(callers);
+    }
+
+    private Caller.Status statusOf(String station) {
+        if (GeneralVariables.checkQSLCallsign(station)) return Caller.Status.WORKED;
+        CqDirected.Place place = placeOf(station);
+        if (place != null && place.dxcc != null && !GeneralVariables.getDxccByPrefix(place.dxcc)) return Caller.Status.NEW_DXCC;
+        return GeneralVariables.checkQSLCallsign_OtherBand(station) ? Caller.Status.NEW_BAND : Caller.Status.NEW;
+    }
+
+    /** Look up who calls us before taking the lock: a new callsign costs a database query. */
+    private void lookUpCallers(List<Ft8Message> messages) {
+        if (preferences().callFirst) return;
+        for (Ft8Message msg : messages) if (GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())) placeOf(msg.getCallsignFrom());
     }
 
     /** The operator changed a setting that decides who is called. */
@@ -868,12 +908,12 @@ public class FT8TransmitSignal {
         prestage();
     }
 
-    /** Look again, also at who called while TX was off: whether only CQ is left to send. */
+    /** Look again, also at who called while TX was off: whether only CQ is left to send, with nobody to pick. */
     public boolean hasNobodyToAnswer() {
         synchronized (qsoLock) {
             useChannelLocked();
             chooseLocked(false);
-            return pick.isCq();
+            return pick.isCq() && !pick.choosing;
         }
     }
 

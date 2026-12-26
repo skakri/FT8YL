@@ -10,6 +10,11 @@ Each start gives one contact: after a contact that Hunt started, transmitting al
 
 Contacts that Hunt started may not count for DXCC and contests, which ask that the operator starts each contact. The safe choice there is to keep Hunt off and pick each station yourself. Check the rules first.
 
+Call 1st
+
+On: when stations call you, FT8YL answers the one that has waited longest.
+Off: you choose. CQ pauses while someone is calling, and the callers are listed under TX, with their number on the TX tab. Tap one to answer it; FT8YL then does the rest of the contact. Continue CQ goes on without them. CQ also goes on by itself when the last caller has been silent for 75 seconds.
+
 After a contact
 
 Stop TX: transmitting stops when the contact is done, and you start the next one. If the other station did not hear your last message and asks again, FT8YL sends it again first.
@@ -17,7 +22,7 @@ Go on: FT8YL continues with the next caller, or with CQ. This is for stations th
 
 Whom it calls first
 
-1. Stations that are calling you, with Hunt on or off
+1. Stations that are calling you, with Hunt on or off. With Call 1st off, only the one you tap
 2. Callsigns you follow, also when they are just ending another contact
 3. CQs from POTA and SOTA stations
 4. The rest, in the order set by CQ method

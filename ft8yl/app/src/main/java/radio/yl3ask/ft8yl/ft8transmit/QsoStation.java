@@ -34,6 +34,8 @@ final class QsoStation {
     boolean picked;
     /** Hunt called it by itself: transmitting ends with this contact. */
     boolean hunted;
+    /** A caller the operator passed over: it may still be picked, but holds up nothing. */
+    boolean passed;
     /** Clock time at which the operator or Hunt chose it. */
     long chosenAt;
     /** Working someone else, and just became free in the latest decode. */

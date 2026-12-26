@@ -83,6 +83,19 @@ still be continued by calling the station again.
 To call CQ yourself, tap **TX** beside the tabs and enable transmitting with no target
 selected.
 
+**Call 1st**, under **TX** and **Hunt**, decides who chooses among the stations that call you.
+It works independently of Hunt.
+
+- **On**: FT8YL answers the one that has waited longest.
+- **Off**: you choose. While someone is calling, CQ pauses and nothing is sent. The TX tab shows
+  how many are calling, and the transmit controls list them with report, distance, and whether
+  you have worked them or they are a new band or DXCC entity. Tap one and FT8YL completes the
+  contact. The others stay listed, and your contact is not left for them.
+
+A caller leaves the list 75 seconds after its last message to you. When the last one has gone,
+CQ goes on by itself, as long as TX is on. **Continue CQ** goes on at once: those callers can
+still be tapped, but only a new one pauses CQ again.
+
 **Hunt**, under **TX**, looks for stations for you: when nobody is waiting, FT8YL picks a
 station calling CQ and calls it. When it is **Off**, FT8YL works only stations that call you
 or that you pick. **Pounce** sends nothing until a station calls CQ or calls you, and listens

@@ -88,6 +88,7 @@ public final class QsoSequencerTest {
         oneFailureBeforeKeyingIsRetried();
         transmitStopsAfterEachContact();
         huntOnlyListens();
+        operatorPicksWhomToAnswer();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -917,6 +918,64 @@ public final class QsoSequencerTest {
     private static void hearIn(int slot, Ft8Message... messages) {
         for (Ft8Message message : messages) message.utcTime = slot * 15_000L;
         signal.parseMessages(slot * 15_000L, Arrays.asList(messages), preferences(), RadioState.current());
+    }
+
+    /** Call 1st off: CQ pauses while someone calls, and nothing goes out until the operator picks. */
+    private static void operatorPicksWhomToAnswer() throws Exception {
+        fresh();
+        preferences().callFirst = false;
+        signal.setActivated(true);
+        signal.resetToCQ();
+        play(6, TransmitLink.Outcome.SENT);
+        parse(rx(ME, DX, "JO62", -7), rx(ME, "K1ABC", "FN31", -12));
+        check(signal.isChoosing() && !signal.isListening(), "CQ did not pause");
+        List<Caller> callers = signal.mutableCallers.getValue();
+        check(callers.size() == 2 && callers.get(0).callsign.equals(DX) && callers.get(1).snr == -12, "callers: " + callers);
+        UtcTimer.now = signal.sequential * 15_000L;
+        check(signal.runSlot(RadioState.current()) == TransmitLink.Outcome.CANCELLED, "sent something before the choice");
+        UtcTimer.now = 0;
+        signal.selectStation("K1ABC");
+        expect(2, "K1ABC", "K1ABC YL3ASK -12");
+        check(!signal.isChoosing() && signal.mutableCallers.getValue().size() == 1, "after the pick: " + signal.mutableCallers.getValue());
+        sent(2);
+
+        // They have gone: CQ goes on by itself.
+        fresh();
+        preferences().callFirst = false;
+        signal.setActivated(true);
+        signal.resetToCQ();
+        parse(rx(ME, DX, "JO62", -7));
+        check(signal.isChoosing(), "no choice");
+        UtcTimer.now = QsoBook.CALLER_MS + 15_000;
+        signal.parseMessages(UtcTimer.now, new ArrayList<>(), preferences(), RadioState.current());
+        check(!signal.isChoosing() && !pick().idle && signal.mutableCallers.getValue().isEmpty(), "CQ did not go on");
+        UtcTimer.now = 0;
+
+        // They call while TX is off. Enabling it keeps them and the slot in which they are heard.
+        fresh();
+        preferences().callFirst = false;
+        signal.selectSlot(1);
+        signal.remember(Arrays.asList(rx(ME, DX, "JO62", -7)));
+        check(signal.mutableCallers.getValue().size() == 1, "not listed with TX off");
+        for (long now : new long[]{0, 15_000}) {
+            UtcTimer.now = now;
+            enable();
+            check(signal.isChoosing() && signal.sequential == 1, "enabling TX lost the caller");
+            signal.setActivated(false);
+        }
+        UtcTimer.now = QsoBook.CALLER_MS + 15_000;
+        signal.remember(new ArrayList<>());
+        check(!signal.isChoosing() && signal.mutableCallers.getValue().isEmpty(), "gone callers still shown with TX off");
+        UtcTimer.now = 0;
+
+        // With Call 1st on there is nothing to pick.
+        fresh();
+        signal.setActivated(true);
+        signal.resetToCQ();
+        parse(rx(ME, DX, "JO62", -7), rx(ME, "K1ABC", "FN31", -12));
+        expect(2, DX, "DL1ABC YL3ASK -07");
+        check(signal.mutableCallers.getValue().isEmpty(), "asks although Call 1st is on");
+        signal.setActivated(false);
     }
 
     /** What the Enable TX button does. */
@@ -1813,6 +1872,7 @@ public final class QsoSequencerTest {
         preferences().noReplyLimit = 0;
         preferences().stopAfterContact = false;
         preferences().huntCallsCq = true;
+        preferences().callFirst = true;
         preferences().synFrequency = false;
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.clearHiddenCallsigns();

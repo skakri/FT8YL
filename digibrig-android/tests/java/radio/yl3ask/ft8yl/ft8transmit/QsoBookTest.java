@@ -34,6 +34,7 @@ public final class QsoBookTest {
         pickedStationGetsItsCallsInTotal();
         pickIsForgottenAfterAWhile();
         lateFinalStillCounts();
+        operatorPicksTheCaller();
         onAir();
         System.out.println("QSO book tests passed");
     }
@@ -361,6 +362,87 @@ public final class QsoBookTest {
     }
 
     /** Its RR73 confirms the report we sent, however long it worked others in between. */
+    private static void operatorPicksTheCaller() {
+        fresh();
+        book.operatorChooses = true;
+        book.callCq(false);
+        expect("CQ", 6);
+        check(!pick().idle, "no CQ before anyone called");
+        hear(us("A", "JO62"), us("B", "KO02"));
+        paused("two callers");
+        check(book.waiting(call -> false, now).equals(Arrays.asList("A", "B")), "list");
+        hear(us("B", "KO02"));
+        paused("still two");
+        book.call("B", 1500, -10, 1 - SLOT, now);
+        expect("B", 2);
+        send();
+        // A keeps calling and C joins: B is not left for them.
+        hear(us("A", "JO62"), us("C", "KO02"));
+        expect("B", 2);
+        hear(us("B", "R-05"), us("A", "JO62"));
+        expect("B", 4);
+        send();
+        paused("the contact is over, A and C still wait");
+
+        // Going on with CQ: those callers do not hold it up again, a new one does.
+        book.callCq(true);
+        check(pick().isCq() && !pick().idle, "no CQ when told to go on");
+        send();
+        hear(us("A", "JO62"), us("C", "KO02"));
+        check(pick().isCq() && !pick().idle, "held up by callers that were passed over");
+        check(book.waiting(call -> false, now).contains("A"), "a passed caller left the list");
+        hear(us("D", "KO02"));
+        paused("a new caller");
+
+        // Each caller goes 75 s after its own last message; CQ goes on after the last one.
+        fresh();
+        book.operatorChooses = true;
+        book.callCq(false);
+        hear(us("A", "JO62"));
+        long a = now;
+        hear();
+        hear(us("B", "KO02"));
+        long b = now;
+        now = a + QsoBook.CALLER_MS + 1;
+        paused("B still waits");
+        check(book.waiting(call -> false, now).equals(Arrays.asList("B")), "A did not expire by itself");
+        now = b + QsoBook.CALLER_MS + 1;
+        check(pick().isCq() && !pick().idle, "CQ did not go on");
+
+        // A station we are calling is not left for a caller.
+        fresh();
+        book.operatorChooses = true;
+        book.call("DX", 1500, -10, 1 - SLOT, now);
+        send();
+        hear(us("A", "JO62"));
+        expect("DX", 1);
+
+        // Nor does Hunt go on while callers wait.
+        fresh();
+        book.operatorChooses = true;
+        hear(us("A", "JO62"), cq("DX"));
+        book.offer(cq("DX"));
+        paused("Hunt went on");
+
+        // A finished contact that asks again needs no choice.
+        fresh();
+        book.operatorChooses = true;
+        book.call("A", 1500, -10, 1 - SLOT, now);
+        send();
+        hear(us("A", "-05"));
+        send();
+        hear(us("A", "RR73"));
+        expect("A", 5);
+        send();
+        hear(us("A", "RR73"));
+        expect("A", 5);
+    }
+
+    private static void paused(String when) {
+        QsoBook.Pick pick = pick();
+        check(pick.isCq() && pick.idle && pick.choosing, "not waiting for a choice: " + when + ", " + pick.callsign() + " " + pick.step);
+    }
+
     private static void lateFinalStillCounts() {
         for (String text : new String[]{"RR73", "RRR", "73"}) {
             awaitingFinal();
@@ -451,6 +533,7 @@ public final class QsoBookTest {
             boolean operator = random.nextInt(3) == 0;
             int limit = 1 + random.nextInt(5);
             book.stopAfterContact = random.nextBoolean();
+            book.operatorChooses = random.nextInt(4) == 0;
             List<Partner> partners = new ArrayList<>();
             for (String call : new String[]{"DL1ABC", "K1ABC", "OH2XYZ", "SP5AAA"})
                 if (partners.isEmpty() || random.nextBoolean()) partners.add(new Partner(call, random.nextBoolean()));
@@ -470,6 +553,8 @@ public final class QsoBookTest {
                 now += 400;
                 last = pick();
                 check(last.isCq() || last.step >= 1 && last.step <= 5, "step " + last.step + ", seed " + seed);
+                check(!book.operatorChooses || last.isCq() || last.repeat || last.station.picked || last.station.hunted || last.station.finished(),
+                        "answered " + last.callsign() + " without being told to, seed " + seed);
                 QsoBook.Pick again = pick();
                 check(again.station == last.station && again.step == last.step, "choice changed by itself, seed " + seed);
                 long since = book.event();

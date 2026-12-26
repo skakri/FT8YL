@@ -91,6 +91,12 @@ public final class SessionStatusTest {
 
         String off = " | Now RX, TX Off, Heard 26 | Open to turn TX on | TX off";
         in = calling(null, 6);
+        in.choosing = 1;
+        in.caller = "R9SAP";
+        expect(in, "R9SAP is calling you | Now RX, Callers 1, TX stops -521000 | Open to answer | R9SAP");
+        in.choosing = 3;
+        expect(in, "3 stations are calling you | Now RX, Callers 3, TX stops -521000 | Choose who to answer | 3 calling");
+        in = calling(null, 6);
         in.listening = true;
         expect(in, "Waiting for a CQ | Now RX, Heard 26, TX stops -521000 | Hunt is listening | Hunt");
         in = calling("R9SAP", 5);

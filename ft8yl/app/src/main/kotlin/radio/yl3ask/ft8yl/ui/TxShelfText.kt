@@ -1,6 +1,7 @@
 package radio.yl3ask.ft8yl.ui
 
 import radio.yl3ask.ft8yl.R
+import radio.yl3ask.ft8yl.ft8transmit.Caller
 
 /** The TX shelf's wording, kept apart from its views so it can be checked on its own. */
 object TxShelfText {
@@ -37,6 +38,15 @@ object TxShelfText {
     /** The Hunt chip: whether the app picks stations calling CQ by itself. */
     @JvmStatic
     fun huntLabel(on: Boolean) = if (on) "Hunt on" else "Hunt off"
+
+    /** What the operator gains from answering a caller. */
+    @JvmStatic
+    fun callerStatus(status: Caller.Status) = when (status) {
+        Caller.Status.WORKED -> "Worked"
+        Caller.Status.NEW_BAND -> "New band"
+        Caller.Status.NEW_DXCC -> "New DXCC"
+        Caller.Status.NEW -> "New"
+    }
 
     enum class Toggle { STOP, ENABLE, NONE }
 

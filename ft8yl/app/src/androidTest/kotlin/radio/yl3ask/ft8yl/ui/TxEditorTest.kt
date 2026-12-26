@@ -18,10 +18,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import radio.yl3ask.ft8yl.AppContext
+import radio.yl3ask.ft8yl.Ft8Message
 import radio.yl3ask.ft8yl.GeneralVariables
 import radio.yl3ask.ft8yl.MainActivity
 import radio.yl3ask.ft8yl.OperatorWatchdog
 import radio.yl3ask.ft8yl.R
+import radio.yl3ask.ft8yl.RadioState
 
 class TxEditorTest {
     private val runner = InstrumentationRegistry.getInstrumentation()
@@ -169,6 +171,53 @@ class TxEditorTest {
             }
         } finally {
             AppContext.settings().setLaunchSupervision(before)
+        }
+    }
+
+    /** Stations that call us, heard in the slot we do not send in. */
+    private fun hearCallers(vararg calls: String) {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val heard = calls.mapIndexed { index, call ->
+            Ft8Message(1, 0, AppContext.preferences().myCallsign, call, "JO62").apply {
+                utcTime = (1 - tx.sequential) * 15_000L
+                snr = -5 - 7 * index
+                freq_hz = 1500f
+                transmitState = RadioState.current()
+                band = transmitState.band
+            }
+        }
+        tx.remember(heard)
+    }
+
+    /** Call 1st off: callers are counted on the tab, listed in the controls, and answered by a tap. */
+    @Test
+    fun aTapAnswersACaller() {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val station = AppContext.preferences().myCallsign
+        try {
+            AppContext.settings().setMyCallsign("N0CALL")
+            AppContext.settings().setCallFirst(false)
+            runner.runOnMainSync { tx.resetToCQ() }
+            hearCallers("DL1ABC", "JA1XYZ")
+            SystemClock.sleep(500)
+            assertTrue("the controls opened by themselves", !shelf.isOpen)
+            openTx(enable = true)
+            assertTrue("no choice", tx.isChoosing)
+            runner.runOnMainSync {
+                textView("Continue CQ")
+                (textView("JA1XYZ").parent as View).performClick()
+            }
+            SystemClock.sleep(500)
+            assertEquals("JA1XYZ", tx.mutableToCallsign.value?.callsign)
+            assertTrue("TX is off", tx.isActivated)
+            assertEquals(listOf("DL1ABC"), tx.mutableCallers.value?.map { it.callsign })
+        } finally {
+            runner.runOnMainSync {
+                activity.radioModel().calls.stop()
+                activity.radioModel().ft8TransmitSignal.selectSlot(1 - tx.sequential) // forgets the callers
+            }
+            AppContext.settings().setCallFirst(true)
+            AppContext.settings().setMyCallsign(station)
         }
     }
 

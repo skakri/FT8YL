@@ -629,7 +629,10 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             if (Boolean.TRUE.equals(ready) && mainViewModel.consumeStationSetupRequest()) {
                 openTab(R.id.menu_nav_config);
             }
-            if (Boolean.TRUE.equals(ready)) restorePinnedShelf();
+            if (!Boolean.TRUE.equals(ready)) return;
+            restorePinnedShelf();
+            mainViewModel.ft8TransmitSignal.mutableCallers.observe(this,
+                    callers -> binding.navView.setCallers(callers.size()));
         });
     }
 

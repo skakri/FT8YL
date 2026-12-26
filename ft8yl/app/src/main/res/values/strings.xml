@@ -433,6 +433,10 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="tabbar_tx_expired">TX stopped by the watchdog</string>
     <string name="tabbar_tx_enabled">TX enabled</string>
     <string name="tabbar_tx_transmitting">Transmitting</string>
+    <plurals name="tabbar_callers">
+        <item quantity="one">%d station calling you</item>
+        <item quantity="other">%d stations calling you</item>
+    </plurals>
     <string name="tabbar_tx_open">Open transmit controls</string>
     <string name="hide_waterfall">Hide waterfall</string>
     <string name="tracker_qso_text">QSO</string>

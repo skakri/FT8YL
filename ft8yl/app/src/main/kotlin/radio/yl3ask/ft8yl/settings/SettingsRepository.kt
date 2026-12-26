@@ -70,6 +70,7 @@ data class Settings(
     @JvmField val noReplyLimit: Int = 0,
     @JvmField val autoFollowCQ: Boolean = false,
     @JvmField val huntCallsCq: Boolean = false,
+    @JvmField val callFirst: Boolean = true,
     @JvmField val stopAfterContact: Boolean = true,
     @JvmField val autoFollowCQOrder: Int = 0,
     @JvmField val qsoFilterOpt: Int = 0,
@@ -174,6 +175,7 @@ class SettingsRepository @JvmOverloads constructor(
             "noreplylimit" -> saved.copy(noReplyLimit = value.toIntOrNull() ?: 0)
             "callingautofollowcq" -> saved.copy(autoFollowCQ = value == "1")
             "huntcallscq" -> saved.copy(huntCallsCq = value == "1")
+            "callfirst" -> saved.copy(callFirst = value != "0")
             "stopaftercontact" -> saved.copy(stopAfterContact = value != "0")
             "cqorderopt" -> saved.copy(autoFollowCQOrder = option(value))
             "qsofilteropt" -> saved.copy(qsoFilterOpt = option(value))
@@ -281,6 +283,7 @@ class SettingsRepository @JvmOverloads constructor(
     fun setNoReplyLimit(value: Int) = edit("noReplyLimit", value.toString()) { it.copy(noReplyLimit = value) }
     fun setAutoFollowCQ(value: Boolean) = edit("callingAutoFollowCQ", flag(value)) { it.copy(autoFollowCQ = value) }
     fun setHuntCallsCq(value: Boolean) = edit("huntCallsCq", flag(value)) { it.copy(huntCallsCq = value) }
+    fun setCallFirst(value: Boolean) = edit("callFirst", flag(value)) { it.copy(callFirst = value) }
     fun setStopAfterContact(value: Boolean) =
         edit("stopAfterContact", flag(value)) { it.copy(stopAfterContact = value) }
     fun setAutoFollowCQOrder(value: Int) = edit("cqOrderOpt", value.toString()) { it.copy(autoFollowCQOrder = value) }

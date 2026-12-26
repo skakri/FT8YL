@@ -58,6 +58,7 @@ public class FT8ForegroundService extends LifecycleService {
     /** Stations we alerted about; each calls once until TX is enabled. */
     private final java.util.Set<String> alerted = new java.util.HashSet<>();
     private boolean alerting;
+    private boolean lastChoosing;
     private FT8TransmitSignal observed;
 
     private FT8TransmitSignal transmitter() { return session == null ? null : session.model.ft8TransmitSignal; }
@@ -93,6 +94,11 @@ public class FT8ForegroundService extends LifecycleService {
         in.deadline = tx.watchdog.deadline();
         in.stop = tx.stopped();
         if (now < callerUntil) in.caller = caller;
+        java.util.List<radio.yl3ask.ft8yl.ft8transmit.Caller> callers = tx.mutableCallers.getValue();
+        if (tx.isChoosing() && !callers.isEmpty()) {
+            in.choosing = callers.size();
+            in.caller = callers.get(0).callsign;
+        }
         return SessionStatus.of(in);
     }
 
@@ -110,11 +116,17 @@ public class FT8ForegroundService extends LifecycleService {
         if (tx == null) return;
         boolean enabled = tx.isActivated();
         if (enabled) alerted.clear();
-        if (alerting && (enabled || ToastMessage.onScreen())) {
+        boolean choosing = enabled && tx.isChoosing();
+        if (alerting && ((enabled && !choosing) || ToastMessage.onScreen())) {
             for (int id : new int[]{STOP_ALERT, CALL_ALERT, PTT_ALERT})
                 getSystemService(NotificationManager.class).cancel(id);
             alerting = false;
         }
+        if (choosing && !lastChoosing) {
+            SessionStatus calling = status();
+            alert(CALL_ALERT, calling.title, calling.text);
+        }
+        lastChoosing = choosing;
         SessionStatus.Stop stop = tx.stopped();
         if (stop == lastStop) return;
         lastStop = stop;
@@ -145,6 +157,7 @@ public class FT8ForegroundService extends LifecycleService {
         observed = tx;
         tx.mutableIsActivated.observe(this, on -> updateNotification());
         tx.mutableIsTransmitting.observe(this, on -> updateNotification());
+        tx.mutableCallers.observe(this, callers -> updateNotification());
     }
 
     private final Runnable refresh = new Runnable() {

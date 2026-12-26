@@ -2,8 +2,10 @@ package radio.yl3ask.ft8yl.ui
 
 import android.animation.ObjectAnimator
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -23,6 +25,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.animation.doOnEnd
 import androidx.lifecycle.LifecycleOwner
@@ -35,6 +38,8 @@ import radio.yl3ask.ft8yl.AppContext
 import radio.yl3ask.ft8yl.GeneralVariables
 import radio.yl3ask.ft8yl.MainViewModel
 import radio.yl3ask.ft8yl.R
+import radio.yl3ask.ft8yl.ft8transmit.Caller
+import radio.yl3ask.ft8yl.maidenhead.MaidenheadGrid
 
 /**
  * The transmit controls in the tab bar's shelf, opened from the TX wing: Stop or Enable TX first,
@@ -92,6 +97,7 @@ class TxEditor(
         tx.mutableFunctions.observe(owner, rerender)
         tx.mutableFunctionOrder.observe(owner, rerender)
         tx.mutableSequential.observe(owner, rerender)
+        tx.mutableCallers.observe(owner, rerender)
         model.timerSec.observe(owner) { updateWatchdog() }
         // The operating settings shown in the sections, wherever they are changed.
         observe(owner, AppContext.settings().settings) { refresh() }
@@ -114,6 +120,8 @@ class TxEditor(
             tx.sequential,
             tx.isListening,
             tx.isFinishing,
+            tx.isChoosing,
+            tx.mutableCallers.value,
             freeText(),
             AppContext.preferences(),
             GeneralVariables.mutableHiddenCount.value,
@@ -187,6 +195,7 @@ class TxEditor(
         freeTextField = null
         addToggle()
         addTarget()
+        addCallers()
         addSection()
         addChips()
     }
@@ -354,7 +363,12 @@ class TxEditor(
         )
         row.addView(
             TextView(panel.context).apply {
-                text = if (listening()) "Waiting for a CQ" else TxShelfText.target(callsign, modifier)
+                text =
+                    when {
+                        choosing() -> "Pick a caller"
+                        listening() -> "Waiting for a CQ"
+                        else -> TxShelfText.target(callsign, modifier)
+                    }
                 textSize = 20f
                 typeface = Typeface.MONOSPACE
                 setTextColor(colors.text)
@@ -390,11 +404,62 @@ class TxEditor(
 
     private fun listening() = tx().isListening && !freeText()
 
+    private fun choosing() = tx().isChoosing && !freeText()
+
     private fun currentMessage(): String {
         if (freeText()) return AppContext.preferences().sotamat.orEmpty()
+        if (choosing()) return "Waiting for you"
         if (listening()) return "Listening in both slots"
         if (armed() && tx().isFinishing) return "Done, listening if it asks again"
         return tx().functionList.firstOrNull { it.isCurrentOrder }?.functionMessage.orEmpty()
+    }
+
+    /** Who calls us, for the operator to pick: one tap answers. Continue CQ passes them over. */
+    private fun addCallers() {
+        val callers = tx().mutableCallers.value.orEmpty()
+        if (callers.isEmpty()) return
+        val list = LinearLayout(panel.context).apply { orientation = LinearLayout.VERTICAL }
+        callers.forEach { list.addView(callerRow(it), LinearLayout.LayoutParams(-1, dp(CALLER_DP))) }
+        val scrolling = ScrollView(panel.context).apply { addView(list) }
+        // Half a row more shows that the list goes on.
+        val height = if (callers.size > CALLERS_SHOWN) dp(CALLER_DP * CALLERS_SHOWN + CALLER_DP / 2) else -2
+        panel.addView(scrolling, LinearLayout.LayoutParams(-1, height))
+        if (!choosing() || !armed()) return
+        val next = sections.chipRow(null, 0, sections.actionChip("Continue CQ", true) { model.calls.callCQ() })
+        panel.addView(next, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(4), dp(12), dp(8)) })
+    }
+
+    private fun callerRow(caller: Caller): View {
+        val myGrid = AppContext.preferences().myMaidenheadGrid
+        val distance = if (caller.grid.isEmpty()) "" else MaidenheadGrid.getDistStr(myGrid, caller.grid)
+        val status = TxShelfText.callerStatus(caller.status)
+        val worked = caller.status == Caller.Status.WORKED
+
+        fun cell(value: String, size: Float, tint: Int, side: Int) = TextView(panel.context).apply {
+            text = value
+            textSize = size
+            setTextColor(tint)
+            gravity = side
+            isSingleLine = true
+        }
+        return LinearLayout(panel.context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(16), 0, dp(16), 0)
+            background = ripple(ColorDrawable(Color.TRANSPARENT))
+            isFocusable = true
+            contentDescription =
+                listOf("Answer ${caller.callsign}", "${caller.snr} dB", distance, status)
+                    .filter { it.isNotEmpty() }
+                    .joinToString()
+            val name = cell(caller.callsign, 16f, if (worked) colors.secondary else colors.text, Gravity.START)
+            name.typeface = Typeface.MONOSPACE
+            addView(name, LinearLayout.LayoutParams(0, -2, 1.4f))
+            addView(cell("${caller.snr} dB", 12f, colors.secondary, Gravity.END), LinearLayout.LayoutParams(dp(48), -2))
+            addView(cell(distance, 12f, colors.secondary, Gravity.END), LinearLayout.LayoutParams(0, -2, 1f))
+            val gain = cell(status, 12f, if (worked) colors.secondary else colors.accent, Gravity.END)
+            addView(gain, LinearLayout.LayoutParams(dp(76), -2))
+            setOnClickListener { model.calls.callStation(caller.callsign) }
+        }
     }
 
     private fun editTarget() {
@@ -557,6 +622,16 @@ class TxEditor(
             ) {
                 if (it != 0) settings.setHuntCallsCq(it == 2)
                 settings.setAutoFollowCQ(it != 0)
+                tx().settingsChanged()
+            },
+            sections.choiceRow(
+                "Call 1st",
+                R.string.auto_follow_help,
+                listOf("On", "Off"),
+                if (saved.callFirst) 0 else 1,
+                true
+            ) {
+                settings.setCallFirst(it == 0)
                 tx().settingsChanged()
             },
             sections.choiceRow(
@@ -781,6 +856,9 @@ class TxEditor(
 
     private companion object {
         const val NOTICE_DP_PER_S = 45
+
+        const val CALLER_DP = 44
+        const val CALLERS_SHOWN = 4
 
         /** How far the button's text moves up to make room for a notice. */
         const val NOTICE_LIFT_DP = 7

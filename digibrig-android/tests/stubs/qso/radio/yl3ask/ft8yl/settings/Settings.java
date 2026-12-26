@@ -11,7 +11,7 @@ public class Settings {
     public String myCallsign = "", myMaidenheadGrid = "", toModifier = "";
     public int autoFollowCQOrder, noReplyLimit, connectMode, civAddress, qsoFilterOpt;
     public int launchSupervision = 180000, transmitDelay = 500, pttDelay = 100, audioSampleRate = 12000;
-    public boolean synFrequency, useMiles, autoFollowCQ, huntCallsCq, stopAfterContact, audioOutput32Bit = true;
+    public boolean synFrequency, useMiles, autoFollowCQ, huntCallsCq, stopAfterContact, callFirst = true, audioOutput32Bit = true;
     public String grid4() { return myMaidenheadGrid.substring(0, Math.min(4, myMaidenheadGrid.length())); }
     public String displayGrid() { return myMaidenheadGrid; }
 }

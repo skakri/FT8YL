@@ -36,12 +36,19 @@ final class QsoBook {
         final boolean repeat;
         /** Send nothing: a done contact may still ask for its last message, or Hunt waits for a CQ. */
         final boolean idle;
+        /** Idle because the operator is to pick one of the callers. */
+        final boolean choosing;
 
         private Pick(QsoStation station, int step, boolean repeat, boolean idle) {
+            this(station, step, repeat, idle, false);
+        }
+
+        private Pick(QsoStation station, int step, boolean repeat, boolean idle, boolean choosing) {
             this.station = station;
             this.step = step;
             this.repeat = repeat;
             this.idle = idle;
+            this.choosing = choosing;
         }
 
         boolean isCq() { return station == null; }
@@ -61,6 +68,8 @@ final class QsoBook {
     boolean stopAfterContact;
     /** Hunt sends no CQ of its own: with nobody to call it only listens. */
     boolean listenOnly;
+    /** Call 1st is off: the operator picks who of the callers is answered. */
+    boolean operatorChooses;
     private QsoStation finishing;
     private int quietTurns;
     private boolean over;
@@ -166,6 +175,7 @@ final class QsoBook {
         if (h.step == 1) station.hunted = false; // now it calls us
         // A late RR73 or 73 still confirms the report we sent.
         if (longAgo(station, now) && (h.step < 4 || station.finished())) station.restart();
+        if (now - station.contactAt > CALLER_MS) station.passed = false;
         station.contactAt = now;
         station.busy = station.awaiting = station.gaveUp = false;
         station.noReply = 0;
@@ -186,7 +196,7 @@ final class QsoBook {
         }
         // The operator chose before this message came: go by the message.
         if (pinned == station) pinned = null;
-        pinnedCq = false;
+        if (!station.passed) pinnedCq = false;
         return h.step >= 4 && complete(station);
     }
 
@@ -292,15 +302,19 @@ final class QsoBook {
         station.gaveUp = false;
         station.noReply = 0;
         station.picked = true;
-        station.hunted = false;
+        station.hunted = station.passed = false;
         station.chosenAt = now;
         if (station.callingSince == 0) station.callingSince = ++event;
         aim(station);
         pin(station);
     }
 
-    /** Back to CQ, not returning to stations we were calling; {@code once}: one CQ even if someone waits. */
+    /**
+     * Back to CQ, not returning to stations we were calling. {@code once}: the operator asks for it. One CQ
+     * goes out even if someone waits, and those who wait now no longer hold it up.
+     */
     void callCq(boolean once) {
+        if (once) for (QsoStation station : stations.values()) station.passed = station.owed();
         for (QsoStation station : stations.values()) station.callingSince = 0;
         leaveTarget();
         finishing = null;
@@ -402,7 +416,7 @@ final class QsoBook {
         // One that keeps repeating gets every other turn at most while others wait.
         if (again != null && !(repeatedLast && (target != null || caller != null)))
             return new Pick(again, again.nextStep(), true, false);
-        if (caller != null) {
+        if (caller != null && !operatorChooses) {
             aim(caller);
             return next(caller);
         }
@@ -412,6 +426,7 @@ final class QsoBook {
             if (freed != null) target = freed;
             return next(target);
         }
+        if (operatorChooses && held(blocked, now)) return new Pick(null, 6, false, true, true);
         target = putAside(false, now);
         if (target != null) return next(target);
         if (best != null) {
@@ -435,8 +450,16 @@ final class QsoBook {
     /** Callers other than the target that wait for an answer now. */
     List<String> waiting(Predicate<String> blocked, long now) {
         List<String> names = new ArrayList<>();
-        for (QsoStation s : stations.values()) if (!s.finished() && waits(s, blocked, now)) names.add(s.callsign);
+        for (QsoStation s : callers(blocked, now)) names.add(s.callsign);
         return names;
+    }
+
+    /** The same, the one Call 1st would answer first. */
+    List<QsoStation> callers(Predicate<String> blocked, long now) {
+        List<QsoStation> callers = new ArrayList<>();
+        for (QsoStation s : stations.values()) if (!s.finished() && waits(s, blocked, now)) callers.add(s);
+        callers.sort((a, b) -> goesBefore(a, b) ? -1 : goesBefore(b, a) ? 1 : 0);
+        return callers;
     }
 
     /** Stations that did not answer us. */
@@ -450,6 +473,12 @@ final class QsoBook {
         return station != target && station.owed() && station.sequence != slot && now - station.contactAt <= CALLER_MS
                 // An RR73 from someone we never sent anything is a wrong decode or meant for another contact.
                 && (station.heardStep < 4 || station.sentStep > 0) && !blocked.test(station.callsign);
+    }
+
+    /** Whether a caller waits whom the operator has neither picked nor passed over. */
+    private boolean held(Predicate<String> blocked, long now) {
+        for (QsoStation s : stations.values()) if (!s.finished() && !s.passed && waits(s, blocked, now)) return true;
+        return false;
     }
 
     private QsoStation waiting(boolean finished, Predicate<String> blocked, long now) {

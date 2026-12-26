@@ -129,6 +129,13 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         color = idleTint
     }
 
+    private val callersText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * resources.displayMetrics.scaledDensity
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+        color = textTint
+    }
+
     /** What the clock adds to the bar's height; the rest of it stands in the free space under the icons. */
     private val clockHeight = 8 * density
     private val clockText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -231,6 +238,15 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     fun setTxStatus(status: TxStatus) {
         if (status == txStatus) return
         txStatus = status
+        changed()
+    }
+
+    /** How many callers wait for the operator to pick one, shown under the TX icon. */
+    private var callers = 0
+
+    fun setCallers(count: Int) {
+        if (count == callers) return
+        callers = count
         changed()
     }
 
@@ -548,7 +564,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
 
     private fun drawTx(canvas: Canvas) {
         val left = txWingCenter() - iconSize / 2f
-        val top = wingTop + (wingHeight - iconSize) / 2f
+        // With callers below it, the icon moves up to where the RX side has its frequency.
+        val top = wingTop + if (callers > 0) wingHeight * 0.38f - iconSize / 2f else (wingHeight - iconSize) / 2f
         val sending = txStatus == TxStatus.TRANSMITTING
         if (txStatus == TxStatus.EXPIRED || (sending && !animated())) {
             if (sending) {
@@ -561,8 +578,10 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             txMark.draw(canvas)
             beacon.motion.reset(lit = sending)
             beaconMovedAt = 0
+            drawCallers(canvas, if (sending) Color.WHITE else callersText.color)
             return
         }
+        drawCallers(canvas, callersText.color)
         val now = SystemClock.uptimeMillis()
         // The first frame after a rest only marks the time; a late one does not make the waves leap.
         val seconds = if (beaconMovedAt == 0L) 0f else min(now - beaconMovedAt, LONGEST_FRAME_MS) / 1000f
@@ -570,6 +589,15 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         beaconMovedAt = if (moving) now else 0
         beacon.draw(canvas, left, top, iconSize.toFloat())
         if (moving) postInvalidateOnAnimation()
+    }
+
+    private fun drawCallers(canvas: Canvas, tint: Int) {
+        if (callers == 0) return
+        val normal = callersText.color
+        callersText.color = tint
+        val count = if (callers > 99) "99+" else "$callers"
+        canvas.drawText(count, txWingCenter(), wingTop + wingHeight * 0.86f, callersText)
+        callersText.color = normal
     }
 
     // Input: a drag moves the collapsed drop (from the drop or a wing); a tap expands it, picks a tab or,
@@ -738,7 +766,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                 }
 
                 TX_ID -> {
-                    node.contentDescription = context.getString(
+                    val calling = resources.getQuantityString(R.plurals.tabbar_callers, callers, callers)
+                    val state = context.getString(
                         when (txStatus) {
                             TxStatus.TRANSMITTING -> R.string.tabbar_tx_transmitting
                             TxStatus.ENABLED -> R.string.tabbar_tx_enabled
@@ -746,6 +775,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                             else -> R.string.tabbar_tx_off
                         }
                     )
+                    node.contentDescription = if (callers > 0) "$state, $calling" else state
                     node.setBoundsInParent(Rect(txLeft.toInt(), wingTop.toInt(), txRight.toInt(), height))
                     node.addAction(
                         AccessibilityNodeInfoCompat.AccessibilityActionCompat(
