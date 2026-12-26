@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
 
 import radio.yl3ask.ft8yl.R;
 
-/** The logo in one faint colour, in the middle of a list or waterfall with nothing in it yet. */
+/** The logo in one faint colour, in the middle of a waterfall with nothing in it yet, or of a list until rows cover it. */
 public final class EmptyLogo extends RecyclerView.ItemDecoration {
     /** The drawing keeps the launcher's margins: the logo itself is about half as high. */
     private static final int SIZE_DP = 200;
@@ -30,7 +30,7 @@ public final class EmptyLogo extends RecyclerView.ItemDecoration {
         density = context.getResources().getDisplayMetrics().density;
     }
 
-    /** Shows it in {@code list} while that has no rows and {@code ready} says none are being loaded. */
+    /** Shows it in the part of {@code list} without rows; with none at all, only once {@code ready} says none are being loaded. */
     public static void behind(RecyclerView list, BooleanSupplier ready) {
         list.addItemDecoration(new EmptyLogo(list.getContext(),
                 list.getContext().getColor(R.color.ui_empty_logo), ready));
@@ -46,6 +46,14 @@ public final class EmptyLogo extends RecyclerView.ItemDecoration {
 
     @Override
     public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
-        if (state.getItemCount() == 0 && ready.getAsBoolean()) draw(canvas, parent.getWidth(), parent.getHeight());
+        if (state.getItemCount() == 0 && !ready.getAsBoolean()) return;
+        int covered = 0; // rows fill the list from the top, and some are see-through
+        for (int i = 0; i < parent.getChildCount(); i++)
+            covered = Math.max(covered, parent.getChildAt(i).getBottom());
+        if (covered >= parent.getHeight()) return;
+        int save = canvas.save();
+        canvas.clipRect(0, covered, parent.getWidth(), parent.getHeight());
+        draw(canvas, parent.getWidth(), parent.getHeight());
+        canvas.restoreToCount(save);
     }
 }
