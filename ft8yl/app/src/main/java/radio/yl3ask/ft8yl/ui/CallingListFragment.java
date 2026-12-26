@@ -492,9 +492,8 @@ public class CallingListFragment extends Fragment {
 		}
 		spectrumStarted = false;
 
-		// 5. Release binding last
-		
-		
+		// 5. Release binding last, with the filter buttons that hold on to its views
+		listFilter = null;
 		binding = null;
     }
 	

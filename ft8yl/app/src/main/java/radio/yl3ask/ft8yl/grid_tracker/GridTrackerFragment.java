@@ -34,6 +34,8 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
@@ -331,10 +333,13 @@ public class GridTrackerFragment extends Fragment {
     }
 
     private Ft8Message displayedPeriod;
+    // Not the view's queue: onDestroyView runs after the view has left the window, and by then
+    // View.removeCallbacks no longer reaches what it posted.
+    private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable expirePeriod = this::checkPeriodExpiry;
 
     private void clearPeriod() {
-        binding.azimuthalMap.removeCallbacks(expirePeriod);
+        main.removeCallbacks(expirePeriod);
         displayedPeriod = null;
         trackerMap.clearDecodes();
         binding.gridMessageTextView.setText(getString(R.string.tracker_decoded_new, 0));
@@ -344,7 +349,7 @@ public class GridTrackerFragment extends Fragment {
     private void checkPeriodExpiry() {
         if (displayedPeriod == null) return;
         long remaining = remainingPeriodMs(displayedPeriod);
-        if (remaining > 0) binding.azimuthalMap.postDelayed(expirePeriod, remaining);
+        if (remaining > 0) main.postDelayed(expirePeriod, remaining);
         else clearPeriod();
     }
 
@@ -376,7 +381,7 @@ public class GridTrackerFragment extends Fragment {
                 : count + "\n" + getString(R.string.decoding_takes_milliseconds, duration));
         for (Ft8Message message : messages) trackerMap.addMessage(message, mainViewModel.databaseOpr);
         trackerMap.showPopups();
-        binding.azimuthalMap.postDelayed(expirePeriod, remaining);
+        main.postDelayed(expirePeriod, remaining);
     }
 
     private void drawMessage(QSLRecordStr recordStr) {
@@ -696,7 +701,7 @@ public class GridTrackerFragment extends Fragment {
         queries.clear();
         if (logQuery != null) logQuery.cancel();
         if (settings != null) settings.dismiss();
-        binding.azimuthalMap.removeCallbacks(expirePeriod);
+        main.removeCallbacks(expirePeriod);
         displayedPeriod = null;
         auroraOverlay.close();
         mufOverlay.close();

@@ -450,4 +450,41 @@ public class MapTabTest {
             assertTrue(bottom + " > " + room, bottom <= room);
         });
     }
+
+    // ---- memory ----
+
+    private void awaitFreed(String what, java.lang.ref.WeakReference<?> reference) {
+        for (int i = 0; i < 30; i++) {
+            Runtime.getRuntime().gc();
+            SystemClock.sleep(100);
+            if (reference.get() == null) return;
+        }
+        fail(what + " is still in memory");
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void aClosedMapIsFreed() throws Exception {
+        java.lang.reflect.Field field = radio.yl3ask.ft8yl.MainViewModel.class.getDeclaredField("mapDecodes");
+        field.setAccessible(true);
+        androidx.lifecycle.MutableLiveData<ArrayList<radio.yl3ask.ft8yl.Ft8Message>> decodes =
+                (androidx.lifecycle.MutableLiveData<ArrayList<radio.yl3ask.ft8yl.Ft8Message>>)
+                        field.get(activity.radioModel());
+        openMap();
+        java.lang.ref.WeakReference<?>[] closed = new java.lang.ref.WeakReference<?>[1];
+        runner.runOnMainSync(() -> {
+            decodes.setValue(new ArrayList<>(Arrays.asList(heard("YL3XYZ")))); // shown until its slot expires
+            assertEquals(1, map().trackerMap.stations.size());
+            closed[0] = new java.lang.ref.WeakReference<>(map());
+        });
+        openTab(R.id.menu_nav_calling_list);
+        awaitFreed("the closed map", closed[0]);
+        runner.runOnMainSync(() -> decodes.setValue(new ArrayList<>()));
+    }
+
+    @Test public void theDecodeViewIsFreedUnderAnotherTab() {
+        java.lang.ref.WeakReference<?>[] closed = new java.lang.ref.WeakReference<?>[1];
+        runner.runOnMainSync(() -> closed[0] = new java.lang.ref.WeakReference<>(current().getView()));
+        openTab(R.id.menu_nav_history);
+        awaitFreed("the Decode view", closed[0]);
+    }
 }
