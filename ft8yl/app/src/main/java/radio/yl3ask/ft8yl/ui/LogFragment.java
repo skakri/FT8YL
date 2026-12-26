@@ -45,7 +45,6 @@ import radio.yl3ask.ft8yl.log.LogQSLAdapter;
 import radio.yl3ask.ft8yl.log.QSLCallsignRecord;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 
-import java.util.ArrayList;
 
 
 
@@ -57,9 +56,7 @@ import java.net.Inet4Address;     //BV6LC
 
 
 /**
- * A simple {@link Fragment} subclass.
- * Use the {@link LogFragment#newInstance} factory method to
- * create an instance of this fragment.
+ * The log tab: QSOs or callsigns, with search, export and import.
  */
 public class LogFragment extends Fragment {
     private static final String TAG = "LogFragment";
@@ -75,7 +72,6 @@ public class LogFragment extends Fragment {
 	
 	//Listeners to release
 	private RecyclerView.OnScrollListener scrollListener;
-	private ItemTouchHelper itemTouchHelper;
 
 
 	//BV6LC get local IP
@@ -106,12 +102,6 @@ public class LogFragment extends Fragment {
         // Required empty public constructor
     }
 
-
-    public static LogFragment newInstance(String param1, String param2) {
-        LogFragment fragment = new LogFragment();
-
-        return fragment;
-    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -509,12 +499,7 @@ public class LogFragment extends Fragment {
         if (page != null) page.cancel();
         page = null;
         loading = false;
-		// 1. Remove LiveData observer
-
-		// 2. Remove TextWatcher (if the TextWatcher object is kept, call remove)
-		binding.inputMycallEdit.addTextChangedListener(null);
-
-		// 3. Close any open dialog
+		// Close any open dialog
 		if (dialog != null && dialog.isShowing()) {
 			dialog.dismiss();
 			dialog = null;
@@ -525,11 +510,6 @@ public class LogFragment extends Fragment {
 			binding.logRecyclerView.removeOnScrollListener(scrollListener);
 			scrollListener = null;
 		}
-		if (itemTouchHelper != null) {
-			itemTouchHelper.attachToRecyclerView(null);  // detach
-			itemTouchHelper = null;
-		}
-
 		// Remove Adapter to avoid holding the Context
 		if (binding != null) {
 			binding.logRecyclerView.setAdapter(null);

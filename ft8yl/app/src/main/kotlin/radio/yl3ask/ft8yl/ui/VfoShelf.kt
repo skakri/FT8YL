@@ -77,8 +77,6 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
         }
     }
 
-    fun toggle() = if (isOpen) close() else open()
-
     fun open() {
         if (isOpen) return
         isOpen = true

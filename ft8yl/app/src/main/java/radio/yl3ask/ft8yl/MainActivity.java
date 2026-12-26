@@ -81,11 +81,9 @@ import androidx.core.graphics.Insets;
 
 import android.view.Window;
 
-import android.util.TypedValue;       // dp->px conversion
 import android.view.ViewGroup;        // MarginLayoutParams
 
 
-import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintLayout.LayoutParams;
 
 import android.content.res.ColorStateList;
@@ -111,7 +109,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	
     private BluetoothStateBroadcastReceive mReceive;
 	private static final String ACTION_USB_PERMISSION = "radio.yl3ask.ft8yl.USB_PERMISSION";
-	private UsbManager usbManager;
 	
 	
     private static final String TAG = "MainActivity";
@@ -130,7 +127,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	// permissions
 	private PermissionManager permissionManager;
 
-	private boolean audioPermissionGranted = false;
 	private boolean mainProgramStarted = false;
 	
 	
@@ -166,7 +162,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             @Override
 				public void onPermissionGranted() {
 					LogExt.d("BOOT", "onPermissionGranted()");
-					audioPermissionGranted = true;
 					
 					
 					if (mainProgramStarted) {
@@ -179,7 +174,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 					// tell the ViewModel the recording permission is ready
 					//}
 
-					audioPermissionGranted = true;
 					
 					
 					startMainProgram();   // go straight in
@@ -396,10 +390,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 		mainViewModel.startAfterPermission();
 		
 		
-		LogExt.d("BOOT", "8) initTimeSync");
-		initTimeSync();        // GPS / NTP
-
-
 		LogExt.d("BOOT", "9) initUiInsetsForContent");
 		initUiInsetsForContent();
 		
@@ -424,10 +414,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 			binding.vfoShelf.getPanel().setPadding(0, 0, 0, Math.max(nav.bottom, ime));
 			return insets;
 		});
-
-        if (mainViewModel.isBTConnected()) {
-            //mainViewModel.setBlueToothOn(); // BV6LC: this reconnects Bluetooth on screen rotation and causes errors
-        }
 
         //close button of the serial device list
         binding.closeSelectSerialPortImageView.setOnClickListener(new View.OnClickListener() {
@@ -479,8 +465,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	private void initSystemServices(){
 		
 		
-		usbManager = (UsbManager) getApplicationContext().getSystemService(Context.USB_SERVICE);
-
 		IntentFilter filter = new IntentFilter(ACTION_USB_PERMISSION);
 		
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -756,43 +740,12 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
         return new androidx.lifecycle.ViewModelProvider(this).get(radio.yl3ask.ft8yl.ui.LogViewModel.class);
     }
 	
-	private void initTimeSync(){	// GPS / NTP
-	}
-	
-	
     /** Show the import's progress. */
     private void showShareDialog() {
         if (dialog != null) dialog.dismiss();
         dialog = new ShareLogsProgressDialog(this, logModel().getImport(), true);
         dialog.show();
     }
-
-	/*
-	// build the permission list at runtime
-	private void definePermissions() {
-			List<String> permissionList = new ArrayList<>();
-
-			permissionList.add(Manifest.permission.RECORD_AUDIO);			 // record audio
-			permissionList.add(Manifest.permission.ACCESS_FINE_LOCATION);	// precise GPS location
-			permissionList.add(Manifest.permission.ACCESS_COARSE_LOCATION);	// coarse location
-			permissionList.add(Manifest.permission.MODIFY_AUDIO_SETTINGS); 	// modify audio settings (no runtime grant needed)
-			permissionList.add(Manifest.permission.WAKE_LOCK); 				// prevent sleep (no runtime grant needed)
-
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {  			// Android 12+
-				permissionList.add(Manifest.permission.BLUETOOTH_CONNECT);	// Bluetooth connect
-				permissionList.add(Manifest.permission.BLUETOOTH_SCAN);		// Bluetooth scan
-			}
-
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { 	// Android 13+
-				permissionList.add(Manifest.permission.NEARBY_WIFI_DEVICES);// nearby Wi-Fi devices
-			}
-
-			permissions = permissionList.toArray(new String[0]);
-		}
-	*/
-    /**
-     * Check permissions
-     */
 
     /**
      * Handle the permission result.
@@ -1022,12 +975,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 	protected void onPause() {
 		if (binding != null) ToastMessage.detach(binding.getRoot());
 		super.onPause();
-		// save the current orientation
-		int orientation = getResources().getConfiguration().orientation;
-		getSharedPreferences("app_prefs", MODE_PRIVATE)
-				.edit()
-				.putInt("last_orientation", orientation)
-				.apply();
 	}
 
 	@Override
@@ -1039,14 +986,6 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
 						== android.content.res.Configuration.ORIENTATION_LANDSCAPE ? null : binding.navView,
 				message -> tx != null && tx.slideNotice(message));
 		
-		if (audioPermissionGranted && !mainProgramStarted) {
-			LogExt.d("BOOT", "onResume() → startMainProgram()");
-			mainProgramStarted = true;
-			startMainProgram();
-		}
-		
-		
-		// read the last saved orientation
 	}
 
     @Override

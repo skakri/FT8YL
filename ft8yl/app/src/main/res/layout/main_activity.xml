@@ -2,8 +2,7 @@
 <androidx.constraintlayout.widget.ConstraintLayout android:id="@id/container" android:tag="layout/main_activity_0" android:layout_width="match_parent" android:layout_height="match_parent"
   xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
     <androidx.fragment.app.FragmentContainerView android:name="androidx.navigation.fragment.NavHostFragment" android:id="@id/fragmentContainerView" android:layout_width="match_parent" android:layout_height="0.0dp" app:defaultNavHost="true" app:layout_constraintBottom_toTopOf="@id/nav_view" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/utcProgressBar" app:navGraph="@navigation/main_navigation" />
-    <!-- Floats over the screens in landscape; drawn after them so it stays on top. -->
-    <!-- Opens under the tab bar and lifts it; covers the screens rather than resizing them. -->
+    <!-- Both float over the screens, so they come after them. The shelf opens under the tab bar and lifts it. -->
     <radio.yl3ask.ft8yl.ui.VfoShelf android:id="@+id/vfoShelf" android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" />
     <radio.yl3ask.ft8yl.ui.LiquidTabBar android:id="@id/nav_view" android:layout_width="0.0dp" android:layout_height="wrap_content" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" />
     <Button android:id="@+id/phoneStopListening" android:layout_width="wrap_content"
@@ -19,5 +18,4 @@
         </ScrollView>
     </androidx.constraintlayout.widget.ConstraintLayout>
     <ProgressBar android:id="@id/utcProgressBar" android:background="@color/progresss_bar_back_color" android:visibility="visible" android:layout_width="0.0dp" android:layout_height="2.0dp" android:max="14" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" style="?android:progressBarStyleHorizontal" />
-    <androidx.constraintlayout.widget.Guideline android:orientation="vertical" android:id="@id/guideline26" android:layout_width="wrap_content" android:layout_height="wrap_content" app:layout_constraintGuide_percent="0.5" />
 </androidx.constraintlayout.widget.ConstraintLayout>

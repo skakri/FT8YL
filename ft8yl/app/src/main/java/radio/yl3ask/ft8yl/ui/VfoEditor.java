@@ -4,7 +4,6 @@ import radio.yl3ask.ft8yl.RadioState;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.Typeface;
 import android.os.Handler;

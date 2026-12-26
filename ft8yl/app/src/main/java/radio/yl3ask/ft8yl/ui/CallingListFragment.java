@@ -43,7 +43,6 @@ import radio.yl3ask.ft8yl.databinding.FragmentCallingListBinding;
 import radio.yl3ask.ft8yl.connector.ConnectMode;
 import radio.yl3ask.ft8yl.database.ControlMode;
 
-import java.util.ArrayList;
 import java.util.List;
 
 
@@ -347,22 +346,6 @@ public class CallingListFragment extends Fragment {
 			itemTouchHelper = null;
 		}		
 		
-		// Remove all LiveData observers
-		mainViewModel.mutable_Decoded_Counter.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableTimerOffset.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableIsRecording.removeObservers(getViewLifecycleOwner());
-		mainViewModel.mutableIsDecoding.removeObservers(getViewLifecycleOwner());
-		
-		
-		if (mainViewModel.ft8SignalListener != null
-			&& mainViewModel.getDecodeDurationMs() != null) {
-				mainViewModel.getDecodeDurationMs().removeObservers(getViewLifecycleOwner());
-				
-				
-			}
-		
-
-
 		// 3. Other: null out listener, binding
 		callListRecyclerView = null;
 		binding.callingListToolsBar.timerImageButton.clearAnimation();

@@ -26,7 +26,6 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
     <application android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:name="radio.yl3ask.ft8yl.AppContext" android:roundIcon="@mipmap/ic_launcher_round" android:supportsRtl="true" android:theme="@style/Theme.FT8YL" android:usesCleartextTraffic="true">
-        <activity android:exported="false" android:name="radio.yl3ask.ft8yl.FAQActivity"/>
         <activity android:exported="true" android:launchMode="singleTask" android:name="radio.yl3ask.ft8yl.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

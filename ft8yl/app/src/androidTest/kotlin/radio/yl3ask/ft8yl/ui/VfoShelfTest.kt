@@ -169,10 +169,10 @@ class VfoShelfTest {
     }
 
     @Test
-    fun toggleOpensThenCloses() {
-        runner.runOnMainSync { shelf.toggle() }
+    fun opensThenCloses() {
+        runner.runOnMainSync { shelf.open() }
         assertTrue(shelf.isOpen)
-        runner.runOnMainSync { shelf.toggle() }
+        runner.runOnMainSync { shelf.close() }
         assertFalse(shelf.isOpen)
     }
 

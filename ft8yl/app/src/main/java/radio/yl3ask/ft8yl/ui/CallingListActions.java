@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import radio.yl3ask.ft8yl.CallingCommands;
 import radio.yl3ask.ft8yl.Ft8Message;
-import radio.yl3ask.ft8yl.GeneralVariables;
 import radio.yl3ask.ft8yl.MainActivity;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
