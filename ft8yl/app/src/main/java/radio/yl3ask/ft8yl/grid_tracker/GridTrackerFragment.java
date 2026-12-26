@@ -28,11 +28,6 @@ import radio.yl3ask.ft8yl.map.OutlineSource;
 import radio.yl3ask.ft8yl.map.PlainSource;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Canvas;
-import radio.yl3ask.ft8yl.ui.SwipeActionRenderer;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -45,7 +40,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.LifecycleOwner;
 import radio.yl3ask.ft8yl.RadioSession;
@@ -519,64 +513,8 @@ public class GridTrackerFragment extends Fragment {
      * Set up list swipe actions
      */
     private void initRecyclerViewAction() {
-        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(ItemTouchHelper.ANIMATION_TYPE_DRAG
-                , ItemTouchHelper.START | ItemTouchHelper.END) {
-            @Override
-            public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder
-                    , @NonNull RecyclerView.ViewHolder target) {
-                return false;
-            }
-
-            //@RequiresApi(api = Build.VERSION_CODES.N)
-            @SuppressLint("NotifyDataSetChanged")
-            @Override
-            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                if (direction == ItemTouchHelper.START) {
-                    Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
-                    if (message != null) {
-                        //Cannot call ourselves
-                        if (!message.getCallsignFrom().equals("<...>")
-                                //&& !message.getCallsignFrom().equals(preferences().myCallsign)
-                                && !GeneralVariables.checkIsMyCallsign(message.getCallsignFrom())
-                                && !(message.i3 == 0 && message.n3 == 0)) {
-                            doCallNow(message);
-                        }
-                    }
-                    callingListAdapter.refresh(mainViewModel.decodeRows.getValue().committed);
-                    //callingListAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
-                }
-                if (direction == ItemTouchHelper.END) {//delete
-                    callingListAdapter.deleteMessage(viewHolder.getAdapterPosition()); // notifies the removal itself
-                }
-            }
-
-
-            @Override
-            public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY, int actionState, boolean isCurrentlyActive) {
-                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
-                Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
-                //Draw the call icon behind the swiped item
-                final Drawable callIcon = ContextCompat.getDrawable(context, R.drawable.lucide_send_alert);
-                final Drawable delIcon = ContextCompat.getDrawable(context, R.drawable.lucide_trash_2);
-                final Drawable background = new ColorDrawable(Color.LTGRAY);
-
-                if (message == null) {
-                    return;
-                }
-                if (message.getCallsignFrom().equals("<...>")) {//no icon for messages that cannot be called
-                    return;
-                }
-                Drawable icon;
-                if (dX > 0) {
-                    icon = delIcon;
-                } else {
-                    icon = callIcon;
-                }
-                View itemView = viewHolder.itemView;
-                SwipeActionRenderer.draw(c, itemView, dX, background, icon);
-
-            }
-        }).attachToRecyclerView(binding.callMessagesRecyclerView);
+        new ItemTouchHelper(new CallingListActions.SwipeCallback(mainViewModel, callingListAdapter))
+                .attachToRecyclerView(binding.callMessagesRecyclerView);
     }
 
 

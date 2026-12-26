@@ -14,9 +14,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -29,7 +26,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import radio.yl3ask.ft8yl.RadioSession;
 
@@ -429,26 +425,13 @@ public class LogFragment extends Fragment {
                 return makeMovementFlags(0, swipeFlag);
             }
 
-            //Draw the delete icon behind the swiped item
-            Drawable delIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.lucide_trash_2);
-            Drawable qslIcon = ContextCompat.getDrawable(requireActivity(), R.drawable.lucide_list_checks);
-            Drawable background = new ColorDrawable(Color.LTGRAY);
-
             @Override
             public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView
                     , @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY
                     , int actionState, boolean isCurrentlyActive) {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
-                Drawable icon;
-                View itemView = viewHolder.itemView;
-                if (dX > 0) {
-                    icon = delIcon;
-                } else {
-                    icon = qslIcon;
-                }
-
-                SwipeActionRenderer.draw(c, itemView, dX, background, icon);
-
+                (dX > 0 ? SwipeActionRenderer.DELETE : SwipeActionRenderer.CONFIRM)
+                        .draw(c, recyclerView.getContext(), viewHolder.itemView, viewHolder.itemView, dX);
             }
         }).attachToRecyclerView(binding.logRecyclerView);
     }

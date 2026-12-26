@@ -39,7 +39,6 @@ import radio.yl3ask.ft8yl.AppContext;
 import radio.yl3ask.ft8yl.DecodeRows;
 import radio.yl3ask.ft8yl.Ft8Message;
 import radio.yl3ask.ft8yl.GeneralVariables;
-import radio.yl3ask.ft8yl.CallingCommands;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.FragmentCallingListBinding;
@@ -358,31 +357,7 @@ public class CallingListFragment extends Fragment {
 
     /** Set list swipe actions */
     private void initRecyclerViewAction() {
-        itemTouchHelper = new ItemTouchHelper(new CallingListActions.SwipeCallback(this, callingListAdapter) {
-
-            //@RequiresApi(api = Build.VERSION_CODES.N)
-            @SuppressLint("NotifyDataSetChanged")
-            @Override
-            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                Ft8Message row = callingListAdapter.getMessageByViewHolder(viewHolder);
-                if (row == null || row.isEarlyDecode) {
-                    int position = viewHolder.getBindingAdapterPosition();
-                    if (position != RecyclerView.NO_POSITION) callingListAdapter.notifyItemChanged(position);
-                    return;
-                }
-                if (direction == ItemTouchHelper.START) {//call
-                    Ft8Message message = callingListAdapter.getMessageByViewHolder(viewHolder);
-                    if (CallingCommands.callable(message)) mainViewModel.calls.callSender(message);
-                    callingListAdapter.notifyItemChanged(viewHolder.getBindingAdapterPosition()); // slide the row back
-                }
-                if (direction == ItemTouchHelper.END) { // hide: off the list, and out of auto-calling for a while
-                    mainViewModel.calls.hide(row);
-                    callingListAdapter.deleteMessage(viewHolder.getAdapterPosition());
-                }
-
-
-            }
-        });
+        itemTouchHelper = new ItemTouchHelper(new CallingListActions.SwipeCallback(mainViewModel, callingListAdapter));
 		itemTouchHelper.attachToRecyclerView(binding.callingListRecyclerView);
     }
 

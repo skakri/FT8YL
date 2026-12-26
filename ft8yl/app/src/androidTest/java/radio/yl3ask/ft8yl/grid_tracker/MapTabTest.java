@@ -487,4 +487,93 @@ public class MapTabTest {
         openTab(R.id.menu_nav_history);
         awaitFreed("the Decode view", closed[0]);
     }
+
+    // ---- swipes ----
+
+    /** Drags a list's first row sideways, far enough to act only if {@code finish}; returns the colour uncovered. */
+    private int swipeFirstRow(androidx.recyclerview.widget.RecyclerView list, boolean right, boolean finish) {
+        int[] colour = new int[1];
+        float[] at = new float[2];
+        long down = SystemClock.uptimeMillis();
+        runner.runOnMainSync(() -> {
+            View row = list.getChildAt(0);
+            at[0] = list.getWidth() * (right ? .1f : .9f);
+            at[1] = row.getBottom() - 8;
+        });
+        int steps = 12;
+        for (int i = 0; i <= steps + 1; i++) {
+            int step = i;
+            runner.runOnMainSync(() -> {
+                int action = step == 0 ? android.view.MotionEvent.ACTION_DOWN : step <= steps
+                        ? android.view.MotionEvent.ACTION_MOVE : finish
+                        ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_CANCEL;
+                float dx = list.getWidth() * (finish ? .75f : .4f) * Math.min(step, steps) / steps * (right ? 1 : -1);
+                android.view.MotionEvent event = android.view.MotionEvent.obtain(
+                        down, SystemClock.uptimeMillis(), action, at[0] + dx, at[1], 0);
+                list.dispatchTouchEvent(event);
+                event.recycle();
+                if (step == steps / 2) {
+                    android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(
+                            list.getWidth(), list.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+                    list.draw(new android.graphics.Canvas(shot));
+                    colour[0] = shot.getPixel(right ? 3 : list.getWidth() - 4, (int) at[1]);
+                }
+            });
+            SystemClock.sleep(30);
+        }
+        SystemClock.sleep(600); // the row settles
+        return colour[0];
+    }
+
+    private static String hex(int colour) { return Integer.toHexString(colour); }
+
+    private static int colour(Context context, int id) {
+        return androidx.core.content.ContextCompat.getColor(context, id);
+    }
+
+    @Test public void mapSwipesLookAndActLikeDecode() {
+        openMap();
+        androidx.recyclerview.widget.RecyclerView[] list = new androidx.recyclerview.widget.RecyclerView[1];
+        runner.runOnMainSync(() -> {
+            map().messages.open();
+            map().callingListAdapter.refresh(new ArrayList<>(Arrays.asList(heard("YL3XYZ"))));
+        });
+        try {
+            await("No row", () -> {
+                list[0] = map().binding.callMessagesRecyclerView;
+                return list[0].isShown() && list[0].getChildCount() == 1;
+            });
+            SystemClock.sleep(500); // the pane slides in
+            Context dark = list[0].getContext();
+            assertEquals(hex(colour(dark, R.color.ui_accent)), hex(swipeFirstRow(list[0], false, false)));
+            assertEquals(hex(colour(dark, R.color.ui_selected_surface)), hex(swipeFirstRow(list[0], true, true)));
+            assertTrue("the station was not hidden",
+                    radio.yl3ask.ft8yl.GeneralVariables.isHiddenCallsign("YL3XYZ", 1));
+        } finally {
+            runner.runOnMainSync(() -> {
+                activity.radioModel().calls.stop();
+                radio.yl3ask.ft8yl.GeneralVariables.clearHiddenCallsigns();
+                map().messages.close();
+            });
+        }
+    }
+
+    @Test public void logSwipesUseTheThemeColours() {
+        openTab(R.id.menu_nav_history);
+        SystemClock.sleep(1000); // its own query has answered
+        androidx.recyclerview.widget.RecyclerView[] list = new androidx.recyclerview.widget.RecyclerView[1];
+        runner.runOnMainSync(() -> {
+            list[0] = activity.findViewById(R.id.logRecyclerView);
+            radio.yl3ask.ft8yl.log.QSLRecordStr record = new radio.yl3ask.ft8yl.log.QSLRecordStr();
+            record.id = -1; // on screen only
+            record.setCall("YL3XYZ");
+            radio.yl3ask.ft8yl.log.LogQSLAdapter adapter =
+                    (radio.yl3ask.ft8yl.log.LogQSLAdapter) list[0].getAdapter();
+            adapter.clearRecords();
+            adapter.setQSLList(new ArrayList<>(Arrays.asList(record)));
+        });
+        await("No log row", () -> list[0].getChildCount() == 1);
+        assertEquals(hex(colour(activity, R.color.ui_accent)), hex(swipeFirstRow(list[0], false, false)));
+        assertEquals(hex(colour(activity, R.color.m3_error_container)), hex(swipeFirstRow(list[0], true, false)));
+    }
 }
