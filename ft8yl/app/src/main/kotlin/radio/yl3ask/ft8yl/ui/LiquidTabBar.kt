@@ -262,10 +262,10 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         return inside(event.rawX - origin[0], event.rawY - origin[1])
     }
 
-    /** Left and right edges of the expanded bar with its wings and their feet, in this view's coordinates. */
+    /** Left and right edges of the expanded bar with its wings, in this view's coordinates. */
     fun expandedSpan(): Pair<Float, Float> {
-        val left = expandedCentre - leftReach(expandedWidth / 2)
-        val right = expandedCentre + rightReach(expandedWidth / 2)
+        val left = expandedCentre - leftReach(expandedWidth / 2) + fillet
+        val right = expandedCentre + rightReach(expandedWidth / 2) - fillet
         return left to right
     }
 
@@ -274,7 +274,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         if (!collapsible) return 0f to width.toFloat()
         val left = if (rxWingShown) rxLeft else shapeLeft
         val right = if (txWingShown) txRight else shapeRight
-        return left - fillet to right + fillet
+        return left to right
     }
 
     private fun restartIdle() {
@@ -391,7 +391,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         val bottom = base
         if (txWingShown) {
             // The whole drawn wing, feet included: an emergency tap on what the user sees must count.
-            if (y >= wingTop && x in (txLeft - fillet)..(txRight + fillet)) return Zone.TX
+            if (y >= wingTop && x in (txLeft - fillet)..(txRight + if (collapsible) 0f else fillet)) return Zone.TX
             if (collapsible && y >= bottom - neckHeight && x in shapeRight..txLeft) return Zone.TX
         }
         if (rxWingShown) {
@@ -412,18 +412,37 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
-    /** A rounded body standing on [base], its feet flaring into the edge. All go clockwise. */
-    private fun addBody(path: Path, left: Float, right: Float, top: Float, radius: Float) {
+    /**
+     * A rounded body standing on [base], its feet flaring into the strip. A side without a foot goes
+     * straight down: in landscape the strip ends at the bar's outer sides. All go clockwise.
+     */
+    private fun addBody(
+        path: Path,
+        left: Float,
+        right: Float,
+        top: Float,
+        radius: Float,
+        leftFoot: Boolean = true,
+        rightFoot: Boolean = true,
+    ) {
         val bottom = base
         val r = minOf(radius, (right - left) / 2)
-        path.moveTo(left - fillet, bottom)
-        path.quadTo(left, bottom, left, bottom - fillet)
+        if (leftFoot) {
+            path.moveTo(left - fillet, bottom)
+            path.quadTo(left, bottom, left, bottom - fillet)
+        } else {
+            path.moveTo(left, bottom)
+        }
         corner.set(left, top, left + 2 * r, top + 2 * r)
         path.arcTo(corner, 180f, 90f)
         corner.set(right - 2 * r, top, right, top + 2 * r)
         path.arcTo(corner, 270f, 90f)
-        path.lineTo(right, bottom - fillet)
-        path.quadTo(right, bottom, right + fillet, bottom)
+        if (rightFoot) {
+            path.lineTo(right, bottom - fillet)
+            path.quadTo(right, bottom, right + fillet, bottom)
+        } else {
+            path.lineTo(right, bottom)
+        }
         path.close()
     }
 
@@ -441,13 +460,21 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     override fun onDraw(canvas: Canvas) {
         if (tabs.isEmpty()) return
         outline.reset()
-        addBody(outline, shapeLeft, shapeRight, top, barHeight / 2)
+        addBody(
+            outline,
+            shapeLeft,
+            shapeRight,
+            top,
+            barHeight / 2,
+            leftFoot = !collapsible || rxWingShown,
+            rightFoot = !collapsible || txWingShown
+        )
         if (rxWingShown) {
-            addBody(outline, rxLeft, rxRight, wingTop, wingRadius)
+            addBody(outline, rxLeft, rxRight, wingTop, wingRadius, leftFoot = !collapsible)
             if (collapsible) addNeck(outline, rxRight - fillet, shapeLeft + fillet)
         }
         if (txWingShown) {
-            addBody(outline, txLeft, txRight, wingTop, wingRadius)
+            addBody(outline, txLeft, txRight, wingTop, wingRadius, rightFoot = !collapsible)
             if (collapsible) addNeck(outline, shapeRight - fillet, txLeft + fillet)
         }
         // The tabs stand on a solid strip: the clock line, and the navigation bar's area under it.
@@ -490,7 +517,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         when (txStatus) {
             TxStatus.TRANSMITTING -> {
                 txOutline.reset()
-                addBody(txOutline, txLeft, txRight, wingTop, wingRadius)
+                addBody(txOutline, txLeft, txRight, wingTop, wingRadius, rightFoot = !collapsible)
                 canvas.drawPath(txOutline, transmitting)
                 txText.color = 0xFFFFFFFF.toInt()
                 canvas.drawText(TX, x, baseline, txText)

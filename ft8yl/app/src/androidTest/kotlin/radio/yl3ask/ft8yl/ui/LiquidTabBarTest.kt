@@ -350,7 +350,8 @@ class LiquidTabBarTest {
     fun txWingFlareIsTxTap() {
         status(TxStatus.ENABLED)
         val density = bar.resources.displayMetrics.density
-        // Beyond the 40dp body, on the wing's drawn outer foot.
+        // Beyond the 40dp body, on the wing's outer foot, which is drawn in portrait only.
+        runner.runOnMainSync { bar.collapsible = false }
         tap(bar.txWingCenter() + 28 * density)
         assertEquals(1, txTaps)
     }
@@ -389,5 +390,33 @@ class LiquidTabBarTest {
         assertEquals("12:34:56 UTC", text)
         assertFalse(pressed)
         assertTrue(picks.isEmpty())
+    }
+
+    /** A pixel in the outer foot's place, just above the clock line and outside the right wing. */
+    private fun outerFootAlpha(): Int {
+        var alpha = -1
+        runner.runOnMainSync {
+            val picture = android.graphics.Bitmap.createBitmap(1000, 200, android.graphics.Bitmap.Config.ARGB_8888)
+            bar.draw(android.graphics.Canvas(picture))
+            val density = bar.resources.displayMetrics.density
+            val x = bar.txWingCenter() + 20 * density + 2 * density
+            alpha = picture.getPixel(x.toInt(), (200 - 17 * density).toInt()) ushr 24
+        }
+        return alpha
+    }
+
+    @Test
+    fun theSidesGoStraightDownInLandscape() {
+        val (left, right) = bar.stripSpan()
+        val density = bar.resources.displayMetrics.density
+        assertEquals(bar.rxWingCenter() - 26 * density, left, 1f)
+        assertEquals(bar.txWingCenter() + 20 * density, right, 1f)
+        assertTrue("a foot is drawn beside the wing", outerFootAlpha() < 255)
+    }
+
+    @Test
+    fun theSidesFlareIntoTheFullWidthStripInPortrait() {
+        runner.runOnMainSync { bar.collapsible = false }
+        assertEquals(255, outerFootAlpha())
     }
 }
