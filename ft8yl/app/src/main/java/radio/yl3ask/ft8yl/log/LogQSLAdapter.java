@@ -51,8 +51,11 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
 
     @SuppressLint("NotifyDataSetChanged")
     public void setQSLList(ArrayList<QSLRecordStr> list) {
+        int shown = qslRecords.size();
         qslRecords.addAll(list);
-        notifyDataSetChanged();
+        // A further page must not redraw the rows being scrolled.
+        if (shown == 0) notifyDataSetChanged();
+        else notifyItemRangeInserted(shown, list.size());
     }
 
     /**

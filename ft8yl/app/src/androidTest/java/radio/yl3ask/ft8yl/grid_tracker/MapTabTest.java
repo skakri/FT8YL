@@ -686,6 +686,48 @@ public class MapTabTest {
         }
     }
 
+    @Test public void theLogLoadsMoreBeforeItsLoadedRowsRunOut() {
+        android.database.sqlite.SQLiteDatabase db = activity.radioModel().databaseOpr.getDb();
+        int size = 1000;
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < size; i++)
+                db.execSQL("insert into QSLTable(call,band,mode,qso_date,time_on,qso_date_off,time_off,isQSL,isLotW_QSL)"
+                        + " values(?,'40M','FT8','20201218','081500','20201218','081500',0,0)", new Object[]{"ZZ9T" + i});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        radio.yl3ask.ft8yl.ui.LogViewModel logs = new androidx.lifecycle.ViewModelProvider(activity)
+                .get(radio.yl3ask.ft8yl.ui.LogViewModel.class);
+        try {
+            runner.runOnMainSync(() -> logs.search("ZZ9T"));
+            openTab(R.id.menu_nav_history);
+            for (boolean callsigns : new boolean[]{false, true}) {
+                runner.runOnMainSync(() -> logs.setShowCallsigns(callsigns));
+                androidx.recyclerview.widget.RecyclerView list = activity.findViewById(R.id.logRecyclerView);
+                await("No first page", () -> list.getChildCount() > 0
+                        && list.getAdapter() instanceof radio.yl3ask.ft8yl.log.LogCallsignAdapter == callsigns);
+                int[] loaded = new int[1];
+                while (loaded[0] < size) {
+                    runner.runOnMainSync(() -> {
+                        loaded[0] = list.getAdapter().getItemCount();
+                        list.scrollToPosition(loaded[0] - 40); // the end stays out of sight
+                    });
+                    if (loaded[0] < size) await("Nothing more after " + loaded[0] + " rows, callsigns " + callsigns,
+                            () -> list.getAdapter().getItemCount() > loaded[0]);
+                }
+                assertEquals(size, loaded[0]);
+            }
+        } finally {
+            db.execSQL("delete from QSLTable where call like 'ZZ9T%'");
+            runner.runOnMainSync(() -> {
+                logs.setShowCallsigns(false);
+                logs.search("");
+            });
+        }
+    }
+
     // ---- the screen rebuilt ----
 
     private void recreate() {

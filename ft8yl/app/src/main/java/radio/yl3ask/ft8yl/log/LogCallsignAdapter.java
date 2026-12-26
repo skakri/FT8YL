@@ -64,9 +64,11 @@ public class LogCallsignAdapter extends RecyclerView.Adapter<LogCallsignAdapter.
      */
     @SuppressLint("NotifyDataSetChanged")
     public void setQSLCallsignList(ArrayList<QSLCallsignRecord> records){
+        int shown = mainViewModel.callsignRecords.size();
         mainViewModel.callsignRecords.addAll(records);
-        //mainViewModel.callsignRecords=records;
-        notifyDataSetChanged();
+        // A further page must not redraw the rows being scrolled.
+        if (shown == 0) notifyDataSetChanged();
+        else notifyItemRangeInserted(shown, records.size());
     }
 
     /**

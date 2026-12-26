@@ -792,7 +792,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             ArrayList<QSLRecordStr> records = new ArrayList<>();
             String limitStr="";
             if (!showAll){
-                limitStr="limit 100 offset "+offset;
+                limitStr="limit "+LOG_PAGE+" offset "+offset;
             }
             String querySQL = "select * from QSLTable q where (q.[call] like ?) \n" +
                     logFilter(filter) +
@@ -830,6 +830,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }, callback::afterQuery, failure);
     }
 
+    /** Log rows read at once. */
+    public static final int LOG_PAGE = 300;
+
     /** The confirmed (1) or unconfirmed (2) contacts of QSLTable q, or all of them. */
     private static String logFilter(int filter) {
         if (filter == 1) return "and((q.isQSL =1)or(q.isLotW_QSL =1))\n";
@@ -864,7 +867,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             ArrayList<QSLCallsignRecord> records = new ArrayList<>();
             String limitStr="";
             if (!showAll){
-                limitStr="limit 100 offset "+offset;
+                limitStr="limit "+LOG_PAGE+" offset "+offset;
             }
             String querySQL = "select q.[call] as callsign ,q.gridsquare as grid" +
                     ",q.band as band \n" +

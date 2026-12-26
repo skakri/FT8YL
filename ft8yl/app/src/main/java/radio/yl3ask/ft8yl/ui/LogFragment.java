@@ -6,8 +6,7 @@ package radio.yl3ask.ft8yl.ui;
  * @date 2023-03-20 2025/6/16
  */
 
-import static android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE;
-
+import radio.yl3ask.ft8yl.database.DatabaseOpr;
 import radio.yl3ask.ft8yl.database.DatabaseWork;
 
 import android.annotation.SuppressLint;
@@ -71,7 +70,7 @@ public class LogFragment extends Fragment {
     private LogCallsignAdapter logCallsignAdapter;
     private LogQSLAdapter logQSLAdapter;
     private boolean loading = false;//avoid multiple queries from scrolling
-    private int lastItemPosition;
+    private boolean complete; // the last page is loaded
 	private ShareLogsProgressDialog dialog = null;//dialog for generating the shared log
 	
 	//Listeners to release
@@ -328,18 +327,14 @@ public class LogFragment extends Fragment {
         return super.onContextItemSelected(item);
     }
 
-    private void loadQueryData(RecyclerView recyclerView) {
-//        if ((!loading)&&(recyclerView.computeVerticalScrollRange()
-//                - recyclerView.computeVerticalScrollExtent()
-//                - recyclerView.computeVerticalScrollOffset() < 100)) {
-        if ((!loading)) {
-            //ToastMessage.show("Query");
-            if (logModel.getCurrent().showCallsigns) {
-                queryByCallsign(logModel.getCurrent().key, logCallsignAdapter.getItemCount());
-            } else {
-                queryByCallsign(logModel.getCurrent().key, logQSLAdapter.getItemCount());
-            }
-        }
+    /** Rows left below the screen when the next page is fetched: enough for a fast fling. */
+    private static final int LOAD_AHEAD = 200;
+
+    private void loadAhead(RecyclerView list) {
+        if (loading || complete || list.getAdapter() == null) return;
+        int loaded = list.getAdapter().getItemCount();
+        int last = ((LinearLayoutManager) list.getLayoutManager()).findLastVisibleItemPosition();
+        if (last + LOAD_AHEAD >= loaded) queryByCallsign(logModel.getCurrent().key, loaded);
     }
 
     /**
@@ -348,40 +343,12 @@ public class LogFragment extends Fragment {
     private void initRecyclerViewAction() {
 		
 		
-		scrollListener = new RecyclerView.OnScrollListener() {
-			@Override
-			public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-				super.onScrollStateChanged(recyclerView, newState);
-
-				int itemCount;
-				if (logModel.getCurrent().showCallsigns) {
-					itemCount = logCallsignAdapter.getItemCount();
-				} else {
-					itemCount = logQSLAdapter.getItemCount();
-				}
-				if (newState == SCROLL_STATE_IDLE &&
-						lastItemPosition == itemCount) {
-					loadQueryData(recyclerView);
-				}
-			}
-
-			@Override
-			public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-				super.onScrolled(recyclerView, dx, dy);
-				RecyclerView.LayoutManager layoutManager = recyclerView.getLayoutManager();
-				if (layoutManager instanceof LinearLayoutManager) {
-					LinearLayoutManager manager = (LinearLayoutManager) layoutManager;
-					int firstVisibleItem = manager.findFirstVisibleItemPosition();
-					int l = manager.findLastCompletelyVisibleItemPosition();
-					lastItemPosition = firstVisibleItem + (l - firstVisibleItem) + 1;
-				}
-			}
-		};
-		
-		
-		
-		
-		
+        scrollListener = new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                loadAhead(recyclerView);
+            }
+        };
 		binding.logRecyclerView.addOnScrollListener(scrollListener);
 
         new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(ItemTouchHelper.ANIMATION_TYPE_DRAG
@@ -466,11 +433,13 @@ public class LogFragment extends Fragment {
     private void queryByCallsign(String callsign, int offset) {
         if (page != null) page.cancel();
         loading = true;
+        if (offset == 0) complete = false;
         int filter = logModel.getCurrent().filter;
         if (logModel.getCurrent().showCallsigns) {
             if (offset == 0) logCallsignAdapter.clearRecords();
             page = mainViewModel.databaseOpr.getQSLCallsignsByCallsign(false, offset, callsign, filter,
                     records -> {
+                        complete = records.size() < DatabaseOpr.LOG_PAGE;
                         logCallsignAdapter.setQSLCallsignList(records);
                         loading = false;
                     }, this::queryFailed);
@@ -478,6 +447,7 @@ public class LogFragment extends Fragment {
             if (offset == 0) logQSLAdapter.clearRecords();
             page = mainViewModel.databaseOpr.getQSLRecordByCallsign(false, offset, callsign, filter,
                     records -> {
+                        complete = records.size() < DatabaseOpr.LOG_PAGE;
                         logQSLAdapter.setQSLList(records);
                         loading = false;
                     }, this::queryFailed);
