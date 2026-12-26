@@ -8,7 +8,7 @@ Call CQ: while no station calls CQ, FT8YL calls CQ itself.
 
 Each start gives one contact: after a contact that Hunt started, transmitting always stops. Enable TX to look for the next one.
 
-Contacts that Hunt started do not count for DXCC, ARRL contests or the WW Digi contest. There you must choose each station yourself, so keep Hunt off.
+Contacts that Hunt started may not count for DXCC and contests, which ask that the operator starts each contact. The safe choice there is to keep Hunt off and pick each station yourself. Check the rules first.
 
 After a contact
 

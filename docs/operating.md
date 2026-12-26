@@ -96,12 +96,12 @@ for the next one.
 **CQ method** chooses which station to prefer, and **Exclude QSOs** skips stations you
 worked within the time you set.
 
-**Contacts that Hunt started do not count for everything.**
-[DXCC](https://www.arrl.org/dxcc-rules) and ARRL contests ask that both operators start
-each contact themselves, and the [WW Digi contest](https://ww-digi.com/rules/) does not
-allow software that chooses whom to call. One contact per start does not change that. Keep
-Hunt off for contacts you want to claim there, and check the rules of any other award or
-contest.
+**Contacts that Hunt started may not count for awards and contests.**
+[DXCC](https://www.arrl.org/dxcc-rules) and ARRL contests ask that both operators start each
+contact themselves. The WW Digi contest wants at least one operator action for each contact,
+and [its FAQ](https://ww-digi.com/rules/rules_faq.htm) accepts Enable TX as that action. The
+safe choice is to keep Hunt off and pick each station yourself. Check the rules of the award
+or contest first.
 
 Safety limits:
 
