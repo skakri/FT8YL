@@ -294,6 +294,16 @@ class VfoShelfTest {
         assertStripMeetsPanel()
     }
 
+    @Test
+    fun aClosedShelfIsNotLaidOutAgainWhenTheBarChanges() {
+        runner.runOnMainSync { portrait(true) }
+        settle()
+        relayout()
+        runner.runOnMainSync { bar.setRxHz(14_074_000) }
+        settle()
+        assertFalse("the screen is laid out again for a closed shelf", host.isLayoutRequested)
+    }
+
     /** A pinned shelf opens while the turned screen is still being built, before the bar has a size. */
     @Test
     fun aShelfOpenedBeforeTheFirstLayoutStillFitsTheBar() {

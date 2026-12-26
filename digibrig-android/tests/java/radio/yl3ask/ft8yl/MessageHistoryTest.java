@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** MessageHistory and QthLookup: the rules the decode and Calling lists rely on. */
+/** MessageHistory and QthLookup: the rules the Decode list relies on. */
 public final class MessageHistoryTest {
     private static void check(boolean condition, String reason) {
         if (!condition) throw new AssertionError(reason);

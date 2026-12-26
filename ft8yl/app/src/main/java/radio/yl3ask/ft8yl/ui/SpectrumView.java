@@ -79,14 +79,6 @@ public class SpectrumView extends ConstraintLayout {
 		
 		
     }
-	
-	
-	
-	
-	public void run(MainViewModel mainViewModel, Fragment fragment) {
-		// Default to FULL or another desired mode
-		run(mainViewModel, fragment, new SpectrumRenderOptions());
-	}
 
     @SuppressLint("ClickableViewAccessibility")
     public void run(MainViewModel mainViewModel , Fragment fragment,SpectrumRenderOptions options){

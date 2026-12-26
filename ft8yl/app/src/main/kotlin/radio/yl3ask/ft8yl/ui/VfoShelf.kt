@@ -30,7 +30,7 @@ class VfoShelf(context: Context, attrs: AttributeSet?) : FrameLayout(context, at
             panelColor = value?.surfaceColor ?: 0
             panel.setBackgroundColor(panelColor)
             // Posted: the bar gets its size during a layout pass, after this shelf was measured.
-            value?.onReshaped = { main.post(::requestLayout) }
+            value?.onReshaped = { if (isOpen) main.post(::requestLayout) }
         }
 
     /** Called once the shelf has slid shut, whatever closed it. */

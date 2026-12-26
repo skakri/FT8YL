@@ -795,17 +795,6 @@
 
     <issue
         id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `toUpperCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
-        errorLine1="                    binding.mycallToolsBar.toCallsignTextView.setText(newCallsign.toUpperCase() );"
-        errorLine2="                                                                                  ~~~~~~~~~~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="422"
-            column="83"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `toLowerCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
         errorLine1="            mime = mimeTypes().get(uri.substring(dot + 1).toLowerCase());"
         errorLine2="                                                          ~~~~~~~~~~~">
@@ -2398,102 +2387,6 @@
     <issue
         id="SuspiciousIndentation"
         message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
-        errorLine1="  return true;"
-        errorLine2="~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="139"
-            column="1"/>
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="116"
-            column="1"
-            message="Previous line indentation here"/>
-    </issue>
-
-    <issue
-        id="SuspiciousIndentation"
-        message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
-        errorLine1="  registerForContextMenu(transmitRecycleView);"
-        errorLine2="~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="181"
-            column="1"/>
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="179"
-            column="1"
-            message="Previous line indentation here"/>
-    </issue>
-
-    <issue
-        id="SuspiciousIndentation"
-        message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
-        errorLine1="     lastSelectedPosition = position;"
-        errorLine2="~~~~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="272"
-            column="1"/>
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="264"
-            column="1"
-            message="Previous line indentation here"/>
-    </issue>
-
-    <issue
-        id="SuspiciousIndentation"
-        message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
-        errorLine1="    isUserClick = false; // reset state"
-        errorLine2="~~~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="276"
-            column="1"/>
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="263"
-            column="1"
-            message="Previous line indentation here"/>
-    </issue>
-
-    <issue
-        id="SuspiciousIndentation"
-        message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
-        errorLine1="    transmitCallListAdapter.refresh();"
-        errorLine2="~~~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="398"
-            column="1"/>
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="397"
-            column="1"
-            message="Previous line indentation here"/>
-    </issue>
-
-    <issue
-        id="SuspiciousIndentation"
-        message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
-        errorLine1="     mainViewModel.calls.callStation(newCallsign);"
-        errorLine2="~~~~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="423"
-            column="1"/>
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="422"
-            column="1"
-            message="Previous line indentation here"/>
-    </issue>
-
-    <issue
-        id="SuspiciousIndentation"
-        message="The indentation string here is different from on the previous line (`&quot; &quot;` vs `\t`)"
         errorLine1="  this.listener = listener;"
         errorLine2="~~">
         <location
@@ -3411,17 +3304,6 @@
         errorLine1="    android:background=&quot;@color/ui_panel&quot;"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/layout/calling_toolbar.xml"
-            line="6"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="Overdraw"
-        message="Possible overdraw: Root element paints background `@color/ui_panel` with a theme that also paints a background (inferred theme is `@style/Theme.FT8YL`)"
-        errorLine1="    android:background=&quot;@color/ui_panel&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
             file="src/main/res/layout/decode_toolbar.xml"
             line="6"
             column="5"/>
@@ -3733,17 +3615,6 @@
             file="src/main/java/radio/yl3ask/ft8yl/floatview/FloatView.java"
             line="415"
             column="17"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` should call `View#performClick` when a click is detected"
-        errorLine1="  public boolean onTouch(View v, MotionEvent event) {"
-        errorLine2="                 ~~~~~~~">
-        <location
-            file="src/main/java/radio/yl3ask/ft8yl/ui/MyCallingFragment.java"
-            line="290"
-            column="18"/>
     </issue>
 
     <issue
