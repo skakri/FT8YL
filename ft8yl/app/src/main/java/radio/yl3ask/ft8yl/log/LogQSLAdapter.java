@@ -60,30 +60,31 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
         qslRecords.clear();
     }
 
-    /**
-     * Delete a log entry
-     *
-     * @param position position in the list
-     */
-    public void deleteRecord(int position) {
-        mainViewModel.databaseOpr.deleteQSLByID(qslRecords.get(position).id);
+    /** Where a contact is now: the list may have been read again, into new objects, since it was picked. */
+    private int positionOf(QSLRecordStr record) {
+        for (int i = 0; i < qslRecords.size(); i++) if (qslRecords.get(i).id == record.id) return i;
+        return RecyclerView.NO_POSITION;
+    }
+
+    public void delete(QSLRecordStr record) {
+        mainViewModel.databaseOpr.deleteQSLByID(record.id);
+        int position = positionOf(record);
+        if (position == RecyclerView.NO_POSITION) return;
         qslRecords.remove(position);
+        notifyItemRemoved(position);
     }
 
     public QSLRecordStr getRecord(int position) {
         return qslRecords.get(position);
     }
 
-    /**
-     * Change the manual confirmation flag
-     *
-     * @param position list position
-     * @param b        state
-     */
-    public void setRecordIsQSL(int position, boolean b) {
-        qslRecords.get(position).isQSL = b;
-        mainViewModel.databaseOpr.setQSLTableIsQSL(b, qslRecords.get(position).id);
-
+    /** Changes the manual confirmation flag. */
+    public void setConfirmed(QSLRecordStr record, boolean confirmed) {
+        mainViewModel.databaseOpr.setQSLTableIsQSL(confirmed, record.id);
+        int position = positionOf(record);
+        if (position == RecyclerView.NO_POSITION) return;
+        qslRecords.get(position).isQSL = confirmed;
+        notifyItemChanged(position);
     }
 
     @Override
@@ -163,7 +164,7 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
                 @Override
                 public void onCreateContextMenu(ContextMenu contextMenu, View view
                         , ContextMenu.ContextMenuInfo contextMenuInfo) {
-                    view.setTag(getAdapterPosition());
+                    view.setTag(record);
                     //menu item params i1: group, i2: id, i3: display order
                     if (record.isQSL) {
                         contextMenu.add(0, 0, 0

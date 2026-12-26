@@ -12,7 +12,6 @@ import radio.yl3ask.ft8yl.database.DatabaseWork;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.graphics.Canvas;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -43,6 +42,7 @@ import radio.yl3ask.ft8yl.databinding.FragmentLogBinding;
 import radio.yl3ask.ft8yl.html.LogHttpServer;
 import radio.yl3ask.ft8yl.log.LogCallsignAdapter;
 import radio.yl3ask.ft8yl.log.LogQSLAdapter;
+import radio.yl3ask.ft8yl.log.QSLCallsignRecord;
 import radio.yl3ask.ft8yl.log.QSLRecordStr;
 
 import java.util.ArrayList;
@@ -270,29 +270,25 @@ public class LogFragment extends Fragment {
      */
     @Override
     public boolean onContextItemSelected(@NonNull MenuItem item) {
-        int position = (Integer) item.getActionView().getTag();
-        if (!logModel.getCurrent().showCallsigns) {
+        Object picked = item.getActionView() == null ? null : item.getActionView().getTag();
+        if (picked instanceof QSLCallsignRecord) {
+            if (item.getItemId() == 2) showQrzFragment(((QSLCallsignRecord) picked).getCallsign());
+        } else if (picked instanceof QSLRecordStr) {
+            QSLRecordStr record = (QSLRecordStr) picked;
             switch (item.getItemId()) {
                 case 0:
-                    logQSLAdapter.setRecordIsQSL(position, false);
-                    logQSLAdapter.notifyItemChanged(position);
+                    logQSLAdapter.setConfirmed(record, false);
                     break;
                 case 1:
-                    logQSLAdapter.setRecordIsQSL(position, true);
-                    logQSLAdapter.notifyItemChanged(position);
+                    logQSLAdapter.setConfirmed(record, true);
                     break;
                 case 2:
-                    showQrzFragment(logQSLAdapter.getRecord(position).getCall());
+                    showQrzFragment(record.getCall());
                     break;
                 case 3:
-                    mainViewModel.mapFocus.showContact(logQSLAdapter.getRecord(position));
+                    mainViewModel.mapFocus.showContact(record);
                     ((MainActivity) requireActivity()).openTab(R.id.menu_nav_map);
                     break;
-
-            }
-        } else {
-            if (item.getItemId() == 2) {
-                showQrzFragment(logCallsignAdapter.getRecord(position).getCallsign());
             }
         }
 
@@ -367,49 +363,21 @@ public class LogFragment extends Fragment {
             @SuppressLint("NotifyDataSetChanged")
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                if (direction == ItemTouchHelper.END) {
-                    if (logModel.getCurrent().showCallsigns) {//showing the QSL callsign list
-                        //logCallsignAdapter.notifyItemRemoved(viewHolder.getAdapterPosition());
-                    } else {
-                        //Delete confirmation dialog
-                        com.google.android.material.dialog.MaterialAlertDialogBuilder builder = new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext());
-                        builder.setIcon(null);
-                        builder.setTitle(GeneralVariables.getStringFromResource(R.string.delete_confirmation));
-                        builder.setMessage(GeneralVariables.getStringFromResource(R.string.are_you_sure_delete));
-                        builder.setPositiveButton(GeneralVariables.getStringFromResource(R.string.ok_confirmed)
-                                , new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialogInterface, int i) {
-                                        logQSLAdapter.deleteRecord(viewHolder.getAdapterPosition());//delete log entry
-                                        logQSLAdapter.notifyItemRemoved(viewHolder.getAdapterPosition());
-                                    }
-                                });
-                        builder.setOnCancelListener(new DialogInterface.OnCancelListener() {
-                            @Override
-                            public void onCancel(DialogInterface dialogInterface) {
-                                logQSLAdapter.notifyDataSetChanged();
-                            }
-                        });
-                        builder.setNegativeButton(GeneralVariables.getStringFromResource(R.string.cancel)
-                                , new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialogInterface, int i) {
-                                        logQSLAdapter.notifyDataSetChanged();
-                                    }
-                                }).show();
-
-                    }
-                }
-
+                // The callsign list has no swipes, see getMovementFlags.
+                int position = viewHolder.getBindingAdapterPosition();
+                if (position == RecyclerView.NO_POSITION) return;
+                QSLRecordStr record = logQSLAdapter.getRecord(position);
                 if (direction == ItemTouchHelper.START) {
-                    if (logModel.getCurrent().showCallsigns) {//toggle manual confirmation
-                        //logCallsignAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
-                    } else {
-                        logQSLAdapter.setRecordIsQSL(viewHolder.getAdapterPosition()
-                                , !logQSLAdapter.getRecord(viewHolder.getAdapterPosition()).isQSL);
-                        logQSLAdapter.notifyItemChanged(viewHolder.getAdapterPosition());
-                    }
+                    logQSLAdapter.setConfirmed(record, !record.isQSL);
+                    return;
                 }
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.delete_confirmation)
+                        .setMessage(R.string.are_you_sure_delete)
+                        .setPositiveButton(R.string.ok_confirmed, (question, which) -> logQSLAdapter.delete(record))
+                        .setNegativeButton(R.string.cancel, (question, which) -> logQSLAdapter.notifyDataSetChanged())
+                        .setOnCancelListener(question -> logQSLAdapter.notifyDataSetChanged())
+                        .show();
             }
 
             //List format: callsign list

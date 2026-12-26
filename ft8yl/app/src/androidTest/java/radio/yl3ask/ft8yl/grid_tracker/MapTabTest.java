@@ -554,22 +554,58 @@ public class MapTabTest {
         }
     }
 
-    @Test public void logSwipesUseTheThemeColours() {
+    private static radio.yl3ask.ft8yl.log.QSLRecordStr logged(int id, String call) {
+        radio.yl3ask.ft8yl.log.QSLRecordStr record = new radio.yl3ask.ft8yl.log.QSLRecordStr();
+        record.id = id; // below 0: on screen only
+        record.setCall(call);
+        return record;
+    }
+
+    private static radio.yl3ask.ft8yl.log.LogQSLAdapter show(androidx.recyclerview.widget.RecyclerView list,
+            radio.yl3ask.ft8yl.log.QSLRecordStr... records) {
+        radio.yl3ask.ft8yl.log.LogQSLAdapter adapter =
+                (radio.yl3ask.ft8yl.log.LogQSLAdapter) list.getAdapter();
+        adapter.clearRecords();
+        adapter.setQSLList(new ArrayList<>(Arrays.asList(records)));
+        return adapter;
+    }
+
+    private androidx.recyclerview.widget.RecyclerView openLog(radio.yl3ask.ft8yl.log.QSLRecordStr... records) {
         openTab(R.id.menu_nav_history);
         SystemClock.sleep(1000); // its own query has answered
-        androidx.recyclerview.widget.RecyclerView[] list = new androidx.recyclerview.widget.RecyclerView[1];
+        androidx.recyclerview.widget.RecyclerView list = activity.findViewById(R.id.logRecyclerView);
+        runner.runOnMainSync(() -> show(list, records));
+        await("No log rows", () -> list.getChildCount() == records.length);
+        return list;
+    }
+
+    @Test public void logSwipesUseTheThemeColours() {
+        androidx.recyclerview.widget.RecyclerView list = openLog(logged(-1, "YL3XYZ"));
+        assertEquals(hex(colour(activity, R.color.ui_accent)), hex(swipeFirstRow(list, false, false)));
+        assertEquals(hex(colour(activity, R.color.m3_error_container)), hex(swipeFirstRow(list, true, false)));
+    }
+
+    @Test public void theLogDeletesTheContactThatWasSwiped() {
+        androidx.recyclerview.widget.RecyclerView list = openLog(logged(-1, "YL3XYZ"), logged(-2, "DL1ABC"));
+        swipeFirstRow(list, true, true);
+        // The log is read again behind the question, with a newer contact on top.
+        runner.runOnMainSync(() -> show(list, logged(-3, "OK1NEW"), logged(-1, "YL3XYZ"), logged(-2, "DL1ABC")));
+        await("The list did not reload", () -> list.getChildCount() == 3);
         runner.runOnMainSync(() -> {
-            list[0] = activity.findViewById(R.id.logRecyclerView);
-            radio.yl3ask.ft8yl.log.QSLRecordStr record = new radio.yl3ask.ft8yl.log.QSLRecordStr();
-            record.id = -1; // on screen only
-            record.setCall("YL3XYZ");
-            radio.yl3ask.ft8yl.log.LogQSLAdapter adapter =
-                    (radio.yl3ask.ft8yl.log.LogQSLAdapter) list[0].getAdapter();
-            adapter.clearRecords();
-            adapter.setQSLList(new ArrayList<>(Arrays.asList(record)));
+            View ok = null;
+            for (View window : android.view.inspector.WindowInspector.getGlobalWindowViews())
+                if (window != activity.getWindow().getDecorView() && window.findViewById(android.R.id.button1) != null)
+                    ok = window.findViewById(android.R.id.button1);
+            assertNotNull("nothing asked before deleting", ok);
+            ok.performClick();
         });
-        await("No log row", () -> list[0].getChildCount() == 1);
-        assertEquals(hex(colour(activity, R.color.ui_accent)), hex(swipeFirstRow(list[0], false, false)));
-        assertEquals(hex(colour(activity, R.color.m3_error_container)), hex(swipeFirstRow(list[0], true, false)));
+        SystemClock.sleep(500);
+        runner.runOnMainSync(() -> {
+            radio.yl3ask.ft8yl.log.LogQSLAdapter adapter =
+                    (radio.yl3ask.ft8yl.log.LogQSLAdapter) list.getAdapter();
+            List<String> left = new ArrayList<>();
+            for (int i = 0; i < adapter.getItemCount(); i++) left.add(adapter.getRecord(i).getCall());
+            assertEquals(Arrays.asList("OK1NEW", "DL1ABC"), left);
+        });
     }
 }
