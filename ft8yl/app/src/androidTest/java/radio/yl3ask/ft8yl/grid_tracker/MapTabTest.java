@@ -342,18 +342,18 @@ public class MapTabTest {
         return null;
     }
 
-    /** Long-presses the first row, then lets a decode batch put another station there. */
-    private void longPressThenRebind() {
-        openMap();
-        runner.runOnMainSync(() -> {
-            map().messages.open();
-            map().callingListAdapter.refresh(new ArrayList<>(Arrays.asList(heard("YL3XYZ"))));
-        });
+    /** Long-presses the first row of Decode's or the map's list, then lets a decode batch put another station there. */
+    private void longPressThenRebind(boolean onMap) {
+        if (onMap) openMap();
         androidx.recyclerview.widget.RecyclerView[] list = new androidx.recyclerview.widget.RecyclerView[1];
-        await("No row", () -> {
-            list[0] = map().binding.callMessagesRecyclerView;
-            return list[0].isShown() && list[0].getChildCount() == 1;
+        runner.runOnMainSync(() -> {
+            if (onMap) map().messages.open();
+            list[0] = onMap ? map().binding.callMessagesRecyclerView
+                    : activity.findViewById(R.id.calling_list_recyclerView);
+            ((radio.yl3ask.ft8yl.ui.CallingListAdapter) list[0].getAdapter())
+                    .refresh(new ArrayList<>(Arrays.asList(heard("YL3XYZ"))));
         });
+        await("No row", () -> list[0].isShown() && list[0].getChildCount() == 1);
         SystemClock.sleep(500); // the pane slides in
         long down = SystemClock.uptimeMillis();
         for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_CANCEL}) {
@@ -365,9 +365,8 @@ public class MapTabTest {
             });
             SystemClock.sleep(800); // the hold
         }
-        runner.runOnMainSync(() -> {
-            map().callingListAdapter.refresh(new ArrayList<>(Arrays.asList(heard("DL1ABC"), heard("YL3XYZ"))));
-        });
+        runner.runOnMainSync(() -> ((radio.yl3ask.ft8yl.ui.CallingListAdapter) list[0].getAdapter())
+                .refresh(new ArrayList<>(Arrays.asList(heard("DL1ABC"), heard("YL3XYZ")))));
         SystemClock.sleep(500);
     }
 
@@ -381,8 +380,12 @@ public class MapTabTest {
         });
     }
 
-    @Test public void theMenuCallsTheStationItWasOpenedOn() {
-        longPressThenRebind();
+    @Test public void theMenuCallsTheStationItWasOpenedOn() { callFromMenu(true); }
+
+    @Test public void theDecodeMenuCallsTheStationItWasOpenedOn() { callFromMenu(false); }
+
+    private void callFromMenu(boolean onMap) {
+        longPressThenRebind(onMap);
         try {
             tapMenu("Call YL3XYZ");
             SystemClock.sleep(300);
@@ -391,13 +394,13 @@ public class MapTabTest {
         } finally {
             runner.runOnMainSync(() -> {
                 activity.radioModel().calls.stop();
-                map().messages.close();
+                if (onMap) map().messages.close();
             });
         }
     }
 
     @Test public void theMenuOpensTheLogForTheStation() {
-        longPressThenRebind();
+        longPressThenRebind(true);
         runner.runOnMainSync(() -> map().messages.close());
         tapMenu(String.format(activity.getString(R.string.qsl_query_log_menu), "YL3XYZ"));
         await("The log did not open", () -> destination() == R.id.menu_nav_history);

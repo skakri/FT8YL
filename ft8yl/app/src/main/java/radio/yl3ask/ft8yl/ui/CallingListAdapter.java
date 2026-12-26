@@ -96,13 +96,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         // menuListener is final and cannot be nulled; it is already unbound in onViewRecycled/Release
     }
 
-	private void buildPopupMenu(android.widget.PopupMenu popup, View view) {
-		int position = (int) view.getTag();
-		if (position == -1) return;
-		if (position >= ft8MessageArrayList.size()) return;
-
-		Ft8Message ft8Message = ft8MessageArrayList.get(position);
-
+	private void buildPopupMenu(android.widget.PopupMenu popup, Ft8Message ft8Message) {
 		// ==== Original button logic below ====
 
 		if (!ft8Message.getCallsignTo().contains("...")
@@ -114,34 +108,34 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 					popup.getMenu().add(0, 0, 0,
 						String.format(GeneralVariables.getStringFromResource(R.string.tracking_receiver),
 							ft8Message.getCallsignTo(), ft8Message.toWhere)
-					).setActionView(view);
+					);
 				}
 
 				if (!mainViewModel.ft8TransmitSignal.isSynFrequency()) { // call
 					popup.getMenu().add(0, 1, 0,
 						String.format(GeneralVariables.getStringFromResource(R.string.calling_receiver),
 							ft8Message.getCallsignTo(), ft8Message.toWhere)
-					).setActionView(view);
+					);
 				}
 
 				if (GeneralVariables.checkIsMyCallsign(ft8Message.getCallsignTo())) {
 					popup.getMenu().add(0, 4, 0,
 						String.format(GeneralVariables.getStringFromResource(R.string.reply_to),
 							ft8Message.getCallsignFrom(), ft8Message.fromWhere)
-					).setActionView(view);
+					);
 				}
 
 				if (showMode != ShowMode.TRACKER) {
 					popup.getMenu().add(0, 5, 0,
 						String.format(GeneralVariables.getStringFromResource(R.string.qsl_qrz_confirmation_s),
 							ft8Message.getCallsignTo())
-					).setActionView(view);
+					);
 				}
 
 				popup.getMenu().add(0, 7, 0,
 					String.format(GeneralVariables.getStringFromResource(R.string.qsl_query_log_menu),
 						ft8Message.getCallsignTo())
-				).setActionView(view);
+				);
 			}
 		}
 
@@ -153,25 +147,25 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 				popup.getMenu().add(1, 2, 0,
 					String.format(GeneralVariables.getStringFromResource(R.string.tracking),
 						ft8Message.getCallsignFrom(), ft8Message.fromWhere)
-				).setActionView(view);
+				);
 			}
 
 			popup.getMenu().add(1, 3, 0,
 				String.format(GeneralVariables.getStringFromResource(R.string.calling),
 					ft8Message.getCallsignFrom(), ft8Message.fromWhere)
-			).setActionView(view);
+			);
 
 			if (showMode != ShowMode.TRACKER) {
 				popup.getMenu().add(1, 6, 0,
 					String.format(GeneralVariables.getStringFromResource(R.string.qsl_qrz_confirmation_s),
 						ft8Message.getCallsignFrom())
-				).setActionView(view);
+				);
 			}
 
 			popup.getMenu().add(0, 8, 0,
 				String.format(GeneralVariables.getStringFromResource(R.string.qsl_query_log_menu),
 					ft8Message.getCallsignFrom())
-			).setActionView(view);
+			);
 		}
 	}
 
@@ -217,14 +211,6 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
         if (position < ft8MessageArrayList.size()) {
             notifyItemChanged(position);
         }
-    }
-
-    /** The row a popup was opened on; positions shift when decodes trim the list. */
-    private Ft8Message popupMessage;
-
-    /** The message a popup menu item acts on: the long-pressed row, not whatever is at its position now. */
-    public Ft8Message getMenuMessage(int position) {
-        return popupMessage != null ? popupMessage : getMessageByPosition(position);
     }
 
     public Ft8Message getMessageByPosition(int position){
@@ -586,8 +572,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 						
 						int position = getAdapterPosition();
                         Ft8Message row = getMessageByPosition(position);
-                        if (row == null || row.isEarlyDecode) return;
-                        popupMessage = row;
+                        // Past the messages is our own transmission: nothing to call there.
+                        if (row == null || row.isEarlyDecode || position >= ft8MessageArrayList.size()) return;
 
 						View targetView = callListCardView;
 
@@ -601,7 +587,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 								callListCardView,
 								android.view.Gravity.END  // align the menu to the right
 						);*/
-						showRoundedPopup(callListCardView, position);
+						showRoundedPopup(callListCardView, row);
 						
 						targetView.setTag(position);
 
@@ -661,7 +647,8 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 	// Release
 	
 	
-	private void showRoundedPopup(View anchor, int position) {
+	/** The menu acts on {@code message}, wherever its row has moved by the time an item is tapped. */
+	private void showRoundedPopup(View anchor, Ft8Message message) {
 		Context ctx = anchor.getContext();
 
 		// Inflate custom layout
@@ -684,10 +671,11 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 		// The screen showing this list; found now, because the row can be recycled while the menu is open.
 		Fragment owner = FragmentManager.findFragment(anchor);
+		MainViewModel model = mainViewModel; // released with the screen
 
 		// === Add each menu item dynamically ===
 		android.widget.PopupMenu dummy = new android.widget.PopupMenu(ctx, anchor);
-		buildPopupMenu(dummy, anchor);   // reuse the existing menu builder
+		buildPopupMenu(dummy, message);   // reuse the existing menu builder
 
 		for (int i = 0; i < dummy.getMenu().size(); i++) {
 			android.view.MenuItem item = dummy.getMenu().getItem(i);
@@ -703,7 +691,7 @@ public class CallingListAdapter extends RecyclerView.Adapter<CallingListAdapter.
 
 
 			tv.setOnClickListener(v -> {
-				if (owner.isVisible()) owner.onContextItemSelected(item);
+				if (owner.isVisible()) CallingListActions.onMenuItem(owner, model, item.getItemId(), message);
 
 				popupWindow.dismiss();
 			});

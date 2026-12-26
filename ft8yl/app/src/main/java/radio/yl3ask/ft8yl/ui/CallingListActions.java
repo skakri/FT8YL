@@ -22,11 +22,26 @@ public final class CallingListActions {
     private CallingListActions() {}
 
     /**
-     * Handle the QRZ (5, 6) and log (7, 8) lookup items of the calling list context menu,
-     * for the message's target (to) and sender (from). Other item ids are ignored.
+     * A tap in the long-press menu of a calling list, on the message it was opened on: "to" is the
+     * station that message calls, "from" the one that sent it.
      */
-    public static void onLookupItemSelected(Fragment fragment, MainViewModel mainViewModel, int itemId, Ft8Message message) {
+    static void onMenuItem(Fragment fragment, MainViewModel mainViewModel, int itemId, Ft8Message message) {
         switch (itemId) {
+            case 0:
+                mainViewModel.addFollowCallsign(message.getCallsignTo());
+                break;
+            case 1: // in the slot opposite to the sender's
+                mainViewModel.calls.callTarget(message);
+                break;
+            case 2:
+                mainViewModel.addFollowCallsign(message.getCallsignFrom());
+                break;
+            case 3:
+                mainViewModel.calls.callSender(message);
+                break;
+            case 4:
+                mainViewModel.calls.reply(message);
+                break;
             case 5:
                 showQrzFragment(fragment, message.getCallsignTo());
                 break;

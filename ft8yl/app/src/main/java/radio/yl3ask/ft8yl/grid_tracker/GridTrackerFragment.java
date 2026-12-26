@@ -31,10 +31,8 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -500,62 +498,11 @@ public class GridTrackerFragment extends Fragment {
     }
 
     /**
-     * Call the sender immediately
-     *
-     * @param message message
-     */
-    //@RequiresApi(api = Build.VERSION_CODES.N)
-    private void doCallNow(Ft8Message message) {
-        mainViewModel.calls.callSender(message);
-    }
-
-
-    /**
      * Set up list swipe actions
      */
     private void initRecyclerViewAction() {
         new ItemTouchHelper(new CallingListActions.SwipeCallback(mainViewModel, callingListAdapter))
                 .attachToRecyclerView(binding.callMessagesRecyclerView);
-    }
-
-
-    /**
-     * Menu selection
-     *
-     * @param item menu item
-     * @return whether handled
-     */
-    //@RequiresApi(api = Build.VERSION_CODES.N)
-    @Override
-    public boolean onContextItemSelected(@NonNull MenuItem item) {
-        //Ft8Message ft8Message = (Ft8Message) item.getActionView().getTag();
-        int position = (int) item.getActionView().getTag();
-        Ft8Message ft8Message = callingListAdapter.getMenuMessage(position);
-        if (ft8Message == null) return super.onContextItemSelected(item);
-
-        switch (item.getItemId()) {
-            case 1://time slot opposite to the sender!
-                Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
-                mainViewModel.calls.callTarget(ft8Message);
-                break;
-
-            case 3:
-                Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
-                doCallNow(ft8Message);
-                break;
-
-            case 4://reply
-                Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
-                mainViewModel.calls.reply(ft8Message);
-                break;
-
-            default:
-                CallingListActions.onLookupItemSelected(this, mainViewModel, item.getItemId(), ft8Message);
-                break;
-
-        }
-
-        return super.onContextItemSelected(item);
     }
 
 

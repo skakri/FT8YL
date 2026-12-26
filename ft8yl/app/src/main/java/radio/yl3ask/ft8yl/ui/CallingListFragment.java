@@ -15,9 +15,6 @@ import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuInflater;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AnimationUtils;
@@ -100,15 +97,6 @@ public class CallingListFragment extends Fragment {
 				true, SplitPane.margins(landscape ? binding.listArea : callListRecyclerView),
 				java.util.Collections.emptyList(), landscape ? 0.5f : 0.15f, true);
 
-
-        //requireActivity().registerForContextMenu(callListRecyclerView); //register menu
-		if (callListRecyclerView != null) {
-			requireActivity().registerForContextMenu(callListRecyclerView);
-			                  
-		}
-
-        
-		// Test hiding the waterfall here first
 
         //Callsign swipe, for quick calling
         initRecyclerViewAction();
@@ -361,58 +349,6 @@ public class CallingListFragment extends Fragment {
 		itemTouchHelper.attachToRecyclerView(binding.callingListRecyclerView);
     }
 
-    /**
-     * Menu selection
-     *
-     * @param item menu item
-     * @return whether handled
-     */
-    //@RequiresApi(api = Build.VERSION_CODES.N)
-    @Override
-    public boolean onContextItemSelected(@NonNull MenuItem item) {
-        int position = (int) item.getActionView().getTag();
-        Ft8Message ft8Message = callingListAdapter.getMenuMessage(position);
-        if (ft8Message == null) return super.onContextItemSelected(item);
-
-        switch (item.getItemId()) {
-            case 0: //follow
-                Log.d(TAG, "Follow: " + ft8Message.getCallsignTo());
-                mainViewModel.addFollowCallsign(ft8Message.getCallsignTo());
-                break;
-            case 1://time slot opposite to the sender!
-                Log.d(TAG, "Call: " + ft8Message.getCallsignTo());
-                mainViewModel.calls.callTarget(ft8Message);
-
-                break;
-            case 2:
-                Log.d(TAG, "Follow: " + ft8Message.getCallsignFrom());
-                mainViewModel.addFollowCallsign(ft8Message.getCallsignFrom());
-                break;
-            case 3:
-                Log.d(TAG, "Call: " + ft8Message.getCallsignFrom());
-                mainViewModel.calls.callSender(ft8Message);
-                break;
-
-            case 4://reply
-                Log.d(TAG, "Reply: " + ft8Message.getCallsignFrom());
-				//if(GeneralVariables.autoAddFollow){ //auto-save requested
-				//} BV6LC changed approach
-                mainViewModel.calls.reply(ft8Message);
-                break;
-            default:
-                CallingListActions.onLookupItemSelected(this, mainViewModel, item.getItemId(), ft8Message);
-                break;
-
-        }
-
-        return super.onContextItemSelected(item);
-    }
-
-    @Override
-    public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
-        super.onCreateOptionsMenu(menu, inflater);
-    }
-
     @Override
     public void onDestroyView() {
         super.onDestroyView();
@@ -446,8 +382,7 @@ public class CallingListFragment extends Fragment {
 		
 
 
-		// 3. Other: null out ContextMenu, listener, binding
-		requireActivity().unregisterForContextMenu(callListRecyclerView);
+		// 3. Other: null out listener, binding
 		callListRecyclerView = null;
 		binding.callingListToolsBar.timerImageButton.clearAnimation();
 
