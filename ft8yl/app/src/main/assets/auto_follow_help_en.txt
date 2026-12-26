@@ -1,21 +1,17 @@
-About Auto Track CQ
+About Auto
 
-Auto track CQ means that when an FT8YL decoded message contains a CQ message, FT8YL can answer it automatically. CQ messages are listed under "Callable" on the Decode screen, where you can also answer them yourself. Auto track CQ callsign will not be stored in the callsign database for a long time.
+With Auto on, FT8YL hunts stations for you: when nobody is waiting for your answer, it picks a station calling CQ and calls it.
+With Auto off, it only works stations that call you or that you pick yourself.
 
-About Auto Call Tracked
+Whom it calls first
 
-After the target callsign is set to track, FT8YL will automatically call the callsign when the target callsign has CQ behavior.
-FT8YL will preserve the tracking callsigns for a long time. Every time you use FT8YL, new messages of the tracked callsigns are listed under "Callable" on the Decode screen. If you want to unfollow a callsign, you can delete the callsign through background operations (accessing FT8YL with a browser on the lan).
+1. Stations that are calling you, with Auto on or off
+2. Callsigns you follow, also when they are just ending another contact
+3. CQs from POTA and SOTA stations
+4. The rest, in the order set by CQ method
 
+Exclude QSOs skips stations you worked within the time you set.
 
-Auto-response to CQ<BR>
-When a decoded message contains a CQ call, <BR>
-it is listed under "Callable" on the Decode screen,<BR>
-where you can swipe it left to respond.<BR>
-<br>
-When Auto-Follow is enabled, the program will enter an optimized response scheduling mode.<BR>
-<br>
-The current calling priority is as follows:<BR>
-1.If someone is calling me<BR>
-2.CQ messages with SOTA or POTA take priority<BR>
-3.Based on the scoring strategy for CQ responses, targets with higher scores will be prioritized<BR>
+Followed callsigns
+
+FT8YL keeps the callsigns you follow until you remove them. You can do that from its web page, with a browser on the same network. Their messages are also listed under "Callable" on the Decode screen.

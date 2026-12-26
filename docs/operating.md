@@ -33,7 +33,7 @@ The easiest first contact is answering a CQ:
 1. On **Decode**, swipe left on a station calling CQ.
 2. The app runs the standard exchange (grid, report, RR73 or 73) in the following
    slots and logs the QSO when it completes.
-3. If the station stops answering, the app gives up after the **No response** count
+3. If the station stops answering, the app gives up after the **No reply** count
    and returns to CQ.
 
 FT8YL chooses each message when your slot starts, from everything heard so far. If
@@ -50,25 +50,34 @@ first:
 
 - **Stations calling you.** They are answered in turn after the current contact,
   as long as they are still calling.
-- **Stations you are calling.** If one starts working somebody else, FT8YL stops
-  calling it and turns to another station or CQ. When it sends 73 or RR73, or calls
-  CQ, FT8YL calls it again. It is forgotten after five minutes without hearing it,
-  or when you choose CQ or stop transmitting.
+- **Stations you picked.** If one starts working somebody else, FT8YL turns to
+  another station or CQ. When it sends 73 or RR73, or calls CQ, FT8YL calls it again,
+  for up to five minutes after you picked it. It is forgotten when you choose CQ or
+  stop transmitting.
+
+A station you did not pick is not called back: if it answers you and then starts
+working somebody else, FT8YL leaves it until it calls you again, or until it calls CQ
+with **Auto** on.
 
 A station you pick yourself is called at least once before a waiting caller is
 answered. If it has already answered you in the last three minutes, FT8YL continues
 that contact with the next message instead of starting over with your grid.
 
-The **No response** count includes only calls that were really sent. **Auto response
-CQ** leaves a station that did not answer alone for five minutes.
+The **No reply** count includes only calls that were really sent, and does not start
+again when the station works somebody else in between. **Auto** leaves a station
+that did not answer alone for five minutes.
 
 Changing the band or mode clears both lists and the current target, and FT8YL goes
 back to CQ. Changing the transmit slot does the same, but a contact you started can
 still be continued by calling the station again.
 
 To call CQ yourself, tap **TX** beside the tabs and enable transmitting with no target
-selected. **Auto response CQ** answers CQs automatically; **CQ method** picks which
-station to prefer, and the exclude settings skip stations worked recently.
+selected.
+
+**Auto**, under **TX**, hunts stations for you: when nobody is waiting, FT8YL picks a
+station calling CQ and calls it. When it is off, FT8YL works only stations that call you
+or that you pick. **CQ method** chooses which station to prefer, and **Exclude QSOs**
+skips stations you worked within the time you set.
 
 Safety limits:
 

@@ -490,7 +490,7 @@ public class FT8TransmitSignal {
         synchronized (qsoLock) {
             QsoStation station = pick.station;
             if (station == null || order == 6) book.callCq(true);
-            else book.chooseStep(station, order);
+            else book.chooseStep(station, order, UtcTimer.getSystemTime());
             chooseLocked(true);
         }
         prestage();
@@ -540,7 +540,8 @@ public class FT8TransmitSignal {
             hearLocked(onChannelLocked(messages, me), ourTurnNext, slotSettings, completed);
             if (ourTurnNext && slotSettings.autoFollowCQ) book.offer(bestCqLocked(messages, grids, slotSettings));
             chooseLocked(true);
-            if (calling != null && calling.busy && pick.station != calling)
+            if (calling != null && calling.busy && pick.station != calling
+                    && book.returnsTo(calling, UtcTimer.getSystemTime()))
                 ToastMessage.showTx(calling.callsign + " is busy, will call it later");
             waiting = book.waiting(this::blocked, UtcTimer.getSystemTime());
             ignored = book.gaveUp();

@@ -30,6 +30,10 @@ final class QsoStation {
     long waitingSince;
     /** Event at which we started calling it, or 0. */
     long callingSince;
+    /** The operator chose it, not Auto. */
+    boolean picked;
+    /** Clock time at which the operator or Auto chose it. */
+    long chosenAt;
     /** Working someone else, and just became free in the latest decode. */
     boolean busy, freed;
     /** Our calls in a row that went out and were not answered. */

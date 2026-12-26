@@ -28,6 +28,11 @@ public final class QsoBookTest {
         silentStationRests();
         waitingLongKeepsTheReports();
         severalSignalsAtOnceStillAnswerUs();
+        callerThatLeavesIsNotChased();
+        callingCqAfterOurReportIsNotLeaving();
+        stationAutoCalledIsNotChased();
+        pickedStationGetsItsCallsInTotal();
+        pickIsForgottenAfterAWhile();
         onAir();
         System.out.println("QSO book tests passed");
     }
@@ -45,6 +50,10 @@ public final class QsoBookTest {
     }
 
     private static Heard cq(String from) { return new Heard(from, "", Heard.Kind.CQ, 6, "JO62", -10, 1500, 1 - SLOT); }
+
+    private static Heard busy(String from) { return new Heard(from, "OTHER", Heard.Kind.OTHER, 2, "-10", -10, 1500, 1 - SLOT); }
+
+    private static Heard ending(String from) { return new Heard(from, "OTHER", Heard.Kind.ENDING, 4, "RR73", -10, 1500, 1 - SLOT); }
 
     private static void hear(Heard... decode) {
         now += CYCLE / 2;
@@ -149,7 +158,7 @@ public final class QsoBookTest {
 
     private static void answerRightAfterAManualChoiceCounts() {
         awaitingFinal();
-        book.chooseStep(book.target(), 3);
+        book.chooseStep(book.target(), 3, now);
         hear(us("DX", "RR73"));
         expect("DX", 5);
         check(logged.size() == 1, "answer after a manual choice not logged");
@@ -166,7 +175,7 @@ public final class QsoBookTest {
         fresh();
         book.call("DX", 1500, -10, 0, now);
         send();
-        book.chooseStep(book.target(), 3);
+        book.chooseStep(book.target(), 3, now);
         for (int i = 0; i < 3; i++) {
             expect("DX", 3);
             send();
@@ -263,6 +272,91 @@ public final class QsoBookTest {
         expect("DX", 4);
         send();
         check(logged.contains("DX"), "a caller that waited for minutes was not logged");
+    }
+
+    /** It answered our CQ, then turned to others: we called it 15 times in 36 minutes (7 MHz, 2026-12-26 21:29). */
+    private static void callerThatLeavesIsNotChased() {
+        for (String first : new String[]{"JO62", "-05"}) {
+            fresh();
+            hear(us("DX", first));
+            int ours = pick().step;
+            send();
+            hear(busy("DX"));
+            for (Heard next : new Heard[]{ending("DX"), busy("DX"), ending("DX"), cq("DX")}) {
+                expect("CQ", 6);
+                send();
+                hear(next);
+            }
+            expect("CQ", 6);
+            hear(us("DX", first));
+            expect("DX", ours);
+        }
+        // Someone who waits goes before CQ.
+        fresh();
+        hear(us("DX", "-05"));
+        send();
+        hear(busy("DX"), us("NEW", "KO00"));
+        expect("NEW", 2);
+    }
+
+    /** It is free and may have missed our report: the calls it has left still go out. */
+    private static void callingCqAfterOurReportIsNotLeaving() {
+        fresh();
+        hear(us("DX", "-05"));
+        for (int i = 0; i < 4; i++) { expect("DX", 3); send(); hear(cq("DX")); }
+        expect("CQ", 6);
+    }
+
+    private static void stationAutoCalledIsNotChased() {
+        fresh();
+        hear(cq("DX"));
+        book.offer(cq("DX"));
+        expect("DX", 1);
+        send();
+        hear(busy("DX"));
+        expect("CQ", 6);
+        hear(ending("DX"));
+        expect("CQ", 6);
+        // Auto may answer its next CQ: on from our report, or from the start when that is long ago.
+        for (int turns : new int[]{1, 8}) {
+            fresh();
+            hear(us("DX", "-05"));
+            send();
+            for (int i = 0; i < turns; i++) { hear(busy("DX")); send(); }
+            hear(cq("DX"));
+            check(book.mayCall("DX", now), "Auto may not answer its CQ");
+            book.offer(cq("DX"));
+            expect("DX", turns == 1 ? 3 : 1);
+        }
+    }
+
+    /** The operator picked it: it is called when it is free, but turning to others does not renew its calls. */
+    private static void pickedStationGetsItsCallsInTotal() {
+        for (boolean answered : new boolean[]{false, true}) {
+            fresh();
+            book.call("DX", 1500, -10, 0, now);
+            if (answered) { send(); hear(us("DX", "-05")); }
+            int calls = 0;
+            for (int i = 0; i < 9; i++) {
+                if (pick().callsign().equals("DX")) calls++;
+                send();
+                hear(i % 2 == 0 ? busy("DX") : ending("DX"));
+                if (i == 1) expect("DX", answered ? 3 : 1);
+            }
+            check(calls == 4, calls + " calls, answered: " + answered);
+            expect("CQ", 6);
+        }
+    }
+
+    private static void pickIsForgottenAfterAWhile() {
+        for (int turns : new int[]{8, 11}) {
+            fresh();
+            book.call("DX", 1500, -10, 0, now);
+            for (int i = 0; i < turns; i++) { send(); hear(busy("DX")); expect("CQ", 6); }
+            check(book.returnsTo(book.find("DX"), now) == (turns == 8), "after " + turns + " turns");
+            hear(ending("DX"));
+            if (turns == 8) expect("DX", 1); else expect("CQ", 6);
+        }
     }
 
     // ---- random contacts ----

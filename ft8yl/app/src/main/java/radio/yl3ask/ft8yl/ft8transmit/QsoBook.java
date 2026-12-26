@@ -23,6 +23,8 @@ final class QsoBook {
     /** After this long without a message between us, the next one starts a new contact. */
     static final long CONTACT_MS = 3 * 60_000L;
     static final long FORGET_MS = 5 * 60_000L;
+    /** A station we could not reach yet is called again for this long after we chose it. */
+    static final long RETURN_MS = 5 * 60_000L;
 
     /** What to send: a station and step, or CQ (step 6) without a station. */
     static final class Pick {
@@ -116,6 +118,8 @@ final class QsoBook {
                     if (several.contains(key(h.from))) break;
                     movedOn(station);
                     station.busy = true;
+                    // Only a station the operator picked is called again when it is free.
+                    if (!station.picked) station.callingSince = 0;
                     if (pinned == station) pinned = null;
                     break;
                 default:
@@ -132,7 +136,7 @@ final class QsoBook {
 
     /** Returns whether this message completed the contact. */
     private boolean heardUs(QsoStation station, Heard h, long now) {
-        if (station.contactAt > 0 && now - station.contactAt > CONTACT_MS) station.restart();
+        if (longAgo(station, now)) station.restart();
         station.contactAt = now;
         station.busy = station.awaiting = station.gaveUp = false;
         station.noReply = 0;
@@ -157,6 +161,10 @@ final class QsoBook {
         return h.step >= 4 && complete(station);
     }
 
+    private static boolean longAgo(QsoStation station, long now) {
+        return station.contactAt > 0 && now - station.contactAt > CONTACT_MS;
+    }
+
     /** It called CQ or someone else, so it no longer waits for us. */
     private static void movedOn(QsoStation station) {
         station.waitingSince = 0;
@@ -167,7 +175,7 @@ final class QsoBook {
     private static void countSilence(QsoStation station, int limit) {
         if (!station.awaiting) return;
         station.awaiting = false;
-        if (station.busy || !station.open()) return;
+        if (!station.open()) return;
         if (++station.noReply < limit || limit <= 0) return;
         station.noReply = 0;
         station.callingSince = 0;
@@ -230,23 +238,25 @@ final class QsoBook {
             station.sequence = sequence;
         }
         if (frequency > 0) station.frequency = frequency;
-        if ((station.contactAt > 0 && now - station.contactAt > CONTACT_MS)
-                || (station.finished() && station.heardStep == 0)) station.restart();
-        choose(station);
+        if (longAgo(station, now) || (station.finished() && station.heardStep == 0)) station.restart();
+        choose(station, now);
     }
 
     /** Send this step to a station next, as if it had just sent the one before. */
-    void chooseStep(QsoStation station, int step) {
+    void chooseStep(QsoStation station, int step, long now) {
         station.heardStep = step - 1;
         station.answeredEvent = event;
-        choose(station);
+        choose(station, now);
     }
 
-    private void choose(QsoStation station) {
+    private void choose(QsoStation station, long now) {
         // The station we leave for it is not called again by itself.
         if (target != null && target != station) target.callingSince = 0;
         station.gaveUp = false;
         station.noReply = 0;
+        station.picked = true;
+        station.chosenAt = now;
+        if (station.callingSince == 0) station.callingSince = ++event;
         aim(station);
         pin(station);
     }
@@ -320,6 +330,11 @@ final class QsoBook {
 
     void offer(Heard cq) { best = cq; }
 
+    /** Whether we call this station again by ourselves once it is free. */
+    boolean returnsTo(QsoStation station, long now) {
+        return station.callingSince > 0 && now - station.chosenAt <= RETURN_MS && station.open();
+    }
+
     boolean hasGivenUp(String callsign) {
         QsoStation station = find(callsign);
         return station != null && station.gaveUp;
@@ -348,24 +363,22 @@ final class QsoBook {
             aim(caller);
             return next(caller);
         }
-        if (target != null && target.busy) {
-            if (target.callingSince == 0) target.callingSince = event;
-            target.noReply = 0;
-            target = null;
-        }
+        if (target != null && target.busy) target = null;
         if (target != null) {
-            QsoStation freed = underWay || target.freed ? null : putAside(true);
+            QsoStation freed = underWay || target.freed ? null : putAside(true, now);
             if (freed != null) target = freed;
             return next(target);
         }
-        target = putAside(false);
+        target = putAside(false, now);
         if (target != null) return next(target);
         if (best != null) {
             QsoStation station = open(best.from, now);
             station.snr = best.snr;
             station.sequence = best.sequence;
             station.frequency = best.frequency;
-            if (station.gaveUp || station.finished()) station.restart();
+            if (station.gaveUp || station.finished() || longAgo(station, now)) station.restart();
+            station.picked = false;
+            station.chosenAt = now;
             aim(station);
             return next(station);
         }
@@ -411,10 +424,10 @@ final class QsoBook {
     }
 
     /** The station we have been calling longest that is free, or only one that just became free. */
-    private QsoStation putAside(boolean justFreed) {
+    private QsoStation putAside(boolean justFreed, long now) {
         QsoStation first = null;
         for (QsoStation s : stations.values()) {
-            if (s == target || s.callingSince == 0 || s.busy || (justFreed && !s.freed) || !s.open()) continue;
+            if (s == target || s.busy || (justFreed && !s.freed) || !returnsTo(s, now)) continue;
             if (first == null || s.callingSince < first.callingSince) first = s;
         }
         return first;
