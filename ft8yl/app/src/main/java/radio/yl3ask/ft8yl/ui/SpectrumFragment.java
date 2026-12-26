@@ -28,7 +28,6 @@ import radio.yl3ask.ft8yl.digibrig.DigibrigConnector;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
 import radio.yl3ask.ft8yl.databinding.FragmentSpectrumBinding;
-import radio.yl3ask.ft8yl.timer.UtcTimer;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -127,14 +126,7 @@ public class SpectrumFragment extends Fragment {
 						 GeneralVariables.getStringFromResource(R.string.decoding_takes_milliseconds), aLong) + (aLong > (preferences().transmitDelay+preferences().pttDelay) ? "⚠️" :"")  );
             }
         });
-        //Show UTC time
-        mainViewModel.timerSec.observe(getViewLifecycleOwner(), new Observer<Long>() {
-            @Override
-            public void onChanged(Long aLong) {
-                binding.timersTextView.setText(UtcTimer.formatUtcTime(aLong));
-                updateOperatingControls();
-            }
-        });
+        mainViewModel.timerSec.observe(getViewLifecycleOwner(), time -> updateOperatingControls());
 
 
         SpectrumFrequencySwipe touchListener = new SpectrumFrequencySwipe(mainViewModel,
@@ -255,6 +247,8 @@ public class SpectrumFragment extends Fragment {
                 ? digitalVisibility : View.INVISIBLE);
         binding.showMessageSwitch.setVisibility(digitalVisibility);
         binding.spectrumListen.setVisibility(mainViewModel.canListen() ? View.VISIBLE : View.GONE);
+        // Its buttons are all it holds: without any, the waterfall takes the room.
+        binding.spectrumHeader.setVisibility(bridge || mainViewModel.canListen() ? View.VISIBLE : View.GONE);
         boolean listening = Boolean.TRUE.equals(mainViewModel.listening.getValue());
         binding.spectrumListen.setText(listening ? R.string.spectrum_stop : R.string.spectrum_listen);
         binding.spectrumListen.setContentDescription(getString(listening

@@ -399,7 +399,6 @@
     <id name="timeOffsetImageButton" />
     <id name="timeOffsetTextView" />
     <id name="timerImageButton" />
-    <id name="timersTextView" />
     <id name="toCallsignTextView" />
     <id name="trackConstraint" />
     <id name="track_from_cq_image" />

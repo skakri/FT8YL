@@ -354,4 +354,40 @@ class LiquidTabBarTest {
         tap(bar.txWingCenter() + 28 * density)
         assertEquals(1, txTaps)
     }
+
+    @Test
+    fun clockStandsUnderTheDropAndFollowsIt() {
+        runner.runOnMainSync { bar.setClock("12:34:56") }
+        assertEquals("12:34:56", bar.clockLabel)
+        assertEquals(bar.anchorX, bar.clockCenter, 1f)
+        touch(MotionEvent.ACTION_DOWN, 500f)
+        touch(MotionEvent.ACTION_MOVE, 350f)
+        touch(MotionEvent.ACTION_MOVE, 300f)
+        touch(MotionEvent.ACTION_UP, 300f)
+        assertEquals(bar.anchorX, bar.clockCenter, 1f)
+    }
+
+    @Test
+    fun clockIsCentredWhenTheBarStaysOpen() {
+        runner.runOnMainSync {
+            bar.collapsible = false
+            bar.setClock("12:34:56")
+        }
+        assertEquals(500f, bar.clockCenter, 1f)
+    }
+
+    @Test
+    fun clockCanBeReadButNotPressed() {
+        var text: CharSequence? = null
+        var pressed = true
+        runner.runOnMainSync {
+            bar.setClock("12:34:56")
+            val provider = bar.accessibilityNodeProvider
+            text = provider.createAccessibilityNodeInfo(LiquidTabBar.CLOCK_ID)?.contentDescription
+            pressed = provider.performAction(LiquidTabBar.CLOCK_ID, AccessibilityNodeInfo.ACTION_CLICK, null)
+        }
+        assertEquals("12:34:56 UTC", text)
+        assertFalse(pressed)
+        assertTrue(picks.isEmpty())
+    }
 }

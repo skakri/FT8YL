@@ -808,6 +808,7 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
             public void onChanged(Long aLong) {
                 RadioState state = RadioState.current();
                 long now = UtcTimer.getSystemTime();
+                binding.navView.setClock(UtcTimer.formatUtcTime(aLong));
                 if (state.phoneMode) {
                     binding.utcProgressBar.setProgress(0);
                     return;

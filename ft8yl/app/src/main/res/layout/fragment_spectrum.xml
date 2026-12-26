@@ -22,9 +22,6 @@
             android:paddingHorizontal="8dp" android:gravity="center" android:textSize="12sp"
             android:textColor="#FFBF59" android:background="@drawable/spectrum_header_action"
             android:visibility="gone" />
-        <TextView android:id="@id/timersTextView" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:textColor="#A7BBC2"
-            android:gravity="center" android:textSize="12sp" />
     </LinearLayout>
     <androidx.constraintlayout.widget.Barrier android:id="@+id/spectrumTopBottom"
         android:layout_width="wrap_content" android:layout_height="wrap_content"

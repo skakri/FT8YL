@@ -44,6 +44,8 @@ import radio.yl3ask.ft8yl.TxStatus
  * [onRxTap]), and the transmit state on the right, where a tap opens the transmit controls ([onTxTap])
  * while TX is enabled or transmitting. In landscape the wings hang off the drop by liquid necks
  * and move with it.
+ *
+ * The UTC time stands on a line of its own under the icons ([setClock]), above an open shelf.
  */
 class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private class Tab(val id: Int, val icon: Drawable, val title: CharSequence)
@@ -95,6 +97,13 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         textSize = 12 * resources.displayMetrics.scaledDensity
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
+    }
+    private val clockHeight = 16 * density
+    private val clockText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 11 * resources.displayMetrics.scaledDensity
+        textAlign = Paint.Align.CENTER
+        fontFeatureSettings = "tnum"
+        color = idleTint
     }
     private val outline = Path()
     private val txOutline = Path()
@@ -192,6 +201,19 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         txStatus = status
         changed()
     }
+
+    /** The UTC time as drawn on the clock line. */
+    internal var clockLabel = ""
+        private set
+
+    /** The UTC time as HH:MM:SS; called many times a second, drawn once. */
+    fun setClock(time: String) {
+        if (time == clockLabel) return
+        clockLabel = time
+        invalidate()
+    }
+
+    internal val clockCenter get() = shapeCentre
 
     private fun changed() {
         access.invalidateRoot()
@@ -326,7 +348,8 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             invalidate()
         }
 
-    private val base get() = height - paddingBottom * (1 - lift)
+    /** Where the drop and wings stand: on the clock line. */
+    private val base get() = height - paddingBottom * (1 - lift) - clockHeight
     private val top get() = base - barHeight
     private val wingTop get() = base - wingHeight
 
@@ -368,7 +391,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         tabs.indices.minByOrNull { abs(slotCenter(it) - x) }?.takeIf { abs(slotCenter(it) - x) <= slot / 2 } ?: -1
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = (shadowSpace + maxOf(barHeight, wingHeight) + paddingBottom).toInt()
+        val height = (shadowSpace + maxOf(barHeight, wingHeight) + clockHeight + paddingBottom).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
@@ -410,15 +433,15 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             addBody(outline, txLeft, txRight, wingTop, wingRadius)
             if (collapsible) addNeck(outline, shapeRight - fillet, txLeft + fillet)
         }
-        // The tabs stand on a solid strip over the navigation bar's area, as they do on the open shelf.
-        if (base < height) {
-            outline.computeBounds(corner, true)
-            if (!collapsible) corner.set(0f, 0f, width.toFloat(), 0f)
-            outline.addRect(corner.left, base, corner.right, height.toFloat(), Path.Direction.CW)
-        }
+        // The tabs stand on a solid strip: the clock line, and the navigation bar's area under it.
+        outline.computeBounds(corner, true)
+        if (!collapsible) corner.set(0f, 0f, width.toFloat(), 0f)
+        outline.addRect(corner.left, base, corner.right, height.toFloat(), Path.Direction.CW)
         canvas.drawPath(outline, shape)
         if (rxWingShown) drawRx(canvas)
         if (txWingShown) drawTx(canvas)
+        val clockBaseline = base + clockHeight / 2 - (clockText.descent() + clockText.ascent()) / 2
+        if (clockLabel.isNotEmpty()) canvas.drawText(clockLabel, clockCenter, clockBaseline, clockText)
 
         val opened = progress.coerceIn(0f, 1f)
         val centreY = top + barHeight / 2
@@ -594,11 +617,23 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
             val ids = if (isExpanded) tabs.indices.toMutableList() else mutableListOf(active)
             if (rxWingShown) ids.add(0, RX_ID)
             if (txWingShown) ids.add(TX_ID)
+            if (clockLabel.isNotEmpty()) ids.add(CLOCK_ID)
             return ids
+        }
+
+        private fun clockBounds(): Rect {
+            val half = clockText.measureText(clockLabel) / 2
+            return Rect(
+                (clockCenter - half).toInt(),
+                base.toInt(),
+                (clockCenter + half).toInt(),
+                (base + clockHeight).toInt()
+            )
         }
 
         override fun getVirtualViewAt(x: Float, y: Float): Int {
             if (tabs.isEmpty()) return INVALID_ID
+            if (clockLabel.isNotEmpty() && clockBounds().contains(x.toInt(), y.toInt())) return CLOCK_ID
             return when (zoneAt(x, y)) {
                 Zone.TX -> TX_ID
                 Zone.RX -> RX_ID
@@ -642,6 +677,11 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
                     )
                 }
 
+                CLOCK_ID -> {
+                    node.contentDescription = "$clockLabel UTC"
+                    node.setBoundsInParent(clockBounds())
+                }
+
                 else -> {
                     val x = if (isExpanded) slotCenter(id) else anchorX
                     val half = (slot / 2).toInt()
@@ -654,7 +694,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         }
 
         override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
-            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
+            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK || id == CLOCK_ID) return false
             when (id) {
                 RX_ID -> onRxTap?.invoke()
                 TX_ID -> txTap()
@@ -668,5 +708,6 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
         private const val TX = "TX"
         const val RX_ID = 1000
         const val TX_ID = 1001
+        const val CLOCK_ID = 1002
     }
 }
