@@ -27,6 +27,7 @@ public final class QsoBookTest {
         longestWaiterGoesFirst();
         silentStationRests();
         waitingLongKeepsTheReports();
+        severalSignalsAtOnceStillAnswerUs();
         onAir();
         System.out.println("QSO book tests passed");
     }
@@ -179,6 +180,32 @@ public final class QsoBookTest {
     }
 
     /** A finished station that never hears our 73 does not keep others from being answered. */
+    /**
+     * Some stations send several signals in one slot. RN3YN answered three times next to its own CQ,
+     * and we called others (7 MHz, 2026-12-26 05:27).
+     */
+    private static void severalSignalsAtOnceStillAnswerUs() {
+        Heard answer = us("DX", "-22"), other = new Heard("DX", "OK2JKO", Heard.Kind.OTHER, 1, "KO73", -10, 900, 1 - SLOT);
+        for (Heard[] slot : new Heard[][]{{answer, cq("DX")}, {cq("DX"), answer}, {answer, other}, {other, answer},
+                {answer, other, cq("DX")}}) {
+            for (boolean gaveUp : new boolean[]{false, true}) {
+                fresh();
+                book.call("DX", 1500, -10, 0, now);
+                for (int i = 0; i < (gaveUp ? 4 : 1); i++) {
+                    send();
+                    if (gaveUp) hear(cq("DX"));
+                }
+                if (gaveUp) check(pick().isCq(), "still calling");
+                hear(slot);
+                expect("DX", 3);
+                send();
+                hear(us("DX", "RR73"), cq("DX"));
+                check(logged.equals(Arrays.asList("DX")), "logged " + logged);
+                expect("DX", 5);
+            }
+        }
+    }
+
     private static void repeatsShareTheTurns() {
         awaitingFinal();
         int finals = 0, reports = 0;

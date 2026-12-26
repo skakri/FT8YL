@@ -82,12 +82,16 @@ final class QsoBook {
         for (QsoStation station : stations.values()) station.freed = false;
         Map<String, String> partners = new HashMap<>();
         Set<String> several = new HashSet<>();
+        // One that sends several signals at once may answer us next to its CQ: the answer counts.
+        Set<String> answering = new HashSet<>();
         for (Heard h : decode) {
+            if (h.kind == Heard.Kind.US) answering.add(key(h.from));
             if (h.kind != Heard.Kind.OTHER && h.kind != Heard.Kind.ENDING) continue;
             String other = partners.putIfAbsent(key(h.from), key(h.partner));
             if (other != null && !other.equals(key(h.partner))) several.add(key(h.from));
         }
         for (Heard h : decode) {
+            if (h.kind != Heard.Kind.US && answering.contains(key(h.from))) continue;
             QsoStation station = find(h.from);
             if (station == null && (h.kind != Heard.Kind.US || h.step > 4)) continue;
             // Heard in our own slot, the station we call cannot hear us answer.
