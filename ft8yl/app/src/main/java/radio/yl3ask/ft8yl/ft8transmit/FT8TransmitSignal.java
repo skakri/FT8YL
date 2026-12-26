@@ -313,7 +313,7 @@ public class FT8TransmitSignal {
         synchronized (qsoLock) {
             useChannelLocked();
             hearLocked(onChannelLocked(messages, preferences().myCallsign), false, preferences(), completed);
-            if (!preferences().callFirst) chooseLocked(false); // callers come and go
+            if (operatorChooses(preferences())) chooseLocked(false); // callers come and go
         }
         completed.forEach(Runnable::run);
     }
@@ -329,7 +329,8 @@ public class FT8TransmitSignal {
     }
 
     private void hearLocked(List<Heard> decode, boolean ourTurnNext, Settings settings, List<Runnable> completed) {
-        book.stopAfterContact = settings.stopAfterContact;
+        book.stopAfterContact = stops(settings);
+        book.contest = settings.contestMode;
         for (QsoStation station : book.heard(decode, ourTurnNext, settings.noReplyLimit, UtcTimer.getSystemTime()))
             completed.add(logLocked(station, settings));
     }
@@ -351,11 +352,17 @@ public class FT8TransmitSignal {
         prestage();
     }
 
+    // Contest mode has its own rules and leaves the everyday settings as they are.
+    private static boolean hunts(Settings settings) { return settings.autoFollowCQ && !settings.contestMode; }
+    private static boolean stops(Settings settings) { return settings.stopAfterContact || settings.contestMode; }
+    private static boolean operatorChooses(Settings settings) { return !settings.callFirst || settings.contestMode; }
+
     /** Decide what goes out next, and show it if it changed or the operator asked for it. */
     private void chooseLocked(boolean show) {
         Settings settings = preferences();
-        book.listenOnly = settings.autoFollowCQ && !settings.huntCallsCq;
-        book.operatorChooses = !settings.callFirst;
+        book.listenOnly = hunts(settings) && !settings.huntCallsCq;
+        book.operatorChooses = operatorChooses(settings);
+        book.contest = settings.contestMode;
         QsoBook.Pick next = book.choose(this::blocked, UtcTimer.getSystemTime());
         boolean changed = next.station != pick.station || next.step != pick.step || next.idle != pick.idle
                 || next.choosing != pick.choosing;
@@ -463,7 +470,7 @@ public class FT8TransmitSignal {
         Runnable completed = null;
         synchronized (qsoLock) {
             if (!msg.transmitState.isCurrent() || playback != playbackId.get() || useChannelLocked()) return;
-            book.stopAfterContact = slotSettings.stopAfterContact;
+            book.stopAfterContact = stops(slotSettings);
             if (book.sent(sent, msg.extraInfo, since, began, UtcTimer.getSystemTime(), rf, Math.round(msg.freq_hz)))
                 completed = logLocked(sent.station, slotSettings);
             chooseLocked(false);
@@ -531,7 +538,7 @@ public class FT8TransmitSignal {
         List<Ft8Message> messages = new ArrayList<>(input);
         // Grid and prefix lookups can block. Missing entries are directed CQs for someone else.
         Map<Ft8Message, String> grids = new java.util.IdentityHashMap<>();
-        if (slotSettings.autoFollowCQ) {
+        if (hunts(slotSettings)) {
             for (Ft8Message msg : messages) {
                 if (msg.checkIsCQ() && !CqDirected.mayAnswer(msg.callsignTo,
                         placeOf(me), placeOf(msg.getCallsignFrom()), this::placeOf)) continue;
@@ -555,9 +562,14 @@ public class FT8TransmitSignal {
                 ourTurnNext = true;
             }
             hearLocked(decode, ourTurnNext, slotSettings, completed);
-            if (ourTurnNext && slotSettings.autoFollowCQ)
+            if (ourTurnNext && hunts(slotSettings))
                 book.offer(bestCqLocked(messages, grids, slotSettings, sequential));
             if (book.isOver()) stopFor(SessionStatus.Stop.DONE, null);
+            QsoStation lost = book.abandoned();
+            if (lost != null) {
+                stopFor(SessionStatus.Stop.ABANDONED, null);
+                ToastMessage.show(lost.callsign + (lost.busy ? " works someone else" : " did not answer") + ", TX is off");
+            }
             chooseLocked(true);
             if (calling != null && calling.busy && pick.station != calling
                     && book.returnsTo(calling, UtcTimer.getSystemTime()))
@@ -878,7 +890,7 @@ public class FT8TransmitSignal {
 
     private void showCallersLocked() {
         List<Caller> callers = new ArrayList<>();
-        if (!preferences().callFirst) {
+        if (operatorChooses(preferences())) {
             for (QsoStation station : book.callers(this::blocked, UtcTimer.getSystemTime())) {
                 String grid = GeneralVariables.callsignAndGrids.get(station.callsign.replace("<", "").replace(">", ""));
                 callers.add(new Caller(station.callsign, grid == null ? "" : grid, station.snr, statusOf(station.callsign)));
@@ -898,7 +910,7 @@ public class FT8TransmitSignal {
 
     /** Look up who calls us before taking the lock: a new callsign costs a database query. */
     private void lookUpCallers(List<Ft8Message> messages) {
-        if (preferences().callFirst) return;
+        if (!operatorChooses(preferences())) return;
         for (Ft8Message msg : messages) if (GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())) placeOf(msg.getCallsignFrom());
     }
 

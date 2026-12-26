@@ -41,8 +41,9 @@ class TxShelfTextTest {
 
     @Test
     fun autoLabelSaysOnOrOff() {
-        assertEquals("Hunt on", TxShelfText.huntLabel(true))
-        assertEquals("Hunt off", TxShelfText.huntLabel(false))
+        assertEquals("Hunt on", TxShelfText.huntLabel(true, false))
+        assertEquals("Hunt off", TxShelfText.huntLabel(false, false))
+        assertEquals("Contest", TxShelfText.huntLabel(true, true))
     }
 
     @Test

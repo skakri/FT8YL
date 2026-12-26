@@ -111,10 +111,23 @@ worked within the time you set.
 
 **Contacts that Hunt started may not count for awards and contests.**
 [DXCC](https://www.arrl.org/dxcc-rules) and ARRL contests ask that both operators start each
-contact themselves. The WW Digi contest wants at least one operator action for each contact,
-and [its FAQ](https://ww-digi.com/rules/rules_faq.htm) accepts Enable TX as that action. The
-safe choice is to keep Hunt off and pick each station yourself. Check the rules of the award
-or contest first.
+contact themselves. The WW Digi contest wants at least one operator action for each contact;
+[its FAQ](https://ww-digi.com/rules/rules_faq.htm) names Enable TX as one when several
+stations are worked at once, but does not rule on software that picks a single station. The
+safe choice is to pick each station yourself. Check the rules of the award or contest first.
+
+**Contest**, under **TX** and **Hunt**, makes sure that you start every contact:
+
+- FT8YL does not hunt, and answers a caller only when you tap it.
+- It still repeats your CQ until someone calls, repeats messages up to the **No reply** count,
+  and does the rest of the exchange.
+- Transmitting stops when the contact is done, when the station does not answer, and when it
+  starts working somebody else. If **No reply** is set to **Ignore**, only the watchdog ends
+  calls without an answer.
+
+Hunt, Call 1st and After a contact cannot be changed meanwhile, and are as before when you
+turn Contest off. Contest does not send or log contest exchanges yet: FT8YL still exchanges
+signal reports.
 
 Safety limits:
 

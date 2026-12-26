@@ -1022,7 +1022,7 @@ public class LogHttpServer extends NanoHTTPD {
 
         HtmlContext.tableKeyRow(result, true
                 , GeneralVariables.getStringFromResource(R.string.follow_cq)
-                , String.valueOf(saved.autoFollowCQ));
+                , String.valueOf(saved.autoFollowCQ && !saved.contestMode));
 
 
         HtmlContext.tableKeyRow(result, true

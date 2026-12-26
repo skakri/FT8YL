@@ -69,6 +69,7 @@ data class Settings(
     @JvmField val launchSupervision: Int = OperatorWatchdog.DEFAULT_MS,
     @JvmField val noReplyLimit: Int = 0,
     @JvmField val autoFollowCQ: Boolean = false,
+    @JvmField val contestMode: Boolean = false,
     @JvmField val huntCallsCq: Boolean = false,
     @JvmField val callFirst: Boolean = true,
     @JvmField val stopAfterContact: Boolean = true,
@@ -174,6 +175,7 @@ class SettingsRepository @JvmOverloads constructor(
             "launchsupervision" -> saved.copy(launchSupervision = watchdog(value.trim().toLongOrNull() ?: 0))
             "noreplylimit" -> saved.copy(noReplyLimit = value.toIntOrNull() ?: 0)
             "callingautofollowcq" -> saved.copy(autoFollowCQ = value == "1")
+            "contestmode" -> saved.copy(contestMode = value == "1")
             "huntcallscq" -> saved.copy(huntCallsCq = value == "1")
             "callfirst" -> saved.copy(callFirst = value != "0")
             "stopaftercontact" -> saved.copy(stopAfterContact = value != "0")
@@ -282,6 +284,7 @@ class SettingsRepository @JvmOverloads constructor(
     }
     fun setNoReplyLimit(value: Int) = edit("noReplyLimit", value.toString()) { it.copy(noReplyLimit = value) }
     fun setAutoFollowCQ(value: Boolean) = edit("callingAutoFollowCQ", flag(value)) { it.copy(autoFollowCQ = value) }
+    fun setContestMode(value: Boolean) = edit("contestMode", flag(value)) { it.copy(contestMode = value) }
     fun setHuntCallsCq(value: Boolean) = edit("huntCallsCq", flag(value)) { it.copy(huntCallsCq = value) }
     fun setCallFirst(value: Boolean) = edit("callFirst", flag(value)) { it.copy(callFirst = value) }
     fun setStopAfterContact(value: Boolean) =

@@ -35,9 +35,13 @@ object TxShelfText {
     @JvmStatic
     fun audioLabel(hz: Float) = "Audio ${Math.round(hz)} Hz"
 
-    /** The Hunt chip: whether the app picks stations calling CQ by itself. */
+    /** The Hunt chip: whether the app picks stations calling CQ by itself, which it never does in Contest mode. */
     @JvmStatic
-    fun huntLabel(on: Boolean) = if (on) "Hunt on" else "Hunt off"
+    fun huntLabel(on: Boolean, contest: Boolean) = when {
+        contest -> "Contest"
+        on -> "Hunt on"
+        else -> "Hunt off"
+    }
 
     /** What the operator gains from answering a caller. */
     @JvmStatic

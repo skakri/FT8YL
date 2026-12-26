@@ -70,6 +70,10 @@ final class QsoBook {
     boolean listenOnly;
     /** Call 1st is off: the operator picks who of the callers is answered. */
     boolean operatorChooses;
+    /** Contest mode: every partner is the operator's choice, and losing one ends transmitting. */
+    boolean contest;
+    /** The partner lost with the latest decode in Contest mode. */
+    private QsoStation abandoned;
     private QsoStation finishing;
     private int quietTurns;
     private boolean over;
@@ -101,6 +105,7 @@ final class QsoBook {
         event++;
         best = null;
         over = false;
+        abandoned = null;
         List<QsoStation> completed = new ArrayList<>();
         stations.values().removeIf(s -> now - s.seenAt > FORGET_MS && s != target && s != pinned);
         for (QsoStation station : stations.values()) station.freed = false;
@@ -156,6 +161,11 @@ final class QsoBook {
             if (finishing != null && !finishing.owed() && ++quietTurns >= QUIET_TURNS) over = true;
         }
         if (over) finishing = null;
+        if (contest && target != null && (target.gaveUp || target.busy)) {
+            abandoned = target;
+            target.callingSince = 0;
+            target = null;
+        }
         return completed;
     }
 
@@ -163,6 +173,7 @@ final class QsoBook {
 
     /** Whether the contact was over with the latest decode, so that transmitting stops. */
     boolean isOver() { return over; }
+    QsoStation abandoned() { return abandoned; }
     boolean isFinishing() { return finishing != null; }
 
     private static void free(QsoStation station) {
@@ -422,12 +433,12 @@ final class QsoBook {
         }
         if (target != null && target.busy) target = null;
         if (target != null) {
-            QsoStation freed = underWay || target.freed ? null : putAside(true, now);
+            QsoStation freed = underWay || target.freed || contest ? null : putAside(true, now);
             if (freed != null) target = freed;
             return next(target);
         }
         if (operatorChooses && held(blocked, now)) return new Pick(null, 6, false, true, true);
-        target = putAside(false, now);
+        if (!contest) target = putAside(false, now);
         if (target != null) return next(target);
         if (best != null) {
             QsoStation station = open(best.from, now);

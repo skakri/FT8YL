@@ -221,6 +221,35 @@ class TxEditorTest {
         }
     }
 
+    /** Contest mode shows and locks the strict settings, and gives the everyday ones back. */
+    @Test
+    fun contestModeLocksTheSettingsItReplaces() {
+        val settings = AppContext.settings()
+        val before = AppContext.preferences()
+        try {
+            settings.setAutoFollowCQ(true)
+            settings.setHuntCallsCq(false)
+            settings.setCallFirst(true)
+            settings.setContestMode(true)
+            openTx(enable = false)
+            runner.runOnMainSync { textView("Contest").performClick() }
+            SystemClock.sleep(500)
+            runner.runOnMainSync {
+                val pounce = textView("Pounce")
+                assertTrue("Pounce can be picked", !pounce.isEnabled || !pounce.hasOnClickListeners())
+                pounce.performClick()
+            }
+            SystemClock.sleep(300)
+            val now = AppContext.preferences()
+            assertTrue("the everyday settings changed", now.autoFollowCQ && !now.huntCallsCq && now.callFirst)
+        } finally {
+            settings.setContestMode(before.contestMode)
+            settings.setAutoFollowCQ(before.autoFollowCQ)
+            settings.setHuntCallsCq(before.huntCallsCq)
+            settings.setCallFirst(before.callFirst)
+        }
+    }
+
     private fun shell(command: String) {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(command))
             .use { it.readBytes() }

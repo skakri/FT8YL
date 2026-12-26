@@ -89,6 +89,7 @@ public final class QsoSequencerTest {
         transmitStopsAfterEachContact();
         huntOnlyListens();
         operatorPicksWhomToAnswer();
+        contestModeNeedsTheOperator();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -975,6 +976,79 @@ public final class QsoSequencerTest {
         parse(rx(ME, DX, "JO62", -7), rx(ME, "K1ABC", "FN31", -12));
         expect(2, DX, "DL1ABC YL3ASK -07");
         check(signal.mutableCallers.getValue().isEmpty(), "asks although Call 1st is on");
+        signal.setActivated(false);
+    }
+
+    /** The everyday settings stay as they are, but Contest mode goes by its own. */
+    private static void contest() {
+        fresh();
+        preferences().contestMode = true;
+        preferences().autoFollowCQ = true;
+        preferences().huntCallsCq = true;
+        preferences().callFirst = true;
+        preferences().stopAfterContact = false;
+        preferences().noReplyLimit = 2;
+        signal.setActivated(true);
+        signal.resetToCQ();
+    }
+
+    private static void contestModeNeedsTheOperator() throws Exception {
+        // Nobody is hunted: CQ is repeated.
+        contest();
+        for (int i = 0; i < 3; i++) {
+            play(6, TransmitLink.Outcome.SENT);
+            parse(rx("CQ", DX, "JO62", -7));
+            check(pick().isCq() && !pick().idle && signal.isActivated(), "CQ is not repeated");
+        }
+        // A caller is the operator's choice, and the contact ends transmitting.
+        parse(rx(ME, DX, "JO62", -7), rx(ME, "K1ABC", "FN31", -9));
+        check(signal.isChoosing(), "answered by itself");
+        signal.selectStation(DX);
+        sent(2);
+        parse(rx(ME, DX, "R-10", -7), rx(ME, "K1ABC", "FN31", -9));
+        sent(4);
+        check(signal.watchdog.renew(), "the watchdog was not running");
+        done(true, "a contest contact");
+        check(signal.mutableCallers.getValue().size() == 1, "the other caller was forgotten");
+
+        // No answer: TX off, not CQ.
+        contest();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        sent(1);
+        parse(rx("CQ", "K1ABC", "FN31", 0));
+        expect(1, DX, "DL1ABC YL3ASK KO26");
+        check(signal.isActivated(), "off with a retry left");
+        sent(1);
+        parse(rx("CQ", "K1ABC", "FN31", 0));
+        check(!signal.isActivated() && signal.stopped() == Stop.ABANDONED, "after the last retry: " + signal.stopped());
+
+        // It works someone else: TX off, and it is not called again when it is free.
+        contest();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        sent(1);
+        parse(rx("K1ABC", DX, "-10", 0));
+        check(!signal.isActivated() && signal.stopped() == Stop.ABANDONED, "it turned away: " + signal.stopped());
+        signal.setActivated(true);
+        parse(rx("K1ABC", DX, "RR73", 0));
+        check(pick().isCq() && !pick().idle, "called again by itself");
+
+        // Late news of an earlier, unfinished contact starts nothing.
+        contest();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "-10", -7));
+        sent(3);
+        signal.callToCallSign("K1ABC", 0, true, -5, 1200);
+        sent(1);
+        parse(rx(ME, DX, "-10", -7));
+        expect(1, "K1ABC", "K1ABC YL3ASK KO26");
+
+        // Everyday settings were not touched.
+        check(preferences().autoFollowCQ && preferences().callFirst && !preferences().stopAfterContact, "settings changed");
+        preferences().contestMode = false;
+        signal.setActivated(true);
+        signal.resetToCQ();
+        parse(rx("CQ", "SP5AAA", "KO02", 0));
+        expect(3, DX, "DL1ABC YL3ASK R-07"); // Call 1st is back: DX still waits
         signal.setActivated(false);
     }
 
@@ -1873,6 +1947,7 @@ public final class QsoSequencerTest {
         preferences().stopAfterContact = false;
         preferences().huntCallsCq = true;
         preferences().callFirst = true;
+        preferences().contestMode = false;
         preferences().synFrequency = false;
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.clearHiddenCallsigns();

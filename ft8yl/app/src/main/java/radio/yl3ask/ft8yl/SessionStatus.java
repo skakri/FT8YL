@@ -14,7 +14,7 @@ public final class SessionStatus {
     enum Link { NONE, CONNECTING, UP, LOST }
 
     /** Why the app turned TX off. NONE while TX is on, and when the operator turned it off. */
-    public enum Stop { NONE, DONE, TIME, LOCKED, ERROR, LINK }
+    public enum Stop { NONE, DONE, ABANDONED, TIME, LOCKED, ERROR, LINK }
 
     enum Tone { PLAIN, GOOD, CAUTION, ON_AIR }
 
@@ -83,7 +83,7 @@ public final class SessionStatus {
     private static String count(int number) { return number > 9999 ? "9999+" : String.valueOf(number); }
 
     static SessionStatus of(Input in) {
-        Tone off = in.stop == Stop.NONE || in.stop == Stop.DONE ? Tone.PLAIN : Tone.CAUTION;
+        Tone off = in.stop == Stop.NONE || in.stop == Stop.DONE || in.stop == Stop.ABANDONED ? Tone.PLAIN : Tone.CAUTION;
         if (in.link == Link.LOST)
             return new SessionStatus(in, "Radio disconnected",
                     (in.txEnabled ? "TX is on, " : "TX is off, ") + (in.reconnecting ? "reconnecting" : "open to reconnect"),
@@ -99,7 +99,8 @@ public final class SessionStatus {
         } else if (in.caller != null) {
             status = new SessionStatus(in, in.caller + " is calling you", "TX is off, open to answer", in.caller);
         } else if (in.stop != Stop.NONE) {
-            status = new SessionStatus(in, in.stop == Stop.DONE ? "Contact finished" : "TX stopped, " + reason(in.stop),
+            status = new SessionStatus(in, in.stop == Stop.DONE ? "Contact finished"
+                    : in.stop == Stop.ABANDONED ? "Contact abandoned" : "TX stopped, " + reason(in.stop),
                     "Open to turn TX on", "TX off");
         } else if (!in.receiving) {
             status = new SessionStatus(in, "Receive paused", "TX is off", null);

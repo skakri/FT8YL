@@ -490,7 +490,9 @@ class TxEditor(
         )
         row.addView(sectionChip(TxShelfText.sequenceLabel(order, freeText()) + " ▾", Section.SEQUENCE))
         row.addView(sectionChip("Slot ${tx().sequential} ▾", Section.SLOT))
-        row.addView(sectionChip(TxShelfText.huntLabel(AppContext.preferences().autoFollowCQ) + " ▾", Section.HUNT))
+        val saved = AppContext.preferences()
+        val hunt = TxShelfText.huntLabel(saved.autoFollowCQ, saved.contestMode)
+        row.addView(sectionChip(hunt + " ▾", Section.HUNT))
         row.addView(sectionChip("Limits ▾", Section.LIMITS))
         row.addView(sectionChip(TxShelfText.audioLabel(GeneralVariables.getBaseFrequency()) + " ▾", Section.AUDIO))
         row.addView(sectionChip("Timing ▾", Section.TIMING))
@@ -600,7 +602,7 @@ class TxEditor(
 
     private fun string(id: Int) = panel.context.getString(id)
 
-    /** Hunting stations that call CQ, and which ones. */
+    /** Contest mode, hunting stations that call CQ and which ones, and who answers callers. */
     private fun hunt(): View {
         val saved = AppContext.preferences()
         val settings = AppContext.settings()
@@ -608,17 +610,27 @@ class TxEditor(
         val filter = IntChoiceAdapter.qsoFilters(panel.context)
         return sections.stack(
             sections.choiceRow(
+                "Contest",
+                R.string.auto_follow_help,
+                listOf("On", "Off"),
+                if (saved.contestMode) 0 else 1,
+                true
+            ) {
+                settings.setContestMode(it == 0)
+                tx().settingsChanged()
+            },
+            sections.choiceRow(
                 "Hunt",
                 R.string.auto_follow_help,
                 listOf("Off", "Pounce", "Call CQ"),
-                if (!saved.autoFollowCQ) {
+                if (!saved.autoFollowCQ || saved.contestMode) {
                     0
                 } else if (!saved.huntCallsCq) {
                     1
                 } else {
                     2
                 },
-                true
+                !saved.contestMode
             ) {
                 if (it != 0) settings.setHuntCallsCq(it == 2)
                 settings.setAutoFollowCQ(it != 0)
@@ -628,8 +640,8 @@ class TxEditor(
                 "Call 1st",
                 R.string.auto_follow_help,
                 listOf("On", "Off"),
-                if (saved.callFirst) 0 else 1,
-                true
+                if (saved.callFirst && !saved.contestMode) 0 else 1,
+                !saved.contestMode
             ) {
                 settings.setCallFirst(it == 0)
                 tx().settingsChanged()
@@ -665,8 +677,8 @@ class TxEditor(
                 "After a contact",
                 R.string.auto_follow_help,
                 listOf("Stop TX", "Go on"),
-                if (saved.stopAfterContact) 0 else 1,
-                true
+                if (saved.stopAfterContact || saved.contestMode) 0 else 1,
+                !saved.contestMode
             ) {
                 settings.setStopAfterContact(it == 0)
             },

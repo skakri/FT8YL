@@ -1,3 +1,8 @@
+Contest mode
+
+With Contest on, you start every contact: FT8YL does not hunt, you pick which caller to answer, and transmitting stops when a contact is done or the station does not answer. FT8YL still repeats your CQ and does the exchange. Your everyday settings come back when you turn it off.
+It does not send or log contest exchanges yet.
+
 About Hunt
 
 With Hunt on, FT8YL looks for stations for you: when nobody is waiting for your answer, it picks a station calling CQ and calls it.

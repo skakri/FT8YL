@@ -204,6 +204,8 @@ public class SettingsRepositoryTest {
         repo.setStopAfterContact(false);
         assertFalse(repo.getCurrent().huntCallsCq);
         assertTrue(repo.getCurrent().callFirst);
+        assertFalse(repo.getCurrent().contestMode);
+        repo.setContestMode(true);
         repo.setCallFirst(false);
         repo.setHuntCallsCq(true);
         repo.setAutoFollowCQ(true);
@@ -221,6 +223,7 @@ public class SettingsRepositoryTest {
         assertEquals("0", table.rows.get("stopAfterContact"));
         assertEquals("1", table.rows.get("huntCallsCq"));
         assertEquals("0", table.rows.get("callFirst"));
+        assertEquals("1", table.rows.get("contestMode"));
         assertEquals("0", table.rows.get("vibrate73"));
         assertEquals(0, before.connectMode);
         assertEquals(1, repo.getSettings().getValue().connectMode);

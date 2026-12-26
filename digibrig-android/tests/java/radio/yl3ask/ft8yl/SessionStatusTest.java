@@ -111,6 +111,8 @@ public final class SessionStatusTest {
         expect(in, "TX stopped, radio error" + off);
         in.stop = Stop.DONE;
         expect(in, "Contact finished" + off);
+        in.stop = Stop.ABANDONED;
+        expect(in, "Contact abandoned" + off);
         in.stop = Stop.LINK; // the link is back
         expect(in, "TX stopped, link was lost" + off);
 
@@ -150,6 +152,7 @@ public final class SessionStatusTest {
         alert(Stop.NONE, null);
         alert(Stop.LOCKED, null); // every lock does this
         alert(Stop.DONE, null); // and so does every contact
+        alert(Stop.ABANDONED, null);
         alert(Stop.TIME, "TX stopped | Time ran out, open to turn TX on");
         alert(Stop.ERROR, "TX stopped | PTT refused");
         alert(Stop.LINK, "Radio disconnected, TX is off | Reconnecting, TX stays off");

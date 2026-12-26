@@ -533,7 +533,9 @@ public final class QsoBookTest {
             boolean operator = random.nextInt(3) == 0;
             int limit = 1 + random.nextInt(5);
             book.stopAfterContact = random.nextBoolean();
-            book.operatorChooses = random.nextInt(4) == 0;
+            book.contest = random.nextInt(8) == 0;
+            book.operatorChooses = book.contest || random.nextInt(4) == 0;
+            if (book.contest) book.stopAfterContact = true;
             List<Partner> partners = new ArrayList<>();
             for (String call : new String[]{"DL1ABC", "K1ABC", "OH2XYZ", "SP5AAA"})
                 if (partners.isEmpty() || random.nextBoolean()) partners.add(new Partner(call, random.nextBoolean()));
@@ -555,6 +557,8 @@ public final class QsoBookTest {
                 check(last.isCq() || last.step >= 1 && last.step <= 5, "step " + last.step + ", seed " + seed);
                 check(!book.operatorChooses || last.isCq() || last.repeat || last.station.picked || last.station.hunted || last.station.finished(),
                         "answered " + last.callsign() + " without being told to, seed " + seed);
+                check(!book.contest || last.isCq() || last.repeat || last.station.picked && !last.station.hunted || last.station.finished(),
+                        "called " + last.callsign() + " by itself in Contest mode, seed " + seed);
                 QsoBook.Pick again = pick();
                 check(again.station == last.station && again.step == last.step, "choice changed by itself, seed " + seed);
                 long since = book.event();
@@ -585,7 +589,8 @@ public final class QsoBookTest {
     private static void take(List<Heard> decode, List<Partner> partners, int limit, Map<String, Integer> rows) {
         for (Heard h : decode) for (Partner partner : partners) if (partner.call.equals(h.from)) partner.weHeard(h);
         for (QsoStation done : book.heard(decode, true, limit, now)) rows.merge(done.callsign, 1, Integer::sum);
-        if (book.isOver()) book.stop();
+        if (book.isOver() || book.abandoned() != null) book.stop();
+        if (book.contest) return;
         Set<String> mayCall = new HashSet<>();
         for (Heard h : decode) if (h.kind == Heard.Kind.CQ && book.mayCall(h.from, now) && mayCall.add(h.from)) book.offer(h);
     }
