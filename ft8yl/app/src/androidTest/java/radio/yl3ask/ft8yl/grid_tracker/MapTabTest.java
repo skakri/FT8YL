@@ -333,6 +333,7 @@ public class MapTabTest {
         radio.yl3ask.ft8yl.Ft8Message message = new radio.yl3ask.ft8yl.Ft8Message(1, 0, "CQ", from, "KO26");
         message.band = radio.yl3ask.ft8yl.RadioState.current().band;
         message.utcTime = radio.yl3ask.ft8yl.timer.UtcTimer.getSystemTime();
+        message.utcTime -= message.utcTime % 15000; // as decoded: just before a slot, it would count as the next one's
         return message;
     }
 
