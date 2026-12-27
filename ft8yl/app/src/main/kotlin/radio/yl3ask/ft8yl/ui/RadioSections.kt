@@ -151,16 +151,30 @@ class RadioSections(
             LinearLayout.LayoutParams(0, -2, 1f)
         )
         line.addView(
-            android.widget.ImageButton(context).apply {
-                setImageResource(R.drawable.icon_keyboard)
+            iconButton(R.drawable.icon_keyboard, "Edit ${label.lowercase()}", edit).apply {
                 imageAlpha = if (enabled) 255 else 100
-                background = null
                 isEnabled = enabled
-                contentDescription = label
-                setOnClickListener { edit.run() }
             },
-            LinearLayout.LayoutParams(dp(40), dp(40))
+            LinearLayout.LayoutParams(dp(48), dp(48))
         )
+        return line
+    }
+
+    private fun iconButton(icon: Int, label: String, action: Runnable) = android.widget.ImageButton(context).apply {
+        setImageResource(icon)
+        background = null
+        contentDescription = label
+        setOnClickListener { action.run() }
+    }
+
+    /** A [valueRow] while it is typed in: its [field], a tick, as number keyboards may lack Enter, and a cross. */
+    fun typingRow(label: String, help: Int, field: View, accept: Runnable, cancel: Runnable): View {
+        val line = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        line.addView(label(label, help))
+        line.addView(field, LinearLayout.LayoutParams(0, -2, 1f))
+        val tick = iconButton(R.drawable.icon_accept, context.getString(R.string.typing_accept), accept)
+        val cross = iconButton(R.drawable.icon_close, context.getString(R.string.cancel), cancel)
+        for (button in listOf(tick, cross)) line.addView(button, LinearLayout.LayoutParams(dp(48), dp(48)))
         return line
     }
 

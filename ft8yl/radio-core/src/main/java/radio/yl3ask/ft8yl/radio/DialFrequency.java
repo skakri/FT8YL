@@ -10,8 +10,11 @@ public final class DialFrequency {
         return String.format(Locale.ROOT, "%02d.%06d", hz / 1000000, hz % 1000000);
     }
 
+    /** Hz from typed MHz. Four digits or more without a decimal point are refused: 14074 was meant as kHz. */
     public static long parse(String mhz) {
-        long hz = new BigDecimal(mhz.trim().replace(',', '.')).movePointRight(6).longValueExact();
+        String text = mhz.trim().replace(',', '.');
+        if (text.matches("\\d{4,}")) throw new NumberFormatException("Not in MHz");
+        long hz = new BigDecimal(text).movePointRight(6).longValueExact();
         if (hz <= 0) throw new NumberFormatException("Frequency must be positive");
         return hz;
     }

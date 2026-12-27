@@ -1,10 +1,17 @@
 package radio.yl3ask.ft8yl.ui
 
 import android.content.Context
-import android.view.View
+import android.graphics.Typeface
+import android.text.InputType
+import android.text.method.DigitsKeyListener
+import android.view.Gravity
+import android.view.KeyEvent
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.LinearLayout
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import kotlin.math.roundToInt
@@ -34,30 +41,68 @@ object TextFields {
         box.isHintEnabled = false
         box.editText!!.apply {
             this.hint = hint
+            imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             setPaddingRelative(pad + pad / 2, pad, pad + pad / 2, pad)
         }
         return box
     }
 
-    /** A field without a box, for text typed where it is shown. */
+    /**
+     * A field without a box, for text typed where it is shown. [changed] gets each change and [entered]
+     * runs on Enter. In landscape the keyboard leaves the controls in view.
+     */
     @JvmStatic
-    fun bare(context: Context, hint: CharSequence?): TextInputLayout {
+    fun inPlace(
+        context: Context,
+        colors: ShelfColors,
+        hint: CharSequence?,
+        size: Float,
+        text: String,
+        changed: java.util.function.Consumer<String>,
+        entered: Runnable,
+    ): TextInputLayout {
         val box = compact(context, hint)
         box.boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_NONE
         box.editText!!.apply {
             background = null
             setPadding(0, 0, 0, 0)
+            textSize = size
+            typeface = Typeface.MONOSPACE
+            setTextColor(colors.text)
+            setHintTextColor(colors.secondary)
+            minimumHeight = (48 * resources.displayMetrics.density).roundToInt()
+            gravity = Gravity.CENTER_VERTICAL
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setText(text)
+            setSelection(this.text.length)
+            doAfterTextChanged { changed.accept(it.toString()) }
+            setOnEditorActionListener { _, _, key ->
+                if (key == null || key.action == KeyEvent.ACTION_DOWN) entered.run()
+                true
+            }
         }
         return box
     }
 
-    /** [box] with the side padding an alert dialog's own view needs. */
+    /** Turns an [inPlace] field into one for a number, its current value selected so that typing replaces it. */
     @JvmStatic
-    fun inDialog(box: View): View {
-        val padding = (20 * box.resources.displayMetrics.density).roundToInt()
-        return FrameLayout(box.context).apply {
-            setPadding(padding, padding / 2, padding, 0)
-            addView(box)
-        }
+    fun numeric(field: EditText, decimal: Boolean) {
+        // Both separators, as keyboards differ; the raw type only picks the keyboard.
+        field.keyListener = DigitsKeyListener.getInstance(if (decimal) "0123456789.," else "0123456789")
+        field.setRawInputType(
+            InputType.TYPE_CLASS_NUMBER or if (decimal) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0
+        )
+        field.setSelectAllOnFocus(true)
+        field.selectAll()
+    }
+
+    /** Starts typing in [field]. */
+    @JvmStatic
+    fun open(field: EditText) {
+        field.requestFocus()
+        field.context
+            .getSystemService(InputMethodManager::class.java)
+            ?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
     }
 }

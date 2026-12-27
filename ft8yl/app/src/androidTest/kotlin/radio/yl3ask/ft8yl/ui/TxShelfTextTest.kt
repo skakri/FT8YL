@@ -1,6 +1,8 @@
 package radio.yl3ask.ft8yl.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import radio.yl3ask.ft8yl.R
 
@@ -25,6 +27,16 @@ class TxShelfTextTest {
         assertEquals("CQ DX", TxShelfText.target("CQ", "DX"))
         assertEquals("CQ", TxShelfText.target(null, ""))
         assertEquals("CQ", TxShelfText.target("", ""))
+    }
+
+    @Test
+    fun aCallsignHasALetterAndADigit() {
+        for (call in listOf("DL1ABC", "K1A", "PJ4/K1ABC", "R1ABC/P", "YL2026XMAS")) {
+            assertTrue(call, TxShelfText.isCallsign(call))
+        }
+        for (text in listOf("", "C", "CQ", "CQ DX", "K1", "ABC", "123", "/1A/", "DL1ABC DK1AB", "DL1ABCDEFGHI")) {
+            assertFalse(text, TxShelfText.isCallsign(text))
+        }
     }
 
     @Test

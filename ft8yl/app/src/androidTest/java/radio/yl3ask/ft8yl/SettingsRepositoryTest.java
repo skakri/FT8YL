@@ -196,7 +196,7 @@ public class SettingsRepositoryTest {
         repo.setFlexMaxRfPower(50);
         repo.setFlexMaxTunePower(20);
         repo.setSynFrequency(true);
-        repo.editTransmitDelay("750");
+        repo.setTransmitDelay(750);
         repo.setPttDelay(90);
         repo.setLaunchSupervision(600_000);
         repo.setNoReplyLimit(3);

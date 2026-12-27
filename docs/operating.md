@@ -42,7 +42,11 @@ the last decode is still running it waits for it up to 0.8 seconds.
 To call a station you cannot see in the list, tap the keyboard next to **TO** under **TX**, type
 its callsign and press Enter. TX turns on. **Free text…**, in the list of messages (**TX1** to
 **TX6**), is typed the same way and is sent once you press Enter and TX is on. **✕** leaves
-everything as it was.
+everything as it was, and so does using another control or going back.
+
+The transmit tone (**Audio**) and the RX and TX frequency are typed in place too: tap the keyboard
+next to them, then the tick or Enter. Type frequencies in MHz, such as 14.074. The line below shows
+the value in use until then, or why yours was not taken.
 
 After a contact, transmitting stops and you start the next one yourself. FT8YL first makes
 sure that the other station heard the end: it stays silent and listens, and sends its final

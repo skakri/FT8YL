@@ -323,8 +323,6 @@ class SettingsRepository @JvmOverloads constructor(
         state.value = next
     }
 
-    fun editTransmitDelay(text: String) = setTransmitDelay(delay(text, 1000))
-
     // One lock orders the snapshot and the write together, so the last change wins in both.
     @Synchronized
     private fun edit(key: String, stored: String, secret: Boolean = false, change: (Settings) -> Settings) {

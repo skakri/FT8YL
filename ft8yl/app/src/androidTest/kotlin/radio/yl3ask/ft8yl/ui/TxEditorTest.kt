@@ -333,6 +333,144 @@ class TxEditorTest {
         }
     }
 
+    /** What is typed is forgotten once another control is used, so it cannot be called later by mistake. */
+    @Test
+    fun anotherControlOrBackCancelsTyping() {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val before = AppContext.preferences()
+        try {
+            AppContext.settings().setMyCallsign("N0CALL")
+            AppContext.settings().setAutoFollowCQ(false)
+            runner.runOnMainSync { tx.resetToCQ() }
+            openTx(enable = false)
+            for (control in listOf("CQ", "Hunt ")) {
+                click { button(R.string.calling_edit_target) }
+                type("DL1ABC")
+                click { all(shelf.panel).last { it is TextView && it.text.toString().startsWith(control) } }
+                assertEquals("still typing after $control", null, typed())
+                assertEquals("CQ", tx.mutableToCallsign.value?.callsign)
+                runner.runOnMainSync { activity.radioModel().calls.stop() }
+                SystemClock.sleep(300)
+            }
+            click { button(R.string.calling_edit_target) }
+            type("DL1ABC")
+            @Suppress("DEPRECATION")
+            runner.runOnMainSync { activity.onBackPressed() }
+            SystemClock.sleep(400)
+            assertTrue("Back closed the controls", shelf.isOpen && typed() == null)
+        } finally {
+            runner.runOnMainSync {
+                activity.radioModel().calls.stop()
+                tx.resetToCQ()
+            }
+            AppContext.settings().setAutoFollowCQ(before.autoFollowCQ)
+            AppContext.settings().setMyCallsign(before.myCallsign)
+        }
+    }
+
+    @Test
+    fun onlyACallsignCanBeCalled() {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val before = AppContext.preferences()
+        try {
+            AppContext.settings().setMyCallsign("N0CALL")
+            AppContext.settings().setAutoFollowCQ(false)
+            runner.runOnMainSync { tx.resetToCQ() }
+            openTx(enable = false)
+            click { button(R.string.calling_edit_target) }
+            runner.runOnMainSync {
+                val options = typed()!!.imeOptions
+                assertTrue("covers the controls in landscape", options and EditorInfo.IME_FLAG_NO_EXTRACT_UI != 0)
+            }
+            type("C")
+            enter()
+            runner.runOnMainSync { textView("Not a callsign") }
+            click { textView("Enable TX").parent as View }
+            assertTrue("called C", !tx.isActivated && tx.mutableToCallsign.value?.callsign == "CQ")
+            type("DL1ABC")
+            runner.runOnMainSync {
+                assertTrue(
+                    "still refused",
+                    all(shelf.panel).none { it is TextView && it.text.toString() == "Not a callsign" }
+                )
+            }
+            enter()
+            assertEquals("DL1ABC", tx.mutableToCallsign.value?.callsign)
+        } finally {
+            runner.runOnMainSync {
+                activity.radioModel().calls.stop()
+                tx.resetToCQ()
+            }
+            AppContext.settings().setAutoFollowCQ(before.autoFollowCQ)
+            AppContext.settings().setMyCallsign(before.myCallsign)
+        }
+    }
+
+    /** The tone is typed in place, is never corrected silently, and follows the waterfall meanwhile. */
+    @Test
+    fun theToneIsTypedInPlace() {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val tone = GeneralVariables.getBaseFrequency()
+        val before = AppContext.preferences()
+        try {
+            AppContext.settings().setSynFrequency(false)
+            AppContext.settings().setAutoFollowCQ(false)
+            runner.runOnMainSync { activity.radioModel().calls.setTone(1000f) }
+            openTx(enable = false)
+            click { textView("Audio ") }
+            val edit = { click { all(shelf.panel).first { it.contentDescription == "Edit tone" } } }
+            edit()
+            runner.runOnMainSync { assertEquals("1000", typed()!!.text.toString()) }
+            runner.runOnMainSync { activity.radioModel().calls.setTone(1200f) }
+            SystemClock.sleep(300)
+            runner.runOnMainSync { textView("100 to 2900 Hz. Now 1200") }
+            click { button(R.string.typing_accept) }
+            assertEquals("an untouched field changed the tone", 1200f, GeneralVariables.getBaseFrequency())
+
+            edit()
+            type("5000")
+            click { button(R.string.typing_accept) }
+            runner.runOnMainSync { textView("Type 100 to 2900 Hz") }
+            click { textView("Enable TX").parent as View }
+            assertTrue("TX went on", !tx.isActivated)
+            assertEquals(1200f, GeneralVariables.getBaseFrequency())
+            type("1525")
+            enter()
+            assertEquals(null, typed())
+            assertEquals(1525f, GeneralVariables.getBaseFrequency())
+            edit()
+            type("700")
+            click { button(R.string.cancel) }
+            assertTrue(typed() == null && GeneralVariables.getBaseFrequency() == 1525f)
+        } finally {
+            runner.runOnMainSync {
+                activity.radioModel().calls.stop()
+                activity.radioModel().calls.setTone(tone)
+            }
+            AppContext.settings().setSynFrequency(before.synFrequency)
+            AppContext.settings().setAutoFollowCQ(before.autoFollowCQ)
+        }
+    }
+
+    /** A delay saved between the slider's steps shows as it is, until the slider is moved. */
+    @Test
+    fun theTxDelayIsASlider() {
+        val before = AppContext.preferences().transmitDelay
+        try {
+            AppContext.settings().setTransmitDelay(525)
+            openTx(enable = false)
+            click { textView("Timing") }
+            runner.runOnMainSync { textView("525 ms") }
+            assertEquals(525, AppContext.preferences().transmitDelay)
+            dragSlider("TX delay") {
+                val saved = AppContext.preferences().transmitDelay
+                assertTrue("$saved", saved % 50 == 0 && saved in 0..1500)
+            }
+        } finally {
+            AppContext.settings().setTransmitDelay(before)
+        }
+    }
+
     private fun left(view: View) = IntArray(2).also { view.getLocationOnScreen(it) }[0]
 
     private fun offersGoOn() = all(shelf.panel).any { it is TextView && it.text.toString() == "Go on" && it.isShown }

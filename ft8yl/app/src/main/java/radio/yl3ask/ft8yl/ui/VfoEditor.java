@@ -7,7 +7,6 @@ import android.graphics.drawable.RippleDrawable;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
@@ -21,7 +20,6 @@ import android.widget.ImageButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.LifecycleOwner;
 import radio.yl3ask.ft8yl.MainViewModel;
 import radio.yl3ask.ft8yl.R;
@@ -43,15 +41,19 @@ public final class VfoEditor {
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             if (!shown) return;
-            if (!touching && !editing) {
-                model.refreshRadioPanel();
-                model.retryReceiveControls();
+            if (!touching) {
+                model.refreshRadioPanel(); // also while typing, to show where the radio is
+                if (!typing) model.retryReceiveControls();
             }
             handler.postDelayed(this, 2000);
         }
     };
-    private boolean shown, touching, editing;
-    private android.app.Dialog dialog;
+    private boolean shown, touching;
+    /** A frequency is typed in its dial's place; the radio hears of it only once it is entered. */
+    private boolean typing, typedTx;
+    private radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState typedPanel;
+    private EditText typedIn;
+    private String opened, draft, refused;
     /** Which settings section is unfolded above the chips: none, split or the transmit dial. */
     private static final int NO_SECTION = 0, SPLIT_SECTION = 1, TRANSMIT_SECTION = 2, MODE_SECTION = 3,
             BAND_SECTION = 4, RX_MODE_SECTION = 5, AGC_SECTION = 6, GAIN_SECTION = 7, TX_LEVEL_SECTION = 8, DECODE_SECTION = 9;
@@ -105,14 +107,11 @@ public final class VfoEditor {
     public void hide() {
         if (!shown) return;
         if (touching) model.endSpectrumDialGesture();
-        shown = touching = editing = false;
+        if (typing) endTyping();
+        shown = touching = false;
         selectedPanel = null;
         waterfallDrag = null;
         handler.removeCallbacksAndMessages(null);
-        if (dialog != null) {
-            dialog.dismiss();
-            dialog = null;
-        }
         section = NO_SECTION;
         sectionView = null;
         chipScrollX = 0;
@@ -121,6 +120,81 @@ public final class VfoEditor {
     }
 
     public boolean isShown() { return shown; }
+
+    /** Leaves the radio as it was; false when nothing was being typed. */
+    public boolean cancelTyping() {
+        if (!typing) return false;
+        endTyping();
+        render(true);
+        resetTimeout();
+        return true;
+    }
+
+    private void endTyping() {
+        typing = false;
+        typedIn = null;
+        typedPanel = null;
+        panel.clearFocus();
+        panel.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .hideSoftInputFromWindow(panel.getWindowToken(), 0);
+    }
+
+    private void startTyping(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean tx, long hz) {
+        if (typing) endTyping();
+        typing = true;
+        typedTx = tx;
+        typedPanel = snapshot;
+        opened = draft = hz > 0 ? DialFrequency.format(hz) : "";
+        refused = null;
+        selectedPanel = null;
+        section = NO_SECTION;
+        render(true);
+        if (typedIn == null) { // the dial went away meanwhile
+            cancelTyping();
+            return;
+        }
+        TextFields.open(typedIn);
+        resetTimeout();
+    }
+
+    /** Whether what is typed would still tune the VFO it was started for; ends typing and says so if not. */
+    private boolean typedRouteHolds() {
+        radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState now = model.radioPanel.getValue();
+        if (now != null && now.hasRadio() && now.sameRoute(typedPanel) && !(typedTx && now.automaticDial())) return true;
+        cancelTyping();
+        ToastMessage.show("The radio's VFO or connection changed. Its frequency was not set.");
+        return false;
+    }
+
+    private void showTypingHint() {
+        RadioController.State state = model.radioPanel.getValue().radio;
+        long hz = state == null ? RadioState.current().band : typedTx ? state.txHz : state.rxHz;
+        boolean sending = model.isTransmitAudioActive();
+        String hint = sending ? "Transmitting. Accept it once that ends" : refused != null ? refused
+                : hz > 0 ? "MHz. Radio is on " + DialFrequency.format(hz) : "MHz";
+        if (!hint.contentEquals(tuningHint.getText())) tuningHint.setText(hint);
+        tuningHint.setTextColor(sending || refused != null ? colors.alert : colors.secondary);
+    }
+
+    /** Tunes the radio to what was typed. An empty or untouched field changes nothing. */
+    private void enter() {
+        if (!typing || !typedRouteHolds()) return;
+        String text = draft.trim();
+        if (!text.isEmpty() && !text.equals(opened)) {
+            showTypingHint();
+            if (model.isTransmitAudioActive()) return;
+            long hz;
+            try {
+                hz = DialFrequency.parse(text);
+            } catch (IllegalArgumentException | ArithmeticException error) {
+                refused = "Type MHz, for example 14.074";
+                showTypingHint();
+                return;
+            }
+            model.requestSpectrumDial(model.radioPanel.getValue(), typedTx, hz);
+        }
+        cancelTyping();
+    }
 
     private boolean waterfallVisible;
 
@@ -136,11 +210,15 @@ public final class VfoEditor {
 
     private void resetTimeout() {
         handler.removeCallbacks(expire);
-        if (shown && !touching && !editing) handler.postDelayed(expire, timeoutMs);
+        if (shown && !touching && !typing) handler.postDelayed(expire, timeoutMs);
     }
 
     private void render(boolean force) {
-        if (!shown || touching || editing) return;
+        if (!shown || touching) return;
+        if (typedIn != null) { // rebuilding would take the keyboard away
+            if (typedRouteHolds()) showTypingHint();
+            return;
+        }
         radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot = model.radioPanel.getValue();
         radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls = model.receiveControls.getValue();
         RadioController.State state = snapshot == null ? null : snapshot.radio;
@@ -198,7 +276,10 @@ public final class VfoEditor {
         tuningHint.setTextSize(12);
         tuningHint.setPaddingRelative(dp(12), dp(2), dp(12), dp(10));
         panel.addView(tuningHint);
-        if (selectedPanel != null) displaySelectedDial(selectedTx ? tx : rx);
+        if (typedIn != null) {
+            tuningHint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            showTypingHint();
+        } else if (selectedPanel != null) displaySelectedDial(selectedTx ? tx : rx);
         else if (!connected) tuningHint.setText(R.string.spectrum_vfo_connect);
         else if (!idle) tuningHint.setText(R.string.spectrum_vfo_transmitting);
         else if (state != null && state.split == RadioController.Split.ON && state.txVfo == 0)
@@ -232,18 +313,42 @@ public final class VfoEditor {
         dial.setContentDescription(label + " frequency " + dial.getText());
         LinearLayout identity = dialIdentity(label, hz, snapshot, tx, enabled);
         row.addView(identity);
+        if (typing && typedTx == tx) {
+            addTyping(row);
+            panel.addView(row);
+            return dial;
+        }
         row.addView(dial, new LinearLayout.LayoutParams(0, -2, 1));
         ImageButton keyboard = icon(R.drawable.icon_keyboard,
                 tx ? R.string.spectrum_vfo_edit_tx : R.string.spectrum_vfo_edit_rx,
-                () -> edit(snapshot, tx, hz));
+                () -> startTyping(snapshot, tx, hz));
         if (!enabled) keyboard.setVisibility(View.INVISIBLE);
         row.addView(keyboard, new LinearLayout.LayoutParams(dp(48), dp(48)));
         panel.addView(row);
         if (enabled) {
-            dial.setOnClickListener(view -> edit(snapshot, tx, hz));
-            dial.setOnTouchListener(new DigitDrag(snapshot, tx, hz, dial));
+            dial.setOnClickListener(view -> startTyping(snapshot, tx, hz));
+            if (!typing) dial.setOnTouchListener(new DigitDrag(snapshot, tx, hz, dial));
         }
         return dial;
+    }
+
+    /** The field in the dial's place, a tick, as number keyboards may lack Enter, and a cross. */
+    private void addTyping(LinearLayout row) {
+        com.google.android.material.textfield.TextInputLayout box = TextFields.inPlace(panel.getContext(), colors,
+                null, 20, draft, text -> {
+                    draft = text;
+                    refused = null;
+                    if (typedIn != null && typedRouteHolds()) showTypingHint();
+                }, this::enter);
+        typedIn = box.getEditText();
+        typedIn.setContentDescription(panel.getContext().getString(
+                typedTx ? R.string.spectrum_vfo_edit_tx : R.string.spectrum_vfo_edit_rx));
+        TextFields.numeric(typedIn, true);
+        row.addView(box, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(icon(R.drawable.icon_accept, R.string.typing_accept, this::enter),
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
+        row.addView(icon(R.drawable.icon_close, R.string.cancel, this::cancelTyping),
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
     }
 
     /** Selected RF digits own horizontal waterfall swipes until cleared or timed out. */
@@ -253,7 +358,7 @@ public final class VfoEditor {
             radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot = model.radioPanel.getValue();
             if (!shown || selectedPanel == null) return false;
             // Do not fall through to audio-offset tuning during a route change.
-            if (editing || snapshot == null || !snapshot.sameRoute(selectedPanel)
+            if (snapshot == null || !snapshot.sameRoute(selectedPanel)
                     || model.isTransmitAudioActive()) return true;
             RadioController.State radio = snapshot.radio;
             RadioState operating = RadioState.current();
@@ -466,26 +571,6 @@ public final class VfoEditor {
         return display;
     }
 
-    private void edit(radio.yl3ask.ft8yl.RadioPanelController.RadioPanelState snapshot, boolean tx, long hz) {
-        com.google.android.material.textfield.TextInputLayout box = TextFields.make(panel.getContext(), null);
-        EditText input = box.getEditText();
-        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        input.setText(hz > 0 ? DialFrequency.format(hz) : "");
-        input.selectAll();
-        AlertDialog editor = new com.google.android.material.dialog.MaterialAlertDialogBuilder(panel.getContext())
-                .setTitle(tx ? "TX frequency (MHz)" : "RX frequency (MHz)").setView(TextFields.inDialog(box))
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Apply", null).create();
-        showDialog(editor);
-        editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            try {
-                model.requestSpectrumDial(snapshot, tx, DialFrequency.parse(input.getText().toString()));
-                editor.dismiss();
-            } catch (IllegalArgumentException | ArithmeticException error) {
-                box.setError("Enter a positive frequency with up to six decimal places");
-            }
-        });
-    }
-
     /** Operating mode, band and radio setup first, then the radio's receive controls when it reports them. */
     private void addChips(RadioController.State state, radio.yl3ask.ft8yl.RadioPanelController.ReceiveControls controls,
                           boolean split, boolean idle) {
@@ -555,6 +640,7 @@ public final class VfoEditor {
     }
 
     private void toggleSection(int which) {
+        cancelTyping();
         resetTimeout();
         if (section == which && sectionView != null) {
             RadioSections.fold(sectionView, () -> {
@@ -643,19 +729,6 @@ public final class VfoEditor {
             View opening = sectionView;
             panel.post(() -> RadioSections.unfold(opening));
         }
-    }
-
-    private void showDialog(android.app.Dialog next) {
-        editing = true;
-        resetTimeout();
-        dialog = next;
-        next.setOnDismissListener(d -> {
-            dialog = null;
-            editing = false;
-            render(true);
-            resetTimeout();
-        });
-        next.show();
     }
 
     private String receiveModeLabel(String requested, String hardware) {

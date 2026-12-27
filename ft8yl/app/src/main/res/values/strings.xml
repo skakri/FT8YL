@@ -466,6 +466,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="watchdog_confirm">Confirm you are present, %1$s</string>
     <string name="shelf_pin">Keep the transmit controls open</string>
     <string name="shelf_unpin">Stop keeping the transmit controls open</string>
+    <string name="typing_accept">Accept</string>
     <string name="calling_edit_target">Edit target callsign</string>
     <string name="calling_edit_free_text">Edit free text</string>
     <string name="calling_slot_header">%1$s UTC, Slot %2$d</string>

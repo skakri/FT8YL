@@ -821,6 +821,8 @@ public class MainActivity extends AppCompatActivity implements RadioSession.Host
     @Override
     public void onBackPressed() {
 		if (binding != null && binding.vfoShelf.isOpen()) {
+			// First leave what is being typed in the shelf, then the shelf.
+			if (shelfContent == SHELF_RX ? vfo().cancelTyping() : tx().cancelTyping()) return;
 			closeShelf();
 			return;
 		}

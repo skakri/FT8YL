@@ -27,6 +27,10 @@ object TxShelfText {
         return if (modifier.isEmpty()) "CQ" else "CQ $modifier"
     }
 
+    /** Enough to tell a callsign from a slip of the finger: 3 to 11 characters with a letter and a digit. */
+    @JvmStatic
+    fun isCallsign(text: String) = Regex("(?=.*[A-Z])(?=.*[0-9])[A-Z0-9][A-Z0-9/]{1,9}[A-Z0-9]").matches(text)
+
     /** The sequence chip: the selected message's number, or free text. */
     @JvmStatic
     fun sequenceLabel(order: Int, freeText: Boolean) = if (freeText) "Free text" else "TX$order"
