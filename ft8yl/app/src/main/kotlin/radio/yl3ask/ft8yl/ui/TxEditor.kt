@@ -25,12 +25,14 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.animation.doOnEnd
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.function.Consumer
 import kotlin.math.ceil
@@ -84,6 +86,15 @@ class TxEditor(
     private var dragging = false
     private var sectionView: View? = null
     private var unfold = false
+    private val pinIcon =
+        PinIcon(
+            panel.context,
+            idleGrey(
+                MaterialColors.compositeARGBWithAlpha(colors.text, 153),
+                MaterialColors.getColor(panel, com.google.android.material.R.attr.colorSurfaceContainer)
+            ),
+            colors.text
+        )
 
     /** Go on, between Stop TX and the time left: 0 is closed, 1 open. It outlives the views, which are rebuilt. */
     private var goOnView: View? = null
@@ -162,6 +173,7 @@ class TxEditor(
 
     fun show() {
         isShown = true
+        pinIcon.set(AppContext.layout().shelfPinned)
         goOnOffered = offersGoingOn()
         goOnOpen = if (goOnOffered) 1f else 0f
         render()
@@ -307,12 +319,12 @@ class TxEditor(
                 }
             }
         val pinned = AppContext.layout().shelfPinned
+        pinIcon.move(pinned)
         val pinButton =
             ImageButton(panel.context).apply {
-                setImageResource(R.drawable.icon_pin)
-                val shape = GradientDrawable().apply { cornerRadius = 8 * density }
-                shape.setColor(if (pinned) colors.selected else colors.action)
-                background = ripple(shape)
+                setImageDrawable(pinIcon)
+                scaleType = ImageView.ScaleType.CENTER
+                background = RippleDrawable(ColorStateList.valueOf(colors.selected), null, null)
                 isSelected = pinned
                 contentDescription = string(if (pinned) R.string.shelf_unpin else R.string.shelf_pin)
                 setOnClickListener {
@@ -339,7 +351,7 @@ class TxEditor(
         goOnView = goOnButton().also { row.addView(it, LinearLayout.LayoutParams(0, dp(48))) }
         drawGoOn()
         row.addView(countdown, LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(6) })
-        row.addView(pinButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) })
+        row.addView(pinButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         panel.addView(
             row,
             LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(10), dp(12), dp(6)) }

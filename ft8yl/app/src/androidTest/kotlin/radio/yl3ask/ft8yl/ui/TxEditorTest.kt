@@ -386,8 +386,11 @@ class TxEditorTest {
         openTx(enable = false)
         lateinit var button: View
         runner.runOnMainSync { button = pin() }
+        val icon = (button as android.widget.ImageButton).drawable as PinIcon
+        assertEquals("shown as pinned", 0f, icon.depth)
         tap(button)
         assertTrue(shelf.pinned && AppContext.layout().shelfPinned)
+        waitFor("the pin did not go in") { icon.depth == 1f }
         tap(activity.findViewById(R.id.fragmentContainerView))
         assertTrue("a touch outside closed the pinned shelf", shelf.isOpen)
         val screens = activity.findViewById<View>(R.id.fragmentContainerView)

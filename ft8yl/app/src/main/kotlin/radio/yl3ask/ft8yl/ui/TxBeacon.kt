@@ -13,7 +13,7 @@ import kotlin.math.max
 import kotlin.math.min
 import radio.yl3ask.ft8yl.R
 
-private fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+internal fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 /**
  * How the TX beacon's waves move. [phase] is the way to the next wave, 0 being the still icon: they set off
@@ -108,7 +108,7 @@ class TxBeacon(context: Context, private val idle: ColorMatrix) {
     private val inner = RectF()
 
     fun draw(canvas: Canvas, left: Float, top: Float, size: Float) {
-        whole.colorFilter = if (motion.colour == 1f) null else ColorMatrixColorFilter(faded(1 - motion.colour))
+        whole.colorFilter = if (motion.colour == 1f) null else ColorMatrixColorFilter(idle.faded(1 - motion.colour))
         canvas.save()
         canvas.translate(left, top)
         canvas.scale(size / FIELD, size / FIELD)
@@ -142,13 +142,6 @@ class TxBeacon(context: Context, private val idle: ColorMatrix) {
         }
         canvas.drawPath(wave, face)
         canvas.restore()
-    }
-
-    /** The idle grey, [amount] of the way there. */
-    private fun faded(amount: Float): ColorMatrix {
-        val plain = ColorMatrix().array
-        val grey = idle.array
-        return ColorMatrix(FloatArray(plain.size) { plain[it] + (grey[it] - plain[it]) * amount })
     }
 
     companion object {

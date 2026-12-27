@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
@@ -28,7 +27,6 @@ import android.widget.PopupMenu
 import androidx.annotation.IdRes
 import androidx.annotation.MenuRes
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
@@ -89,24 +87,7 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     private val textTint = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface)
     private val idleTint = MaterialColors.compositeARGBWithAlpha(textTint, 153)
 
-    /** Greys an icon that is not in use, keeping some of its shading around the idle tint. */
-    private val idleMatrix = run {
-        val onDark = ColorUtils.calculateLuminance(surfaceColor) < 0.5
-        val grey = ColorUtils.compositeColors(idleTint, surfaceColor)
-        val matrix = ColorMatrix().apply { setSaturation(0f) }
-        val shift = { channel: Int -> channel - IDLE_SHADING * 255 * if (onDark) 0.8f else 0.35f }
-        matrix.postConcat(
-            ColorMatrix(
-                floatArrayOf(
-                    IDLE_SHADING, 0f, 0f, 0f, shift(Color.red(grey)),
-                    0f, IDLE_SHADING, 0f, 0f, shift(Color.green(grey)),
-                    0f, 0f, IDLE_SHADING, 0f, shift(Color.blue(grey)),
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-        )
-        matrix
-    }
+    private val idleMatrix = idleGrey(idleTint, surfaceColor)
     private val idleFilter = ColorMatrixColorFilter(idleMatrix)
     private val beacon = TxBeacon(context, idleMatrix)
 
@@ -813,7 +794,6 @@ class LiquidTabBar(context: Context, attrs: AttributeSet?) : View(context, attrs
     }
 
     internal companion object {
-        private const val IDLE_SHADING = 0.4f
         private const val LONGEST_FRAME_MS = 50L
         const val RX_ID = 1000
         const val TX_ID = 1001
