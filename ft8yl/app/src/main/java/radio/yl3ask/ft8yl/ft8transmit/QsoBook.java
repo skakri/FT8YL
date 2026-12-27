@@ -75,6 +75,8 @@ final class QsoBook {
     /** The partner lost with the latest decode in Contest mode. */
     private QsoStation abandoned;
     private QsoStation finishing;
+    /** The operator already started the next contact: it goes out once the finished one had its turn. */
+    private boolean goingOn;
     private int quietTurns;
     private boolean over;
     /** Counts everything that happens, so "since" needs no clock. */
@@ -105,6 +107,7 @@ final class QsoBook {
         event++;
         best = null;
         over = false;
+        boolean ended = false; // the contact that was finishing
         abandoned = null;
         List<QsoStation> completed = new ArrayList<>();
         stations.values().removeIf(s -> now - s.seenAt > FORGET_MS && s != target && s != pinned);
@@ -133,10 +136,11 @@ final class QsoBook {
                 case US:
                     if (heardUs(station, h, now)) completed.add(station);
                     quietTurns = station == finishing ? 0 : quietTurns;
-                    over |= endsWith(station) && h.step == 5 && (station == target || station == finishing);
+                    over |= endsWith(station) && h.step == 5 && station == target;
+                    ended |= h.step == 5 && station == finishing;
                     break;
                 case CQ:
-                    over |= station == finishing;
+                    ended |= station == finishing;
                     movedOn(station);
                     free(station);
                     break;
@@ -146,7 +150,7 @@ final class QsoBook {
                 case OTHER:
                     // Several contacts at once: such a station takes callers at any time.
                     if (several.contains(key(h.from))) break;
-                    over |= station == finishing;
+                    ended |= station == finishing;
                     movedOn(station);
                     station.busy = true;
                     // Only a station the operator picked is called again when it is free.
@@ -158,9 +162,10 @@ final class QsoBook {
         }
         if (ourTurnNext) {
             for (QsoStation station : stations.values()) countSilence(station, noReplyLimit);
-            if (finishing != null && !finishing.owed() && ++quietTurns >= QUIET_TURNS) over = true;
+            if (finishing != null && !finishing.owed() && (goingOn || ++quietTurns >= QUIET_TURNS)) ended = true;
         }
-        if (over) finishing = null;
+        over |= ended && !goingOn;
+        if (over || ended) leaveFinishing();
         if (contest && target != null && (target.gaveUp || target.busy)) {
             abandoned = target;
             target.callingSince = 0;
@@ -175,6 +180,7 @@ final class QsoBook {
     boolean isOver() { return over; }
     QsoStation abandoned() { return abandoned; }
     boolean isFinishing() { return finishing != null; }
+    boolean isGoingOn() { return goingOn; }
 
     private static void free(QsoStation station) {
         station.freed |= station.busy;
@@ -207,7 +213,8 @@ final class QsoBook {
         }
         // The operator chose before this message came: go by the message.
         if (pinned == station) pinned = null;
-        if (!station.passed) pinnedCq = false;
+        // A finished contact asking again only goes first.
+        if (!station.passed && station != finishing) pinnedCq = false;
         return h.step >= 4 && complete(station);
     }
 
@@ -242,10 +249,12 @@ final class QsoBook {
      * choices from after that still stand. Returns whether it completed the contact.
      */
     boolean sent(Pick pick, String text, long since, long began, long now, Long rfHz, int toneHz) {
-        if (pinnedAt <= since) unpin();
+        QsoStation station = pick.station;
+        if (station != finishing) leaveFinishing();
+        // A repeat goes before the operator's choice and does not use it up.
+        if (pinnedAt <= since && !goingOn) unpin();
         best = null;
         repeatedLast = pick.repeat;
-        QsoStation station = pick.station;
         // No longer in the book: hidden, or the band changed meanwhile.
         if (station == null || find(station.callsign) != station) return false;
         station.answeredEvent = Math.max(station.answeredEvent, since);
@@ -266,6 +275,7 @@ final class QsoBook {
                 target = null;
                 if (endsWith(station)) {
                     finishing = station;
+                    goingOn = false;
                     quietTurns = 0;
                 }
             }
@@ -309,7 +319,8 @@ final class QsoBook {
     private void choose(QsoStation station, long now) {
         // The station we leave for it is not called again by itself.
         if (target != null && target != station) target.callingSince = 0;
-        finishing = null;
+        if (station == finishing) leaveFinishing();
+        else goOn();
         station.gaveUp = false;
         station.noReply = 0;
         station.picked = true;
@@ -328,17 +339,25 @@ final class QsoBook {
         if (once) for (QsoStation station : stations.values()) station.passed = station.owed();
         for (QsoStation station : stations.values()) station.callingSince = 0;
         leaveTarget();
-        finishing = null;
+        if (once) goOn(); else leaveFinishing();
         unpin();
         if (once) pin(null);
         best = null;
+    }
+
+    /** Go on after the contact that is finishing, with whatever is next by itself. */
+    void goOn() { goingOn = finishing != null; }
+
+    private void leaveFinishing() {
+        finishing = null;
+        goingOn = false;
     }
 
     /** Transmit was turned off: keep the current contact, but answer no repeats and call nobody else later. */
     void stop() {
         unpin();
         best = null;
-        finishing = null;
+        leaveFinishing();
         repeatedLast = false;
         for (QsoStation station : stations.values()) {
             station.awaiting = false;
@@ -365,7 +384,8 @@ final class QsoBook {
     /** Another band or mode: nobody we know of can hear us. */
     void clear() {
         stations.clear();
-        target = finishing = null;
+        target = null;
+        leaveFinishing();
         unpin();
         best = null;
         repeatedLast = false;
@@ -409,15 +429,15 @@ final class QsoBook {
     // ---- the choice ----
 
     /**
-     * What to send next. In order: the operator's choice, a contact that is finishing, the contact that
+     * What to send next. In order: a contact that is finishing, the operator's choice, the contact that
      * just answered, a finished contact asking again, the longest waiting caller, the contact or call
      * under way, a station we were calling, Hunt's pick, CQ or silence. The same facts give the same answer.
      */
     Pick choose(Predicate<String> blocked, long now) {
+        if (finishing != null && finishing.owed()) return new Pick(finishing, finishing.nextStep(), true, false);
+        if (finishing != null && !goingOn) return new Pick(finishing, finishing.sentStep, false, true);
         if (pinnedCq) return cq();
         if (pinned != null) return next(pinned);
-        if (finishing != null) return finishing.owed() ? new Pick(finishing, finishing.nextStep(), true, false)
-                : new Pick(finishing, finishing.sentStep, false, true);
         if (target != null && (!target.open() || (target.finished() && !target.owed()))) target = null;
         if (target != null && target.owed()) return next(target);
 

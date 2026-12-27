@@ -42,9 +42,14 @@ the last decode is still running it waits for it up to 0.8 seconds.
 After a contact, transmitting stops and you start the next one yourself. FT8YL first makes
 sure that the other station heard the end: it stays silent and listens, and sends its final
 RR73 or 73 again each time the station still asks. TX turns off when the station sends 73,
-calls CQ or works somebody else, or after two of its turns without a message to you. You
-can call someone else meanwhile. A station that called you in the last 75 seconds is
-answered when you turn TX on.
+calls CQ or works somebody else, or after two of its turns without a message to you. A
+station that called you in the last 75 seconds is answered when you turn TX on.
+
+You need not wait for TX to turn off. **Go on**, shown under **TX** during the wait, starts
+the next contact as Enable TX would; tapping a station or **CQ** works too. It goes out in
+your next slot, unless the finished station asks again: then that station gets its last message
+first. A station that sends in the other slot is called without that check, because FT8YL
+cannot listen to the finished one meanwhile.
 
 To keep answering stations that call you, set **After a contact** to **Go on**, under
 **TX** and **Limits**. FT8YL then sends its final RR73 or 73 once and moves on to the next

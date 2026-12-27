@@ -1,6 +1,7 @@
 package radio.yl3ask.ft8yl.ui
 
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -83,6 +84,12 @@ class TxEditor(
     private var dragging = false
     private var sectionView: View? = null
     private var unfold = false
+
+    /** Go on, between Stop TX and the time left: 0 is closed, 1 open. It outlives the views, which are rebuilt. */
+    private var goOnView: View? = null
+    private var goOnOpen = 0f
+    private var goOnSlide: ValueAnimator? = null
+    private var goOnOffered = false
     private var chipScrollX = 0
 
     var isShown = false
@@ -120,6 +127,7 @@ class TxEditor(
             tx.sequential,
             tx.isListening,
             tx.isFinishing,
+            tx.isGoingOn,
             tx.isChoosing,
             tx.mutableCallers.value,
             freeText(),
@@ -154,6 +162,8 @@ class TxEditor(
 
     fun show() {
         isShown = true
+        goOnOffered = offersGoingOn()
+        goOnOpen = if (goOnOffered) 1f else 0f
         render()
     }
 
@@ -162,6 +172,8 @@ class TxEditor(
         releaseFocus()
         isShown = false
         slide?.end()
+        goOnSlide?.cancel()
+        goOnView = null
         section = Section.NONE
         sectionView = null
         watchdogView = null
@@ -198,6 +210,56 @@ class TxEditor(
         addCallers()
         addSection()
         addChips()
+    }
+
+    private fun goOnButton(): View {
+        val label =
+            TextView(panel.context).apply {
+                text = "Go on"
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.text)
+                gravity = Gravity.CENTER
+                isSingleLine = true
+                setPadding(dp(10), 0, dp(10), 0)
+                val shape = GradientDrawable().apply { cornerRadius = 8 * density }
+                shape.setColor(colors.action)
+                background = ripple(shape)
+                isFocusable = true
+                setOnClickListener {
+                    // Not while it slides in under a finger that aims at Stop TX.
+                    if (goOnOpen < 1f || !offersGoingOn()) return@setOnClickListener
+                    releaseFocus()
+                    model.calls.goOn()
+                }
+            }
+        // The button keeps its width; the frame around it opens and closes.
+        return FrameLayout(panel.context).apply {
+            addView(label, FrameLayout.LayoutParams(dp(GO_ON_DP), -1).apply { marginStart = dp(6) })
+        }
+    }
+
+    private fun drawGoOn() {
+        val view = goOnView ?: return
+        view.visibility = if (goOnOpen > 0f) View.VISIBLE else View.GONE
+        view.layoutParams = view.layoutParams?.apply { width = (dp(GO_ON_DP + 6) * goOnOpen).roundToInt() }
+    }
+
+    /** Opens or closes Go on when the offer begins or ends. */
+    private fun updateGoOn() {
+        val offered = offersGoingOn()
+        if (offered == goOnOffered) return
+        goOnOffered = offered
+        goOnSlide?.cancel()
+        goOnSlide =
+            ValueAnimator.ofFloat(goOnOpen, if (offered) 1f else 0f).apply {
+                duration = 250
+                addUpdateListener {
+                    goOnOpen = it.animatedValue as Float
+                    drawGoOn()
+                }
+                start()
+            }
     }
 
     /** Stop or Enable TX, with the watchdog's time as the button's progress; then its countdown, and the pin. */
@@ -274,6 +336,8 @@ class TxEditor(
         (notice.parent as? ViewGroup)?.removeView(notice)
         button.addView(notice)
         row.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+        goOnView = goOnButton().also { row.addView(it, LinearLayout.LayoutParams(0, dp(48))) }
+        drawGoOn()
         row.addView(countdown, LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(6) })
         row.addView(pinButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) })
         panel.addView(
@@ -292,6 +356,7 @@ class TxEditor(
         label.setText(TxShelfText.toggleLabel(shownArmed))
         label.setTextColor(if (shownArmed) colors.onDanger else colors.text)
         notice.setTextColor(label.currentTextColor)
+        updateGoOn()
         updateWatchdog()
     }
 
@@ -406,12 +471,16 @@ class TxEditor(
 
     private fun choosing() = tx().isChoosing && !freeText()
 
+    /** The contact is done and TX only waits in case the station asks again: the next one may be started. */
+    private fun offersGoingOn() = armed() && !freeText() && tx().isFinishing && !tx().isGoingOn
+
     private fun currentMessage(): String {
         if (freeText()) return AppContext.preferences().sotamat.orEmpty()
         if (choosing()) return "Waiting for you"
         if (listening()) return "Listening in both slots"
-        if (armed() && tx().isFinishing) return "Done, listening if it asks again"
-        return tx().functionList.firstOrNull { it.isCurrentOrder }?.functionMessage.orEmpty()
+        if (offersGoingOn()) return "Done, listening if it asks again"
+        val message = tx().functionList.firstOrNull { it.isCurrentOrder }?.functionMessage.orEmpty()
+        return if (armed() && tx().isGoingOn) "Next: $message" else message
     }
 
     /** Who calls us, for the operator to pick: one tap answers. Continue CQ passes them over. */
@@ -869,6 +938,7 @@ class TxEditor(
     private companion object {
         const val NOTICE_DP_PER_S = 45
 
+        const val GO_ON_DP = 62
         const val CALLER_DP = 44
         const val CALLERS_SHOWN = 4
 

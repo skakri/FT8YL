@@ -556,7 +556,7 @@ public class FT8TransmitSignal {
             QsoStation calling = book.target();
             List<Heard> decode = onChannelLocked(messages, me);
             // Nothing is sent while listening, so either slot will do: take the one opposite to who we heard.
-            if (!ourTurnNext && isListening() && (decode.stream().anyMatch(h -> h.kind == Heard.Kind.US)
+            if (!ourTurnNext && isListening() && !book.isFinishing() && (decode.stream().anyMatch(h -> h.kind == Heard.Kind.US)
                     || bestCqLocked(messages, grids, slotSettings, 1 - sequential) != null)) {
                 useSlotLocked(1 - sequential);
                 ourTurnNext = true;
@@ -872,6 +872,21 @@ public class FT8TransmitSignal {
     /** The contact is done; TX stays on only to send its last message again. */
     public boolean isFinishing() {
         synchronized (qsoLock) { return book.isFinishing(); }
+    }
+
+    /** The operator already started what comes after it; a request for the last message still goes first. */
+    public boolean isGoingOn() {
+        synchronized (qsoLock) { return book.isGoingOn(); }
+    }
+
+    /** While a contact finishes: go on after it as Enable TX would, instead of turning TX off. */
+    public void goOn() {
+        synchronized (qsoLock) {
+            useChannelLocked();
+            book.goOn();
+            chooseLocked(true);
+        }
+        prestage();
     }
 
     /** Hunt is silent until a station calls CQ. */

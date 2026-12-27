@@ -129,6 +129,7 @@ public final class CallingCommandsTest {
         calling.put("reply", () -> calls.reply(rx(ME, DX, "-10", 0)));
         calling.put("call station", () -> calls.callStation(DX));
         calling.put("CQ", () -> calls.callCQ());
+        calling.put("go on", () -> calls.goOn());
         calling.forEach((name, action) -> {
             fresh();
             calls.selectFreeText("TEST ABC");
@@ -147,6 +148,7 @@ public final class CallingCommandsTest {
         renewing.put("reply", () -> calls.reply(report));
         renewing.put("call station", () -> calls.callStation(DX));
         renewing.put("CQ", () -> calls.callCQ());
+        renewing.put("go on", () -> calls.goOn());
         renewing.put("slot", () -> calls.switchSlot());
         renewing.put("message", () -> calls.selectMessage(6));
         renewing.put("free text", () -> calls.selectFreeText("TNX 73"));

@@ -559,6 +559,8 @@ public final class QsoBookTest {
                         "answered " + last.callsign() + " without being told to, seed " + seed);
                 check(!book.contest || last.isCq() || last.repeat || last.station.picked && !last.station.hunted || last.station.finished(),
                         "called " + last.callsign() + " by itself in Contest mode, seed " + seed);
+                check(!book.isFinishing() || last.idle || last.repeat || book.isGoingOn(),
+                        "left a contact that is finishing by itself, seed " + seed);
                 QsoBook.Pick again = pick();
                 check(again.station == last.station && again.step == last.step, "choice changed by itself, seed " + seed);
                 long since = book.event();
@@ -596,7 +598,8 @@ public final class QsoBookTest {
     }
 
     private static void tap(Random random, List<Partner> partners) {
-        switch (random.nextInt(4)) {
+        switch (random.nextInt(5)) {
+            case 4: book.goOn(); break;
             case 0: book.callCq(true); break;
             case 1: book.stop(); break;
             default: book.call(partners.get(random.nextInt(partners.size())).call, 1500, -10, 0, now);

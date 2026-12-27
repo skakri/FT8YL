@@ -125,6 +125,15 @@ public final class CallingCommands {
         tx.watchdog.renew();
     }
 
+    /** While a contact finishes: start the next one, which goes out after it. */
+    public void goOn() {
+        FT8TransmitSignal tx = transmitter();
+        if (tx == null) return;
+        leaveFreeText(tx);
+        tx.goOn();
+        tx.watchdog.renew();
+    }
+
     /** Send this message (1 to 6) of the sequence next. */
     public void selectMessage(int order) {
         FT8TransmitSignal tx = transmitter();

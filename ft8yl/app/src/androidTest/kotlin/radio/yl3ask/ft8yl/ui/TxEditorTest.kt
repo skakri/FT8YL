@@ -221,6 +221,70 @@ class TxEditorTest {
         }
     }
 
+    private fun left(view: View) = IntArray(2).also { view.getLocationOnScreen(it) }[0]
+
+    private fun offersGoOn() = all(shelf.panel).any { it is TextView && it.text.toString() == "Go on" && it.isShown }
+
+    /** Answers a report with RR73, as if that had gone out in full. */
+    private fun finishContact(call: String) {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val message =
+            Ft8Message(1, 0, AppContext.preferences().myCallsign, call, "R-10").apply {
+                utcTime = (1 - tx.sequential) * 15_000L
+                freq_hz = 1500f
+                transmitState = RadioState.current()
+                band = transmitState.band
+            }
+        activity.radioModel().calls.reply(message)
+        val type = tx.javaClass
+        val sent = type.declaredMethods.first { it.name == "sentSuccessfully" }.apply { isAccessible = true }
+        val pick = type.getDeclaredField("pick").apply { isAccessible = true }.get(tx)
+        val playback = type.getDeclaredField("playbackId").apply { isAccessible = true }.get(tx)
+        val final = tx.getFunctionCommand(4).apply { transmitState = RadioState.current() }
+        val now = System.currentTimeMillis()
+        val id = (playback as java.util.concurrent.atomic.AtomicInteger).get()
+        sent.invoke(tx, final, pick, Long.MAX_VALUE / 2, now, AppContext.preferences(), id, null)
+    }
+
+    /** After a contact TX waits in case the station asks again; Go on lines up the next contact meanwhile. */
+    @Test
+    fun goOnIsOfferedWhileAContactFinishes() {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val before = AppContext.preferences()
+        try {
+            AppContext.settings().setMyCallsign("N0CALL")
+            AppContext.settings().setAutoFollowCQ(false)
+            AppContext.settings().setStopAfterContact(true)
+            // Clear of the slot's ends, where the wait would move on by itself.
+            while (System.currentTimeMillis() % 15_000 !in 3_000..8_000) SystemClock.sleep(100)
+            openTx(enable = true)
+            assertTrue("offered without a contact", !offersGoOn())
+            runner.runOnMainSync { finishContact("OH2XYZ") }
+            SystemClock.sleep(500)
+            runner.runOnMainSync {
+                textView("Done, listening if it asks again")
+                val go = textView("Go on")
+                val stop = textView("Stop TX") as TextView
+                assertTrue("not right of Stop TX", left(stop) + stop.width <= left(go))
+                assertTrue("not left of the time", left(go) + go.width <= left(countdown()))
+                assertTrue("Stop TX is cut", stop.paint.measureText("Stop TX") <= stop.width && stop.lineCount == 1)
+                go.performClick()
+            }
+            SystemClock.sleep(500)
+            assertTrue("not going on", tx.isGoingOn && tx.isActivated)
+            runner.runOnMainSync {
+                textView("Next: CQ N0CALL ${AppContext.preferences().grid4()}")
+                textView("Stop TX")
+                assertTrue("still offered", !offersGoOn())
+            }
+        } finally {
+            runner.runOnMainSync { activity.radioModel().calls.stop() }
+            AppContext.settings().setStopAfterContact(before.stopAfterContact)
+            AppContext.settings().setAutoFollowCQ(before.autoFollowCQ)
+            AppContext.settings().setMyCallsign(before.myCallsign)
+        }
+    }
+
     /** Contest mode shows and locks the strict settings, and gives the everyday ones back. */
     @Test
     fun contestModeLocksTheSettingsItReplaces() {

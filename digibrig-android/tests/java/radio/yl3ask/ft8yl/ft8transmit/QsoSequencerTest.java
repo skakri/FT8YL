@@ -90,6 +90,7 @@ public final class QsoSequencerTest {
         huntOnlyListens();
         operatorPicksWhomToAnswer();
         contestModeNeedsTheOperator();
+        goingOnLetsARepeatGoFirst();
         System.out.println("QSO sequencer characterization passed");
         System.exit(0); // FT8TransmitSignal owns a non-daemon thread pool.
     }
@@ -1050,6 +1051,102 @@ public final class QsoSequencerTest {
         parse(rx("CQ", "SP5AAA", "KO02", 0));
         expect(3, DX, "DL1ABC YL3ASK R-07"); // Call 1st is back: DX still waits
         signal.setActivated(false);
+    }
+
+    /** A contact with DX is done; TX waits in case it asks for our last message again. */
+    private static void finish(boolean contest) throws Exception {
+        contest();
+        preferences().contestMode = contest;
+        preferences().autoFollowCQ = false;
+        preferences().stopAfterContact = true;
+        signal.settingsChanged();
+        signal.callToCallSign(DX, 0, true, -5, 1200);
+        parse(rx(ME, DX, "R-10", -7));
+        sent(4);
+        check(signal.isFinishing() && pick().idle, "not waiting");
+    }
+
+    /** While it waits, the operator may start the next contact; the finished one still gets its repeat first. */
+    private static void goingOnLetsARepeatGoFirst() throws Exception {
+        java.util.Map<String, Runnable> ways = new java.util.LinkedHashMap<>();
+        ways.put("CQ", () -> signal.goOn());
+        ways.put("CQ ", () -> signal.selectCQ());
+        ways.put("K1ABC", () -> signal.selectStation("K1ABC"));
+        for (boolean contest : new boolean[]{false, true}) {
+            for (java.util.Map.Entry<String, Runnable> way : ways.entrySet()) {
+                String next = way.getKey().trim();
+                // Silence: it goes out after one turn.
+                finish(contest);
+                way.getValue().run();
+                check(signal.isGoingOn() && pick().callsign().equals(next) && !pick().idle, "not next: " + pick().callsign());
+                parse();
+                check(signal.isActivated() && !signal.isFinishing() && !signal.isGoingOn(), "stopped, or still waiting");
+                check(pick().callsign().equals(next) && !pick().idle, "after silence: " + pick().callsign());
+                sent(pick().step);
+
+                // The other station's 73 or CQ ends the wait, not TX.
+                for (Ft8Message end : new Ft8Message[]{rx(ME, DX, "73", -7), rx("CQ", DX, "JO62", -7)}) {
+                    finish(contest);
+                    way.getValue().run();
+                    parse(end);
+                    check(signal.isActivated() && pick().callsign().equals(next) && !pick().idle, "ended by " + end.extraInfo);
+                }
+
+                // It asks again, twice: it gets our last message each time, then the choice goes out.
+                finish(contest);
+                way.getValue().run();
+                for (int i = 0; i < 2; i++) {
+                    parse(rx(ME, DX, "R-10", -7));
+                    check(pick().callsign().equals(DX) && pick().step == 4 && !pick().idle, "the repeat did not go first");
+                    sent(4);
+                    check(signal.isActivated() && pick().callsign().equals(next), "the choice was forgotten");
+                }
+                parse();
+                check(pick().callsign().equals(next) && !pick().idle && !signal.isGoingOn(), "after the repeats: " + pick().callsign());
+            }
+        }
+
+        // A caller waits: with Call 1st it is next, without it the operator is asked.
+        for (boolean first : new boolean[]{true, false}) {
+            finish(false);
+            preferences().callFirst = first;
+            parse(rx(ME, "K1ABC", "FN31", -9));
+            signal.goOn();
+            parse(rx(ME, "K1ABC", "FN31", -9));
+            check(first ? pick().callsign().equals("K1ABC") : signal.isChoosing(), "caller, Call 1st " + first);
+        }
+
+        // Pounce keeps to our slot until the other station had its turn, then hunts.
+        finish(false);
+        preferences().autoFollowCQ = true;
+        preferences().huntCallsCq = false;
+        signal.goOn();
+        int slot = signal.sequential;
+        Ft8Message other = rx("CQ", "SP5AAA", "KO02", 0);
+        other.utcTime += 15_000;
+        parse(other);
+        check(signal.sequential == slot && signal.isGoingOn(), "left the slot of the finished contact");
+        parse(rx("CQ", "OH2XYZ", "KP20", 0));
+        expect(1, "OH2XYZ", "OH2XYZ YL3ASK KO26");
+
+        // It is good for one contact, Stop TX cancels it, and without a wait it does nothing.
+        finish(false);
+        signal.goOn();
+        parse();
+        parse(rx(ME, "K1ABC", "FN31", -9));
+        sent(2);
+        parse(rx(ME, "K1ABC", "R-10", -9));
+        sent(4);
+        parse();
+        parse();
+        check(!signal.isActivated() && signal.stopped() == Stop.DONE, "went on after the next contact");
+        finish(false);
+        signal.goOn();
+        signal.setActivated(false);
+        check(!signal.isGoingOn() && !signal.isFinishing(), "Stop TX left it waiting");
+        signal.goOn();
+        check(!signal.isActivated() && !signal.isGoingOn(), "went on with TX off");
+        preferences().contestMode = false;
     }
 
     /** What the Enable TX button does. */

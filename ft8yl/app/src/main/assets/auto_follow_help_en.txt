@@ -22,7 +22,7 @@ Off: you choose. CQ pauses while someone is calling, and the callers are listed 
 
 After a contact
 
-Stop TX: transmitting stops when the contact is done, and you start the next one. If the other station did not hear your last message and asks again, FT8YL sends it again first.
+Stop TX: transmitting stops when the contact is done, and you start the next one. If the other station did not hear your last message and asks again, FT8YL sends it again first. You need not wait for that: tap Go on, a station or CQ, and it goes out in your next slot. If the other station does ask again, it gets your last message first.
 Go on: FT8YL continues with the next caller, or with CQ. This is for stations that call you or that you pick. It does not apply to a contact that Hunt started.
 
 Whom it calls first
