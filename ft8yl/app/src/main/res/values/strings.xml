@@ -452,7 +452,6 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="transDelay_help">transDelay_en.txt</string>
     <string name="trans_free_text_mode">Free text mode</string>
     <string name="trans_standard_messge_mode">Standard Message Mode</string>
-    <string name="transmit_freeText">Please enter free text</string>
     <string name="tx_skip_not_activated">TX Skip: Not activated (activated=false)</string>
     <string name="tx_skip_slot_timeout">TX Skip: Slot elapsed %1$dms (>2500ms)</string>
     <string name="tx_skip_wrong_sequence">TX Skip: Wrong sequence (current=%1$d, expected=%2$d)</string>
@@ -468,6 +467,7 @@ Currently, due to the lack of Wi-Fi, the connection can only be made through the
     <string name="shelf_pin">Keep the transmit controls open</string>
     <string name="shelf_unpin">Stop keeping the transmit controls open</string>
     <string name="calling_edit_target">Edit target callsign</string>
+    <string name="calling_edit_free_text">Edit free text</string>
     <string name="calling_slot_header">%1$s UTC, Slot %2$d</string>
     <string name="calling_slot_frequency">%1$s, %2$s</string>
     <string name="auto_af_noise_floor">Auto AF noise floor</string>

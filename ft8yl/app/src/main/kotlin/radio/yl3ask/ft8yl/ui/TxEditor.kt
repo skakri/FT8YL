@@ -17,9 +17,11 @@ import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -79,7 +81,14 @@ class TxEditor(
         }
     private var slide: ObjectAnimator? = null
     private var stoppedAt = 0L
-    private var freeTextField: EditText? = null
+    private var messageView: TextView? = null
+
+    /** What is being typed in the target's place, not used until it is entered. */
+    private enum class Typing { NONE, TARGET, FREE_TEXT }
+
+    private var typing = Typing.NONE
+    private var draft = ""
+    private var typedIn: EditText? = null
     private var section = Section.NONE
 
     /** A slider is being dragged: redrawing now would end the drag. */
@@ -194,7 +203,8 @@ class TxEditor(
         expiredView = null
         toggleFill = null
         toggleProgress = null
-        freeTextField = null
+        messageView = null
+        typing = Typing.NONE
         chipScrollX = 0
         panel.removeAllViews()
     }
@@ -216,7 +226,7 @@ class TxEditor(
         }
         shown = shownState()
         panel.removeAllViews()
-        freeTextField = null
+        messageView = null
         addToggle()
         addTarget()
         addCallers()
@@ -368,6 +378,7 @@ class TxEditor(
         label.setText(TxShelfText.toggleLabel(shownArmed))
         label.setTextColor(if (shownArmed) colors.onDanger else colors.text)
         notice.setTextColor(label.currentTextColor)
+        messageView?.text = shownMessage()
         updateGoOn()
         updateWatchdog()
     }
@@ -412,7 +423,12 @@ class TxEditor(
                 model.calls.stop()
             }
 
-            TxShelfText.Toggle.ENABLE -> model.toggleTransmitFromUser()
+            TxShelfText.Toggle.ENABLE -> {
+                // What is typed is what goes out; calling a station turns TX on by itself.
+                val calls = typing == Typing.TARGET && draft.isNotBlank()
+                enter()
+                if (!calls) model.toggleTransmitFromUser()
+            }
 
             TxShelfText.Toggle.NONE -> Unit
         }
@@ -421,6 +437,7 @@ class TxEditor(
 
     /** Who is called, at the size of a VFO dial, and the message going out to them. */
     private fun addTarget() {
+        val textShown = typing == Typing.FREE_TEXT || (freeText() && typing == Typing.NONE)
         val callsign = tx().mutableToCallsign.value?.callsign
         val modifier = if (callsign == null || callsign == "CQ") AppContext.preferences().toModifier.orEmpty() else ""
         val row =
@@ -431,42 +448,25 @@ class TxEditor(
             }
         row.addView(
             TextView(panel.context).apply {
-                text = "TO"
+                text = if (textShown) "TEXT" else "TO"
                 textSize = 12f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(colors.secondary)
                 minWidth = dp(46)
             }
         )
-        row.addView(
-            TextView(panel.context).apply {
-                text =
-                    when {
-                        choosing() -> "Pick a caller"
-                        listening() -> "Waiting for a CQ"
-                        else -> TxShelfText.target(callsign, modifier)
-                    }
-                textSize = 20f
-                typeface = Typeface.MONOSPACE
-                setTextColor(colors.text)
-                maxLines = 1
-            },
-            LinearLayout.LayoutParams(0, -2, 1f)
-        )
-        row.addView(
-            ImageButton(panel.context).apply {
-                setImageResource(R.drawable.icon_keyboard)
-                background = null
-                contentDescription = panel.context.getString(R.string.calling_edit_target)
-                setOnClickListener { editTarget() }
-            },
-            LinearLayout.LayoutParams(dp(48), dp(48))
-        )
+        val place = LinearLayout.LayoutParams(0, -2, 1f)
+        if (typing != Typing.NONE) {
+            row.addView(typingField(), place)
+        } else {
+            row.addView(targetText(callsign, modifier), place)
+        }
+        row.addView(typingButton(textShown), LinearLayout.LayoutParams(dp(48), dp(48)))
         panel.addView(row)
-        val message = currentMessage()
+        val message = shownMessage()
         if (message.isNotEmpty()) {
             panel.addView(
-                TextView(panel.context).apply {
+                TextView(panel.context).also { messageView = it }.apply {
                     text = message
                     textSize = 12f
                     typeface = Typeface.MONOSPACE
@@ -479,12 +479,118 @@ class TxEditor(
         }
     }
 
+    private fun targetText(callsign: String?, modifier: String) = TextView(panel.context).apply {
+        text =
+            when {
+                freeText() -> currentMessage()
+                choosing() -> "Pick a caller"
+                listening() -> "Waiting for a CQ"
+                else -> TxShelfText.target(callsign, modifier)
+            }
+        textSize = 20f
+        typeface = Typeface.MONOSPACE
+        setTextColor(colors.text)
+        maxLines = 1
+    }
+
+    /** The keyboard starts typing; while typing, a cross leaves everything as it was. */
+    private fun typingButton(textShown: Boolean) = ImageButton(panel.context).apply {
+        val open = typing != Typing.NONE
+        setImageResource(if (open) R.drawable.icon_close else R.drawable.icon_keyboard)
+        background = null
+        contentDescription =
+            string(
+                when {
+                    open -> R.string.cancel
+                    textShown -> R.string.calling_edit_free_text
+                    else -> R.string.calling_edit_target
+                }
+            )
+        setOnClickListener {
+            if (open) stopTyping() else startTyping(if (textShown) Typing.FREE_TEXT else Typing.TARGET)
+        }
+    }
+
+    /** The field in the place and size of what it changes. FT8 free text has up to 13 of the characters it can carry. */
+    private fun typingField(): View {
+        val text = typing == Typing.FREE_TEXT
+        val hint = if (text) "Free text" else string(R.string.pl_mycall)
+        val box = TextFields.bare(panel.context, hint)
+        typedIn = box.editText
+        box.editText!!.apply {
+            textSize = 20f
+            typeface = Typeface.MONOSPACE
+            setTextColor(colors.text)
+            setHintTextColor(colors.secondary)
+            minimumHeight = dp(48)
+            isSingleLine = true
+            inputType =
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_GO
+            filters =
+                if (text) {
+                    arrayOf(InputFilter.AllCaps(), InputFilter.LengthFilter(13), FREE_TEXT_CHARACTERS)
+                } else {
+                    arrayOf(InputFilter.AllCaps())
+                }
+            setText(draft)
+            setSelection(this.text.length)
+            addTextChangedListener(afterChange { draft = it })
+            setOnEditorActionListener { _, _, key ->
+                if (key == null || key.action == KeyEvent.ACTION_DOWN) enter()
+                true
+            }
+            setOnFocusChangeListener { _, focused -> if (!focused) redrawSoon() }
+        }
+        return box
+    }
+
+    private fun startTyping(what: Typing) {
+        releaseFocus()
+        typing = what
+        draft = if (what == Typing.FREE_TEXT) AppContext.preferences().sotamat.orEmpty() else ""
+        section = Section.NONE
+        render()
+        typedIn?.let { field ->
+            field.requestFocus()
+            panel.context
+                .getSystemService(InputMethodManager::class.java)
+                ?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun stopTyping() {
+        typing = Typing.NONE
+        releaseFocus()
+        render()
+    }
+
+    /** Uses what was typed: calls the station, or makes the text the message. Nothing typed changes nothing. */
+    private fun enter() {
+        val what = typing
+        val entered = draft
+        if (what == Typing.NONE) return
+        stopTyping()
+        if (entered.isBlank()) return
+        if (what == Typing.TARGET) {
+            model.calls.callStation(entered.trim())
+        } else {
+            AppContext.settings().setSotamat(entered)
+            model.calls.selectFreeText(entered)
+        }
+        render()
+    }
+
     private fun listening() = tx().isListening && !freeText()
 
     private fun choosing() = tx().isChoosing && !freeText()
 
     /** The contact is done and TX only waits in case the station asks again: the next one may be started. */
     private fun offersGoingOn() = armed() && !freeText() && tx().isFinishing && !tx().isGoingOn
+
+    /** The line below the target: what goes out, also while something else is typed above it. */
+    private fun shownMessage() = if (freeText() && typing == Typing.NONE) "Free text" else currentMessage()
 
     private fun currentMessage(): String {
         if (freeText()) return AppContext.preferences().sotamat.orEmpty()
@@ -539,25 +645,11 @@ class TxEditor(
             addView(cell(distance, 12f, colors.secondary, Gravity.END), LinearLayout.LayoutParams(0, -2, 1f))
             val gain = cell(status, 12f, if (worked) colors.secondary else colors.accent, Gravity.END)
             addView(gain, LinearLayout.LayoutParams(dp(76), -2))
-            setOnClickListener { model.calls.callStation(caller.callsign) }
-        }
-    }
-
-    private fun editTarget() {
-        val box = TextFields.make(panel.context, null)
-        val input =
-            box.editText!!.apply {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                filters = arrayOf(InputFilter.AllCaps())
+            setOnClickListener {
+                typing = Typing.NONE
+                model.calls.callStation(caller.callsign)
             }
-        MaterialAlertDialogBuilder(panel.context)
-            .setTitle(R.string.html_target_callsign)
-            .setView(TextFields.inDialog(box))
-            .setPositiveButton(R.string.ok_confirmed) { _, _ ->
-                val callsign = input.text.toString().trim()
-                if (callsign.isNotEmpty()) model.calls.callStation(callsign)
-            }.setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
     }
 
     private fun addChips() {
@@ -661,17 +753,9 @@ class TxEditor(
                         model.calls.selectMessage(functions[index].functionOrder)
                     }
                 } else {
-                    model.calls.selectFreeText(AppContext.preferences().sotamat.orEmpty())
-                    render()
-                    freeTextField?.let { field ->
-                        field.requestFocus()
-                        panel.context
-                            .getSystemService(InputMethodManager::class.java)
-                            ?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
-                    }
+                    startTyping(Typing.FREE_TEXT)
                 }
             }
-        if (freeText) list.addView(freeTextEditor())
         return list
     }
 
@@ -883,36 +967,6 @@ class TxEditor(
 
     /** A typed transmit tone, kept within 100 to 2900 Hz; anything unreadable becomes 1000 Hz. */
     private fun tone(text: String) = text.toFloatOrNull()?.coerceIn(100f, 2900f) ?: 1000f
-
-    /** FT8 free text: up to 13 of the characters it can carry, upper case; saved as it is typed. */
-    private fun freeTextEditor(): View {
-        val box = TextFields.compact(panel.context, panel.context.getString(R.string.transmit_freeText))
-        val field =
-            box.editText!!.apply {
-                setText(AppContext.preferences().sotamat.orEmpty())
-                textSize = 14f
-                typeface = Typeface.MONOSPACE
-                setTextColor(colors.text)
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                filters = arrayOf(InputFilter.AllCaps(), InputFilter.LengthFilter(13), FREE_TEXT_CHARACTERS)
-                setSelection(text.length)
-                addTextChangedListener(
-                    object : TextWatcher {
-                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-
-                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-
-                        override fun afterTextChanged(text: Editable) {
-                            tx().setFreeText(text.toString())
-                            AppContext.settings().setSotamat(text.toString())
-                        }
-                    }
-                )
-                setOnFocusChangeListener { _, focused -> if (!focused) redrawSoon() }
-            }
-        freeTextField = field
-        return box
-    }
 
     /** Typing is over once another control in the shelf is used: drop focus and the keyboard. */
     private fun releaseFocus() {

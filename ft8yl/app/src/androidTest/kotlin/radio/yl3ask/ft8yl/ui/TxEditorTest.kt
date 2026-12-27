@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -218,6 +220,116 @@ class TxEditorTest {
             }
             AppContext.settings().setCallFirst(true)
             AppContext.settings().setMyCallsign(station)
+        }
+    }
+
+    private fun typed(): EditText? = all(shelf.panel).filterIsInstance<EditText>().firstOrNull { it.isShown }
+
+    private fun button(name: Int): View =
+        all(shelf.panel).first { it.contentDescription == activity.getString(name) && it.isShown }
+
+    private fun click(view: () -> View) {
+        runner.runOnMainSync { view().performClick() }
+        SystemClock.sleep(400)
+    }
+
+    private fun type(text: String) = runner.runOnMainSync {
+        val field = typed()!!
+        assertTrue("cannot type at once", field.isFocused)
+        field.setText(text)
+    }
+
+    private fun enter() {
+        runner.runOnMainSync { typed()!!.onEditorAction(EditorInfo.IME_ACTION_GO) }
+        SystemClock.sleep(400)
+    }
+
+    /** The target is typed where it is shown: Enter calls it, the cross leaves everything as it was. */
+    @Test
+    fun theTargetIsTypedInPlace() {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val before = AppContext.preferences()
+        try {
+            AppContext.settings().setMyCallsign("N0CALL")
+            AppContext.settings().setAutoFollowCQ(false)
+            runner.runOnMainSync { tx.resetToCQ() }
+            openTx(enable = false)
+            click { button(R.string.calling_edit_target) }
+            type("dl1abc")
+            click { button(R.string.cancel) }
+            assertEquals("the cross left the field", null, typed())
+            assertEquals("CQ", tx.mutableToCallsign.value?.callsign)
+            assertTrue("the cross turned TX on", !tx.isActivated)
+
+            click { button(R.string.calling_edit_target) }
+            runner.runOnMainSync { assertEquals("", typed()!!.text.toString()) }
+            type(" dl1abc ")
+            enter()
+            assertEquals(null, typed())
+            assertEquals("DL1ABC", tx.mutableToCallsign.value?.callsign)
+            assertTrue("TX is off", tx.isActivated)
+
+            // The big button takes what is in the field, and nothing typed calls nobody.
+            runner.runOnMainSync { activity.radioModel().calls.stop() }
+            SystemClock.sleep(300)
+            click { button(R.string.calling_edit_target) }
+            enter()
+            assertTrue("called nobody", !tx.isActivated && typed() == null)
+            click { button(R.string.calling_edit_target) }
+            type("OH2XYZ")
+            click { textView("Enable TX").parent as View }
+            assertEquals("OH2XYZ", tx.mutableToCallsign.value?.callsign)
+            assertTrue("TX is off", tx.isActivated && typed() == null)
+        } finally {
+            runner.runOnMainSync {
+                activity.radioModel().calls.stop()
+                tx.resetToCQ()
+            }
+            AppContext.settings().setAutoFollowCQ(before.autoFollowCQ)
+            AppContext.settings().setMyCallsign(before.myCallsign)
+        }
+    }
+
+    /** Free text goes out only once it is entered, never half typed. */
+    @Test
+    fun freeTextIsTypedInPlace() {
+        val tx = activity.radioModel().ft8TransmitSignal
+        val before = AppContext.preferences().sotamat
+        try {
+            AppContext.settings().setSotamat("OLD TEXT")
+            runner.runOnMainSync { tx.resetToCQ() }
+            openTx(enable = false)
+            val open = {
+                click { textView("TX6") }
+                click { textView("Free text…") }
+            }
+            open()
+            runner.runOnMainSync { assertEquals("OLD TEXT", typed()!!.text.toString()) }
+            type("half")
+            assertTrue(
+                "used before it was entered",
+                !tx.isTransmitFreeText && AppContext.preferences().sotamat == "OLD TEXT"
+            )
+            click { button(R.string.cancel) }
+            assertTrue("the cross chose it", !tx.isTransmitFreeText && AppContext.preferences().sotamat == "OLD TEXT")
+
+            open()
+            type("tnx 73 gl é")
+            enter()
+            assertTrue("not chosen", tx.isTransmitFreeText && typed() == null)
+            assertEquals("TNX 73 GL ", AppContext.preferences().sotamat)
+            // The keyboard icon now edits the text.
+            click { button(R.string.calling_edit_free_text) }
+            type("QRP 5W")
+            enter()
+            assertEquals("QRP 5W", AppContext.preferences().sotamat)
+            runner.runOnMainSync { textView("QRP 5W") }
+        } finally {
+            runner.runOnMainSync {
+                activity.radioModel().calls.stop()
+                activity.radioModel().calls.selectMessage(6)
+            }
+            AppContext.settings().setSotamat(before)
         }
     }
 

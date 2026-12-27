@@ -39,6 +39,11 @@ The easiest first contact is answering a CQ:
 FT8YL chooses each message when your slot starts, from everything heard so far. If
 the last decode is still running it waits for it up to 0.8 seconds.
 
+To call a station you cannot see in the list, tap the keyboard next to **TO** under **TX**, type
+its callsign and press Enter. TX turns on. **Free text…**, in the list of messages (**TX1** to
+**TX6**), is typed the same way and is sent once you press Enter and TX is on. **✕** leaves
+everything as it was.
+
 After a contact, transmitting stops and you start the next one yourself. FT8YL first makes
 sure that the other station heard the end: it stays silent and listens, and sends its final
 RR73 or 73 again each time the station still asks. TX turns off when the station sends 73,

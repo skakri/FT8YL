@@ -39,6 +39,18 @@ object TextFields {
         return box
     }
 
+    /** A field without a box, for text typed where it is shown. */
+    @JvmStatic
+    fun bare(context: Context, hint: CharSequence?): TextInputLayout {
+        val box = compact(context, hint)
+        box.boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_NONE
+        box.editText!!.apply {
+            background = null
+            setPadding(0, 0, 0, 0)
+        }
+        return box
+    }
+
     /** [box] with the side padding an alert dialog's own view needs. */
     @JvmStatic
     fun inDialog(box: View): View {
