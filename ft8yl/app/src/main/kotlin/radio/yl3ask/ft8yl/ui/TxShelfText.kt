@@ -13,7 +13,7 @@ object TxShelfText {
     @JvmStatic
     fun watchdog(leftMs: Long): String {
         val left = (maxOf(0L, leftMs) + 999) / 1000
-        return String.format(java.util.Locale.ROOT, "%d:%02d left", left / 60, left % 60)
+        return String.format(java.util.Locale.ROOT, "%d:%02d", left / 60, left % 60)
     }
 
     /** From here the countdown is highlighted. */

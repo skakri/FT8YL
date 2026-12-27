@@ -298,7 +298,7 @@ class TxEditor(
                 fontFeatureSettings = "tnum"
                 gravity = Gravity.CENTER
                 minimumHeight = dp(48)
-                minWidth = dp(84)
+                minWidth = dp(64)
                 background = ripple(countdownFill)
                 isFocusable = true
                 setOnClickListener {
@@ -928,7 +928,7 @@ class TxEditor(
         val text = TxShelfText.watchdog(left)
         if (view.text?.toString() != text) {
             view.text = text
-            view.contentDescription = panel.context.getString(R.string.watchdog_confirm, text)
+            view.contentDescription = panel.context.getString(R.string.watchdog_confirm, "$text left")
         }
         watchdogFill?.setColor(if (soon) colors.danger else colors.action)
         view.setTextColor(if (soon) colors.onDanger else colors.text)

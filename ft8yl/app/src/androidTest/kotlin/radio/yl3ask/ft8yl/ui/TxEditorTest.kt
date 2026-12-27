@@ -350,7 +350,7 @@ class TxEditorTest {
     }
 
     private fun countdown(): View =
-        all(shelf.panel).first { it is TextView && it.text.toString().endsWith(" left") && it.isShown }
+        all(shelf.panel).first { it is TextView && it.text.matches(Regex("""\d+:\d\d""")) && it.isShown }
 
     @Test
     fun onlyTheCountdownConfirmsPresenceAndItLeavesTxOn() {

@@ -13,10 +13,10 @@ class TxShelfTextTest {
 
     @Test
     fun watchdogCountsStartedSeconds() {
-        assertEquals("4:12 left", TxShelfText.watchdog(252_000))
-        assertEquals("0:01 left", TxShelfText.watchdog(1))
-        assertEquals("0:00 left", TxShelfText.watchdog(0))
-        assertEquals("0:00 left", TxShelfText.watchdog(-5))
+        assertEquals("4:12", TxShelfText.watchdog(252_000))
+        assertEquals("0:01", TxShelfText.watchdog(1))
+        assertEquals("0:00", TxShelfText.watchdog(0))
+        assertEquals("0:00", TxShelfText.watchdog(-5))
     }
 
     @Test
