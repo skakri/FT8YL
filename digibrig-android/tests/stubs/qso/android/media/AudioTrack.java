@@ -15,9 +15,7 @@ public class AudioTrack {
     private int samples;
     private OnPlaybackPositionUpdateListener listener;
     public void finish() { listener.onMarkerReached(this); }
-    public AudioTrack(AudioAttributes a, AudioFormat f, int size, int mode, int session) {
-        latest = this;
-    }
+    public AudioTrack(AudioAttributes a, AudioFormat f, int size, int mode, int session) { }
     public int write(float[] d, int off, int len, int mode) { samples = len; return shortWrite ? len - 1 : len; }
     public int write(short[] d, int off, int len, int mode) { samples = len; return shortWrite ? len - 1 : len; }
     public int setPositionNotificationPeriod(int p) { return 0; }
@@ -25,7 +23,10 @@ public class AudioTrack {
         if (p != samples) throw new AssertionError("marker does not match queued audio");
         return 0;
     }
-    public void setPlaybackPositionUpdateListener(OnPlaybackPositionUpdateListener l) { listener = l; }
+    public void setPlaybackPositionUpdateListener(OnPlaybackPositionUpdateListener l) {
+        listener = l;
+        if (l != null) latest = this; // only now can a test finish it
+    }
     public boolean setPreferredDevice(AudioDeviceInfo d) { return false; }
     public int getState() { return STATE_INITIALIZED; }
     public int getPlaybackHeadPosition() { return samples / 2; }
