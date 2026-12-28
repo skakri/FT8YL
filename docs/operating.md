@@ -67,6 +67,9 @@ minutes on the same band and mode, FT8YL answers again, for as long as the stati
 asking. While others wait, repeats take at most every other turn. The contact is
 logged once.
 
+A station that sends you RRR or RR73 while you work another also gets its 73. It goes out as
+soon as that other contact has nothing new to answer.
+
 FT8YL keeps two short waiting lists, and the station that has waited longest goes
 first:
 

@@ -24,6 +24,7 @@ public final class QsoBookTest {
         answerRightAfterAManualChoiceCounts();
         operatorsStepIsKept();
         repeatsShareTheTurns();
+        finalGoesBetweenRepeats();
         longestWaiterGoesFirst();
         silentStationRests();
         waitingLongKeepsTheReports();
@@ -227,11 +228,40 @@ public final class QsoBookTest {
             if (next.callsign().equals("NEW")) reports++;
             send();
         }
-        check(finals >= 2 && reports >= 4, finals + " finals and " + reports + " reports");
+        check(finals >= 2 && reports >= 3, finals + " finals and " + reports + " reports");
         // Alone, it is answered every time.
         for (int i = 0; i < 4; i++) {
             awaitingFinal();
             for (int j = 0; j <= i; j++) { hear(us("DX", "RR73")); expect("DX", 5); send(); }
+        }
+    }
+
+    /** SV7LWI sent RR73 six times while we kept answering a station that did not hear us (7 MHz, 2026-12-28 19:26). */
+    private static void finalGoesBetweenRepeats() {
+        for (boolean chooses : new boolean[]{false, true}) {
+            fresh();
+            book.operatorChooses = chooses;
+            book.call("DX", 1500, -10, 0, now);
+            send();
+            book.call("STUCK", 1500, -10, 0, now);
+            send();
+            // The contact under way moves on first.
+            hear(us("STUCK", "-24"), us("DX", "RR73"));
+            expect("STUCK", 3);
+            send();
+            // It did not hear that: the 73 goes out, and the contact goes on after it.
+            hear(us("STUCK", "-24"), us("DX", "RR73"));
+            expect("DX", 5);
+            send();
+            hear(us("STUCK", "-24"), us("DX", "RR73"));
+            expect("STUCK", 3);
+            send();
+            hear(cq("STUCK"), us("DX", "RR73"));
+            expect("DX", 5);
+            send();
+            hear();
+            expect("STUCK", 3);
+            check(logged.isEmpty(), "logged without our report: " + logged);
         }
     }
 

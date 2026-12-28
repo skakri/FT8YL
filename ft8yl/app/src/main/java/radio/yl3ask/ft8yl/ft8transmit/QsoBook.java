@@ -430,8 +430,9 @@ final class QsoBook {
 
     /**
      * What to send next. In order: a contact that is finishing, the operator's choice, the contact that
-     * just answered, a finished contact asking again, the longest waiting caller, the contact or call
-     * under way, a station we were calling, Hunt's pick, CQ or silence. The same facts give the same answer.
+     * just answered, a station that only needs our final message, the longest waiting caller, the contact or
+     * call under way, a station we were calling, Hunt's pick, CQ or silence. A contact that repeats itself
+     * shares its turns with such final messages. The same facts give the same answer.
      */
     Pick choose(Predicate<String> blocked, long now) {
         if (finishing != null && finishing.owed()) return new Pick(finishing, finishing.nextStep(), true, false);
@@ -439,11 +440,14 @@ final class QsoBook {
         if (pinnedCq) return cq();
         if (pinned != null) return next(pinned);
         if (target != null && (!target.open() || (target.finished() && !target.owed()))) target = null;
-        if (target != null && target.owed()) return next(target);
+        QsoStation again = waiting(true, blocked, now);
+        if (target != null && target.owed()) {
+            boolean stuck = target.sentStep == target.nextStep();
+            return stuck && again != null && !repeatedLast ? new Pick(again, again.nextStep(), true, false) : next(target);
+        }
 
         boolean underWay = target != null && target.heardStep > 0 && !target.busy;
         QsoStation caller = underWay ? null : waiting(false, blocked, now);
-        QsoStation again = waiting(true, blocked, now);
         // One that keeps repeating gets every other turn at most while others wait.
         if (again != null && !(repeatedLast && (target != null || caller != null)))
             return new Pick(again, again.nextStep(), true, false);
@@ -512,10 +516,15 @@ final class QsoBook {
         return false;
     }
 
-    private QsoStation waiting(boolean finished, Predicate<String> blocked, long now) {
+    /** Needs one more message from us and no contact: it is finished, or sent RR73 while we work another. */
+    private boolean needsOnlyFinal(QsoStation station) {
+        return station.finished() || (target != null && station.heardStep == 4);
+    }
+
+    private QsoStation waiting(boolean onlyFinal, Predicate<String> blocked, long now) {
         QsoStation first = null;
         for (QsoStation s : stations.values()) {
-            if (s.finished() != finished || !waits(s, blocked, now)) continue;
+            if (needsOnlyFinal(s) != onlyFinal || !waits(s, blocked, now)) continue;
             if (first == null || goesBefore(s, first)) first = s;
         }
         return first;
