@@ -21,7 +21,7 @@ public class MapNoticeTest {
         ActivityGridTrackerMainBinding ui = ActivityGridTrackerMainBinding.inflate(LayoutInflater.from(context));
         MapNotice.bind(ui, prefs).give(0, right, bottom);
         assertEquals(View.GONE, ui.mapNotice.getVisibility());
-        ui.azimuthalMap.setLegend(0, "7.074 MHz short-path support: green stronger, amber weaker. SFI 82 KC2G 10:40 UTC · GloTEC 10:15 · GIRO 10:40 UTC");
+        ui.azimuthalMap.setLegend(0, "7.074 MHz short path: green likely open, amber less likely. Effective flux 82 KC2G 10:40 UTC, GloTEC 10:15 UTC, GIRO 10:40 UTC");
         ui.azimuthalMap.setLegend(1, context.getString(R.string.tracker_spots_credit));
         ui.azimuthalMap.setLegend(2, context.getString(R.string.aurora_forecast, "11:45"));
         return ui;

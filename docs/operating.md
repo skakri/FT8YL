@@ -216,14 +216,18 @@ ten minutes. Cached data expires 15 minutes after the forecast time or 90
 minutes after the observation, whichever comes first.
 
 The MUF overlay estimates short-path support from your grid at the dial
-frequency. Green indicates stronger support and amber weaker support. Clear
-areas have little or no modeled support. The colors cannot tell you the
-probability of decoding a signal.
+frequency: how likely the F2 layer is to carry it. Green means the path is
+likely open, amber less likely. Clear areas are probably closed. Open does not
+mean a strong signal. Distance, power and noise are left out, and absorption
+counts only above 30 dB. The colors cannot tell you the probability of decoding
+a signal.
 
 Tap **Map info** or the notice text to collapse or expand it. The app remembers
 your choice. When MUF or Sporadic E is on, tap **Propotrack ↗** in the expanded
 notice to open its homepage in your browser. The link leaves out your station
-and dial frequency.
+and dial frequency. Propotrack opens with the chance of being heard, which also
+counts power and distance and shows less green. Choose **Path support** there to
+compare it with this map.
 
 The map can render offline using bundled CCIR tables. While MUF or Sporadic E
 is enabled, FT8YL checks [Propotrack](https://propo.yl3ask.radio/) for a

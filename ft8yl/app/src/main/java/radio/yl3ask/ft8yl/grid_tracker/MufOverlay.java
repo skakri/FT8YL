@@ -306,8 +306,8 @@ final class MufOverlay {
             int[] argb = new int[SIZE * SIZE];
             double rim = AzimuthalProjection.RIM_KM;
             raster.render(projection, conditions, mhz, SIZE, SIZE, argb, -rim, rim, 2 * rim / SIZE);
-            String legend = String.format(Locale.US, "%.3f MHz short-path support: green stronger, amber weaker. SFI %.0f %s, %s, %s",
-                    mhz, sun.f107, inputs.sources(now, f107 != null),
+            String legend = String.format(Locale.US, "%.3f MHz short path: green likely open, amber less likely. %s %.0f %s, %s, %s",
+                    mhz, inputs.hasFlux(now) ? "Effective flux" : "Flux", sun.f107, inputs.sources(now, f107 != null),
                     drap == null ? "no D-RAP" : "D-RAP " + drap.validAt.substring(11)
                             + (drap.cause == null ? "" : " (" + drap.cause + ")"),
                     kp == null ? "Kp unavailable" : kp);
