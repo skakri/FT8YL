@@ -51,7 +51,8 @@ public final class Ccir {
     /** M(3000)F2; {@code r12} the 12-month smoothed sunspot number. */
     public double m3000(int month, double utHours, double lat, double lon, double modip, double r12) {
         double[] levels = m3000Levels(month, utHours, lat, lon, modip);
-        return levels[0] + (levels[1] - levels[0]) * r12 / 100;
+        // P.1239-3 section 3.1 holds M(3000)F2 at its value for an R12 of 160.
+        return levels[0] + (levels[1] - levels[0]) * Math.min(160, r12) / 100;
     }
 
     /** foF2 at solar activity 0 and 100. */

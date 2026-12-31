@@ -79,6 +79,18 @@ public class ForecastTest {
         assertNull(SpaceWeather.parseKp("bad data", NOW));
     }
 
+    @Test public void m3000StaysAtItsValueForAnR12Of160() throws Exception {
+        android.content.res.AssetManager assets =
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getAssets();
+        try (InputStream a = assets.open("ccir.bin"); InputStream b = assets.open("modip.bin")) {
+            Ccir ccir = Ccir.read(a);
+            double modip = Modip.read(b).at(57, 24);
+            double held = ccir.m3000(12, 10, 57, 24, modip, 160);
+            assertEquals(held, ccir.m3000(12, 10, 57, 24, modip, 220), 0);
+            assertNotEquals(held, ccir.m3000(12, 10, 57, 24, modip, 150), 1e-6);
+        }
+    }
+
     @Test public void detailedRasterUsesSamePathAtSamePoint() throws Exception {
         android.content.res.AssetManager assets =
                 InstrumentationRegistry.getInstrumentation().getTargetContext().getAssets();
